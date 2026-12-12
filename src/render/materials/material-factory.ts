@@ -71,7 +71,7 @@ export interface OceanMaterialOptions {
   /** R8 water depth bake (buildWaterDepthData), verticesPerSide² texels covering the map. */
   readonly depthTexture: Texture;
   readonly depthTexels: number;
-  readonly mapHalfExtentM: number;
+  readonly mapHalfExtentM: number | Node<'float'>;
   /** sRGB colour mirrored at grazing angles (atmosphere haze / sky horizon). */
   readonly skyColor: number;
   readonly cfg?: OceanConfig;
@@ -146,7 +146,7 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
   const toUv = (c: N1) =>
     c
       .add(o.mapHalfExtentM)
-      .div(2 * o.mapHalfExtentM)
+      .div(float(2).mul(o.mapHalfExtentM))
       .mul((n - 1) / n)
       .add(0.5 / n);
   const depthM = texture(o.depthTexture, vec2(toUv(positionWorld.x), toUv(positionWorld.z))).r.mul(

@@ -83,6 +83,7 @@ function fillDesign(
 export interface ScatterLayer {
   readonly group: Group;
   setQuality(g: GraphicsQualitySettings): void;
+  setWorld(world: SandboxWorld, focus: FocusPoint): void;
   update(focus: FocusPoint): void;
   /** Instances currently drawn (all kinds). */
   instanceCount(): number;
@@ -97,7 +98,6 @@ export function createScatterLayer(
 ): ScatterLayer {
   const group = new Group();
   group.name = 'scatter';
-  const hf = world.heightfield;
   let models: VegetationModels | null = null;
   let loading: Promise<void> | null = null;
   let level: VegetationLevel = 'off';
@@ -123,6 +123,7 @@ export function createScatterLayer(
     const key = `${ti},${tj}`;
     let tile = tiles.get(key);
     if (!tile) {
+      const hf = world.heightfield;
       tile = scatterPlacements(hf, {
         seaLevelM: world.seaLevel,
         launchPad: world.launchPad,
@@ -143,7 +144,7 @@ export function createScatterLayer(
     if (!models || lv.density <= 0) return;
     const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
     if (coveredAt && focus.x === coveredAt.x && focus.z === coveredAt.z && moved < cfg.refreshMoveM) return;
-    const around = scatterTilesAround(focus.x, focus.z, lv.farM, cfg.tileM, hf.halfExtentM);
+    const around = scatterTilesAround(focus.x, focus.z, lv.farM, cfg.tileM, world.halfExtent);
     const wanted: ScatterInstance[][] = [];
     let placed = 0;
     for (const t of around) {
@@ -222,6 +223,16 @@ export function createScatterLayer(
 
   return {
     group,
+    setWorld(next, f) {
+      world = next;
+      focus = f;
+      tiles.clear();
+      filledAt = null;
+      coveredAt = null;
+      // Keep the mesh allocations. The next update streams the new placement tiles.
+      for (const child of group.children) child.visible = false;
+      drawn = 0;
+    },
     setQuality(g) {
       if (level === g.vegetation) return;
       level = g.vegetation;

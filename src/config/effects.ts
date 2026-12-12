@@ -73,6 +73,11 @@ export const EFFECTS_CONFIG = Object.freeze({
     startColor: [0.48, 0.31, 0.15] as Vec3, endColor: [0.72, 0.61, 0.46] as Vec3,
   },
   shimmer: { offsetM: 3.8, radiusM: 1.35, cruiseScale: 0.55, maxRadius: 0.12, peakPx: 2.5, speedX: 12, speedY: 17, waveX: 23, waveY: 17 },
+  groundImpact: {
+    clouds: 24, dust: 32, flecks: 40, noiseSize: 128,
+    flashIntensity: 850, flashDecayS: 0.13,
+    coolS: [0.5, 0.95] as const, dustRadius: [6, 9] as const,
+  },
   explosion: {
     firePuffs: 50,
     smokePuffs: 70,

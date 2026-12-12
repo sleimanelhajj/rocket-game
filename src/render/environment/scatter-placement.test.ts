@@ -119,4 +119,26 @@ describe('camera-centred selection (scatter.md §2.3)', () => {
     expect(selectScatterAround(tiles, 0, -1300, 200, 900, 300)).toEqual(selectScatterAround(tiles, 0, -1300, 200, 900, 300));
     expect(selectScatterAround(tiles, 0, -1300, 200, 900, 300)).toHaveLength(300);
   });
+  it('matches the reference fade and stable nearest order without a length calculation per tree', () => {
+    const x = 13;
+    const z = -1195;
+    const tree = (dx: number, dz: number, keep: number) => ({ ...high[0]!, x: x + dx, z: z + dz, keep });
+    const candidates = [
+      tree(0, 0, 0.99), tree(120, 160, 0.99), tree(-120, -160, 0.99), tree(0, 400, 0.25),
+      tree(400, 0, 0.249), tree(0, 900, 0), ...high,
+    ];
+    const reference = candidates
+      .map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) }))
+      .filter(({ p, d }) => p.keep < scatterFade(d, 200, 900));
+    const hypot = vi.spyOn(Math, 'hypot');
+    try {
+      const all = selectScatterAround([candidates], x, z, 200, 900, candidates.length);
+      const capped = selectScatterAround([candidates], x, z, 200, 900, 300);
+      expect(hypot.mock.calls.length).toBe(0);
+      expect(all).toEqual(reference.map(({ p }) => p));
+      expect(capped).toEqual(reference.sort((a, b) => a.d - b.d).slice(0, 300).map(({ p }) => p));
+    } finally {
+      hypot.mockRestore();
+    }
+  });
 });

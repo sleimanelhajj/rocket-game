@@ -7,6 +7,7 @@ import { createRng, type Rng } from '@/core';
 import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CrashCause } from '@/sim/missile/types';
 import { blastParticles, explosionParticles, padDust, separationParticles, trailSpawnCount, type Burst, type Point3 } from './emitters';
+import { createGroundImpact } from './ground-impact';
 import { createHeat, updateHeat, type HeatState } from './heat-shimmer';
 import { clearParticles, createParticlePool, spawnParticle, stepParticles, type ParticlePool } from './particle-pool';
 import { createParticleLayer, type ParticleLayer } from './particle-layer';
@@ -25,9 +26,9 @@ export interface RocketEffectsState {
 export interface RocketEffects {
   readonly root: Group;
   readonly heat: HeatState | undefined;
-  update(state: RocketEffectsState, dtS: number): void;
+  update(state: RocketEffectsState, dtS: number, eye?: Point3): void;
   launched(groundPoint: Point3): void;
-  crashed(cause: CrashCause, at: Point3): void;
+  crashed(cause: CrashCause | 'shockwave', at: Point3, mode?: 'play' | 'distance'): void;
   boosterSeparated(at: Point3): void;
   reset(): void;
   setTier(tier: EffectsTierSettings): void;
@@ -66,13 +67,15 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
   let dustCount = tier.dustPuffs;
   const heat = createHeat();
   let shimmer = tier.shimmer;
-  root.add(layers.smoke.mesh, layers.fire.mesh);
+  const groundImpact = createGroundImpact();
+  root.add(layers.smoke.mesh, layers.fire.mesh, groundImpact.mesh);
 
   const flash = new PointLight(cfg.light.color, 0, 0, 2);
   flash.castShadow = false;
   root.add(flash);
   let flashOn = tier.engineLight;
   let flashT = Infinity;
+  let flashStyle: Pick<EffectsConfig['light'], 'flashIntensity' | 'flashDecayS'> = cfg.light;
 
   let rng: Rng = createRng(1);
   let seed = 1;
@@ -87,7 +90,8 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     b.smoke.forEach((p) => spawnParticle(layers.smokePool, p));
     b.fire.forEach((p) => spawnParticle(layers.firePool, p));
   };
-  const startFlash = (at: Point3, on: boolean): void => {
+  const startFlash = (at: Point3, on: boolean, style: typeof flashStyle = cfg.light): void => {
+    flashStyle = style;
     if (!on) return;
     flash.position.set(at.x, at.y + 2, at.z);
     flashT = 0;
@@ -148,16 +152,17 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
   return {
     root,
     get heat() { return shimmer ? heat : undefined; },
-    update(s, dt) {
+    update(s, dt, eye) {
+      groundImpact.update(dt, eye);
       if (shimmer) updateHeat(heat, s, dt, cfg);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
       emitTrail(s, dt);
       layers.smoke.sync(layers.smokePool);
       layers.fire.sync(layers.firePool);
-      if (flashT < cfg.light.flashDecayS * 4) {
+      if (flashOn && flashT < flashStyle.flashDecayS * 4) {
         flashT += dt;
-        flash.intensity = cfg.light.flashIntensity * Math.exp(-flashT / cfg.light.flashDecayS);
+        flash.intensity = flashStyle.flashIntensity * Math.exp(-flashT / flashStyle.flashDecayS);
       } else {
         flash.intensity = 0;
       }
@@ -169,16 +174,22 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
       startFlash(at, flashOn);
       if (flashOn) flashT = cfg.light.flashDecayS * 1.5; // launch flash is a weaker, shorter one
     },
-    crashed(cause, at) {
-      const b = explosionParticles(rng, cause, at, cfg);
+    crashed(cause, at, mode = 'play') {
+      hasPrev = false;
+      if (mode === 'distance' && cause === 'ground') {
+        groundImpact.start(at, rng);
+        startFlash(at, flashOn, cfg.groundImpact);
+        return;
+      }
+      const b = explosionParticles(rng, cause === 'shockwave' ? 'ground' : cause, at, cfg);
       addBurst(b);
       startFlash(at, flashOn && b.flash);
-      hasPrev = false;
     },
     boosterSeparated(at) {
       addBurst(separationParticles(rng, at, cfg));
     },
     reset() {
+      groundImpact.reset();
       heat.strength = 0;
       heat.timeS = 0;
       clearParticles(layers.smokePool);
@@ -208,6 +219,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     counts: () => ({ smoke: layers.smokePool.alive, fire: layers.firePool.alive }),
     dispose() {
       scene.remove(root);
+      groundImpact.dispose();
       layers.smoke.dispose();
       layers.fire.dispose();
       flash.dispose();

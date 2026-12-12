@@ -29,6 +29,8 @@ no collision in Stage 1 (the missile flies through trees).
    Any horizontal motion checks the tile frontier. Keep processing four missing tiles per frame after
    travel, including while stopped, until all requested tiles exist. First fill and the inner radius
    retain immediate placement. Check eviction only when the cache exceeds 1.5 times the requested tiles.
+   Compare squared XZ distances for thinning and sorting. Preserve the fade threshold, excluded
+   far boundary, nearest-first selection when capped, stable ties and source order below budget.
    Rebuilds invalidate both positions. Never retain caller-owned positions for distance comparisons.
 
 ## 3. Parameters
@@ -53,6 +55,8 @@ clumpWavelengthM: pine 260 · broadleaf 170 · rock 0 (uniform).
 | clumpSeed / clumpLow / clumpHigh | 7331 / 0.42 / 0.62 | |
 
 ## 4. Interfaces
+- `ScatterLayer.setWorld(world, focus)` discards the old world’s tile placements and reuses existing
+  models and instance buffers. Refill near the new focus with the usual tile budget.
 - `scatterPlacements(hf, { seaLevelM, launchPad, kinds, padClearanceM, tierDensity, layers, clump }) → ScatterInstance[]` (pure, `src/render/environment/scatter-placement.ts`).
 - `createScatterLayer(world, focus, loadModels) → { group, setQuality(g), update(focus), dispose() }` (`src/render/environment/scatter.ts`); `loadModels` is the shared vegetation loader (`vegetation-models.ts`), disposed by the environment.
 
@@ -89,6 +93,11 @@ In a separate replay, the SHA-256 digest of each tier's mesh counts, active tran
 matched the original implementation. Timing varies with CPU load and cache state.
 
 ## Changelog
+- 2026-12-12 — Implemented squared XZ thinning and stable nearest selection in
+  `scatter-placement.ts`. The reference test checks both capped and uncapped results on Island 01.
+- 2026-12-12 — Specified squared-distance thinning during moving frames.
+- 2026-12-12 — Kept loaded instance buffers on world changes. The scene test checks tree positions at the scaled pad.
+- 2026-12-12 — Specified clearing cached placements when the island switches scale.
 - 2026-12-12 — Implemented stationary reuse and deferred eviction checks. Tested the streaming backlog and measured §8.
 - 2026-12-12 — Specified reuse of completed scatter selections after measuring update CPU time.
 - 2026-12-12 — Implemented two tree designs per species and shadow casting on High. Verified the shared budget, stand-ins and tier gates.

@@ -4,7 +4,9 @@
  */
 import type { ComponentChildren } from 'preact';
 import type { ReadonlySignal } from '@preact/signals';
-import { structureLimit } from '@/config/career';
+import { ARC, holdsSpeed } from '@/config/arc-run';
+import { controlStage, MACH_ONE } from '@/config/progression';
+import { hasMachShield, structureLimit } from '@/config/career';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { Button, Gauge, IconBack, IconButton, IconPause, StatReadout } from '@/ui/components';
 import { formatAltitude, formatGLoad, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
@@ -27,9 +29,26 @@ export interface HudProps {
 
 type Units = { readonly units: ReadonlySignal<UnitSystem> };
 
-function SpeedReadout({ hud, units }: { hud: HudView } & Units) {
-  const f = formatSpeed(hud.speedMps.value, units.value);
-  return <StatReadout label="Speed" value={f.value} unit={f.unit} size="lg" />;
+function SpeedReadout({ hud, units, career }: { hud: HudView; career?: CareerView } & Units) {
+  const speed = hud.speedMps.value;
+  const f = formatSpeed(speed, units.value);
+  const mach = speed / MACH_ONE;
+  const displayMach = mach < 1 ? Math.min(mach, 0.99) : mach;
+  const warn = career && mach >= 0.85 && mach < 1 && !hasMachShield(career.career.value.levels.structure);
+  return (
+    <>
+      <StatReadout label="Speed" value={f.value} unit={f.unit} size="lg" />
+      <div class="hud__pace">
+        <span>{Number.isFinite(speed) ? Math.round(speed) : '—'} m/s</span>
+        {career && <strong class={warn ? 'hud__warning--warning' : ''}>Mach {displayMach.toFixed(2)}</strong>}
+      </div>
+      {warn && (
+        <strong class="hud__warning--warning" role="status">
+          NO SHIELD
+        </strong>
+      )}
+    </>
+  );
 }
 
 function AltitudeReadout({ hud, units }: { hud: HudView } & Units) {
@@ -66,9 +85,27 @@ function GLoadReadout({ hud, limit }: { hud: HudView; limit?: number }) {
   );
 }
 
-function FuelGauge({ hud }: { hud: HudView }) {
+function remainingFuel(hud: HudView, career?: CareerView) {
+  return career?.unlimitedFuel.value ? 1 : hud.fuelFraction.value;
+}
+
+function FuelGauge({ hud, career }: { hud: HudView; career?: CareerView }) {
+  if (career?.unlimitedFuel.value) {
+    return <Gauge label="Unlimited fuel" value={1} valueText="∞" class="hud__unlimited" />;
+  }
   const v = hud.fuelFraction.value;
   return <Gauge label="Fuel" value={v} tone={fuelTone(v)} />;
+}
+
+function HoldHint({ hud, career }: { hud: HudView; career: CareerView }) {
+  const phase = hud.phase.value;
+  const tipLost = phase === 'damaged' && career.career.value.levels.controls === 0;
+  if (tipLost || remainingFuel(hud, career) <= 0 || phase === 'crashed') return null;
+  const holding =
+    holdsSpeed(hud.throttle.value) &&
+    hud.speedMps.value >= ARC.slowFallSpeed &&
+    (phase === 'cruise' || phase === 'damaged');
+  return <small class="hud__hold">{holding ? 'SPEED HOLD' : '50% holds speed'}</small>;
 }
 
 function ThrottleGauge({ hud }: { hud: HudView }) {
@@ -79,12 +116,12 @@ function StatusLine({ hud, career }: { hud: HudView; career?: CareerView }) {
   const phase = hud.phase.value;
   const hasPriority = !!career && (phase === 'damaged' || phase === 'crashed');
   const controlsLevel = phase === 'damaged' ? career?.career.value.levels.controls : undefined;
-  const tone = fuelTone(hud.fuelFraction.value);
+  const tone = fuelTone(remainingFuel(hud, career));
   const warning = tone === 'danger' ? 'FUEL CRITICAL' : tone === 'warning' ? 'LOW FUEL' : null;
   return (
     <div class="hud__status" aria-live="polite">
       <span class={phase === 'damaged' ? 'hud__phase hud__warning--warning' : 'hud__phase'}>
-        {phaseLabel(phase, controlsLevel)}
+        {phaseLabel(phase, controlsLevel === undefined ? undefined : controlStage(controlsLevel))}
       </span>
       {!hasPriority && warning && <span class={`hud__warning hud__warning--${tone}`}>{warning}</span>}
     </div>
@@ -130,7 +167,7 @@ export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, ca
         </div>
       </div>
       <div class="hud__left">
-        <SpeedReadout hud={hud} units={units} />
+        <SpeedReadout hud={hud} units={units} career={career} />
       </div>
       <div class="hud__right">
         <AltitudeReadout hud={hud} units={units} />
@@ -141,9 +178,10 @@ export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, ca
       </div>
       <div class="hud__bottom-left">
         <ThrottleGauge hud={hud} />
+        {career && <HoldHint hud={hud} career={career} />}
       </div>
       <div class="hud__bottom-right">
-        <FuelGauge hud={hud} />
+        <FuelGauge hud={hud} career={career} />
       </div>
       {onPad && <LaunchPanel view={career} launchKey={launchKey} powered={hud.throttle.value > 0} />}
     </div>

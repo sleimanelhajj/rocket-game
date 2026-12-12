@@ -17,6 +17,41 @@ describe('groundCoverFade', () => {
   });
 });
 
+it('fills the initial pad immediately but budgets every new cell after a long flight', async () => {
+  const generate = vi.spyOn(placement, 'groundCoverPlacements').mockImplementation((_, { rect }) => [
+    { kind: 'grass', x: rect.x0, z: rect.z0, y: 30, scale: 1, yawRad: 0, shade: 0 },
+  ]);
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const part = [{ geometry, material }];
+  const models = Promise.resolve(new Map([['Grass_A', part], ['Bush_A', part]]));
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 100000, cellsPerSide: 50 });
+  world.heightfield.heights.fill(30);
+  const layer = createGroundCoverLayer(world, () => models);
+  const at = (z: number, y = 35) => layer.update({ x: 0, y, z });
+  try {
+    layer.setQuality(getGraphicsSettings('ultra'));
+    at(52000);
+    await models;
+    expect(generate.mock.calls.length).toBe(placement.groundCoverCellsAround(0, 52000, 180, 32).length);
+    const target = placement.groundCoverCellsAround(0, -15000, 180, 32);
+    at(-15000, 500);
+    let remaining = target.length;
+    for (let i = 0; i <= Math.ceil(target.length / 6); i++) {
+      generate.mockClear();
+      at(-15000);
+      expect(generate.mock.calls.length).toBe(Math.min(remaining, 6));
+      remaining -= generate.mock.calls.length;
+    }
+    expect(remaining).toBe(0);
+  } finally {
+    layer.dispose();
+    generate.mockRestore();
+    geometry.dispose();
+    material.dispose();
+  }
+});
+
 it('keeps streamed grass correct with a mutable focus and skips stationary scans only after coverage', async () => {
   const scan = vi.spyOn(placement, 'groundCoverCellsAround');
   const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 120 });

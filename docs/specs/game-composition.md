@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [flight-model](flight-model.md), [environment-sandbox](environment-sandbox.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
+| Owner files | `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
 
 ## Optional Distance Run
 Preserve the original Play session, assets, rendering, camera rig and world. Distance Run alone
@@ -14,14 +14,25 @@ Keep garage projection separate from the follow camera. Start each run at camera
 the displayed frame on pause. Restore the original pad presentation on return to Play.
 The new menu action opens a garage. In distance mode drive the existing view with the
 [arcade run](arc-run.md), the [career](career.md) and its own HUD. Only the active session advances.
-A distance run starts on Play from the garage or Retry. Pause freezes the run and any delayed result.
+A distance run starts on Play from the garage or Retry. Snapshot the current [practice](career.md)
+options at that point. The garage uses the preview levels immediately, while results retain
+their original flight's model and payout. Ignore option changes in flight, pause or settings.
+Keep practice distance in memory independently of the wallet. Clear both options on menu exit. Pause freezes the run and any delayed result.
 Return to main menu clears distance mode. Isolate all savings and purchases from the sandbox.
 Use the existing launch view in the garage with a projection offset to clear the panel.
 The desktop shop reserves the right edge, so shift the backdrop left by 22% of the screen. On portrait
 phones (≤760 CSS px wide), shift it up 46% to keep the original rocket above the shop. Remove this
 offset on leaving the garage. The benchmark still renders the original session.
 
-After Distance Run contact, close the wallet once and emit exactly one surface effect. The session
+Use the enlarged course and its launch pose for Distance Run only. Restore the original
+environment, rig and launcher on leaving. Connect [audio](run-audio.md) to the simulation
+and [speed cues](speed-effects.md) to the displayed frame. Restore the camera after every
+draw. Reset transient effects on retry. A failed crossing uses the explosion burst in the air
+and reports shockwave after the same delay as surface contact.
+
+After Distance Run contact, close the wallet once and emit exactly one surface effect.
+Pass the distinct ground, water, shockwave or bounds cause through to the effects system.
+Update the camera before ordering the [ground billows](rocket-effects.md) for presentation. The session
 owns a separate 2.5 s presentation clock. Draw the first visible impact frame at age zero.
 Count at most 0.05 s per frame, pausing when hidden, paused or in settings. Play the effect at
 65% speed during that interval. Hold the final camera through results and purchases, with no
@@ -30,7 +41,7 @@ The HUD shows the terminal state immediately. Show the stats only once the clock
 Pass the active Distance Run target to the [tree visibility mask](vegetation.md) each frame
 from departure to results. Clear it for the pad, garage, menu and sandbox.
 Trigger the Distance Run damage presentation only after sustained movement above the
-displayed limit. The one-time Structure purchase rules out this result. Ordinary turns
+displayed limit. The second Structure purchase rules out this result. Ordinary turns
 still reach the normal results panel. Keep the sandbox load display independent.
 Pass the run's damage age into the original artwork overlay with its control level and live
 steering. Freeze damage age on pause. A missing age clears the breakaway on retry or mode exit.
@@ -102,6 +113,11 @@ loop, apply the initial model pose, await the environment and dispose scene reso
 The production entry always uses normal startup.
 
 ## Changelog
+- 2026-12-13 — Implemented and tested independent practice switches. Retry takes the new settings and leaving Distance Run clears them.
+- 2026-12-12 — Specified practice previews, per-run isolation and exit behaviour.
+- 2026-12-12 — Routed land contacts to the dedicated Distance Run effect and checked the delayed results in the browser.
+- 2026-12-12 — Specified separate ground and airborne effect dispatch and camera-dependent sorting.
+- 2026-12-12 — Connect run audio, Mach effects, a dedicated impact cause and course switching.
 - 2026-12-12 — Checked high-speed damage, continued earnings and the normal low-speed result with the single Structure purchase available.
 - 2026-12-12 — Synchronized the pad and camera with the interpolated Distance Run pose.
   Guarded reset and undo in the garage and refreshed the model after either operation.

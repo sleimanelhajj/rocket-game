@@ -85,10 +85,12 @@ export function createTerrainLod(
   };
   const refresh = (all: boolean): void => {
     const pending: { s: ChunkState; stride: number; d: number }[] = [];
+    const scaleXZ = group.scale.x;
+    const cellSizeM = hf.cellSizeM * scaleXZ;
     for (const s of chunks) {
-      const d = distanceToChunk(s.chunk, focus.x, focus.y, focus.z);
+      const d = distanceToChunk(s.chunk, focus.x, focus.y, focus.z, scaleXZ);
       const current = s.stride || undefined;
-      const stride = chooseLodStride(d, hf.cellSizeM, cfg.strides, lvl, current, cfg.hysteresis);
+      const stride = chooseLodStride(d, cellSizeM, cfg.strides, lvl, current, cfg.hysteresis);
       if (stride !== s.stride) pending.push({ s, stride, d });
     }
     pending.sort((a, b) => a.d - b.d);

@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { signal } from '@preact/signals';
+import { DEFAULT_CAREER } from '@/config/career';
 import type { UnitSystem } from '@/config/settings-defaults';
+import type { CareerView } from '@/ui/app-shell/types';
 import { Hud } from './hud';
 import type { HudView } from './types';
 
@@ -22,11 +24,106 @@ function makeHud() {
 
 const readout = (name: string) => screen.getByRole('group', { name }).textContent ?? '';
 
+function showPractice(maxUpgrades: boolean, unlimitedFuel: boolean) {
+  const hud = makeHud();
+  hud.phase.value = 'prelaunch';
+  const units = signal<UnitSystem>('metric');
+  const career = {
+    active: signal(true),
+    openGarage: vi.fn(),
+    career: signal(DEFAULT_CAREER),
+    distance: signal(0),
+    earned: signal(0),
+    persistent: signal(true),
+    canUndoReset: signal(false),
+    resetProgress: vi.fn(),
+    undoReset: vi.fn(),
+    angle: signal(20),
+    setAngle: vi.fn(),
+    launch: vi.fn(),
+    buy: vi.fn(),
+    maxUpgrades: signal(maxUpgrades),
+    unlimitedFuel: signal(unlimitedFuel),
+    practice: signal(true),
+    runPractice: signal(true),
+    setMaxUpgrades: vi.fn(),
+    setUnlimitedFuel: vi.fn(),
+  } satisfies CareerView;
+  render(
+    <Hud
+      hud={hud}
+      units={units}
+      showFps={signal(false)}
+      onPause={vi.fn()}
+      career={career}
+      launchKey="Space"
+    />,
+  );
+  return { hud, units, career };
+}
+
+describe('Distance Run practice HUD', () => {
+  it('retains live distance and normal fuel warnings with max upgrades alone', () => {
+    const { hud, career, units } = showPractice(true, false);
+    expect(readout('This flight')).toContain('Practice');
+    act(() => {
+      hud.phase.value = 'cruise';
+      hud.fuelFraction.value = 0.1;
+      career.distance.value = 100;
+      units.value = 'imperial';
+    });
+    expect(readout('This flight')).toContain('328 ft');
+    expect(readout('This flight')).not.toContain('$');
+    expect(screen.getByRole('meter', { name: 'Fuel' }).getAttribute('aria-valuenow')).toBe('10');
+    expect(screen.getByText('LOW FUEL')).toBeTruthy();
+  });
+
+  it.each([false, true])('indicates unlimited fuel with max upgrades set to %s', (max) => {
+    const { hud, career } = showPractice(max, true);
+    act(() => {
+      hud.phase.value = 'cruise';
+      hud.fuelFraction.value = 0;
+      hud.throttle.value = 0.5;
+      career.distance.value = 2576;
+    });
+    const meter = screen.getByRole('meter', { name: 'Unlimited fuel' });
+    expect(meter.getAttribute('aria-valuenow')).toBe('100');
+    expect(meter.getAttribute('aria-valuetext')).toBe('∞');
+    expect(screen.queryByText('FUEL CRITICAL')).toBeNull();
+    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
+    expect(readout('This flight')).toContain('2,576 m');
+    act(() => {
+      hud.phase.value = 'crashed';
+    });
+    expect(readout('This flight')).toContain('Practice');
+    act(() => {
+      career.maxUpgrades.value = false;
+      career.unlimitedFuel.value = false;
+      career.practice.value = false;
+      career.runPractice.value = false;
+      hud.phase.value = 'cruise';
+      hud.fuelFraction.value = 0.75;
+      career.earned.value = 32;
+    });
+    expect(readout('This flight')).toContain('+$32');
+    expect(screen.queryByText('Practice')).toBeNull();
+    expect(screen.getByRole('meter', { name: 'Fuel' }).getAttribute('aria-valuenow')).toBe('75');
+  });
+});
+
 describe('Hud', () => {
   it('shows metric values with units', () => {
-    render(<Hud hud={makeHud()} units={signal<UnitSystem>('metric')} showFps={signal(false)} onPause={() => undefined} />);
+    render(
+      <Hud
+        hud={makeHud()}
+        units={signal<UnitSystem>('metric')}
+        showFps={signal(false)}
+        onPause={() => undefined}
+      />,
+    );
     expect(readout('Speed')).toContain('360');
     expect(readout('Speed')).toContain('km/h');
+    expect(screen.getByText('100 m/s')).toBeTruthy();
     expect(readout('Altitude')).toContain('1000');
     expect(readout('Altitude')).toContain('m');
     expect(readout('G-load')).toContain('2.0');
@@ -43,13 +140,21 @@ describe('Hud', () => {
     });
     expect(readout('Speed')).toContain('224');
     expect(readout('Speed')).toContain('mph');
+    expect(screen.getByText('100 m/s')).toBeTruthy();
     expect(readout('Altitude')).toContain('3281');
     expect(readout('Altitude')).toContain('ft');
   });
 
   it('updates when hud signals change', () => {
     const hud = makeHud();
-    render(<Hud hud={hud} units={signal<UnitSystem>('metric')} showFps={signal(false)} onPause={() => undefined} />);
+    render(
+      <Hud
+        hud={hud}
+        units={signal<UnitSystem>('metric')}
+        showFps={signal(false)}
+        onPause={() => undefined}
+      />,
+    );
     act(() => {
       hud.speedMps.value = 200;
     });
@@ -59,13 +164,27 @@ describe('Hud', () => {
   it('warns on low fuel', () => {
     const hud = makeHud();
     hud.fuelFraction.value = 0.1;
-    render(<Hud hud={hud} units={signal<UnitSystem>('metric')} showFps={signal(false)} onPause={() => undefined} />);
+    render(
+      <Hud
+        hud={hud}
+        units={signal<UnitSystem>('metric')}
+        showFps={signal(false)}
+        onPause={() => undefined}
+      />,
+    );
     expect(screen.getByText('LOW FUEL')).toBeTruthy();
   });
 
   it('shows FPS only when enabled', () => {
     const showFps = signal(false);
-    render(<Hud hud={makeHud()} units={signal<UnitSystem>('metric')} showFps={showFps} onPause={() => undefined} />);
+    render(
+      <Hud
+        hud={makeHud()}
+        units={signal<UnitSystem>('metric')}
+        showFps={showFps}
+        onPause={() => undefined}
+      />,
+    );
     expect(screen.queryByRole('group', { name: 'FPS' })).toBeNull();
     act(() => {
       showFps.value = true;

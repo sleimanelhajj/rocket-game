@@ -8,6 +8,7 @@ import {
   type Material,
   type Scene,
 } from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import type { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from '@/config/environment';
 import type { GraphicsQualitySettings } from '@/config/graphics';
@@ -50,6 +51,8 @@ export interface SandboxEnvironment {
   readonly sun: DirectionalLight;
   /** Call once per render frame with the camera/missile position (water + shadow camera follow it). */
   update(focus: FocusPoint): void;
+  /** Switch between horizontal scales of this island while reusing its scene and assets. */
+  setWorld(world: SandboxWorld): void;
   setQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
 }
@@ -73,6 +76,7 @@ export function createSandboxEnvironment(
   const root = new Group();
   root.name = 'sandbox-environment';
   let current = graphics;
+  let activeWorld = world;
 
   const lighting = createLighting(cfg, graphics);
   const hf = world.heightfield;
@@ -100,7 +104,8 @@ export function createSandboxEnvironment(
     };
   };
   const initialLook = terrainLook(graphics);
-  const padFocus = { x: world.launchPad.x, y: world.launchPad.heightM, z: world.launchPad.z };
+  const focusAtPad = ({ launchPad: pad }: SandboxWorld) => ({ x: pad.x, y: pad.heightM, z: pad.z });
+  const padFocus = focusAtPad(world);
   const terrain = createTerrainLod(
     hf,
     world.seaLevel,
@@ -110,11 +115,12 @@ export function createSandboxEnvironment(
     padFocus,
   );
   const depthTexture = createWaterDepthTexture(world.heightfield, world.seaLevel, OCEAN_CONFIG.deepAtM);
+  const mapHalfExtentM = uniform(hf.halfExtentM);
   const oceanFor = (g: GraphicsQualitySettings): OceanMaterialOptions => ({
     detail: g.waterDetail,
     depthTexture,
     depthTexels: world.heightfield.verticesPerSide,
-    mapHalfExtentM: world.heightfield.halfExtentM,
+    mapHalfExtentM,
     skyColor: ATMOSPHERE_CONFIG.hazeColor,
   });
   const water = createWater(cfg, graphics, oceanFor(graphics));
@@ -195,6 +201,7 @@ export function createSandboxEnvironment(
       if (current.vegetation !== 'off') await loadVegOnce();
     },
     update(focus) {
+      if (sky && activeWorld !== world) sky.position.set(focus.x, focus.y, focus.z);
       water.position.x = focus.x;
       water.position.z = focus.z;
       lighting.follow(focus);
@@ -202,6 +209,25 @@ export function createSandboxEnvironment(
       scatter.update(focus);
       groundCover.update(focus);
       pebbles.update(focus, current, vegModels);
+    },
+    setWorld(next) {
+      if (next === activeWorld) return;
+      if (
+        next.heightfield.heights !== hf.heights ||
+        next.masks !== world.masks ||
+        next.seaLevel !== world.seaLevel
+      ) {
+        throw new Error('Island scale changes require shared height, mask and sea data');
+      }
+      activeWorld = next;
+      const scale = next.halfExtent / world.halfExtent;
+      terrain.group.scale.set(scale, 1, scale);
+      mapHalfExtentM.value = next.halfExtent;
+      pad.position.set(next.launchPad.x - world.launchPad.x, 0, next.launchPad.z - world.launchPad.z);
+      sky?.position.set(0, 0, 0);
+      scatter.setWorld(next, focusAtPad(next));
+      groundCover.setWorld(next);
+      pebbles.setWorld(next);
     },
     setQuality(g) {
       applyQuality(g, current);

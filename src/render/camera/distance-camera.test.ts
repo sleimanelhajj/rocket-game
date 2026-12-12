@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { CAMERA_CONFIG } from '@/config/camera';
+import { MAX_LEVEL } from '@/config/progression';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { ArcRun } from '@/sim/arc-run';
 import { ChaseCameraRig } from './chase-camera-rig';
@@ -31,7 +32,7 @@ describe('DistanceCamera', () => {
     const run = new ArcRun(
       { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
       { x: 0, z: 0, heightM: 0 },
-      { controls: 3, fuel: 3, propulsion: 3, structure: 1, income: 0 },
+      { controls: MAX_LEVEL, fuel: 3, propulsion: 3, structure: 1, income: 0 },
       0,
       { position: new Vector3(0, 5, 0), orientation: new Quaternion().setFromAxisAngle(up, Math.PI) },
     );
@@ -42,6 +43,7 @@ describe('DistanceCamera', () => {
     for (let i = 0; i <= 240; i++) {
       const yaw = i < 120 ? 0 : i < 144 ? -1 : i < 174 ? 1 : 0;
       run.step({ ...NEUTRAL_CONTROLS, launch: i === 0, yaw }, dt);
+      expect(run.phase).not.toBe('crashed');
       const frame = run.snapshot(1);
       view.update(start, frame, run.ageS, dt);
       if (i > 0) original.updateChase(frame, dt);
@@ -70,14 +72,16 @@ describe('DistanceCamera', () => {
     const run = new ArcRun(
       { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
       { x: pad.position.x, z: pad.position.z, heightM: 0 },
-      { controls: 3, fuel: 0, propulsion: 0, structure: 0, income: 0 },
+      { controls: MAX_LEVEL, fuel: 0, propulsion: 0, structure: 0, income: 0 },
       0,
       { position: origin, orientation: pad.orientation },
     );
     run.step({ ...NEUTRAL_CONTROLS, launch: true }, 1 / 60);
     for (let i = 0; i < 120; i++) {
       const ticks = (i * 60) / 165;
-      while (run.ageS * 60 < Math.floor(ticks) + 0.5) run.step(NEUTRAL_CONTROLS, 1 / 60);
+      while (run.phase !== 'crashed' && run.ageS * 60 < Math.floor(ticks) + 0.5)
+        run.step(NEUTRAL_CONTROLS, 1 / 60);
+      expect(run.phase).not.toBe('crashed');
       const frame = run.snapshot(ticks % 1);
       const before = camera.quaternion.clone();
       view.update(pad, frame, frame.ageS, 1 / 165);
@@ -201,13 +205,13 @@ describe('DistanceCamera', () => {
     expect(chaseFrames).toBeGreaterThanOrEqual(60);
   });
 
-  it('returns to the original chase rig including its smoothing, FOV and pause behavior', () => {
+  it('matches Play at ordinary speeds including smoothing, FOV and pause behavior', () => {
     const camera = new PerspectiveCamera();
     const view = new DistanceCamera(camera, () => 0);
     const original = new ChaseCameraRig();
     for (const t of [0, 0.65, 0.8, 1, 1.2, 1.3, 1.35, 2.4, 3, 5]) {
       const p = origin.clone().addScaledVector(forward, t * 70);
-      const frame = { ...snapshot(p), velocity: forward.clone().multiplyScalar(t * 50) };
+      const frame = { ...snapshot(p), velocity: forward.clone().multiplyScalar(Math.min(t * 50, 75)) };
       view.update(pad, frame, t, 1 / 60);
       if (t > 0) original.updateChase(frame, 1 / 60);
       if (t < 1.35) continue;
@@ -221,6 +225,116 @@ describe('DistanceCamera', () => {
     original.reset();
     original.updateChase(snapshot(origin), 1 / 60);
     expect(camera.position).toEqual(original.camera.position);
+  });
+
+  it('eases back along the viewing axis and reverses without drift, preserving the original FOV', () => {
+    const camera = new PerspectiveCamera();
+    const motion = { matches: false };
+    const view = new DistanceCamera(camera, () => 0, motion);
+    const reference = new ChaseCameraRig();
+    const frame = { ...snapshot(origin), velocity: forward.clone() };
+    for (const [speed, offset] of [
+      [200, 0],
+      [610, 0.7],
+      [1020, 1.4],
+      [1020, 1.4],
+      [610, 0.7],
+      [200, 0],
+    ] as const) {
+      frame.velocity.copy(forward).multiplyScalar(speed);
+      view.update(pad, frame, 5, 1 / 60);
+      reference.updateChase(frame, 1 / 60);
+      const delta = camera.position.clone().sub(reference.camera.position);
+      const expected = reference.camera.getWorldDirection(new Vector3()).multiplyScalar(-offset);
+      expect(delta.distanceTo(expected)).toBeLessThan(1e-7);
+      expect(camera.quaternion.toArray()).toEqual(reference.camera.quaternion.toArray());
+      expect(camera.fov).toEqual(reference.camera.fov);
+      const paused = camera.position.clone();
+      frame.velocity.copy(forward).multiplyScalar(speed + 2);
+      view.update(pad, frame, 5, 0);
+      expect(camera.position).toEqual(paused);
+    }
+    motion.matches = true;
+    frame.velocity.copy(forward).multiplyScalar(1020);
+    view.update(pad, frame, 5, 1 / 60);
+    reference.updateChase(frame, 1 / 60);
+    expect(camera.position).toEqual(reference.camera.position);
+  });
+
+  it('checks ground clearance at the pulled-back eye', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, (_x, z) => (z < -15 ? 10 : 0));
+    const frame = {
+      position: new Vector3(0, 2, 0),
+      orientation: new Quaternion(),
+      velocity: new Vector3(0, 0, 1020),
+    };
+    view.update(pad, frame, 3, 1 / 60);
+    expect(camera.position.z).toBeLessThan(-15);
+    expect(camera.position.y).toBeCloseTo(10 + CAMERA_CONFIG.groundClearanceM);
+  });
+
+  it.each([30, 60])('keeps high-speed turns framed through 1,020 m/s at %i Hz', (hz) => {
+    const camera = new PerspectiveCamera(60, 390 / 844);
+    const view = new DistanceCamera(camera, () => 0);
+    const frame = { position: origin.clone(), orientation: pad.orientation.clone(), velocity: new Vector3() };
+    const reference = new ChaseCameraRig();
+    for (let i = 0; i < 3 * hz; i++) {
+      const t = i / hz;
+      const speed = Math.min(1020, 200 + 600 * t);
+      const angle = 0.15 * Math.sin(3 * t);
+      frame.velocity.copy(forward).applyAxisAngle(up, angle).multiplyScalar(speed);
+      frame.orientation.setFromAxisAngle(up, angle).multiply(pad.orientation);
+      frame.position.addScaledVector(frame.velocity, 1 / hz);
+      view.update(pad, frame, 2 + t, 1 / hz);
+      // A stationary reference retains the same direction smoothing without translation.
+      reference.updateChase({ ...frame, position: origin }, 1 / hz);
+      const local = camera.position.clone().sub(frame.position);
+      const referenceEye = reference.camera.position.clone().sub(origin);
+      const tSpeed = (speed - 200) / 820;
+      const pullback = 1.4 * tSpeed * tSpeed * (3 - 2 * tSpeed);
+      referenceEye.addScaledVector(reference.camera.getWorldDirection(new Vector3()), -pullback);
+      expect(local.distanceTo(referenceEye)).toBeLessThan(1e-7);
+      expect(camera.quaternion.angleTo(reference.camera.quaternion)).toBeLessThan(1e-6);
+      expect(camera.fov).toBeCloseTo(reference.camera.fov);
+      camera.updateMatrixWorld();
+      const projected = frame.position.clone().project(camera);
+      expect(Math.abs(projected.x)).toBeLessThan(0.1);
+      expect(Math.abs(projected.y)).toBeLessThan(0.4);
+    }
+    const eye = camera.position.clone();
+    view.update(pad, frame, 5, 0);
+    expect(camera.position).toEqual(eye);
+    const travel = frame.velocity.clone().multiplyScalar(1 / hz);
+    const final = frame.position.clone().add(travel);
+    for (let i = 0; i < 3; i++) {
+      view.impact(final);
+      expect(camera.position.distanceTo(eye.clone().add(travel))).toBeLessThan(1e-7);
+      camera.updateMatrixWorld();
+      const center = final.clone().project(camera);
+      expect(center.x).toBeCloseTo(0);
+      expect(center.y).toBeCloseTo(0);
+    }
+    view.update(pad, snapshot(origin), 0, 1 / hz);
+    const reset = camera.position.clone();
+    view.impact(origin);
+    expect(camera.position).toEqual(reset);
+  });
+
+  it('carries half the displacement at the midpoint and clears terrain on impact', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const frame = { ...snapshot(origin.clone()), velocity: forward.clone().multiplyScalar(137.5) };
+    view.update(pad, frame, 2, 1 / 60);
+    const eye = camera.position.clone();
+    frame.position.addScaledVector(forward, 2);
+    view.update(pad, frame, 2 + 1 / 60, 1 / 60);
+    const remaining = Math.exp(-CAMERA_CONFIG.smoothing.positionRatePerS / 60);
+    expect(camera.position.clone().sub(eye).dot(forward)).toBeCloseTo(2 - remaining);
+    const before = camera.position.clone();
+    view.impact(frame.position.clone().addScaledVector(forward, 4).setY(-20));
+    expect(camera.position.clone().sub(before).dot(forward)).toBeCloseTo(2);
+    expect(camera.position.y).toBeCloseTo(CAMERA_CONFIG.groundClearanceM);
   });
 
   it.each([-1, 1])('keeps the screen upright through repeated vertical crossings (sign %i)', (sign) => {

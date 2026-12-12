@@ -24,6 +24,7 @@ import { dryGrass } from './vegetation-variation';
 export interface GroundCoverLayer {
   readonly group: Group;
   setQuality(g: GraphicsQualitySettings): void;
+  setWorld(world: SandboxWorld): void;
   update(focus: FocusPoint): void;
   instanceCount(): number;
   dispose(): void;
@@ -69,7 +70,6 @@ export function createGroundCoverLayer(
   const gc = cfg.groundCover;
   const group = new Group();
   group.name = 'ground-cover';
-  const hf = world.heightfield;
   let models: VegetationModels | null = null;
   let loading: Promise<void> | null = null;
   let level: VegetationLevel = 'off';
@@ -77,6 +77,7 @@ export function createGroundCoverLayer(
   let focus: FocusPoint | null = null;
   let filledAt: FocusPoint | null = null;
   let coveredAt: FocusPoint | null = null;
+  let firstFill = true;
   let drawn = 0;
   const cells = new Map<string, PlantCell>();
   const meshes = new Map<GroundCoverKind, InstancedMesh[]>();
@@ -93,6 +94,7 @@ export function createGroundCoverLayer(
   const build = (): void => {
     clearMeshes();
     cells.clear();
+    firstFill = true;
     filledAt = null;
     coveredAt = null;
     if (!models || maxRadius() <= 0) return;
@@ -114,7 +116,7 @@ export function createGroundCoverLayer(
     const key = `${ci},${cj}`;
     let c = cells.get(key);
     if (!c) {
-      c = groundCoverPlacements(hf, {
+      c = groundCoverPlacements(world.heightfield, {
         rect: { x0: ci * gc.cellM, z0: cj * gc.cellM, x1: (ci + 1) * gc.cellM, z1: (cj + 1) * gc.cellM },
         seaLevelM: world.seaLevel,
         launchPad: world.launchPad,
@@ -137,6 +139,8 @@ export function createGroundCoverLayer(
     if (!models || !focus || meshes.size === 0) return;
     const f = focus;
     if (f.y - world.groundHeightAt(f.x, f.z) > gc.maxFocusHeightM) {
+      // Returning at a distant location is a streaming refill, even if hide clears filledAt.
+      firstFill = false;
       if (drawn > 0) hide();
       return;
     }
@@ -149,11 +153,12 @@ export function createGroundCoverLayer(
       const key = `${c.ci},${c.cj}`;
       const have = cells.get(key);
       if (have) ready.push(have);
-      else if (filledAt === null || computed < CELLS_PER_FRAME) {
+      else if (firstFill || computed < CELLS_PER_FRAME) {
         ready.push(cell(c.ci, c.cj));
         computed++;
       }
     }
+    firstFill = false;
     coveredAt = ready.length === around.length ? { ...f } : null;
     if (cells.size > around.length * 2) {
       const keep = new Set(around.map((c) => `${c.ci},${c.cj}`));
@@ -174,12 +179,20 @@ export function createGroundCoverLayer(
     drawn = 0;
     for (const k of gc.kinds) {
       const R = radius(k.kind);
+      const outerSq = R * R;
+      const innerSq = (R * (1 - gc.fadeFraction)) ** 2;
       const list = meshes.get(k.kind) ?? [];
       let n = 0;
-      for (const plants of ready)
+      for (const plants of ready) {
+        if (n >= gc.maxInstances) break;
         for (const p of plants) {
-          if (p.kind !== k.kind || n >= gc.maxInstances) continue;
-          const s = groundCoverFade(Math.hypot(p.x - f.x, p.z - f.z), R, gc.fadeFraction);
+          if (n >= gc.maxInstances) break;
+          if (p.kind !== k.kind) continue;
+          const dx = p.x - f.x;
+          const dz = p.z - f.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq >= outerSq) continue;
+          const s = dSq <= innerSq ? 1 : groundCoverFade(Math.sqrt(dSq), R, gc.fadeFraction);
           if (s <= 0) continue;
           if (p.dry) {
             tint.setRGB(...STRAW_RGB);
@@ -200,6 +213,7 @@ export function createGroundCoverLayer(
           }
           n++;
         }
+      }
       for (const mesh of list) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
@@ -222,6 +236,13 @@ export function createGroundCoverLayer(
 
   return {
     group,
+    setWorld(next) {
+      world = next;
+      focus = null;
+      firstFill = true;
+      cells.clear();
+      hide();
+    },
     setQuality(g) {
       if (level === g.vegetation) return;
       level = g.vegetation;

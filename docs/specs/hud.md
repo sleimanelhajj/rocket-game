@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [settings](settings.md), [architecture](architecture.md) |
-| Owner files | `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx` and `hud.css`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit) |
+| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit) |
 
 ## 1. Purpose
 Shows the pilot the minimum flight information — speed, altitude, fuel, throttle, g-load, flight phase/status —
@@ -75,19 +75,25 @@ Before launch (`prelaunch` in flight), show an angle slider 0–85° above the h
 at 20°, and a Launch button. The keyboard hint follows the active binding, initially Space.
 Keep the touch throttle accessible. Stop pointer presses at the launch panel so they do not also
 activate touch flight controls. Remove the panel during pause, in flight after launch, and on results.
-The original sandbox HUD remains unchanged. In Distance Run, show the current arcade G reading and
-Structure limit. The [career](career.md) starts at 7 G and the single upgrade covers the full
+The sandbox also gains secondary m/s. In Distance Run, show the current arcade G reading and
+Structure limit. The [career](career.md) starts at 7 G and the second upgrade covers the full
 9 G arcade scale. Show OVER LIMIT only when the displayed tenth exceeds the current limit.
 Equality, including 7.0 / 7 G and 9.0 / 9 G, has a normal tone. Reserve space below the top bar for side
 readouts on narrow devices, isolate the Pause button from touch, and show full throttle immediately on retry.
 After sustained overload, replace the phase text with one compact warning naming the lost part.
-Controls levels 0, 1, 2 and 3 show “TIP LOST”, “FIN LOST”, “FIN LOST” and “WING LOST”
+Controls ranges 0, 1–13, 14–27 and 28–40 show “TIP LOST”, “FIN LOST”, “FIN LOST” and “WING LOST”
 respectively. Continue showing the live throttle and fuel gauges and touch controls during
 the `damaged` phase. Damage does not imply loss of power or controls.
 Use “IMPACT” when the run reaches `crashed`. Suppress the secondary fuel message for those two
 Distance Run phases, keeping the primary status visible within two lines on phones.
 
 - [x] Verified angle updates, Launch, pad touch isolation, live earnings and panel removal across phases in `app-shell.test.tsx`.
+
+Keep km/h or mph and show m/s as a second value in both modes. In Distance Run add
+the game Mach fraction to two decimals, a pre-crossing warning from Mach 0.85 without
+the first Structure upgrade, and a 50% hold hint at the throttle gauge. Show SPEED HOLD at 48–52% from 6 m/s with fuel and an intact tip.
+Hide the hold hint on tip loss, empty fuel and impact. A lost fin still permits speed hold. Do not round a subsonic reading up to Mach 1.00. Distinguish
+Mach loss in results. Use controlStage for temporary damage labels at levels 1, 14 and 28.
 
 ## 9. Pad navigation (implemented)
 Show a labelled **Main menu** button with a back arrow at the top left on both pads.
@@ -100,7 +106,24 @@ In Distance Run prelaunch, show “Raise throttle” at zero throttle and disabl
 - [x] Test live unit changes, rounding and grouping for the Distance Run HUD.
 - [x] Show the lost part by Controls level, keep throttle and controls live, then show impact.
 
+## 10. Distance Run practice (implemented)
+
+For a practice attempt, keep the live distance in the selected units and replace the signed
+earnings with **Practice** from the pad through impact. Read `runPractice` for that attempt.
+When Unlimited fuel is active, show a full meter named **Unlimited fuel** with the value ∞.
+Suppress low-fuel warnings and keep the hold hint available even during a stale HUD sample.
+With Max all upgrades alone, keep the normal percentage and low-fuel warnings. Use the same
+gauge and readout positions on phones. Returning to a paid run restores the regular readouts.
+
+- [x] Verify practice distance, units and fuel indicators separately and together.
+- [x] Verify the normal HUD returns when both options are off.
+
 ## Changelog
+- 2026-12-12 — Implemented the practice readout and accessible unlimited fuel gauge. All 26 HUD tests passed.
+- 2026-12-12 — Specified the in-flight practice and unlimited fuel indicators.
+- 2026-12-12 — Verified the hint after tip loss, fin loss, fuel depletion and impact in the app shell.
+- 2026-12-12 — Limit the speed hold prompt to states in which the player can use it.
+- 2026-12-12 — Secondary speed units, Mach warning and both Structure benefits.
 - 2026-12-12 — Matched the overload warning to the visible tenth. Tested the new
   7 G start, an above-limit reading and the 9 G maximum with Structure owned.
 - 2026-12-12 — Counted actual frames over elapsed time. Verified uneven frame intervals, a stall after 200 FPS and tab visibility changes.

@@ -1,6 +1,7 @@
 /** Distance Run framing. Spec: docs/specs/camera.md §2.5. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { CAMERA_CONFIG } from '@/config/camera';
+import { MACH_ONE } from '@/config/progression';
 import { lerp, type KinematicSnapshot, type Pose } from '@/core';
 import { clampAboveGround, type GroundHeightFn } from './chase-camera-math';
 import { ChaseCameraRig } from './chase-camera-rig';
@@ -12,6 +13,10 @@ const PAD_HEIGHT_M = 3.5;
 const CHASE_START_S = 1.35;
 const PAD_CENTER_Y = 0.28; // Normalized device coordinates, positive toward the top.
 const MIN_FRAMING_ASPECT = 0.68;
+const FOLLOW_START_MPS = 75;
+const FOLLOW_FULL_MPS = 200;
+const PULLBACK_M = 1.4;
+const PULLBACK_FULL_MPS = 3 * MACH_ONE;
 const ROLL_BLEND = Math.cos(MathUtils.degToRad(6));
 const ROLL_HOLD = Math.cos(MathUtils.degToRad(2));
 
@@ -24,11 +29,18 @@ export class DistanceCamera {
   private readonly lead = new Vector3();
   private readonly aim = new Vector3();
   private readonly stableUp = new Vector3();
+  private readonly previousSubject = new Vector3();
+  private readonly displacement = new Vector3();
+  private follow = 0;
+  private pullbackM = 0;
   private previousRoll = 0;
 
   constructor(
     private readonly camera: PerspectiveCamera,
     private readonly groundHeightAt: GroundHeightFn,
+    private readonly reducedMotion: { readonly matches: boolean } | undefined = globalThis.matchMedia?.(
+      '(prefers-reduced-motion: reduce)',
+    ),
   ) {
     this.chase = new ChaseCameraRig({ camera, groundHeightAt });
   }
@@ -39,7 +51,26 @@ export class DistanceCamera {
     if (ageS <= 0) {
       this.chase.reset();
       this.stableUp.set(0, 0, 0);
-    } else this.chase.updateChase(snapshot, dtS);
+      this.follow = 0;
+      this.pullbackM = 0;
+    } else {
+      const speed = snapshot.velocity.length();
+      this.follow = MathUtils.smoothstep(speed, FOLLOW_START_MPS, FOLLOW_FULL_MPS);
+      const shift =
+        this.follow > 0
+          ? this.displacement.subVectors(position, this.previousSubject).multiplyScalar(this.follow)
+          : undefined;
+      this.chase.updateChase(snapshot, dtS, shift);
+      // The rig writes a fresh eye each frame. This offset never accumulates or changes the aim.
+      if (this.reducedMotion?.matches) this.pullbackM = 0;
+      else if (dtS > 0)
+        this.pullbackM = PULLBACK_M * MathUtils.smoothstep(speed, FOLLOW_FULL_MPS, PULLBACK_FULL_MPS);
+      if (this.pullbackM > 0) {
+        camera.translateZ(this.pullbackM);
+        clampAboveGround(camera.position, this.groundHeightAt, CAMERA_CONFIG.groundClearanceM);
+      }
+    }
+    this.previousSubject.copy(position);
     if (ageS >= CHASE_START_S) {
       this.stabilizeRoll();
       return;
@@ -80,8 +111,14 @@ export class DistanceCamera {
     this.stabilizeRoll();
   }
 
-  /** Hold the last eye position and FOV while the final effect plays. */
+  /** Follow the last segment once, then hold the eye and FOV through the effect. */
   impact(finalPosition: Vector3): void {
+    if (this.follow > 0) {
+      this.displacement.subVectors(finalPosition, this.previousSubject);
+      this.camera.position.addScaledVector(this.displacement, this.follow);
+      clampAboveGround(this.camera.position, this.groundHeightAt, CAMERA_CONFIG.groundClearanceM);
+      this.follow = 0;
+    }
     this.camera.lookAt(finalPosition);
     this.stabilizeRoll();
   }

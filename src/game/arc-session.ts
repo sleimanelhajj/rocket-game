@@ -1,9 +1,10 @@
 /** Career lifecycle and gate controls. Spec: arc-run.md §2. */
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal, type Signal } from '@preact/signals';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { computeLauncherPose, toUiCrashCause } from './session';
 import { GAME_CONFIG } from '@/config/game';
 import { ARC } from '@/config/arc-run';
+import { PRACTICE_LEVELS } from '@/config/career';
 import type { ControlState } from '@/core';
 import { ArcRun } from '@/sim/arc-run';
 import type { WorldQuery } from '@/sim/world/types';
@@ -20,19 +21,44 @@ export function createArcSession(world: Course, ui: UiStore) {
   const wallet = createCareerStore();
   const angle = signal<number>(ARC.startAngle);
   const start = computeLauncherPose(world.launchPad, LAUNCHER_CONFIG);
-  const fresh = () => new ArcRun(world, world.launchPad, wallet.career.peek().levels, angle.peek(), start);
+  const maxUpgrades = signal(false);
+  const unlimitedFuel = signal(false);
+  const practice = computed(() => maxUpgrades.value || unlimitedFuel.value);
+  const runPractice = signal(false);
+  const practiceDistance = signal(0);
+  const career = computed(() => {
+    const owned = wallet.career.value;
+    return maxUpgrades.value ? { ...owned, levels: PRACTICE_LEVELS } : owned;
+  });
+  const fresh = () =>
+    new ArcRun(world, world.launchPad, career.peek().levels, angle.peek(), start, unlimitedFuel.peek());
   let run = fresh();
   let queued = false;
   let runId = 0;
   let impactTime: number | null = null;
   const inGarage = () => ui.screen.value === 'garage' || ui.screen.value === 'crashed';
+  function setOption(option: Signal<boolean>, enabled: boolean) {
+    if (!ui.distanceMode.value || !inGarage()) return false;
+    option.value = enabled;
+    if (ui.screen.value === 'garage') run = fresh();
+    return true;
+  }
   function changeProgress(action: () => boolean) {
-    if (!ui.distanceMode.value || ui.screen.value !== 'garage' || !action()) return false;
+    if (!ui.distanceMode.value || ui.screen.value !== 'garage' || practice.peek() || !action()) return false;
     run = fresh();
     return true;
   }
   const view: CareerView = {
     ...wallet,
+    career,
+    maxUpgrades,
+    unlimitedFuel,
+    practice,
+    runPractice,
+    setMaxUpgrades: (enabled) => setOption(maxUpgrades, enabled),
+    setUnlimitedFuel: (enabled) => setOption(unlimitedFuel, enabled),
+    distance: computed(() => (runPractice.value ? practiceDistance.value : wallet.distance.value)),
+    earned: computed(() => (runPractice.value ? 0 : wallet.earned.value)),
     resetProgress: () => changeProgress(wallet.resetProgress),
     undoReset: () => changeProgress(wallet.undoReset),
     active: ui.distanceMode,
@@ -47,7 +73,7 @@ export function createArcSession(world: Course, ui: UiStore) {
       angle.value = run.angle;
     },
     buy(track) {
-      if (!ui.distanceMode.value || !inGarage() || !wallet.buy(track)) return false;
+      if (!ui.distanceMode.value || !inGarage() || practice.peek() || !wallet.buy(track)) return false;
       if (ui.screen.value === 'garage') run = fresh();
       return true;
     },
@@ -59,6 +85,9 @@ export function createArcSession(world: Course, ui: UiStore) {
       runId = id;
       impactTime = null;
       wallet.finish();
+      maxUpgrades.value = false;
+      unlimitedFuel.value = false;
+      runPractice.value = false;
       queued = false;
       return;
     }
@@ -66,7 +95,10 @@ export function createArcSession(world: Course, ui: UiStore) {
       runId = id;
       impactTime = null;
       wallet.finish();
-      wallet.begin();
+      // Practice never opens the wallet, even briefly. This also preserves reset undo.
+      runPractice.value = practice.peek();
+      if (runPractice.peek()) practiceDistance.value = 0;
+      else wallet.begin();
       run = fresh();
       queued = false;
     }
@@ -86,6 +118,7 @@ export function createArcSession(world: Course, ui: UiStore) {
   window.addEventListener('pagehide', leave);
   return {
     view,
+    start,
     shopOffset(portrait: boolean) {
       if (!ui.distanceMode.value || ui.screen.value !== 'garage') return null;
       return portrait ? SHOP_ABOVE : SHOP_BESIDE;
@@ -104,7 +137,13 @@ export function createArcSession(world: Course, ui: UiStore) {
       const dt = Math.min(frameS, impact.maxFrameS);
       impactTime += dt;
       if (impactTime >= impact.durationS - 1e-9) {
-        ui.crash(run.damaged ? 'structure' : toUiCrashCause(run.cause, run.fuelFraction === 0));
+        ui.crash(
+          run.cause === 'shockwave'
+            ? 'shockwave'
+            : run.damaged
+              ? 'structure'
+              : toUiCrashCause(run.cause, run.fuelFraction === 0),
+        );
       }
       return dt * impact.playbackRate;
     },
@@ -115,8 +154,12 @@ export function createArcSession(world: Course, ui: UiStore) {
       if (!ui.distanceMode.value || ui.screen.value !== 'flight' || run.phase === 'crashed') return;
       const event = run.step(queued ? { ...controls, launch: true } : controls, dt);
       queued = false;
-      wallet.advance(run.distance);
-      if (event === 'finished') wallet.finish();
+      if (runPractice.peek()) {
+        practiceDistance.value = Math.max(practiceDistance.peek(), Math.floor(run.distance));
+      } else {
+        wallet.advance(run.distance);
+        if (event === 'finished') wallet.finish();
+      }
       return event;
     },
     dispose() {

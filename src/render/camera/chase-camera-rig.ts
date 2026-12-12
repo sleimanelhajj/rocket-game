@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, type Vector3 } from 'three';
 import type { KinematicSnapshot, Pose } from '@/core';
 import { CAMERA_CONFIG, type CameraConfig } from '@/config/camera';
 import {
@@ -32,7 +32,8 @@ export class ChaseCameraRig {
     this.config = opts.config ?? CAMERA_CONFIG;
     this.groundHeightAt = opts.groundHeightAt ?? (() => 0);
     this.camera =
-      opts.camera ?? new PerspectiveCamera(this.config.chase.baseFovDeg, 1, this.config.nearM, this.config.farM);
+      opts.camera ??
+      new PerspectiveCamera(this.config.chase.baseFovDeg, 1, this.config.nearM, this.config.farM);
   }
 
   get mode(): CameraMode {
@@ -50,7 +51,12 @@ export class ChaseCameraRig {
     this.state.initialized = false;
   }
 
-  updateChase(snapshot: KinematicSnapshot, dtS: number): void {
+  updateChase(snapshot: KinematicSnapshot, dtS: number, displacement?: Vector3): void {
+    // Carry both points together so following a moving subject preserves turn smoothing.
+    if (displacement && this.state.initialized && dtS > 0) {
+      this.state.position.add(displacement);
+      this.state.lookAt.add(displacement);
+    }
     this.apply(computeChaseTarget(snapshot, this.config.chase, this.target), dtS);
   }
 

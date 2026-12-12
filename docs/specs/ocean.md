@@ -30,6 +30,8 @@ Render only: the sim still treats water as the flat plane `y = seaLevelM`.
 7. **Quality** follows the player's water option `graphics.waterDetail` (see [settings](settings.md) / `src/config/graphics.ts`): `'simple'` (`waterQuality = 'flat'`, low preset) → plain deep colour, no texture, no waves (cheap).
    Otherwise → `OCEAN_DETAIL[waterDetail]` (wave count, chop octaves, foam on/off).
 8. The depth texture and material are disposed with the environment.
+9. Share one depth texture across Play and Distance Run. Use the active world's horizontal extent
+   as a live shader uniform to sample the same coastline without recreating the water material.
 
 ## 3. Parameters
 Mirrored in `src/config/ocean.ts`.
@@ -78,6 +80,8 @@ a second, broken line of surf offset by 0.65 of the local band width, scaled 0.3
 to show a wider turquoise shelf. Check Low has neither layer, and the outer line vanishes in deep water.
 
 ## Changelog
+- 2026-12-12 — Implemented a live `mapHalfExtentM` uniform. Environment tests check that the same water material serves both island scales.
+- 2026-12-12 — Specified a shared water depth map for both island scales.
 - 2026-12-12 — implemented and tested detail-specific surf profiles. Reviewed coast in the island view.
 - 2026-12-12 — specified broken outer surf and wider shallow shelf.
 - 2026-12-11 — draft (terrain-authoring §9 step 3)

@@ -6,14 +6,14 @@ import { DEFAULT_CAREER } from '@/config/career';
 const world = {
   groundHeightAt: () => 0,
   seaLevel: -1,
-  halfExtent: 5000,
+  halfExtent: 100000,
   launchPad: { x: 0, z: 0, heightM: 0 },
 };
 beforeEach(() => localStorage.clear());
 it('resets only this garage wallet, restores it across reload and ends undo on Play', () => {
   const ui = createUiStateStore();
   const saved = { cash: 420, best: 203, levels: { ...DEFAULT_CAREER.levels, controls: 3, income: 1 } };
-  localStorage.setItem('missile-launcher:career:v1', JSON.stringify(saved));
+  localStorage.setItem('missile-launcher:career:v1', JSON.stringify({ ...saved, version: 2 }));
   localStorage.setItem('unrelated', 'kept');
   const s = createArcSession(world, ui);
   expect(s.view.resetProgress()).toBe(false);
@@ -56,19 +56,99 @@ it('credits a run once, closes the wallet during play and restores the improved 
   ui.play();
   s.view.setAngle(45);
   s.view.launch();
-  for (let i = 0; i < 330; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  for (let i = 0; i < 720; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
   const paid = s.view.earned.value;
-  expect(paid).toBeGreaterThanOrEqual(100);
+  expect(paid).toBeGreaterThanOrEqual(10);
   expect(s.view.career.value.cash).toBe(paid);
   ui.crash('terrain');
   expect(s.view.buy('fuel')).toBe(true);
   ui.restart();
-  expect(s.view.career.value.cash).toBe(paid - 100);
+  expect(s.view.career.value.cash).toBe(paid - 10);
   expect(s.run.levels.fuel).toBe(1);
   expect(s.run.angle).toBe(45);
   expect(s.view.earned.value).toBe(0);
   expect(s.view.buy('fuel')).toBe(false);
   s.dispose();
+});
+
+describe('temporary practice options', () => {
+  const key = 'missile-launcher:career:v1';
+  const profile = { cash: 137, best: 23, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
+  const saved = JSON.stringify({ version: 2, ...profile });
+  const max = { fuel: 40, propulsion: 40, controls: 40, income: 40, structure: 2 };
+
+  it.each([
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('isolates an attempt, pause, retry and exit for max=%s and unlimited=%s', (upgrades, fuel) => {
+    localStorage.setItem(key, saved);
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    const { view } = s;
+    expect(view.setMaxUpgrades(true)).toBe(false);
+    ui.openGarage();
+    expect(view.practice.value).toBe(false);
+    if (upgrades) expect(view.setMaxUpgrades(true)).toBe(true);
+    if (fuel) expect(view.setUnlimitedFuel(true)).toBe(true);
+    const levels = upgrades ? max : profile.levels;
+    expect(view.career.value).toEqual({ ...profile, levels });
+    expect(s.run.levels).toEqual(levels);
+    expect(s.run.unlimitedFuel).toBe(fuel);
+    expect(view.buy('fuel')).toBe(false);
+    expect(view.resetProgress()).toBe(false);
+    ui.play();
+    expect(view.setUnlimitedFuel(!fuel)).toBe(false);
+    view.launch();
+    for (let i = 0; i < 130; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+    expect(view.distance.value).toBeGreaterThan(profile.best);
+    expect(view.earned.value).toBe(0);
+    expect(view.career.value.cash).toBe(profile.cash);
+    expect(view.career.value.best).toBe(profile.best);
+    expect(s.run.fuelFraction === 1).toBe(fuel);
+    ui.pause();
+    expect(view.setMaxUpgrades(!upgrades)).toBe(false);
+    ui.openSettings();
+    expect(view.setUnlimitedFuel(!fuel)).toBe(false);
+    ui.closeSettings();
+    ui.restart();
+    expect(view.runPractice.value).toBe(true);
+    expect(view.distance.value).toBe(0);
+    expect(s.run.unlimitedFuel).toBe(fuel);
+    expect(s.run.levels).toEqual(levels);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(view.practice.value).toBe(false);
+    ui.openGarage();
+    expect(view.career.value).toEqual(profile);
+    expect(s.run.levels).toEqual(profile.levels);
+    expect(s.run.unlimitedFuel).toBe(false);
+    s.dispose();
+    expect(localStorage.getItem(key)).toBe(saved);
+  });
+
+  it('leaves the reset backup intact through practice, including reload', () => {
+    localStorage.setItem(key, saved);
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    ui.openGarage();
+    expect(s.view.resetProgress()).toBe(true);
+    const afterReset = localStorage.getItem(key);
+    s.view.setMaxUpgrades(true);
+    expect(s.view.undoReset()).toBe(false);
+    ui.play();
+    s.view.launch();
+    for (let i = 0; i < 120; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+    ui.pause();
+    ui.toMenu();
+    s.dispose();
+    expect(localStorage.getItem(key)).toBe(afterReset);
+    const restored = createArcSession(world, ui);
+    ui.openGarage();
+    expect(restored.view.practice.value).toBe(false);
+    expect(restored.view.undoReset()).toBe(true);
+    expect(restored.view.career.value).toEqual(profile);
+    restored.dispose();
+  });
 });
 it('banks partial distance on leaving a paused run without duplicating it', () => {
   const ui = createUiStateStore();
@@ -116,17 +196,17 @@ it('isolates Play from the career and closes a distance run on pagehide', () => 
 it('keeps distance rewards after a Structure failure', () => {
   localStorage.setItem(
     'missile-launcher:career:v1',
-    JSON.stringify({ levels: { propulsion: 3, controls: 3, fuel: 3 } }),
+    JSON.stringify({ version: 2, levels: { propulsion: 40, controls: 40, fuel: 40, structure: 1 } }),
   );
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   ui.openGarage();
   ui.play();
   s.view.launch();
-  for (let i = 0; i < 108; i++) s.step({ ...NEUTRAL_CONTROLS, pitch: -1, yaw: 1 }, 1 / 60);
+  for (let i = 0; i < 420; i++) s.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
   expect(s.run.hud().phase).toBe('damaged');
   const atLimit = s.view.distance.value;
-  for (let i = 0; i < 1200 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  for (let i = 0; i < 9000 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
   expect(s.run.phase).toBe('crashed');
   expect(s.run.cause).toBe('ground');
   expect(s.view.distance.value).toBeGreaterThan(atLimit);
@@ -154,7 +234,7 @@ it.each(['ground', 'water'] as const)(
     s.view.launch();
     let completed = 0;
     const held = { ...NEUTRAL_CONTROLS, launch: true };
-    for (let i = 0; i < 450; i++) if (s.step(held, 1 / 60) === 'finished') completed++;
+    for (let i = 0; i < 750; i++) if (s.step(held, 1 / 60) === 'finished') completed++;
     expect(completed).toBe(1);
     const finalRun = s.run;
     const paid = s.view.earned.value;
@@ -198,7 +278,7 @@ it('cancels pending results if the player restarts from pause or leaves Distance
   ui.play();
   for (const restart of [true, false]) {
     s.view.launch();
-    for (let i = 0; i < 360; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+    for (let i = 0; i < 750; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
     expect(s.run.phase).toBe('crashed');
     s.presentationDelta(0.05, true);
     ui.pause();
@@ -231,5 +311,35 @@ it('updates the displayed angle only in Distance Run and leaves room for the sho
   ui.pause();
   ui.openSettings();
   expect(s.shopOffset(false)).toBeNull();
+  s.dispose();
+});
+
+it('settles unshielded Mach loss exactly once and allows a protected retry', () => {
+  localStorage.setItem(
+    'missile-launcher:career:v1',
+    JSON.stringify({ version: 2, cash: 600, levels: { propulsion: 40, controls: 40, fuel: 40 } }),
+  );
+  const ui = createUiStateStore();
+  const s = createArcSession(world, ui);
+  ui.openGarage();
+  ui.play();
+  const fly = () => {
+    s.view.launch();
+    for (let i = 0; i < 200; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  };
+  fly();
+  const earned = s.view.earned.peek();
+  expect(s.run.cause).toBe('shockwave');
+  expect(earned).toBeGreaterThan(0);
+  expect(ui.screen.peek()).toBe('flight');
+  for (let i = 0; i < 52; i++) s.presentationDelta(0.05, true);
+  expect(ui.crashCause.peek()).toBe('shockwave');
+  expect(s.view.buy('structure')).toBe(true);
+  expect(s.view.career.peek().cash).toBe(earned);
+  ui.restart();
+  expect(s.run.crossedMach).toBe(false);
+  fly();
+  expect(s.run.crossedMach).toBe(true);
+  expect(s.run.phase).toBe('cruise');
   s.dispose();
 });

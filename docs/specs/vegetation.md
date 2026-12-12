@@ -75,8 +75,17 @@ motion and reset.
    Copy the refill position so horizontal motion accumulates correctly for a mutable focus.
    Preserve cell order, fade and caps without flattening all candidate arrays into one per refill.
    Cache each plant's fixed colour and rotation on placement so movement only changes its distance fade.
+   Fill the initial pad view immediately. After flying above the height cutoff, reuse any nearby
+   cached cells on descent and generate at most six missing cells per frame, nearest first, until
+   coverage is complete. Test the squared radius before applying a distance fade. Only plants
+   in the fade band need a square root.
 6. **Tree diversity.** Medium and above mix roughly equal numbers of the primary and alternate silhouettes. A stable hash of floored X/Z and salt 89 selects the alternate below 0.5. The same decision survives changes in distance, density and order. Retain the original tree where either alternate asset is missing. Apply a per-tree linear RGB multiplier (1 + 0.16s, 1 + 0.04s, 1 − 0.12s) on top of brightness jitter where s is the existing shade in [−1,1]. Rocks keep brightness alone.
 7. **Dry grass.** All meadow presets (Medium+) give a subset of `Grass_A` instances straw colour and a taller, thinner silhouette. Dry when sin(0.18x + 0.09z) + sin(0.32z − 0.07x) + 0.65s > 1, coordinates in metres. Multiply linear RGB by (1.95, 1.18, 0.85) and XYZ scale by (0.83, 1.22, 0.83), preserving distance fade, wind and the same instance budget. Bushes stay green.
+
+### Distance Run
+On a change of world, empty the ground-cover placement cache and hide stale plants until the
+next update. Use the new world for height and mask queries while retaining the existing
+instance buffers, materials, plant sizes, radii, loading budget and per-kind limits.
 
 ## 4. Parameters (`src/config/vegetation.ts`)
 | Name | low | medium | high | ultra | Notes |
@@ -134,6 +143,12 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
 ## Changelog
+- 2026-12-12 — Limited Ultra re-entry at an uncached location to six new cells per frame
+  (previously 124 in the regression case), preserving the initial fill and cached return.
+  Skipped distance roots outside the fade band and work after reaching the existing instance cap.
+- 2026-12-12 — Specified a bounded descent refill and squared ground-cover radius tests.
+- 2026-12-12 — Implemented `GroundCoverLayer.setWorld` and checked plant positions and buffer reuse across mode changes.
+- 2026-12-12 — Specified sharing vegetation models and buffers between island scales.
 - 2026-12-12 — Cached settled coverage and fixed plant data, removed array flattening and copied refill positions.
   See [scatter §8](scatter.md) for CPU measurements and transform checks.
 - 2026-12-12 — Specified ground-cover reuse for stationary and moving views after measuring update CPU time.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { DEFAULT_SETTINGS, type Settings } from '@/config/settings-defaults';
 import { DEFAULT_CAREER, type Career } from '@/config/career';
 import type { HudView } from '@/ui/hud';
@@ -39,8 +39,22 @@ function setup(start: ScreenId, withCareer = false) {
     update: vi.fn(),
     reset: vi.fn(),
   } satisfies SettingsView;
+  const maxUpgrades = signal(false);
+  const unlimitedFuel = signal(false);
   const view = {
     active: signal(start !== 'menu'),
+    maxUpgrades,
+    unlimitedFuel,
+    practice: computed(() => maxUpgrades.value || unlimitedFuel.value),
+    runPractice: signal(false),
+    setMaxUpgrades(enabled: boolean) {
+      maxUpgrades.value = enabled;
+      return true;
+    },
+    setUnlimitedFuel(enabled: boolean) {
+      unlimitedFuel.value = enabled;
+      return true;
+    },
     openGarage: vi.fn(),
     career: signal<Career>(DEFAULT_CAREER),
     distance: signal(0),
@@ -72,22 +86,107 @@ function setup(start: ScreenId, withCareer = false) {
 
 describe('Distance Run', () => {
   const button = (name: RegExp) => screen.getByRole('button', { name });
+  const toggle = (name: string) => screen.getByRole('switch', { name });
+  it.each(['garage', 'crashed'] as const)('offers reversible practice options on %s', (start) => {
+    const { view, actions } = setup(start, true);
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, cash: 17, best: 90 };
+    });
+    const max = toggle('Max all upgrades');
+    const fuel = toggle('Unlimited fuel');
+    expect(max.getAttribute('aria-checked')).toBe('false');
+    expect(fuel.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('2 ready')).toBeTruthy();
+    fireEvent.click(fuel);
+    expect(fuel.getAttribute('aria-checked')).toBe('true');
+    expect(max.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Unlimited')).toBeTruthy();
+    expect(screen.getByText('90 m')).toBeTruthy();
+    expect(screen.getByText('$17')).toBeTruthy();
+    expect(screen.queryByText('2 ready')).toBeNull();
+    expect(screen.queryByText(/\/m$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^upgrade/i })).toBeNull();
+
+    fireEvent.click(max);
+    expect(max.getAttribute('aria-checked')).toBe('true');
+    expect(fuel.getAttribute('aria-checked')).toBe('true');
+    act(() => {
+      view.canUndoReset.value = true;
+    });
+    fireEvent.click(fuel);
+    expect(view.maxUpgrades.value).toBe(true);
+    expect(view.unlimitedFuel.value).toBe(false);
+    expect(screen.queryByText('Unlimited')).toBeNull();
+    expect(screen.queryByRole('button', { name: /reset|^upgrade/i })).toBeNull();
+    fireEvent.click(button(start === 'garage' ? /^play$/i : /retry/i));
+    expect(start === 'garage' ? actions.play : actions.restart).toHaveBeenCalledOnce();
+
+    fireEvent.click(max);
+    expect(screen.getByText('2 ready')).toBeTruthy();
+    expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(false);
+    if (start === 'garage') expect(button(/undo reset/i)).toBeTruthy();
+    fireEvent.click(button(/main menu/i));
+    expect(actions.toMenu).toHaveBeenCalledOnce();
+  });
+
+  it('shows the effective practice equipment without claiming ownership or income', () => {
+    const { view } = setup('garage', true);
+    fireEvent.click(toggle('Max all upgrades'));
+    act(() => {
+      view.career.value = {
+        ...DEFAULT_CAREER,
+        levels: { fuel: 40, propulsion: 40, controls: 40, structure: 2, income: 40 },
+      };
+    });
+    expect(screen.queryByText('All upgrades owned')).toBeNull();
+    expect(screen.getAllByLabelText('Level 40 of 40')).toHaveLength(4);
+    expect(screen.getByLabelText('Level 2 of 2')).toBeTruthy();
+    expect(screen.getByText('36 s')).toBeTruthy();
+    expect(screen.getByText('Wing and four fins')).toBeTruthy();
+    expect(screen.getByText('Mach 1 shield · 9 G')).toBeTruthy();
+    expect(screen.getByText('No earnings')).toBeTruthy();
+    fireEvent.click(toggle('Unlimited fuel'));
+    expect(screen.getByText('Unlimited')).toBeTruthy();
+    expect(screen.queryByText('36 s')).toBeNull();
+  });
+
+  it('keeps the completed result separate from the next practice selection', () => {
+    const { view } = setup('crashed', true);
+    act(() => {
+      view.distance.value = 175;
+      view.earned.value = 17;
+    });
+    const result = screen.getByRole('region', { name: 'Flight complete' });
+    fireEvent.click(toggle('Max all upgrades'));
+    expect(result.textContent).toContain('+$17');
+    act(() => {
+      view.runPractice.value = true;
+      view.earned.value = 0;
+    });
+    fireEvent.click(toggle('Max all upgrades'));
+    expect(result.textContent).toContain('175 m');
+    expect(result.textContent).toContain('Practice');
+    expect(result.textContent).toContain('No payout');
+    expect(result.textContent).not.toContain('$');
+  });
+
   it('offers a cash goal, ready purchases and completion as progress changes', () => {
     const { view } = setup('garage', true);
-    expect(screen.getByText(/Fuel · \$100 to go/)).toBeTruthy();
+    expect(screen.getByText(/Fuel · \$10 to go/)).toBeTruthy();
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, cash: 71 };
+      view.career.value = { ...DEFAULT_CAREER, cash: 7 };
     });
-    expect((screen.getByRole('progressbar') as HTMLProgressElement).value).toBe(71);
-    expect(screen.getByText(/Fuel · \$29 to go/)).toBeTruthy();
+    expect((screen.getByRole('progressbar') as HTMLProgressElement).value).toBe(7);
+    expect(screen.getByText(/Fuel · \$3 to go/)).toBeTruthy();
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, cash: 175 };
+      view.career.value = { ...DEFAULT_CAREER, cash: 17 };
     });
     expect(screen.getByText('2 ready')).toBeTruthy();
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
-        levels: { fuel: 3, propulsion: 3, controls: 3, structure: 1, income: 3 },
+        levels: { fuel: 40, propulsion: 40, controls: 40, structure: 2, income: 40 },
       };
     });
     expect(screen.getByText('All upgrades owned')).toBeTruthy();
@@ -134,6 +233,11 @@ describe('Distance Run', () => {
     const { view, actions } = setup('garage', true);
     expect(screen.getByRole('heading', { name: /Distance run/i })).toBeTruthy();
     expect(screen.getByText(/horizontal fins.*pitch/i)).toBeTruthy();
+    expect(screen.getAllByLabelText('Level 0 of 40')).toHaveLength(4);
+    expect(screen.getByText('$0.10/m')).toBeTruthy();
+    expect(screen.getByText('$0.10 → $0.11/m')).toBeTruthy();
+    expect(screen.getByText('4 → 4.8 s')).toBeTruthy();
+    expect(screen.getByText(/42 → \d+ m\/s/)).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(true);
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 350, best: 452 };
@@ -145,11 +249,12 @@ describe('Distance Run', () => {
     fireEvent.click(button(/upgrade fuel/i));
     expect(view.buy).toHaveBeenCalledWith('fuel');
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, fuel: 3 } };
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, fuel: 40 } };
     });
     for (const [controls, reward] of [
-      [1, /vertical fins.*yaw/i],
-      [2, /wing.*glide/i],
+      [1, /steering.*14/i],
+      [13, /vertical fins.*yaw/i],
+      [27, /wing.*glide/i],
     ] as const) {
       act(() => {
         view.career.value = { ...view.career.value, levels: { ...view.career.value.levels, controls } };
@@ -163,33 +268,82 @@ describe('Distance Run', () => {
     expect(actions.play).toHaveBeenCalled();
   });
 
-  it.each(['garage', 'crashed'] as const)('shows the single Structure purchase in %s', (screenId) => {
+  it.each(['garage', 'crashed'] as const)('shows the ordered Structure purchases in %s', (screenId) => {
     const { view } = setup(screenId, true);
-    expect(screen.getByText('7 G → 9 G · One-time')).toBeTruthy();
-    expect(screen.getByLabelText('Level 0 of 1')).toBeTruthy();
-    const purchase = () => button(/^Upgrade Structure \$12,275$/);
+    expect(screen.getByText('Mach 1 shield')).toBeTruthy();
+    expect(screen.getByLabelText('Level 0 of 2')).toBeTruthy();
+    const purchase = () => button(/^Upgrade Structure \$600$/);
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, cash: 12274 };
+      view.career.value = { ...DEFAULT_CAREER, cash: 599 };
     });
     expect(purchase().hasAttribute('disabled')).toBe(true);
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, cash: 12275 };
+      view.career.value = { ...DEFAULT_CAREER, cash: 600 };
     });
     fireEvent.click(purchase());
     expect(view.buy).toHaveBeenCalledWith('structure');
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
-        cash: 20000,
+        cash: 25000,
         levels: { ...DEFAULT_CAREER.levels, structure: 1 },
       };
     });
-    expect(screen.getByLabelText('Level 1 of 1')).toBeTruthy();
-    expect(screen.getByText('9 G')).toBeTruthy();
+    expect(screen.getByLabelText('Level 1 of 2')).toBeTruthy();
+    expect(screen.getByText('7 G → 9 G')).toBeTruthy();
+    fireEvent.click(button(/^Upgrade Structure \$25,000$/));
+    expect(view.buy).toHaveBeenCalledTimes(2);
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, structure: 2 } };
+    });
+    expect(screen.getByLabelText('Level 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Mach 1 shield · 9 G')).toBeTruthy();
     const max = button(/^Upgrade Structure Max$/);
     expect(max.hasAttribute('disabled')).toBe(true);
     fireEvent.click(max);
-    expect(view.buy).toHaveBeenCalledOnce();
+    expect(view.buy).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns before a Propulsion purchase can unlock Mach 1 without a shield', () => {
+    const { view } = setup('garage', true);
+    const select = (propulsion: number, structure = 0) => {
+      act(() => {
+        view.career.value = {
+          ...DEFAULT_CAREER,
+          levels: { ...DEFAULT_CAREER.levels, propulsion, structure },
+        };
+      });
+    };
+    select(25);
+    expect(screen.queryByText('Mach 1 shield required')).toBeNull();
+    for (const level of [26, 27, 40]) {
+      select(level);
+      expect(screen.getByText('Mach 1 shield required')).toBeTruthy();
+    }
+    select(40, 1);
+    expect(screen.queryByText('Mach 1 shield required')).toBeNull();
+  });
+
+  it('explains a shockwave loss and keeps the result after buying a shield', () => {
+    const { ui, view } = setup('flight', true);
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, cash: 800 };
+      ui.crashCause.value = 'shockwave';
+      ui.screen.value = 'crashed';
+    });
+    const summary = screen.getByRole('region', { name: 'Mach 1 shockwave' });
+    expect(summary.textContent).toContain('Structure');
+    expect(summary.textContent).toContain('shield');
+    fireEvent.click(button(/^Upgrade Structure \$600$/));
+    act(() => {
+      view.career.value = {
+        ...DEFAULT_CAREER,
+        cash: 200,
+        levels: { ...DEFAULT_CAREER.levels, structure: 1 },
+      };
+    });
+    expect(summary.textContent).toContain('Mach 1 shockwave');
+    expect(screen.queryByText('Tip lost')).toBeNull();
   });
 
   it('shows live pad and flight values and keeps the launch panel separate from touch zones', () => {
@@ -223,6 +377,54 @@ describe('Distance Run', () => {
     expect(screen.getByText('+$350')).toBeTruthy();
   });
 
+  it('keeps the near-Mach warning and speed hold consistent with the live build', () => {
+    const { hud, view } = setup('flight', true);
+    act(() => {
+      hud.phase.value = 'cruise';
+      hud.throttle.value = 0.49;
+      hud.fuelFraction.value = 0.4;
+      hud.speedMps.value = 339.8;
+    });
+    expect(screen.getByText('Mach 0.99')).toBeTruthy();
+    expect(screen.getByText('NO SHIELD')).toBeTruthy();
+    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, structure: 1 } };
+      hud.fuelFraction.value = 0;
+    });
+    expect(screen.queryByText('NO SHIELD')).toBeNull();
+    expect(screen.queryByText('SPEED HOLD')).toBeNull();
+    act(() => {
+      hud.speedMps.value = 340;
+    });
+    expect(screen.getByText('Mach 1.00')).toBeTruthy();
+  });
+
+  it('hides unavailable speed hold on tip loss, depletion and impact while keeping it after fin loss', () => {
+    const { hud, view } = setup('flight', true);
+    act(() => {
+      hud.phase.value = 'damaged';
+      hud.throttle.value = 0.5;
+      hud.fuelFraction.value = 0.4;
+      hud.speedMps.value = 200;
+    });
+    const hint = () => screen.queryByText(/SPEED HOLD|50% holds speed/);
+    expect(hint()).toBeNull();
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
+    });
+    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
+    act(() => {
+      hud.fuelFraction.value = 0;
+    });
+    expect(hint()).toBeNull();
+    act(() => {
+      hud.fuelFraction.value = 0.5;
+      hud.phase.value = 'crashed';
+    });
+    expect(hint()).toBeNull();
+  });
+
   it('warns only above the visible Structure limit and stays clear at maximum', () => {
     const { hud, view } = setup('flight', true);
     const reading = () => screen.getByRole('group', { name: 'G-load' }).textContent;
@@ -237,7 +439,7 @@ describe('Distance Run', () => {
     });
     expect(screen.getByText('OVER LIMIT')).toBeTruthy();
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, structure: 1 } };
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, structure: 2 } };
       hud.gLoad.value = 9;
     });
     expect(reading()).toContain('9.0');
@@ -245,29 +447,33 @@ describe('Distance Run', () => {
     expect(screen.queryByText('OVER LIMIT')).toBeNull();
   });
 
-  it.each(Array.from(['Tip lost', 'Fin lost', 'Fin lost', 'Wing lost'].entries()))(
-    'names the lost part at Controls level %i in flight and on results',
-    (controls, loss) => {
-      const { view, ui, hud } = setup('flight', true);
-      act(() => {
-        view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls } };
-        hud.phase.value = 'damaged';
-        hud.throttle.value = 0.75;
-      });
-      expect(screen.getByText(loss.toUpperCase())).toBeTruthy();
-      expect(screen.getByText('Touch throttle')).toBeTruthy();
-      expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('75');
-      act(() => {
-        hud.throttle.value = 0.6;
-      });
-      expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('60');
-      act(() => {
-        ui.crashCause.value = 'structure';
-        ui.screen.value = 'crashed';
-      });
-      expect(screen.getByText(loss)).toBeTruthy();
-    },
-  );
+  it.each([
+    [0, 'Tip lost'],
+    [1, 'Fin lost'],
+    [14, 'Fin lost'],
+    [27, 'Fin lost'],
+    [28, 'Wing lost'],
+    [40, 'Wing lost'],
+  ] as const)('names the lost part at Controls level %i in flight and on results', (controls, loss) => {
+    const { view, ui, hud } = setup('flight', true);
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls } };
+      hud.phase.value = 'damaged';
+      hud.throttle.value = 0.75;
+    });
+    expect(screen.getByText(loss.toUpperCase())).toBeTruthy();
+    expect(screen.getByText('Touch throttle')).toBeTruthy();
+    expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('75');
+    act(() => {
+      hud.throttle.value = 0.6;
+    });
+    expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('60');
+    act(() => {
+      ui.crashCause.value = 'structure';
+      ui.screen.value = 'crashed';
+    });
+    expect(screen.getByText(loss)).toBeTruthy();
+  });
 
   it('preserves the finished loss when purchasing the next level and clears it on retry', () => {
     const { view, ui } = setup('flight', true);
@@ -275,7 +481,7 @@ describe('Distance Run', () => {
       view.career.value = {
         ...DEFAULT_CAREER,
         cash: 8000,
-        levels: { ...DEFAULT_CAREER.levels, controls: 2 },
+        levels: { ...DEFAULT_CAREER.levels, controls: 27 },
       };
       ui.crashCause.value = 'structure';
       ui.screen.value = 'crashed';
@@ -284,7 +490,7 @@ describe('Distance Run', () => {
     fireEvent.click(button(/upgrade controls/i));
     expect(view.buy).toHaveBeenCalledWith('controls');
     act(() => {
-      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 3 } };
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 28 } };
     });
     expect(screen.getByText('Fin lost')).toBeTruthy();
     expect(screen.queryByText('Wing lost')).toBeNull();

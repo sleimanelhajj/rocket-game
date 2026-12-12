@@ -48,7 +48,7 @@ it.for(['hold', 'steps'] as const)(
   (mode, { onTestFinished }) => {
     localStorage.setItem(
       'missile-launcher:career:v1',
-      JSON.stringify({ levels: { propulsion: 3, fuel: 3, controls: 3 } }),
+      JSON.stringify({ version: 2, levels: { propulsion: 40, fuel: 40, controls: 40, structure: 1 } }),
     );
     const { ui, session } = setup();
     const canvas = document.createElement('canvas');
@@ -76,9 +76,7 @@ it.for(['hold', 'steps'] as const)(
     const run = session.run;
     expect(run.gLoad).toBeLessThanOrEqual(7);
     expect(run.damaged).toBe(false);
-    fireEvent.keyDown(window, { code: 'KeyS' });
-    tick(82);
-    fireEvent.keyUp(window, { code: 'KeyS' });
+    tick(320);
     expect(run.damaged).toBe(true);
     expect(run.throttle).toBe(1);
     expect(run.engineOn).toBe(true);
@@ -212,4 +210,56 @@ it('switches via Pause in both directions and banks a partial distance run just 
   const restored = createArcSession(world, createUiStateStore());
   expect(restored.view.career.value.cash).toBe(paid);
   restored.dispose();
+});
+
+it('switches practice options independently and returns to earning on the next retry', ({
+  onTestFinished,
+}) => {
+  const { session } = setup();
+  onTestFinished(session.dispose);
+  const flip = (name: string) => fireEvent.click(screen.getByRole('switch', { name }));
+  const finish = () =>
+    act(() => {
+      session.view.launch();
+      for (let i = 0; i < 900 && session.run.phase !== 'crashed'; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+      for (let i = 0; i < 55; i++) session.presentationDelta(0.05, true);
+    });
+  click('Distance Run');
+  flip('Max all upgrades');
+  expect(session.run.levels.controls).toBe(40);
+  flip('Unlimited fuel');
+  flip('Max all upgrades');
+  expect(session.run.levels.controls).toBe(0);
+  expect(session.run.unlimitedFuel).toBe(true);
+  click('Play');
+  expect(screen.getByText('Practice')).toBeTruthy();
+  expect(screen.getByRole('meter', { name: 'Unlimited fuel' })).toBeTruthy();
+  finish();
+  const result = session.run;
+  expect(screen.getByText('No payout')).toBeTruthy();
+  expect(session.view.distance.value).toBeGreaterThan(0);
+  flip('Unlimited fuel');
+  expect(session.run).toBe(result);
+  expect(screen.getByText('No payout')).toBeTruthy();
+  expect(localStorage.length).toBe(0);
+  click('Retry');
+  expect(session.view.runPractice.value).toBe(false);
+  expect(session.run.unlimitedFuel).toBe(false);
+  finish();
+  const paid = session.view.earned.value;
+  expect(paid).toBeGreaterThan(0);
+  const real = localStorage.getItem('missile-launcher:career:v1');
+  flip('Max all upgrades');
+  expect(session.view.earned.value).toBe(paid);
+  expect(screen.queryByText('No payout')).toBeNull();
+  click('Retry');
+  expect(session.run.levels.structure).toBe(2);
+  finish();
+  expect(screen.getByText('No payout')).toBeTruthy();
+  expect(localStorage.getItem('missile-launcher:career:v1')).toBe(real);
+  click('Main menu');
+  click('Distance Run');
+  expect(session.view.practice.value).toBe(false);
+  expect(session.run.levels.structure).toBe(0);
+  expect(session.view.career.value.cash).toBe(paid);
 });

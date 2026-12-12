@@ -182,15 +182,20 @@ export function selectScatterAround(
   farM: number,
   cap: number,
 ): ScatterInstance[] {
-  const picked: { p: ScatterInstance; d: number }[] = [];
+  const nearSq = nearM * nearM;
+  const farSq = farM * farM;
+  const picked: { p: ScatterInstance; dSq: number }[] = [];
   for (const tile of tiles) {
     for (const p of tile) {
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (p.keep < scatterFade(d, nearM, farM)) picked.push({ p, d });
+      const dx = p.x - x;
+      const dz = p.z - z;
+      const dSq = dx * dx + dz * dz;
+      // Same strict acceptance as scatterFade, without a square root or division per candidate.
+      if (dSq <= nearSq ? p.keep < 1 : dSq < farSq && p.keep * dSq < nearSq) picked.push({ p, dSq });
     }
   }
   if (picked.length > cap) {
-    picked.sort((a, b) => a.d - b.d);
+    picked.sort((a, b) => a.dSq - b.dSq);
     picked.length = cap;
   }
   return picked.map((e) => e.p);

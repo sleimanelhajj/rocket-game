@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+import { signal } from '@preact/signals';
+import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
+import { createUiStateStore } from './stores';
+import { createRunAudio } from './run-audio';
+
+class Param {
+  value = 0;
+  setTargetAtTime = vi.fn((value: number) => (this.value = value));
+}
+
+const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+const source = () => ({
+  ...node(),
+  buffer: null as AudioBuffer | null,
+  loop: false,
+  start: vi.fn(),
+  stop: vi.fn(),
+});
+
+function makeBuffer(numberOfChannels: number, length: number, sampleRate: number) {
+  const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+  return {
+    numberOfChannels,
+    length,
+    sampleRate,
+    duration: length / sampleRate,
+    getChannelData: (ch: number) => data[ch]!,
+  };
+}
+
+class Context {
+  currentTime = 1;
+  sampleRate = 48_000;
+  state = 'running';
+  destination = node();
+  createGain = vi.fn(() => ({ ...node(), gain: new Param() }));
+  createBuffer = vi.fn(makeBuffer);
+  createWaveShaper = vi.fn(() => ({ ...node(), curve: new Float32Array() }));
+  createBiquadFilter = vi.fn(() => ({ ...node(), frequency: new Param(), Q: new Param() }));
+  createBufferSource = vi.fn(source);
+  resume = vi.fn(async () => {});
+  close = vi.fn(async () => {});
+}
+
+const flight = {
+  engineOn: true,
+  throttle: 0.3,
+  crossedMach: false,
+  phase: 'cruise',
+  cause: 'ground',
+} as const;
+const crash = { ...flight, engineOn: false, phase: 'crashed' } as const;
+const gesture = () => window.dispatchEvent(new Event('pointerdown'));
+const cleanup: Array<() => void> = [];
+function setup() {
+  const ctx = new Context();
+  const ctor = vi.fn(
+    class {
+      constructor() {
+        return ctx;
+      }
+    },
+  );
+  vi.stubGlobal('AudioContext', ctor);
+  const ui = createUiStateStore();
+  const settings = signal(DEFAULT_SETTINGS);
+  const audio = createRunAudio(ui, settings);
+  cleanup.push(audio.dispose);
+  function play() {
+    ui.openGarage();
+    gesture();
+    ui.play();
+  }
+  return { ui, settings, audio, ctx, ctor, play };
+}
+
+afterEach(() => {
+  cleanup.splice(0).forEach((dispose) => dispose());
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('waits for a gesture, respects mute and leaves the sandbox and pad silent', () => {
+  const { ui, audio, ctx, ctor, settings } = setup();
+  ui.play();
+  gesture();
+  ui.pause();
+  ui.toMenu();
+  ui.openGarage();
+  ui.play();
+  audio.update(flight);
+  settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0 };
+  gesture();
+  expect(ctor).not.toHaveBeenCalled();
+  settings.value = DEFAULT_SETTINGS;
+  window.dispatchEvent(new KeyboardEvent('keydown'));
+  gesture();
+  expect(ctor).toHaveBeenCalledOnce();
+  audio.update({ ...flight, phase: 'prelaunch', engineOn: false });
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+});
+
+it('adjusts one looping voice with throttle, fades to zero on coast and reuses the buffer', () => {
+  const { audio, ctx, play, settings } = setup();
+  play();
+  audio.update(flight);
+  const gains = () => ctx.createGain.mock.results.map((g) => g.value.gain.value);
+  const before = gains();
+  audio.update({ ...flight, throttle: 1 });
+  const louder = gains().findIndex((value, i) => value > before[i]);
+  expect(louder).toBeGreaterThanOrEqual(0);
+  expect(ctx.createBiquadFilter.mock.results.some((f) => f.value.frequency.value === 1850)).toBe(true);
+  audio.update({ ...flight, phase: 'coast', engineOn: false });
+  expect(gains()[louder]).toBe(0);
+  audio.update(flight);
+  expect(gains()[louder]).toBeGreaterThan(0);
+  expect(ctx.createBuffer.mock.calls.filter(([channels]) => channels === 1)).toHaveLength(1);
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  expect(ctx.createBufferSource.mock.results[0]?.value.loop).toBe(true);
+  settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0.15 };
+  expect(gains()).toContain(0.15);
+  settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0 };
+  expect(ctx.createBufferSource.mock.results[0]?.value.stop).toHaveBeenCalled();
+});
+
+function bursts(ctx: Context) {
+  return ctx.createBufferSource.mock.results
+    .filter((s) => !s.value.loop)
+    .map((s) => s.value.buffer as AudioBuffer);
+}
+
+function rms(sound: AudioBuffer, from: number, to: number, channel = 0) {
+  const start = Math.round(from * sound.sampleRate);
+  const end = Math.round(to * sound.sampleRate);
+  const samples = sound.getChannelData(channel);
+  let energy = 0;
+  for (let i = start; i < end; i++) energy += samples[i]! ** 2;
+  return Math.sqrt(energy / (end - start));
+}
+
+it.each([44_100, 48_000, 96_000])(
+  'renders two cracks and a distinct, heavier stereo impact at %i Hz',
+  (rate) => {
+    const { audio, ctx, play } = setup();
+    ctx.sampleRate = rate;
+    play();
+    audio.update({ ...flight, crossedMach: true });
+    audio.update({ ...crash, crossedMach: true });
+    const sounds = bursts(ctx);
+    expect(sounds).toHaveLength(2);
+    const boom = sounds[0]!;
+    const hit = sounds[1]!;
+    expect(boom.duration).toBeCloseTo(1.15);
+    expect(hit.duration).toBeCloseTo(2.35);
+    for (const sound of sounds) {
+      expect(sound.sampleRate).toBe(rate);
+      expect(sound.numberOfChannels).toBe(2);
+      expect(rms(sound, 0, 0.025)).toBeGreaterThan(0.25);
+      expect(rms(sound, sound.duration - 0.03, sound.duration)).toBeLessThan(0.004);
+      const left = sound.getChannelData(0);
+      const right = sound.getChannelData(1);
+      expect(left[300]).toBe(right[300]);
+      expect(left.some((sample, i) => Math.abs(sample - right[i]!) > 0.03)).toBe(true);
+      expect(left.every((s) => Math.abs(s) <= 1)).toBe(true);
+      expect(right.every((s) => Math.abs(s) <= 1)).toBe(true);
+    }
+    const gap = rms(boom, 0.065, 0.092);
+    expect(rms(boom, 0, 0.025)).toBeGreaterThan(1.6 * gap);
+    expect(rms(boom, 0.095, 0.12)).toBeGreaterThan(1.6 * gap);
+    expect(rms(boom, 0.22, 0.35)).toBeGreaterThan(0.025);
+    expect(rms(hit, 0.5, 0.75)).toBeGreaterThan(2 * rms(boom, 0.5, 0.75));
+    expect(rms(hit, 1, 1.35)).toBeGreaterThan(0.008);
+    const lateRoll = rms(hit, 1.355, 1.44);
+    expect(lateRoll).toBeGreaterThan(1.25 * rms(hit, 1.24, 1.33));
+    expect(lateRoll).toBeLessThan(0.12 * rms(hit, 0, 0.05));
+  },
+);
+
+it('protects the combined mix before the master fader with a soft peak ceiling', () => {
+  const { ctx, settings, play } = setup();
+  play();
+  expect(ctx.createWaveShaper).toHaveBeenCalledOnce();
+  const limiter = ctx.createWaveShaper.mock.results[0]?.value;
+  const curve = limiter.curve as Float32Array;
+  expect(Math.min(...curve)).toBeGreaterThan(-0.95);
+  expect(Math.max(...curve)).toBeLessThan(0.95);
+  expect(curve[Math.floor(curve.length / 2)]).toBe(0);
+  expect(curve.every((s, i) => !i || s >= curve[i - 1]!)).toBe(true);
+  const master = limiter.connect.mock.calls[0][0];
+  settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0.25 };
+  expect(master.gain.value).toBe(0.25);
+  expect(master.connect).toHaveBeenCalledWith(ctx.destination);
+});
+
+it('fires one protected boom then one impact, resets on retry and reuses the cues', () => {
+  const { audio, ctx, ui, play } = setup();
+  play();
+  const allocated = ctx.createBuffer.mock.calls.length;
+  for (let i = 0; i < 5; i++) audio.update({ ...flight, crossedMach: true });
+  expect(bursts(ctx)).toHaveLength(1);
+  audio.update({ ...crash, crossedMach: true });
+  expect(bursts(ctx)).toHaveLength(2);
+  ui.pause();
+  expect(ctx.createBufferSource.mock.results.every((s) => s.value.stop.mock.calls.length > 0)).toBe(true);
+  ui.resume();
+  audio.update({ ...crash, crossedMach: true });
+  expect(bursts(ctx)).toHaveLength(2);
+  ui.crash('terrain');
+  ui.restart();
+  audio.update({ ...crash, crossedMach: true, cause: 'shockwave' });
+  expect(bursts(ctx)).toHaveLength(3);
+  expect(bursts(ctx)[2]).toBe(bursts(ctx)[1]);
+  ui.pause();
+  ui.restart();
+  audio.update({ ...crash, cause: 'outOfBounds' });
+  expect(bursts(ctx)).toHaveLength(3);
+  expect(ctx.createBuffer.mock.calls.length).toBe(allocated);
+});
+
+it('silences on pause or tab hide without requiring another frame, then releases everything', () => {
+  const { ui, audio, ctx, play, ctor } = setup();
+  play();
+  const visibility = vi.spyOn(document, 'hidden', 'get');
+  const currentVoice = () => ctx.createBufferSource.mock.results.at(-1)?.value;
+  audio.update(flight);
+  ui.pause();
+  expect(currentVoice().stop).toHaveBeenCalled();
+  ui.resume();
+  audio.update(flight);
+  expect(currentVoice().stop).not.toHaveBeenCalled();
+  visibility.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(currentVoice().stop).toHaveBeenCalled();
+  visibility.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  audio.update(flight);
+  audio.dispose();
+  expect(currentVoice().stop).toHaveBeenCalled();
+  gesture();
+  audio.dispose();
+  expect(ctx.close).toHaveBeenCalledOnce();
+  expect(ctor).toHaveBeenCalledOnce();
+});
+
+it('survives denied playback and retries a suspended context on a later gesture', () => {
+  const { audio, play, ctx } = setup();
+  ctx.state = 'suspended';
+  ctx.resume.mockRejectedValueOnce(new Error('blocked'));
+  play();
+  audio.update(flight);
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+  gesture();
+  expect(ctx.resume).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the session usable without Web Audio', () => {
+  const { audio, play } = setup();
+  vi.stubGlobal('AudioContext', undefined);
+  play();
+  audio.update(flight);
+  audio.update(crash);
+});
+
+it('closes a partial graph if buffer setup fails and tries again on a later gesture', () => {
+  const { ctx, audio, play, ctor } = setup();
+  ctx.createBuffer.mockImplementationOnce(() => {
+    throw new Error('audio buffer unavailable');
+  });
+  play();
+  expect(ctx.close).toHaveBeenCalledOnce();
+  audio.update(flight);
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+  gesture();
+  audio.update(flight);
+  expect(ctor).toHaveBeenCalledTimes(2);
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+});

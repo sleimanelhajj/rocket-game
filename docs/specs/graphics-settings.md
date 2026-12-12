@@ -133,7 +133,47 @@ the slowdown. Its cause remains open. The queue benchmark cannot establish live 
 AO uses half resolution with 9 samples on High and lower overrides, 12 on Ultra. Rebuild on budget changes.
 Near trees use spatial batches and include altitude in the distance to full-detail geometry.
 
+### 8.3 Distance Run island scaling, 2026-12-12
+
+Compared the same renderer on the original 10 km and expanded 200 km maps, in the
+in-app WebGPU browser at 1280×720 on `nvidia blackwell`. Both use the same 1,001 × 1,001
+height samples. Horizontal spacing grows, so distant features are farther apart and
+slopes appear gentler. The scope here is the cost of the change in map scale.
+
+Each fixed view used eight warm-up frames and 30 timed frames. The table gives median
+milliseconds from submission through queue completion, in pad / meadow / overview order.
+The second pass reversed the order of the map sizes. For scale k of 1 or 20, place the
+pad eye at (22, 17, pad.z + 6), the meadow eye at (520k, 59, 2420k) and the high eye at
+(0, 1650, 3050k). Preserve the original viewing direction for each view.
+
+| Tier | 10 km | 200 km | 200 km repeat | 10 km repeat |
+|---|---|---|---|---|
+| Low | 3.30 / 4.65 / 5.60 | 5.05 / 3.60 / 4.30 | 3.60 / 3.45 / 3.35 | 5.45 / 4.95 / 4.70 |
+| Medium | 6.10 / 5.90 / 5.85 | 5.90 / 5.90 / 5.00 | 5.85 / 5.80 / 5.70 | 5.85 / 6.15 / 5.90 |
+| High | 6.20 / 6.10 / 6.05 | 6.15 / 6.05 / 5.70 | 6.00 / 6.00 / 5.35 | 6.40 / 6.60 / 6.10 |
+| Ultra | 6.15 / 7.40 / 6.30 | 6.30 / 6.25 / 5.35 | 5.95 / 7.25 / 4.80 | 6.20 / 7.75 / 6.10 |
+
+For the moving test, advance the camera from (0, 550, pad.z) by −17 m in Z each frame.
+Each pass timed 120 frames, including CPU environment updates, render submission and
+the wait for queue completion. Each cell gives the median / 95th percentile in ms.
+
+| Tier | 10 km | 200 km | 200 km repeat | 10 km repeat |
+|---|---|---|---|---|
+| High | 7.20 / 9.70 | 6.50 / 8.50 | 6.50 / 8.10 | 7.50 / 9.60 |
+| Ultra | 8.60 / 13.30 | 8.90 / 12.30 | 7.40 / 11.20 | 7.70 / 13.10 |
+
+Neither pass showed a consistent penalty for the larger island. These local wall times
+include CPU work and scheduler delays. Full gameplay, pure GPU execution and other
+devices can differ. The earlier intermittent slowdown remains a separate observation.
+
+A separate 160-frame CPU replay with stand-in models exposed an expensive descent into
+uncached grass. Limiting refills to six new cells per frame reduced the observed peak
+from 26.02 to 4.69 ms on High and from 41.69 to 5.97 ms on Ultra. At altitude the mean
+scatter update fell from 1.37 to 0.64 ms on High and from 3.15 to 1.90 ms on Ultra.
+See [vegetation](vegetation.md) and [scatter](scatter.md) for the streaming rules.
+
 ## Changelog
+- 2026-12-12 — Measured 10 km and 200 km courses with stationary and moving cameras and recorded descent CPU costs.
 - 2026-12-12 — Repeated the queue benchmark after the Distance Run changes and recorded the live preview slowdown separately.
 - 2026-12-12 — confirmed production ignores `?perf=1` and ships no benchmark gallery. WebGPU and forced WebGL2 both reached the game.
 - 2026-12-12 — added adapter identity and low-power Medium probe via `src/render/core/render-context.ts`.

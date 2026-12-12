@@ -1,0 +1,99 @@
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
+import { getGraphicsSettings } from '@/config/graphics';
+import { createSandboxWorld, createDistanceWorld } from '@/sim/world';
+import * as materials from '../materials/material-factory';
+import * as vegetation from './vegetation-models';
+import { createSandboxEnvironment } from './sandbox-environment';
+
+afterEach(() => vi.restoreAllMocks());
+
+it('switches island scale in place, retaining terrain, water and vegetation resources', async () => {
+  const scene = new Scene();
+  const world = createSandboxWorld({
+    ...ENVIRONMENT_CONFIG,
+    halfExtentM: 5000,
+    cellsPerSide: 100,
+    launchPad: { ...ENVIRONMENT_CONFIG.launchPad, centerZ: 2600, heightM: 26, flatRadiusM: 30 },
+  });
+  world.heightfield.heights.fill(26);
+  const wide = createDistanceWorld(world);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
+  const material = new MeshBasicMaterial();
+  const parts = [{ geometry, material }];
+  const names = ['Tree_Pine', 'Tree_Broadleaf', 'Rock_A', 'Grass_A', 'Bush_A'];
+  const models = Promise.resolve(new Map(names.map((name) => [name, parts])));
+  const load = vi.spyOn(vegetation, 'lazyVegetationModels').mockReturnValue(() => models);
+  const water = vi.spyOn(materials, 'createWaterMaterial');
+  const env = createSandboxEnvironment(scene, world, getGraphicsSettings('medium'));
+  const terrain = env.root.getObjectByName('terrain');
+  const chunks = terrain?.children.map((m) => (m as Mesh).geometry);
+  const pad = env.root.getObjectByName('launch-pad')?.children[0];
+  const padPosition = () => pad?.getWorldPosition(new Vector3());
+  const sky = env.root.getObjectByName('sky');
+  const ocean = env.root.getObjectByName('water') as Mesh;
+  const seaMaterial = ocean.material;
+  const depthScale = water.mock.calls[0]?.[1]?.mapHalfExtentM;
+  const layer = (name: string) => env.root.getObjectByName(name)?.children[0] as InstancedMesh;
+  const focus = { x: 0, y: 27, z: 2600 };
+  try {
+    await env.ready();
+    env.update(focus);
+    const trees = layer('scatter');
+    const grass = layer('ground-cover');
+    expect(padPosition()?.z).toBe(2600);
+    expect(grass.count).toBeGreaterThan(0);
+    expect(() => env.setWorld({ ...world, seaLevel: 5 })).toThrow('shared height, mask and sea data');
+    expect(padPosition()?.z).toBe(2600);
+    env.setWorld(wide);
+    env.update({ ...focus, z: 52000 });
+    expect(terrain?.scale.toArray()).toEqual([20, 1, 20]);
+    expect(terrain?.children.length).toBe(chunks?.length);
+    terrain?.children.forEach((m, i) => expect((m as Mesh).geometry).toBe(chunks?.[i]));
+    expect(padPosition()?.z).toBe(52000);
+    expect(pad?.getWorldScale(new Vector3()).toArray()).toEqual([1, 1, 1]);
+    expect(sky?.position.z).toBe(52000);
+    expect(ocean.position.z).toBe(52000);
+    expect(ocean.material).toBe(seaMaterial);
+    expect(depthScale).toMatchObject({ value: 100000 });
+    expect(layer('scatter')).toBe(trees);
+    expect(layer('ground-cover')).toBe(grass);
+    expect(trees.count).toBeGreaterThan(0);
+    const transform = new Matrix4();
+    trees.getMatrixAt(0, transform);
+    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(50000);
+    expect(grass.count).toBeGreaterThan(0);
+    grass.getMatrixAt(0, transform);
+    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(51000);
+    const stamp = grass.instanceMatrix.version;
+    env.setWorld(wide);
+    env.update({ ...focus, z: 52000 });
+    expect(grass.instanceMatrix.version).toBe(stamp);
+    env.setQuality(getGraphicsSettings('low', { clouds: false, fog: false }));
+    env.setQuality(getGraphicsSettings('medium'));
+    env.update({ ...focus, z: -90000 });
+    expect(env.root.getObjectByName('sky')?.position.z).toBe(-90000);
+    expect(water.mock.calls.at(-1)?.[1]?.mapHalfExtentM).toBe(depthScale);
+    env.setWorld(world);
+    env.update(focus);
+    expect(depthScale).toMatchObject({ value: 5000 });
+    expect(terrain?.scale.toArray()).toEqual([1, 1, 1]);
+    expect(padPosition()?.z).toBe(2600);
+    expect(env.root.getObjectByName('sky')?.position.z).toBe(0);
+    expect(load).toHaveBeenCalledOnce();
+    expect(scene.children).toHaveLength(1);
+  } finally {
+    env.dispose();
+  }
+  expect(scene.children).toHaveLength(0);
+});

@@ -9,7 +9,15 @@ import type { Career, Track } from '@/config/career';
 export interface CareerView {
   readonly active: ReadonlySignal<boolean>;
   openGarage(): void;
+  /** Effective equipment for the next run. The wallet always retains the owned levels. */
   readonly career: ReadonlySignal<Career>;
+  readonly maxUpgrades: ReadonlySignal<boolean>;
+  readonly unlimitedFuel: ReadonlySignal<boolean>;
+  readonly practice: ReadonlySignal<boolean>;
+  /** Latched on Play or Retry so the previous result cannot be reclassified. */
+  readonly runPractice: ReadonlySignal<boolean>;
+  setMaxUpgrades(enabled: boolean): boolean;
+  setUnlimitedFuel(enabled: boolean): boolean;
   readonly distance: ReadonlySignal<number>;
   readonly earned: ReadonlySignal<number>;
   readonly persistent: ReadonlySignal<boolean>;

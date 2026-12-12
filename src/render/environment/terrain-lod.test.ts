@@ -41,6 +41,10 @@ describe('buildTerrainChunks', () => {
     expect(distanceToChunk(c, (c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2, (c.minZ + c.maxZ) / 2)).toBe(0);
     expect(distanceToChunk(c, c.maxX + 30, c.maxY + 40, c.minZ)).toBeCloseTo(50);
   });
+  it('measures XZ at the active map scale and keeps altitude differences in metres', () => {
+    const c = chunks[0]!;
+    expect(distanceToChunk(c, c.maxX * 20 + 30, c.maxY + 40, c.minZ * 20, 20)).toBeCloseTo(50);
+  });
 });
 
 describe('chooseLodStride', () => {

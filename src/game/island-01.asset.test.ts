@@ -1,6 +1,7 @@
 // Validates the shipped Blender-authored island (docs/specs/terrain-authoring.md §8).
 import { readFileSync } from 'node:fs';
 import { parseHeightmapAsset, parseTerrainMasks, createWorldFromHeightmap, type HeightmapMeta } from '@/sim';
+import { createDistanceWorld } from '@/sim/world';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { TOMAHAWK } from '@/config/missiles';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
@@ -122,39 +123,40 @@ describe('island-01 asset', () => {
   });
 });
 
+const course = createDistanceWorld(world);
 function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
   const racer = new ArcRun(
-    world,
-    world.launchPad,
+    course,
+    course.launchPad,
     { ...DEFAULT_CAREER.levels, ...levels },
     angle,
-    computeLauncherPose(world.launchPad, LAUNCHER_CONFIG),
+    computeLauncherPose(course.launchPad, LAUNCHER_CONFIG),
   );
   const input = { ...NEUTRAL_CONTROLS, launch: true };
-  for (let i = 0; i < 1200 && racer.phase !== 'crashed'; i++) racer.step(input, 1 / 60);
+  for (let i = 0; i < 12000 && racer.phase !== 'crashed'; i++) racer.step(input, 1 / 60);
   expect(racer.phase).toBe('crashed');
   return racer.distance;
 }
 
 it('offers the starter and upgraded distance bands on the actual island', () => {
-  for (const fuel of [0, 1]) {
-    const distance = distanceOnIsland(45, { fuel });
-    expect(distance).toBeGreaterThan(fuel ? 178 : 95);
-    expect(distance).toBeLessThan(fuel ? 210 : 105);
-  }
+  const starter = distanceOnIsland(20, {});
+  expect(starter).toBeGreaterThan(60);
+  expect(starter).toBeLessThan(160);
+  expect(distanceOnIsland(20, {fuel:1})).toBeGreaterThan(starter);
+  expect(distanceOnIsland(20, {fuel:40,propulsion:40,controls:40,structure:2})).toBeGreaterThan(30000);
 });
 
 it('keeps the initial climb after unlocking glide on the uphill course', () => {
   const travel = (controls: number) => distanceOnIsland(44, { fuel: 1, propulsion: 1, controls });
-  expect(travel(3)).toBeGreaterThan(travel(2));
+  expect(travel(28)).toBeGreaterThan(travel(27));
 });
 
 it('finishes even the longest held-input wing climbs on the island without cutting to results in the air', () => {
-  const levels = { ...DEFAULT_CAREER.levels, controls: 3, propulsion: 3, fuel: 3, structure: 1 };
+  const levels = { ...DEFAULT_CAREER.levels, controls: 40, propulsion: 40, fuel: 40, structure: 2 };
   const held = { ...NEUTRAL_CONTROLS, launch: true, pitch: 1 };
   for (const angle of [0, 20, 45, 85]) {
-    const run = new ArcRun(world, world.launchPad, levels, angle, computeLauncherPose(world.launchPad, LAUNCHER_CONFIG));
-    for (let frame = 0; frame < 60 * 60 && run.phase !== 'crashed'; frame++) run.step(held, 1 / 60);
+    const run = new ArcRun(course, course.launchPad, levels, angle, computeLauncherPose(course.launchPad, LAUNCHER_CONFIG));
+    for (let frame = 0; frame < 60 * 210 && run.phase !== 'crashed'; frame++) run.step(held, 1 / 60);
     expect(run.phase, 'start ' + angle).toBe('crashed');
     expect(run.hud().altitudeM).toBe(0);
     expect(run.damaged).toBe(false);

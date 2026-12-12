@@ -105,6 +105,11 @@ export function createPebbleLayer(world: SandboxWorld) {
   }
   return {
     group,
+    setWorld(next: SandboxWorld) {
+      world = next;
+      last = null;
+      group.visible = false;
+    },
     update,
     dispose() {
       for (const m of meshes) m.dispose();

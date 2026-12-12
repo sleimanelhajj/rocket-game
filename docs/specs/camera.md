@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md) (`KinematicSnapshot`, `Pose`), [controls](controls.md), environment-sandbox (`groundHeightAt`) |
-| Owner files | Distance Run uses `src/render/camera/distance-camera.ts` and `src/render/camera/distance-camera.test.ts`. The shared camera uses `src/config/camera.ts`, `src/render/camera/chase-camera-math.ts`, `src/render/camera/chase-camera-rig.ts`, `src/render/camera/index.ts` and `src/render/camera/chase-camera-math.test.ts`. |
+| Owner files | Distance Run uses `src/render/camera/distance-camera.ts`, `src/render/camera/distance-camera.test.ts` and `src/config/progression.ts`. The shared camera uses `src/config/camera.ts`, `src/render/camera/chase-camera-math.ts`, `src/render/camera/chase-camera-rig.ts`, `src/render/camera/index.ts` and `src/render/camera/chase-camera-math.test.ts`. |
 
 ## 1. Purpose
 Frame the player so direction, speed and terrain are readable. The sandbox has a side view at the pad and a chase
@@ -51,7 +51,8 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    For straight travel the lateral offset must decrease monotonically. Preserve terrain clearance throughout.
 4. Update the original chase rig from the first moving frame. Its smoothing state is local to Distance Run.
    At 1.35 seconds the rig supplies the complete chase view. Pause freezes motion and retry restores the rear view.
-5. On impact, hold the last camera position and FOV. Re-aim at the exact final location and hold that view
+5. On impact, hold the last camera position and FOV after the one-time movement compensation in rule 8.
+   Re-aim at the exact final location and hold that view
    throughout the impact effects. The garage and sandbox keep their existing framing. The caller controls
    viewport and garage offsets.
 6. A view aimed almost straight up or down can flip the screen by 180° as it crosses vertical. In Distance
@@ -63,13 +64,27 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    and the chase target. Check smooth intermediate frames at 165 Hz. In both portrait and
    landscape, test left, rapid reversal and release with the actual Distance Run snapshot.
    The nose should lead into the visible turn, the player stays framed and the chase view
-   matches Play after the opening. Do not add a second camera smoothing pass.
+   matches Play at ordinary speeds after the opening. Do not add a second camera smoothing pass.
+8. Above 75 m/s, move the smoothed eye and look-at by a share of the subject's
+   interpolated displacement before applying the normal chase smoothing. Use cubic smoothstep
+   from 0 at 75 m/s to full compensation at 200 m/s. Keep the original smoothing of
+   turns and FOV. Use the last share on impact to move the eye once by the remaining
+   displacement, then clear terrain and re-aim. Skip motion while paused and reset
+   compensation on the pad. [Speed cue shake](speed-effects.md) is temporary and
+   never enters the rig state.
+9. At high speeds ease the eye backwards along its local Z axis after applying the chase
+   rig, using the same interpolated speed as the chase. Leave the direction, field of view
+   and underlying chase state intact. Ease back in as speed falls. Check terrain clearance
+   at the shifted eye. Hold the final offset on impact, disable the pullback with reduced
+   motion and leave the pad and Play unchanged.
 
 ## 3. Parameters
 Sandbox settings are mirrored in `src/config/camera.ts`. Distance Run framing values live in `distance-camera.ts`.
 
 | Name | Value | Unit | Range | Notes |
 |---|---|---|---|---|
+| Distance Run movement compensation | 75 → 200 | m/s | 0..1 weight | Carry the eye and aim point together |
+| Distance Run pullback | 200 → 1,020 | m/s | 0..1.4 m | Cubic smoothstep to the game speed cap, independent of frame rate |
 | `chase.distanceM` | 14 | m | 5..40 | Behind along `−d̂` |
 | `chase.heightM` | 4 | m | 0..15 | Above (world Y) |
 | `chase.lookAheadM` | 20 | m | 0..100 | Look-at ahead along `d̂` |
@@ -97,19 +112,20 @@ Sandbox settings are mirrored in `src/config/camera.ts`. Distance Run framing va
   `fovForSpeed`, `smoothingFactor`, `dampScalar`, `dampVector3`, `clampAboveGround`, `createCameraState`,
   `stepCameraState`.
 - `ChaseCameraRig` (`src/render/camera/chase-camera-rig.ts`): `constructor({ camera?, config?, groundHeightAt? })`,
-  `camera`, `mode`, `setMode(mode, snap?)`, `updateChase(snapshot, dtS)`, `updateLaunch(launcherPose, dtS)`,
+  `camera`, `mode`, `setMode(mode, snap?)`, `updateChase(snapshot, dtS, displacement?)`, `updateLaunch(launcherPose, dtS)`,
   `setAspect(aspect)`, `reset()`, `dispose()`.
 - The sandbox camera is exported via `src/render/index.ts`.
 - `DistanceCamera` in `src/render/camera/distance-camera.ts` shares the perspective camera and terrain sampler.
-  Call `new DistanceCamera(camera, groundHeightAt)` once, then `update(padPose, snapshot, ageS, dtS)` per render.
+  Call `new DistanceCamera(camera, groundHeightAt, reducedMotion?)` once, then `update(padPose, snapshot, ageS, dtS)` per render.
+  Read the live reduced-motion media query by default.
   Use the interpolated snapshot, elapsed flight time in seconds (zero on the pad), and frame delta in seconds.
   During the impact effects call `impact(finalPosition)` each frame instead.
 
 ## 5. Rendering / Assets
-No assets. Camera shake, underwater filter, cinematic kill-cam are later stages.
+No camera assets. [Speed cues](speed-effects.md) apply their own transient camera rotation.
 
 ## 6. Out of scope (this stage)
-Camera shake, orbit/free camera, cockpit/nose view, collision with terrain between camera and missile (only the
+Orbit/free camera, cockpit/nose view, collision with terrain between camera and missile (only the
 camera point is clamped), floating origin.
 
 ## 7. Acceptance criteria
@@ -121,18 +137,31 @@ camera point is clamped), floating origin.
 - [x] Launch framing views the launcher from the side.
 - [x] Distance Run keeps the projected subject in frame through steep starts and turns in portrait and landscape.
 - [x] The pad view leaves room for controls and returns exactly on retry. The follow view respects terrain clearance.
-- [x] After the opening, camera position, rotation and FOV match the sandbox chase rig outside the vertical band.
+- [x] Up to 75 m/s after the opening, camera position, rotation and FOV match the sandbox chase rig outside the vertical band.
 - [x] Repeated near-vertical crossings keep the screen upright, including on pause and impact. The view
   returns to the original chase orientation outside the band.
 - [x] In a 2.5-second starter run at 60 Hz, at least one second uses the full chase view.
 - [x] Distance Run looks forward over the player's back with a small side offset. It eases directly into
   chase framing without swinging sideways, jumping on departure or drifting on pause.
-- [x] Impact framing keeps the final location centred while preserving the last eye position and FOV.
+- [x] At ordinary speeds, impact framing keeps the final location centred while preserving the last eye position and FOV.
+- [x] At 30 and 60 Hz, keep the subject in view at up to 1,020 m/s and keep the final
+  explosion centred without drifting during playback. Check partial compensation, pause and retry.
+- [x] At high speed, verify pullback and its reversal, terrain clearance, live reduced motion and no drift in turns.
 
 ## 8. Open questions
 - Should the chase camera bank slightly with missile roll? (Stage 2 feel pass.)
 
-## 9. Steering replay
+## 9. Camera checks
+
+At 30 and 60 Hz a synthetic turn accelerating from 200 to 1,020 m/s stays
+within 0.1 horizontally and 0.4 vertically of screen centre in normalized
+device coordinates at 390×844. Relative position, rotation and FOV match
+an independent chase rig following the same turns at a stationary origin.
+The impact check advances the final position by one frame of motion and
+confirms the eye follows exactly once, including a 34 m step at 30 Hz.
+
+### Steering replay before the 40-level revision
+
 Distance Run feeds the shared chase rig an interpolated frame from `src/sim/arc-run.ts`
 via `src/game/app.ts`. A flat, fully upgraded replay at 390×844 and 60 Hz held A for
 0.4 seconds from 2 seconds, then D for 0.5 seconds, then released. Summing absolute camera
@@ -142,6 +171,11 @@ The local camera sweep checked 1,152 scenarios at 30, 60 and 165 Hz through the 
 eight seconds or contact. No clipping or flips occurred in the sampled frames.
 
 ## Changelog
+- 2026-12-12 — Implemented the high-speed eye offset and checked pause, reduced motion, reversal,
+  terrain clearance and turning at 30 and 60 Hz. All 24 Distance Run camera tests passed.
+- 2026-12-12 — Specified a bounded, reversible pullback for the Distance Run chase camera.
+- 2026-12-12 — Added and tested Distance Run movement compensation, including the final frame,
+  while preserving the sandbox update path and the original response through 75 m/s.
 - 2026-12-12 — Tested projection during A/D reversals, parity with Play and transition
   continuity at 165 Hz. The shared chase rig and camera settings are unchanged.
 - 2026-12-12 — Stabilised Distance Run camera roll near vertical. Added tests for both vertical directions,

@@ -5,14 +5,15 @@
 | Status | implemented and covered by shipped-artwork tests |
 | Stage | 1 |
 | Depends on | [Career](career.md), [Distance Run](arc-run.md), [Views](missile-view.md) |
-| Owner files | `src/render/missile/career-cosmetics.ts` (reveals, steering animation and breakaway), `src/render/missile/career-cosmetics.test.ts` (shipped GLB and fallback), `src/game/app.ts` (game state wiring) |
+| Owner files | `src/config/progression.ts`,  `src/render/missile/career-cosmetics.ts` (reveals, steering animation and breakaway), `src/render/missile/career-cosmetics.test.ts` (shipped GLB and fallback), `src/game/app.ts` (game state wiring) |
 
 ## 1. Purpose
 Show the Controls track in the original Blender artwork while playing Distance Run. These are purely
 decorative reveals. They cannot change simulation, collision, effects, course movement, or input.
 
 ## 2. Behaviour
-1. Level 0 hides both optional art layers and the underside trim, including on the pad.
+1. Map Controls to art stages in `src/config/progression.ts` at levels 1, 14 and 28.
+   Art level 0 hides both optional art layers and the underside trim, including on the pad.
    Level 1 restores the trim and shows a horizontal pair. Level 2 adds the
    vertical pair. Level 3 also shows the full wing artwork.
 2. Use the original Blender triangle data, colours and materials. Split the four-piece diagonal
@@ -59,6 +60,7 @@ The tests load the shipped GLB through GLTFLoader, instantiate the normal view, 
 and display triangle indices, and verify that no shared resource is disposed by the career layer.
 
 ## Changelog
+- 2026-12-12 — Map 40 Controls purchases to the existing four looks.
 - 2026-12-12 — Animated each pair about its own centre. Verified the signed screen angle on both
   sides of each pair, movement after damage and the initial pose of a reused piece. All 14 tests passed.
 - 2026-12-12 — Specified independent screen directions and fixed pivots for the two unlocked pairs.

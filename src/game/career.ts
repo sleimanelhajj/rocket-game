@@ -1,6 +1,6 @@
 /** Browser-local career with whole-metre awards. Spec: docs/specs/career.md. */
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
-import { DEFAULT_CAREER, PRICES, TRACKS, nextCost, rate, type Career, type Track } from '@/config/career';
+import { DEFAULT_CAREER, PRICES, TRACKS, nextCost, payout, type Career, type Track } from '@/config/career';
 
 export interface CareerStore {
   readonly career: ReadonlySignal<Career>;
@@ -17,6 +17,14 @@ export interface CareerStore {
 }
 
 const STORAGE_KEY = 'missile-launcher:career:v1';
+const VERSION = 2;
+const LEGACY_LEVELS: Record<Track, readonly number[]> = {
+  fuel: [0, 13, 27, 40],
+  propulsion: [0, 13, 27, 40],
+  controls: [0, 1, 14, 40],
+  structure: [0, 2, 2, 2],
+  income: [0, 10, 20, 40],
+};
 
 function fields(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -27,12 +35,11 @@ function whole(value: unknown, limit = Number.MAX_SAFE_INTEGER): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= limit ? value : 0;
 }
 
-function readCareer(data: Record<string, unknown>): Career {
+function readCareer(data: Record<string, unknown>, legacy: boolean): Career {
   const saved = fields(data.levels);
   const levels = { ...DEFAULT_CAREER.levels };
   for (const t of TRACKS) {
-    // All three previous Structure levels count as the single purchase.
-    levels[t] = t === 'structure' ? Math.min(1, whole(saved[t], 3)) : whole(saved[t], PRICES[t].length);
+    levels[t] = legacy ? (LEGACY_LEVELS[t][whole(saved[t], 3)] ?? 0) : whole(saved[t], PRICES[t].length);
   }
   return { cash: whole(data.cash), best: whole(data.best), levels };
 }
@@ -51,9 +58,10 @@ export function createCareerStore(): CareerStore {
   let running = false;
   try {
     const data = fields(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-    career.value = readCareer(data);
+    const legacy = data.version === undefined || data.version === 1;
+    career.value = readCareer(data, legacy);
     if (!hasProgress(career.value) && data.beforeReset) {
-      const saved = readCareer(fields(data.beforeReset));
+      const saved = readCareer(fields(data.beforeReset), legacy);
       if (hasProgress(saved)) backup.value = { ...saved, best: career.value.best };
     }
   } catch (error) {
@@ -62,7 +70,8 @@ export function createCareerStore(): CareerStore {
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...career.peek(), beforeReset: backup.peek() }));
+      const saveData = { version: VERSION, ...career.peek(), beforeReset: backup.peek() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
       persistent.value = true;
     } catch {
       persistent.value = false;
@@ -87,13 +96,15 @@ export function createCareerStore(): CareerStore {
     const previous = distance.peek();
     if (!Number.isSafeInteger(reached) || reached <= previous) return;
     const current = career.peek();
-    const credit = (reached - previous) * rate(current);
-    const cash = current.cash + credit;
+    const total = payout(reached, current);
+    const cash = current.cash + (total - earned.peek());
     if (!Number.isSafeInteger(cash)) return;
     batch(() => {
       distance.value = reached;
-      earned.value = earned.peek() + credit;
-      career.value = { ...current, cash, best: Math.max(reached, current.best) };
+      earned.value = total;
+      if (cash !== current.cash || reached > current.best) {
+        career.value = { ...current, cash, best: Math.max(reached, current.best) };
+      }
     });
   }
 

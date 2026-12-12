@@ -9,6 +9,10 @@ import { DistanceCamera } from '@/render/camera/distance-camera';
 import { setTreeClearance } from '@/render/environment/tree-clearance';
 import { createCareerCosmetics } from '@/render/missile/career-cosmetics';
 import { createPadArt } from '@/render/missile/pad-art';
+import { controlStage } from '@/config/progression';
+import { createDistanceWorld } from '@/sim/world';
+import { createSpeedEffects } from '@/render/effects/speed-effects';
+import { createRunAudio } from './run-audio';
 import { createArcSession } from './arc-session';
 import { createFixedStepLoop } from '@/core';
 import { TOMAHAWK } from '@/config/missiles';
@@ -90,6 +94,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   // --- world + rendering
   const world = await loadTerrainWorld();
+  const course = createDistanceWorld(world);
+  let site = world;
   const initialSettings = settingsStore.settings.value;
   let graphics =
     benchmark?.graphics ??
@@ -101,7 +107,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const terrainTextures = await loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
   const env = createSandboxEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
   const groundForCamera = (x: number, z: number): number =>
-    Math.max(world.groundHeightAt(x, z), world.seaLevel);
+    Math.max(site.groundHeightAt(x, z), site.seaLevel);
   const rig = new ChaseCameraRig({ groundHeightAt: groundForCamera });
   rig.camera.far = graphics.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
   rig.camera.updateProjectionMatrix();
@@ -116,6 +122,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     pad.heightM,
   );
   ctx.scene.add(missileView.object, missileView.debris, launcherView.object);
+  const launcherOrigin = launcherView.object.position.clone();
+  const waves = createSpeedEffects(ctx.scene, rig.camera);
   const camera = new DistanceCamera(rig.camera, groundForCamera);
   const padArt = createPadArt(launcherView.object, LAUNCHER_CONFIG.elevationDeg);
   const cosmetics = createCareerCosmetics(missileView.object);
@@ -138,6 +146,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const disposeScene = () => {
     offResize();
     presenter.dispose();
+    waves.dispose();
     fx.dispose();
     cosmetics.dispose();
     missileView.dispose();
@@ -170,7 +179,9 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   }
 
   // Optional distance mode uses the same world and views. Only one session advances.
-  const distance = createArcSession(world, ui);
+  const distance = createArcSession(course, ui);
+  const audio = createRunAudio(ui, settingsStore.settings);
+  const garagePose = { ...distance.start, velocity: new Vector3(), ageS: 0 };
   const portrait = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
 
   // --- input
@@ -205,7 +216,14 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const disposers = [
     effect(() => {
       void ui.runId.value;
-      if (ui.distanceMode.value) hud.publish(distance.run.hud());
+      const active = ui.distanceMode.value;
+      if (active) hud.publish(distance.run.hud());
+      site = active ? course : world;
+      env.setWorld(site);
+      launcherView.object.position.copy(launcherOrigin);
+      launcherView.object.position.x += site.launchPad.x - pad.x;
+      launcherView.object.position.z += site.launchPad.z - pad.z;
+      waves.reset();
       session.reset();
       fx.reset();
       missileView.reset();
@@ -244,13 +262,14 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       if (ui.distanceMode.value) {
         const event = distance.step(controls, dt);
         const run = distance.run;
+        audio.update(run);
         if (event === 'launched') {
           rig.setMode('chase');
           hud.publish(run.hud());
-          fx.launched({ x: pad.x, y: pad.heightM, z: pad.z });
+          fx.launched({ x: site.launchPad.x, y: site.launchPad.heightM, z: site.launchPad.z });
         } else if (event === 'finished') {
           hud.publish(run.hud());
-          fx.crashed(run.cause, run.position);
+          fx.crashed(run.cause, run.position, 'distance');
         }
         return;
       }
@@ -284,10 +303,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const offset = distance.shopOffset(portrait.matches);
       const playingRun = offset ? undefined : run;
       const frame = playingRun?.snapshot(fxDt === 0 ? undefined : alpha);
-      const pose = frame ?? interpolateSnapshot(session.missile, alpha);
+      const pose = frame ?? (offset ? garagePose : interpolateSnapshot(session.missile, alpha));
       const position = padArt.update(pose.position, playingRun?.angle, frame?.ageS ?? 0);
       const snap = position === pose.position ? pose : { ...pose, position };
-      cosmetics.update(run?.levels.controls, run?.steering, run?.damageAgeS);
+      cosmetics.update(run ? controlStage(run.levels.controls) : undefined, run?.steering, run?.damageAgeS);
       const engineOn = run
         ? run.engineOn
         : (m.phase === 'boost' || m.phase === 'flight') && session.missile.fuelKg > 0;
@@ -305,22 +324,34 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         boosterAttached,
       });
       missileView.exhaust(nozzle, exhaustDir);
-      fx.update(
-        { engineOn, propulsion, throttle: m.throttle, nozzle, exhaustDir, velocity: m.velocity },
-        fxDt,
-      );
       if (playingRun && frame) {
         if (playingRun.phase === 'crashed') camera.impact(playingRun.position);
-        else camera.update(session.launcherPose, snap, frame.ageS, fxDt);
-      } else if (onPad) rig.updateLaunch(session.launcherPose, frameS);
+        else camera.update(distance.start, snap, frame.ageS, fxDt);
+      } else if (onPad) rig.updateLaunch(active ? distance.start : session.launcherPose, frameS);
       else if (m.phase !== 'crashed') rig.updateChase(snap, frameS);
       if (offset) {
         const w = rig.camera.aspect;
         rig.camera.setViewOffset(w, 1, w * offset[0], offset[1], w, 1);
       } else if (rig.camera.view?.enabled) rig.camera.clearViewOffset();
+      fx.update(
+        { engineOn, propulsion, throttle: m.throttle, nozzle, exhaustDir, velocity: m.velocity },
+        fxDt,
+        rig.camera.position,
+      );
       setTreeClearance(rig.camera, playingRun && !onPad ? snap.position : null);
       env.update(snap.position);
-      presenter.render();
+      waves.update(
+        playingRun ? snap : undefined,
+        playingRun?.velocity.length() ?? 0,
+        fxDt,
+        playingRun?.phase === 'crashed',
+        playingRun?.crossedMach,
+      );
+      try {
+        presenter.render();
+      } finally {
+        waves.restoreCamera();
+      }
 
       hudPublisher.maybePublish(performance.now(), () => {
         if (run) return run.hud();
@@ -345,6 +376,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       disposers.forEach((d) => d());
       unmountUi();
       input.dispose();
+      audio.dispose();
       distance.dispose();
       disposeScene();
     },

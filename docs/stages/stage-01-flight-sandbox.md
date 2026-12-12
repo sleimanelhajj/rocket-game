@@ -12,11 +12,11 @@ on the same pad and island, using the same models. Neither mode includes targets
 ## Scope
 - 1 baseline missile, designed in Blender (see `asset-pipeline.md`), with thrust, fuel, steering.
 - 1 launcher (static), designed in Blender.
-- 1 environment: terrain area (~2–4 km²), sky, sun lighting, water plane at sea level.
+- One Island 01 height map spans 10 km per side in Play and 200 km per side in Distance Run. Both use the same sky, lighting and water.
 - Chase camera.
 - Controls: keyboard/mouse (desktop) + touch (mobile).
 - Minimal HUD: speed, altitude, fuel, throttle.
-- Run ends on: ground/water impact or fuel out + fall → restart button.
+- Keep motion after fuel depletion. A completed run waits for an explicit retry.
 - Debug panel to tweak flight parameters live.
 - Settings: graphics presets (low/medium/high/ultra) with per-option overrides incl. clouds/fog toggles, v3 device bindings, mouse and gyro, invert Y, per-axis sensitivity and throttle modes.
 
@@ -30,42 +30,69 @@ on the same pad and island, using the same models. Neither mode includes targets
 | Camera | `specs/camera.md` |
 | Optional Distance Run | [arc-run.md](../specs/arc-run.md) |
 | Local earnings, Structure limits and upgrades | [career.md](../specs/career.md) |
+| Speed effects and camera shake | [speed-effects.md](../specs/speed-effects.md) |
+| Engine, crossing and impact sound | [run-audio.md](../specs/run-audio.md) |
 | Controls | `specs/controls.md` |
 | HUD | `specs/hud.md` |
 | Settings | `specs/settings.md` |
 | Asset pipeline | `specs/asset-pipeline.md` |
 
 ## Out of scope
-Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra vehicles and audio beyond placeholders.
+Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra vehicles and music.
 
 ## Acceptance criteria (draft)
 - [ ] Runs at ≥ 60 fps desktop, ≥ 30 fps on a mid-range phone at "low".
 - [x] Missile can be launched, steered, throttled; fuel depletes; behaviour matches `flight-model.md` parameters.
 - [ ] Playable with keyboard/mouse and with touch only.
-- [x] Crash → restart in < 2 s without page reload.
+- [x] In Play, restart in < 2 s after a crash without page reload.
 - [x] All tunable values come from config mirroring the specs.
 
 ## Optional Distance Run
+- [x] Rotate pitch and yaw with the player’s roll in Distance Run. Compare both banks and inverted flight against Play.
+- [x] Offer Max all upgrades and Unlimited fuel independently in the garage and results. Preserve career progress and reset undo during practice.
 - [x] Original Play route, models, pad, island and sandbox simulation preserved.
 - [x] Garage, launch angle, short arcade flights, throttle, fuel, pause, retry and local saves.
-- [x] Award each new whole metre once per run and keep cash between runs.
+- [x] Award $0.10–$0.50 per new whole metre, round down to dollars per attempt and keep cash between runs.
+- [x] Migrate old progress into four 40-level tracks and two Structure purchases. Keep the previous best and reset backup.
 - [x] Offer Fuel, Propulsion, Controls, Structure and Income. Control levels grant pitch stability,
       yaw stability and level glide. Reveal the existing artwork in three steps without editing source models.
 - [x] Live pad angle preview and a dedicated follow camera, tested on portrait and landscape viewports.
 - [x] Replace scripted flight timing with continuous arcade movement, coast and terrain contact.
 - [x] Validate visible upgrades, the uphill glide case and return to the original sandbox.
-- [x] Start at 7 G and sell a single $12,275 Structure upgrade covering the maximum 9 G.
-      Only a sustained high-speed turn above the displayed limit triggers damage. Keep the throttle usable.
+- [x] Keep the 7 G limit with the $600 Mach 1 shield. Raise it to 9 G with the second $25,000 purchase.
+      Only sustained turns above the displayed limit cause part loss. Keep the throttle usable.
+- [x] Ramp up to 1,020 m/s at maximum Propulsion. Show m/s and Mach and hold speed at half throttle.
+- [x] Pull the camera back subtly with speed. Play a short shake and a double boom at the first crossing.
+- [x] Fade out the veil and wake. Keep light vibration above Mach 1 and honor reduced motion.
+- [x] Show one ground fireball with dust and lingering smoke. Keep the splash and midair burst separate.
+- [x] Preserve the opening coast and wing glide before long descents settle to a bounded falling pace.
+- [x] End an unprotected crossing in the air, show the cause and settle once. Allow protected runs to continue.
+- [x] Measure both island scales with stationary and moving views. Bound the cost of new grass cells on descent.
 - [x] Retain momentum on empty, slow the winged descent and return to the original chase view.
 - [x] Keep the impact visible before showing distance in m or ft and USD earned. Wait for explicit retry.
-- [x] Start without fins. Increase pitch response with the first pair and match Play's pitch command at Controls 3.
+- [x] Start without fins. Increase pitch response with the first pair and match Play's pitch command at Controls 40.
 - [x] Frame the pad from behind at a slight angle. Blend into the original chase and avoid vertical roll flips.
 - [x] Verify F/R with A held after damage, part loss in results and intact artwork on retry.
-- [x] Keep the new heading after steering and match all three Play input responses at Controls 3.
+- [x] Keep the new heading after steering and match all three Play input responses at Controls 40.
 - [x] Verify the two fin animations from the right and above. Match chase framing under A/D reversal.
 - [x] Slow late purchases, show the next goal and offer a reversible local cash and upgrades reset.
 
 ## Progress log
+- 2026-12-13 — Verified [roll-relative steering](../specs/arc-run.md) and [reversible practice](../specs/career.md).
+  Checked the garage in portrait and landscape, then flew past 121 km with both options enabled.
+  Returning from the menu restored the same cash, best distance and five upgrade levels with both
+  switches off. All 720 tests, TypeScript, ESLint and the Vite build passed. Vite flagged the large bundle.
+- 2026-12-12 — Checked the [chase pullback](../specs/camera.md), [timed Mach effects](../specs/speed-effects.md),
+  [sound mix](../specs/run-audio.md), [ground impact](../specs/rocket-effects.md) and [long descents](../specs/arc-run.md).
+  The starter paid $7 for 73 m, the short-fuel trial paid $733 for 7,339 m and the protected
+  maximum flight upgrades reached 40,991 m. Reviewed the ground edge in the browser and corrected
+  visible cuts in the dust. The embedded preview still slowed intermittently. All 697 tests,
+  TypeScript, ESLint and the production build passed.
+- 2026-12-12 — Verified the [40-level career](../specs/career.md), [speed and coasting](../specs/arc-run.md),
+  both Structure purchases, high-speed camera, HUD, sound and crossing effects. The protected browser run
+  reached 1,020 m/s and finished at 41,099 m. Measured [both island scales](../specs/graphics-settings.md)
+  and checked the return to Play. All 674 tests, TypeScript, ESLint and the production build passed.
+  A phone-sized preview was checked. Physical phone testing remains open.
 - 2026-12-12 — Replaced the input-based [meter](../specs/arc-run.md) and consolidated
   [Structure](../specs/career.md) into one purchase. Earlier purchases count as owned.
   In the browser a slow run with A held showed 1.0 / 7 G and paid $71 normally. Checked

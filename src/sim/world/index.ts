@@ -1,5 +1,6 @@
 export type { WorldQuery } from './types';
 export { createSandboxWorld, createWorldFromHeightmap } from './sandbox-world';
+export { createDistanceWorld } from './distance-world';
 export { parseHeightmapAsset, encodeHeightmapU16 } from './heightmap-asset';
 export type { HeightmapMeta } from './heightmap-asset';
 export type { SandboxWorld, LaunchPad } from './sandbox-world';

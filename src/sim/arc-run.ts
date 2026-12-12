@@ -1,15 +1,16 @@
 /** Fixed-step arcade movement, independent of the sandbox and presentation. Spec: arc-run.md. */
 import { Euler, Quaternion, Vector3 } from 'three';
 import { clamp, DEG2RAD, lerp, type ControlState, type Pose } from '@/core';
-import { MAX_GAME_LOAD, structureLimit, type Career } from '@/config/career';
-import { ARC } from '@/config/arc-run';
+import { controlStage, fuelSeconds, MACH_ONE, MAX_LEVEL, speedLimit } from '@/config/progression';
+import { hasMachShield, MAX_GAME_LOAD, structureLimit, type Career } from '@/config/career';
+import { ARC, holdsSpeed } from '@/config/arc-run';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
 import { turnRateCapRadPerS, rollRateCapRadPerS, massKg } from './flight';
 import type { WorldQuery } from './world/types';
 
 type Pad = { x: number; z: number; heightM: number };
 type Phase = 'prelaunch' | 'cruise' | 'coast' | 'crashed';
-type Result = 'ground' | 'water' | 'outOfBounds';
+type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave';
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** Same eased stick response as Play, with a per-upgrade ceiling. */
@@ -31,7 +32,8 @@ export class ArcRun {
   private yawCommand = 0;
   private rollCommand = 0;
   private heading: number;
-  private roll = 0;
+  private readonly axis = new Vector3();
+  private readonly delta = new Quaternion();
   private readonly rotation = new Euler(0, 0, 0, 'YXZ');
   private readonly prior = new Vector3();
   private readonly priorRotation = new Quaternion();
@@ -43,16 +45,18 @@ export class ArcRun {
     velocity: new Vector3(),
     ageS: 0,
   };
-  private startStride = 0;
-  private startRise = 0;
+  crossedMach = false;
+  private readonly response: number;
+  private readonly wing: boolean;
   private readonly pace: number;
   private readonly capacity: number;
   private elapsed = 0;
   private spent = 0;
   private overTime = 0;
   private breakTime?: number;
-  private gliding = false;
   private glideTime = 0;
+  private fallTime = 0;
+  private coastEntry?: number;
   private ground: number;
   phase: Phase = 'prelaunch';
   angle: number = ARC.startAngle;
@@ -65,16 +69,21 @@ export class ArcRun {
     readonly levels: Career['levels'],
     angle: number,
     start: Pose,
+    readonly unlimitedFuel = false,
   ) {
     this.ground = pad.heightM;
     this.position.copy(start.position);
     this.prior.copy(this.position);
     this.heading = this.rotation.setFromQuaternion(start.orientation).y;
-    this.pace = ARC.pace * (ARC.speeds[levels.propulsion] ?? 1);
-    this.capacity = ARC.tankSeconds * (levels.fuel + 1);
-    this.pitchShare = ARC.pitchShare[levels.controls] ?? ARC.pitchShare[0];
-    this.yawShare = levels.controls >= 2 ? 1 : ARC.starterYaw;
-    this.rollShare = levels.controls >= 2 ? 1 : ARC.starterRoll;
+    this.pace = speedLimit(levels.propulsion);
+    this.response = lerp(0.85, 0.22, levels.propulsion / MAX_LEVEL);
+    this.capacity = fuelSeconds(levels.fuel);
+    const stage = controlStage(levels.controls);
+    this.wing = stage === 3;
+    const progress = levels.controls / MAX_LEVEL;
+    this.pitchShare = stage === 0 ? 0.15 : lerp(0.64, 1, progress);
+    this.yawShare = stage < 2 ? ARC.starterYaw : lerp(0.58, 1, progress);
+    this.rollShare = stage < 2 ? ARC.starterRoll : lerp(0.58, 1, progress);
     this.aim(Number.isFinite(angle) ? angle : ARC.startAngle);
   }
 
@@ -84,8 +93,6 @@ export class ArcRun {
     const tilt = this.angle * DEG2RAD;
     this.orientation.setFromEuler(this.rotation.set(-tilt, this.heading, 0));
     this.priorRotation.copy(this.orientation);
-    this.startStride = Math.cos(tilt);
-    this.startRise = Math.sin(tilt);
   }
   get ageS() {
     return this.elapsed;
@@ -171,21 +178,12 @@ export class ArcRun {
     this.steering.roll = rollCap > 0 ? this.rollCommand / rollCap : 0;
   }
 
-  private applyPitch(dt: number, power: number) {
-    if (!this.pitchCommand || !power) return;
-    const v = this.velocity;
-    const horizontal = Math.hypot(v.x, v.z);
-    if (horizontal < 1e-8) return;
-    const slope = Math.atan2(v.y, horizontal);
-    const turn = clamp(slope + this.pitchCommand * dt * power, -Math.PI / 2, Math.PI / 2) - slope;
-    const sin = Math.sin(turn);
-    const cos = Math.cos(turn);
-    const scale = Math.max(0, cos - (v.y / horizontal) * sin);
-    v.set(v.x * scale, v.y * cos + horizontal * sin, v.z * scale);
-  }
-
   /** Spend only the available charge. Releasing power leaves the current velocity intact. */
   private useCharge(dt: number) {
+    if (this.unlimitedFuel) {
+      this.phase = this.throttle > 0 ? 'cruise' : 'coast';
+      return this.throttle;
+    }
     const cost = Math.min(this.capacity - this.spent, this.throttle * dt);
     this.spent += cost;
     // Repeated fractions of a second can otherwise leave one phantom tick of power.
@@ -194,56 +192,115 @@ export class ArcRun {
     return cost / dt;
   }
 
+  /** A game speed dial. Half throttle holds the current pace once clear of the pad. */
+  private nextSpeed(dt: number, power: number, ignition: number) {
+    const previous = this.priorVelocity.length();
+    const tipLost = this.damaged && !this.levels.controls;
+    const ceiling = this.pace * (tipLost ? ARC.damage.tipPace : 1);
+    const drive = (power - ARC.hold) / (1 - ARC.hold);
+    const depart = ARC.slowFallSpeed * Math.min(1, power / ARC.hold);
+    let speed = previous;
+    if (drive >= 0 || previous < depart) this.coastEntry = undefined;
+    if (drive > 0 || previous < depart) {
+      const target = drive > 0 ? ceiling : depart;
+      const response = this.response * Math.max(drive, previous < depart ? ARC.departResponse : 0);
+      speed = lerp(previous, target, ease(response * ignition, dt));
+    } else if (drive < 0) {
+      // Decay is continuous on release. A slow descent still needs to reach the surface.
+      this.coastEntry ??= previous;
+      const floor = this.coastEntry * ARC.descentFraction;
+      speed = lerp(previous, floor, ease(-drive * ARC.coastResponse, dt));
+    }
+    if (tipLost) speed *= Math.exp(-ARC.damage.tipSlowdown * dt);
+    if (this.priorVelocity.y < 0 && speed < ARC.slowFallSpeed) {
+      speed = Math.min(ARC.slowFallSpeed, speed + ARC.fall * dt);
+    }
+    return speed;
+  }
+
+  private coastAngle(dt: number, power: number, speed: number, ignition: number) {
+    const v = this.priorVelocity;
+    const horizontal = Math.hypot(v.x, v.z);
+    const slope = horizontal || v.y ? Math.atan2(v.y, horizontal) : this.angle * DEG2RAD;
+    const pull = lerp(ARC.fall, 6 / (1 + this.levels.fuel * 0.06), power);
+    const drift = Math.max(0.045, pull / Math.max(23, speed)) * (power ? ignition : 1);
+    const arc = Math.max(-Math.PI / 2, slope - drift * dt);
+    if (!this.wing || this.damaged || arc > 0) return arc;
+    // Keep a climb on a power cut. Only blend into the wing bonus once past the crest.
+    this.glideTime = clamp(this.glideTime + (1 - 2 * power) * dt, 0, ARC.slowFallSeconds + ARC.slowFallFadeS);
+    const fade = Math.max(0, this.glideTime - ARC.slowFallSeconds) / ARC.slowFallFadeS;
+    const target = -Math.atan2(
+      ARC.slowFallSpeed * Math.max(0, 1 - power / ARC.hold),
+      Math.max(1, horizontal),
+    );
+    const glide = lerp(Math.min(0, slope), target, ease(ARC.glideResponse, dt));
+    return lerp(glide, arc, fade);
+  }
+
+  /** A long fall forgets the cutoff speed. Keep the opening coast and wing glide intact. */
+  private settleDescent(dt: number, power: number) {
+    const v = this.priorVelocity;
+    const gliding = this.wing && !this.damaged && this.glideTime < ARC.slowFallSeconds + ARC.slowFallFadeS;
+    this.fallTime = !power && v.y < 0 && !gliding ? this.fallTime + dt : 0;
+    const { base, perLevel, coastS, blendS, response } = ARC.terminal;
+    if (this.fallTime <= coastS) return;
+
+    this.coastEntry = undefined;
+    const t = Math.min(1, (this.fallTime - coastS) / blendS);
+    const blend = t * t * (3 - 2 * t);
+    const k = ease(response, dt);
+    const speed = base + perLevel * this.levels.propulsion;
+    const target = this.damaged && !this.levels.controls ? speed * ARC.damage.tipPace : speed;
+    const down = Math.max(v.y - ARC.fall * dt, lerp(v.y, -target, k));
+    const next = this.velocity;
+    next.x = lerp(next.x, v.x * (1 - k), blend);
+    next.y = lerp(next.y, down, blend);
+    next.z = lerp(next.z, v.z * (1 - k), blend);
+  }
+
+  /** World-space drift moves the forward axis without discarding the player's bank. */
+  private alignForward(direction: Vector3) {
+    this.axis.set(0, 0, 1).applyQuaternion(this.orientation);
+    this.orientation.premultiply(this.delta.setFromUnitVectors(this.axis, direction)).normalize();
+  }
+
+  /** Apply the same local input rotation as Play, with Distance Run's power scaling. */
+  private rotateInput(dt: number, power: number) {
+    this.axis.set(-this.pitchCommand * power, -this.yawCommand * power, this.rollCommand);
+    const rate = this.axis.length();
+    if (rate > 0) {
+      this.delta.setFromAxisAngle(this.axis.divideScalar(rate), rate * dt);
+      this.orientation.multiply(this.delta).normalize();
+    }
+  }
+
   private advance(dt: number, power: number) {
-    const grade = this.levels.controls;
-    const lostTip = this.damaged && grade === 0;
-    const v = this.velocity;
-    const next = this.elapsed + dt;
-    const progress = Math.min(1, next / ARC.jumpSeconds);
-    const change = progress - Math.min(1, this.elapsed / ARC.jumpSeconds);
-    this.elapsed = next;
-    // Spread the game's opening push over several frames instead of teleporting to full speed.
-    const push = this.pace * change * power;
-    v.y += this.startRise * push;
-    const priorY = v.y;
-    const weight = lerp(ARC.fall, ARC.fall / (1 + this.levels.fuel), power);
-    // The level-three bonus changes the descent, never the initial climb.
-    if (grade === 3 && !this.damaged && v.y <= weight * progress * dt) this.gliding = true;
-    if (this.gliding) {
-      // A long fall gradually returns to an arc. A brief tap of power cannot reset the bonus.
-      this.glideTime = clamp(
-        this.glideTime + (1 - 2 * power) * dt,
-        0,
-        ARC.slowFallSeconds + ARC.slowFallFadeS,
-      );
-      const fade = (Math.max(0, this.glideTime - ARC.slowFallSeconds) / ARC.slowFallFadeS) * (1 - power);
-      const targetY = -ARC.slowFallSpeed * (1 - power);
-      v.y = lerp(v.y, targetY, ease(ARC.glideResponse * (1 - fade), dt)) - ARC.fall * 0.5 * fade * dt;
-    } else {
-      v.y -= weight * (power > 0 ? progress : 1) * dt;
+    this.elapsed += dt;
+    const ignition = Math.min(1, this.elapsed / ARC.ignitionSeconds);
+    const speed = this.nextSpeed(dt, power, ignition);
+    const angle = this.coastAngle(dt, power, speed, ignition);
+    const dx = Math.sin(this.heading),
+      dz = Math.cos(this.heading);
+    const stride = speed * Math.cos(angle);
+    const v = this.velocity.set(stride * dx, speed * Math.sin(angle), stride * dz);
+    this.settleDescent(dt, power);
+    this.withoutSteering.copy(v);
+    const pace = v.length();
+    if (pace > 0) this.alignForward(v.divideScalar(pace));
+    this.rotateInput(dt, power);
+    v.set(0, 0, 1).applyQuaternion(this.orientation);
+
+    // At vertical, keep the previous heading and clip only the component crossing the pole.
+    const along = dx * v.x + dz * v.z;
+    if (along < 0) {
+      v.set(v.x - along * dx, v.y, v.z - along * dz).normalize();
+      this.alignForward(v);
     }
-    if (power > 0) {
-      // A turn changes the player's heading. Releasing the stick leaves that heading in place.
-      const pace = Math.hypot(v.x, v.z) + this.startStride * push;
-      const stride = this.gliding ? 1 : this.startStride;
-      const target = this.pace * stride * power * progress * (lostTip ? ARC.damage.tipPace : 1);
-      const speed = lerp(pace, target, ease(ARC.paceResponse * power, dt));
-      // Compare with this same tick's automatic movement, including any glide correction.
-      this.withoutSteering.set(speed * Math.sin(this.heading), v.y, speed * Math.cos(this.heading));
-      this.heading -= this.yawCommand * dt * power;
-      v.x = speed * Math.sin(this.heading);
-      v.z = speed * Math.cos(this.heading);
-      this.applyPitch(dt, power);
-    }
-    this.roll += this.rollCommand * dt;
-    if (lostTip) v.multiplyScalar(Math.exp(-ARC.damage.tipSlowdown * dt));
+    if (Math.hypot(v.x, v.z) > 1e-8) this.heading = Math.atan2(v.x, v.z);
+    v.multiplyScalar(pace);
     this.meter = this.engineOn ? this.turnScore(dt) : 1;
     this.position.addScaledVector(v, dt);
-    // Integrate the curved coast using the average vertical speed over this tick.
-    if (power === 0) this.position.y += 0.5 * (priorY - v.y) * dt;
-
-    const slope = Math.atan2(v.y, Math.hypot(v.x, v.z));
-    this.orientation.setFromEuler(this.rotation.set(-slope, this.heading, this.roll));
+    return pace;
   }
 
   /** Only the terminal tick needs to locate the crossing within the segment. */
@@ -290,17 +347,21 @@ export class ArcRun {
     }
     this.rememberPose();
     this.steer(c, dt);
-    this.advance(dt, this.useCharge(dt));
+    const power = this.useCharge(dt);
+    const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
     const { x, y, z } = this.position;
     const terrain = this.world.groundHeightAt(x, z);
     this.ground = Math.max(terrain, this.world.seaLevel);
     if (y <= this.ground) return this.contact();
     if (Math.max(Math.abs(x), Math.abs(z)) >= this.world.halfExtent) return this.finish('outOfBounds');
+    if (!this.crossedMach && speed >= MACH_ONE) {
+      this.crossedMach = true;
+      if (!hasMachShield(this.levels.structure)) return this.finish('shockwave');
+    }
     if (!this.damaged) {
       this.overTime = this.gLoad > structureLimit(this.levels.structure) ? this.overTime + dt : 0;
       if (this.overTime >= ARC.overloadSeconds) {
         this.breakTime = this.elapsed;
-        this.gliding = false;
       }
     }
   }

@@ -48,6 +48,7 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career }: A
         actions={actions}
         results={screen === 'crashed'}
         overloaded={ui.crashCause.value === 'structure'}
+        shockwave={ui.crashCause.value === 'shockwave'}
       />
     );
   }

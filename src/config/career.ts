@@ -1,4 +1,6 @@
 /** Distance economy. Spec: docs/specs/career.md §3. */
+import { MAX_LEVEL } from './progression';
+
 export const TRACKS = ['fuel', 'propulsion', 'controls', 'structure', 'income'] as const;
 export type Track = (typeof TRACKS)[number];
 
@@ -14,18 +16,32 @@ export const DEFAULT_CAREER: Career = Object.freeze({
   levels: Object.freeze({ fuel: 0, propulsion: 0, controls: 0, structure: 0, income: 0 }),
 });
 
+const prices = (first: number) =>
+  Array.from({ length: MAX_LEVEL }, (_, level) => Math.round(first * 1.21 ** level));
+
 export const PRICES: Readonly<Record<Track, readonly number[]>> = {
-  fuel: [100, 1200, 6600],
-  propulsion: [150, 1700, 9000],
-  controls: [200, 1500, 8000],
-  structure: [12_275],
-  income: [400, 3000, 7000],
+  fuel: prices(10),
+  propulsion: prices(15),
+  controls: prices(20),
+  structure: [600, 25_000],
+  income: prices(25),
 };
-const RATES = [1, 2, 3, 5] as const;
+/** Temporary equipment. Never store these levels in place of the player's purchases. */
+export const PRACTICE_LEVELS: Career['levels'] = Object.freeze({
+  fuel: PRICES.fuel.length,
+  propulsion: PRICES.propulsion.length,
+  controls: PRICES.controls.length,
+  structure: PRICES.structure.length,
+  income: PRICES.income.length,
+});
 export const MAX_GAME_LOAD = 9;
 
+export function hasMachShield(level: number): boolean {
+  return level === 1 || level === 2;
+}
+
 export function structureLimit(level: number): number {
-  return level === 1 ? MAX_GAME_LOAD : 7;
+  return level === 2 ? MAX_GAME_LOAD : 7;
 }
 
 export function nextCost(c: Career, t: Track): number | null {
@@ -52,6 +68,19 @@ export function upgradeProgress(profile: Career) {
   return { ready, remaining, next, shortfall };
 }
 
+function centsPerMetre({ levels: { income } }: Career) {
+  return 10 + (Number.isInteger(income) && income >= 0 && income <= MAX_LEVEL ? income : 0);
+}
+
 export function rate(c: Career): number {
-  return RATES[c.levels.income] ?? RATES[0];
+  return centsPerMetre(c) / 100;
+}
+
+/** Round the run total once, independent of the number of distance updates. */
+export function payout(metres: number, c: Career): number {
+  const whole = Math.floor(metres);
+  if (!Number.isSafeInteger(whole) || whole <= 0) return 0;
+  const cents = centsPerMetre(c);
+  // Split off hundreds before multiplying to keep even very large distances safe.
+  return Math.floor(whole / 100) * cents + Math.floor(((whole % 100) * cents) / 100);
 }

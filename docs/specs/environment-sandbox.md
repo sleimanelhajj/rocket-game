@@ -5,14 +5,14 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`                    |
+| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Scale switching lives in `distance-world.ts` and `sandbox-environment.ts` with matching tests. |
 
 ## 1. Purpose
 
-The single Stage 1 environment: a seeded, procedurally generated island (sea + coast + hills) of ≈ 4 km²
-with a flat launch area at the origin. One heightfield is the source of truth for **both** collision
-(`WorldQuery.groundHeightAt`) and the rendered terrain mesh. Rendering adds a stylized low-poly look:
-flat-shaded terrain with height/slope colours, a water plane at sea level, sky, sun + hemisphere light and fog.
+Stage 1 uses one Blender-authored island with a procedural fallback. The authored area spans
+10 km per side in Play and 200 km per side in Distance Run. In each mode, the rendered
+terrain and collision queries share the same height samples and map coordinates. The
+sky, lighting, sea and fog use the same assets and settings in both modes.
 
 ## 2. Behaviour
 
@@ -59,6 +59,24 @@ flat-shaded terrain with height/slope colours, a water plane at sea level, sky, 
    disposed with the environment).
 7. **Launch pad marker**: a flat concrete disc with a contrasting ring, sitting `padMarkerLiftM` above the pad height.
 8. All materials come from `src/render/materials` (shared palette + factory). `dispose()` frees every geometry/material.
+
+### 2.3 Distance Run extent
+
+Use the same Island 01 data at 20 times the horizontal span in Distance Run. The authored
+10 km square becomes a 200 km square with 200 m cells. The launch point moves from (0, 2,600)
+to (0, 52,000) in XZ. Keep every elevation, sea level, pad marker size, 80 m pad clearance
+and model dimension in metres. Apply the same multiplier to the procedural fallback.
+
+Share the original height and mask arrays by reference. Sample collisions at the scaled cell size.
+Switch the existing environment in place on changing mode. Reuse the terrain chunks, sky, lighting,
+water, paint, vegetation models and instance buffers. Change the terrain group's XZ scale and move
+the pad marker. Update the water depth coordinate conversion. In Distance Run follow the displayed
+position with the sky box so the scaled pad and far end of the island stay inside it. Remove these
+transforms on return to Play.
+
+Reset cached tree tiles, grass cells and riverbed stone placements when the world changes. Keep
+the same local spacing, view ranges, instance limits and streaming budgets as for Play. No map-wide
+scatter pass or second draw of the island. Re-selecting the active world does nothing.
 
 ## 3. Parameters
 
@@ -115,10 +133,12 @@ Triangle budgets (terrain only): 200 render cells = 80 000, 100 = 20 000, 50 = 5
 
 - `createSandboxWorld(config = ENVIRONMENT_CONFIG, seed = config.seed): SandboxWorld`
   - `SandboxWorld = WorldQuery & { heightfield: Heightfield; launchPad: LaunchPad; masks: TerrainMasks | null }` (masks: [terrain-erosion](terrain-erosion.md); null for the procedural island)
+- `createDistanceWorld(world: SandboxWorld): SandboxWorld` returns a scaled view of the same island.
 - `generateHeightfield(config, seed): Heightfield`, `sampleHeightBilinear(hf, x, z): number`, `createNoise2D(seed)`.
 - `Heightfield { cellsPerSide, verticesPerSide, cellSizeM, halfExtentM, heights: Float32Array }`.
 - Render: `createSandboxEnvironment(scene, world, graphics): SandboxEnvironment`
-  - `{ root: Group, sun: DirectionalLight, update(focus: {x,y,z}): void, setQuality(graphics): void, dispose(): void }`
+  - `{ root: Group, sun: DirectionalLight, update(focus: {x,y,z}): void, setWorld(world): void, setQuality(graphics): void, dispose(): void }`
+  - `setWorld` accepts alternate horizontal scales of the same height and mask data.
 - Render pure helper: `buildTerrainGeometryData(hf, { stride, seaLevelM, style, palette })`.
 
 ## 5. Rendering / Assets
@@ -133,6 +153,9 @@ Chunked/CDLOD terrain, props/trees/buildings, real reflections/refraction, Gerst
 clouds, day/night cycle, terrain textures.
 
 ## 7. Acceptance criteria
+
+- [x] Scaled collision and bounds match original samples including the coast. Heights and masks stay shared.
+- [x] Switching modes and quality reuses the scene, aligns the pad, depth and sky, and restores Play.
 
 - [x] Same seed → identical heightfield; different seed → different heightfield.
 - [x] `groundHeightAt` returns stored heights at grid points and bilinear values between them.
@@ -158,6 +181,9 @@ reveal detail under tree crowns. Low retains the base light. Verify extents and 
 Owner: `src/render/environment/lighting.ts`, `lighting.test.ts`. Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
 
 ## Changelog
+- 2026-12-12 — Implemented `createDistanceWorld` and `setWorld`. Tests check both data sources,
+  shared buffers, scaled vegetation, the sky beyond 50 km and a round trip through graphics presets.
+- 2026-12-12 — Specified a shared 20× horizontal island for Distance Run and reversible scene switching.
 - 2026-12-12 — verified the longer-range lighting rig in WebGPU and forced WebGL2 production previews.
 - 2026-12-12 — specified longer-range shadow coverage and atmospheric skylight.
 

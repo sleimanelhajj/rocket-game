@@ -37,6 +37,9 @@ missile keeps the full 10 m grid while the whole island stays in view.
    use global grid indices, so lighting is continuous across chunk edges.
 7. **Material.** One material for all chunks; it is rebuilt only when the terrain option changes.
    Every chunk casts and receives shadows.
+8. **Horizontal scale.** [Distance Run](environment-sandbox.md#23-distance-run-extent) scales the
+   terrain group on XZ. Use scaled horizontal bounds and cell size for LOD selection, retaining the
+   original heights, chunks, stride cache and frame budgets. Scale 1 preserves the original results.
 
 ## 3. Parameters (`src/config/terrain-lod.ts`)
 | Name | Value | Notes |
@@ -53,7 +56,7 @@ missile keeps the full 10 m grid while the whole island stays in view.
 | ultra | 1 / 0.012 | 10 m out to ≈ 1.7 km |
 
 ## 4. Interfaces
-- `buildTerrainChunks(hf, cfg, seaLevelM): TerrainChunk[]`, `distanceToChunk(chunk, x, y, z)`,
+- `buildTerrainChunks(hf, cfg, seaLevelM): TerrainChunk[]`, `distanceToChunk(chunk, x, y, z, scaleXZ = 1)`,
   `chooseLodStride(d, cellSizeM, cfg.strides, level, current?, hysteresis)` (pure, `terrain-lod.ts`).
 - `createTerrainLod(hf, build, material): { group, update(focus), setLook(build, material), triangleCount(), dispose() }` (`terrain-lod-mesh.ts`).
 - `graphics.terrainRenderCells` / `terrainStrideFor` were removed (2026-12-12); the LOD level comes from `terrainDetail`.
@@ -70,4 +73,6 @@ and haze.
 - GPU budgets per tier (graphics-settings.md) still hold: see Changelog.
 
 ## Changelog
+- 2026-12-12 — Applied the active scale to chunk bounds and cell size. Tests cover the scaled distance and reuse of existing chunk geometry.
+- 2026-12-12 — Specified scaled XZ chunk bounds and stride selection on the shared island.
 - 2026-12-12: created for the 10 km map (terrain-authoring v2).
