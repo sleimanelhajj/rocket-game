@@ -1,0 +1,23 @@
+{
+  "format": "u16le",
+  "version": 1,
+  "verticesPerSide": 1001,
+  "halfExtentM": 5000,
+  "minHeightM": -40,
+  "maxHeightM": 769.57,
+  "seaLevelM": 0,
+  "launchPad": {
+    "x": 0,
+    "z": 2600,
+    "heightM": 12,
+    "flatRadiusM": 80
+  },
+  "masks": {
+    "format": "u8x2",
+    "channels": [
+      "flow",
+      "deposit"
+    ],
+    "file": "island-01.masks.u8"
+  }
+}

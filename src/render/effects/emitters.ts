@@ -1,0 +1,139 @@
+/**
+ * Pure emitters: how many trail puffs to spawn, and the particle bursts for launch and impact.
+ * Spec: docs/specs/rocket-effects.md §2.1, §2.4–2.6
+ */
+import type { Rng } from '@/core';
+import type { EffectsConfig } from '@/config/effects';
+import type { CrashCause } from '@/sim/missile/types';
+import type { ParticleSpec } from './particle-pool';
+
+export interface Point3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface Burst {
+  readonly fire: ParticleSpec[];
+  readonly smoke: ParticleSpec[];
+  /** Whether to flash the light. */
+  readonly flash: boolean;
+}
+
+const EPS = 1e-9;
+const GRAVITY = 9.81;
+
+/** Distance-based spawning with a time-based floor; `carry` keeps the fractional remainder between frames. */
+export function trailSpawnCount(
+  carry: number,
+  distanceM: number,
+  dtS: number,
+  t: EffectsConfig['trail'],
+): { count: number; carry: number } {
+  const want = carry + Math.max(distanceM / t.spacingM, dtS * t.minRatePerS);
+  const count = Math.floor(want + EPS);
+  return { count, carry: Math.max(0, want - count) };
+}
+
+/** Flame size factor: 0 when off, idle minimum → 1 with throttle. */
+export function flameScale(throttle: number, engineOn: boolean, f: EffectsConfig['flame']): number {
+  if (!engineOn) return 0;
+  const th = Math.min(1, Math.max(0, throttle));
+  return f.minThrottleScale + (1 - f.minThrottleScale) * th;
+}
+
+type Rgb = readonly [number, number, number];
+function puff(
+  o: Point3,
+  v: Point3,
+  lifeS: number,
+  size: readonly [number, number],
+  c0: Rgb,
+  c1: Rgb,
+  alpha: number,
+  buoyancy: number,
+  drag: number,
+): ParticleSpec {
+  return {
+    x: o.x, y: o.y, z: o.z, vx: v.x, vy: v.y, vz: v.z, lifeS,
+    startSize: size[0], endSize: size[1],
+    r0: c0[0], g0: c0[1], b0: c0[2], r1: c1[0], g1: c1[1], b1: c1[2],
+    alpha, buoyancy, drag,
+  };
+}
+
+/** Random unit direction with y ≥ minY (upper hemisphere bias). */
+function dir(rng: Rng, minY: number): Point3 {
+  const y = rng.range(minY, 1);
+  const a = rng.range(0, Math.PI * 2);
+  const h = Math.sqrt(Math.max(0, 1 - y * y));
+  return { x: Math.cos(a) * h, y, z: Math.sin(a) * h };
+}
+const scale = (d: Point3, s: number): Point3 => ({ x: d.x * s, y: d.y * s, z: d.z * s });
+
+const DUST0: Rgb = [0.62, 0.55, 0.45];
+const DUST1: Rgb = [0.5, 0.5, 0.5];
+const FIRE0: Rgb = [1, 0.85, 0.5];
+const FIRE1: Rgb = [0.9, 0.25, 0.05];
+const SMOKE0: Rgb = [0.12, 0.11, 0.1];
+const SMOKE1: Rgb = [0.32, 0.31, 0.3];
+const SPRAY0: Rgb = [0.95, 0.97, 1];
+const SPRAY1: Rgb = [0.8, 0.85, 0.9];
+
+/** Launch: ground-hugging dust ring + short fire flash at the launcher. */
+export function blastParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
+  const b = cfg.blast;
+  const smoke: ParticleSpec[] = [];
+  for (let i = 0; i < b.puffs; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const s = b.speedMps * rng.range(0.4, 1);
+    const v = { x: Math.cos(a) * s, y: rng.range(0.3, 2.5), z: Math.sin(a) * s };
+    smoke.push(puff(o, v, b.lifeS * rng.range(0.7, 1.3), b.sizeM, DUST0, DUST1, 0.6, 0.4, 1.4));
+  }
+  const fire: ParticleSpec[] = [];
+  for (let i = 0; i < b.firePuffs; i++) {
+    const v = scale(dir(rng, 0), b.speedMps * rng.range(0.2, 0.6));
+    fire.push(puff(o, v, b.fireLifeS * rng.range(0.6, 1.2), [1, 3.5], FIRE0, FIRE1, 0.9, 0, 3));
+  }
+  return { fire, smoke, flash: true };
+}
+
+/** Impact: fireball + rising smoke on ground, spray on water, nothing when out of bounds. */
+export function explosionParticles(rng: Rng, cause: CrashCause, o: Point3, cfg: EffectsConfig): Burst {
+  if (cause === 'outOfBounds') return { fire: [], smoke: [], flash: false };
+  if (cause === 'water') {
+    const s = cfg.splash;
+    const smoke: ParticleSpec[] = [];
+    for (let i = 0; i < s.puffs; i++) {
+      const d = dir(rng, 0.75);
+      const v = scale(d, s.speedMps * rng.range(0.3, 1));
+      smoke.push(puff(o, v, s.lifeS * rng.range(0.6, 1.2), s.sizeM, SPRAY0, SPRAY1, 0.75, -GRAVITY * 0.6, 0.8));
+    }
+    return { fire: [], smoke, flash: false };
+  }
+  const e = cfg.explosion;
+  const fire: ParticleSpec[] = [];
+  for (let i = 0; i < e.firePuffs; i++) {
+    const v = scale(dir(rng, -0.1), e.fireSpeedMps * rng.range(0.25, 1));
+    fire.push(puff(o, v, e.fireLifeS * rng.range(0.6, 1.3), e.fireSizeM, FIRE0, FIRE1, 1, 2, 3.5));
+  }
+  const smoke: ParticleSpec[] = [];
+  for (let i = 0; i < e.smokePuffs; i++) {
+    const v = scale(dir(rng, 0.1), e.smokeSpeedMps * rng.range(0.3, 1));
+    smoke.push(
+      puff(o, v, e.smokeLifeS * rng.range(0.6, 1.3), e.smokeSizeM, SMOKE0, SMOKE1, 0.8, e.smokeBuoyancyMps2 * rng.range(0.6, 1.2), 1),
+    );
+  }
+  return { fire, smoke, flash: true };
+}
+
+/** Booster separation: a small grey puff around the separation point. */
+export function separationParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
+  const c = cfg.separation;
+  const smoke: ParticleSpec[] = [];
+  for (let i = 0; i < c.puffs; i++) {
+    const v = scale(dir(rng, -1), c.speedMps * rng.range(0.3, 1));
+    smoke.push(puff(o, v, c.lifeS * rng.range(0.7, 1.2), c.sizeM, SMOKE1, DUST1, 0.5, 0.3, 1.5));
+  }
+  return { fire: [], smoke, flash: false };
+}

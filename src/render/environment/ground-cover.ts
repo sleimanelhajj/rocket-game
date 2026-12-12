@@ -1,0 +1,197 @@
+/**
+ * Grass tufts and bushes around the focus (camera-centred 32 m cells, placed lazily). Spec: docs/specs/vegetation.md §3.5.
+ * Placement is pure (ground-cover-placement.ts); models come from the shared vegetation GLB.
+ */
+import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { VEGETATION_CONFIG, VEGETATION_LEVELS, type GroundCoverKind, type VegetationConfig } from '@/config/vegetation';
+import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
+import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
+import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import { groundCoverCellsAround, groundCoverPlacements, type GroundCoverInstance } from './ground-cover-placement';
+import type { FocusPoint } from './types';
+import type { VegetationModels } from './vegetation-models';
+
+export interface GroundCoverLayer {
+  readonly group: Group;
+  setQuality(g: GraphicsQualitySettings): void;
+  update(focus: FocusPoint): void;
+  instanceCount(): number;
+  dispose(): void;
+}
+
+/** Cells computed per frame after the first fill (each ≈ 0.3 ms). */
+const CELLS_PER_FRAME = 6;
+const COLOR_JITTER = 0.15;
+
+/** Scale multiplier: 1 inside, → 0 over the last `fadeFraction` of the radius. Pure. */
+export function groundCoverFade(d: number, radiusM: number, fadeFraction: number): number {
+  if (d >= radiusM) return 0;
+  const start = radiusM * (1 - fadeFraction);
+  if (d <= start) return 1;
+  const t = (d - start) / (radiusM - start);
+  return 1 - t * t * (3 - 2 * t);
+}
+
+export function createGroundCoverLayer(
+  world: SandboxWorld,
+  loadModels: () => Promise<VegetationModels>,
+  cfg: VegetationConfig = VEGETATION_CONFIG,
+): GroundCoverLayer {
+  const gc = cfg.groundCover;
+  const group = new Group();
+  group.name = 'ground-cover';
+  const hf = world.heightfield;
+  let models: VegetationModels | null = null;
+  let loading: Promise<void> | null = null;
+  let level: VegetationLevel = 'off';
+  let disposed = false;
+  let focus: FocusPoint | null = null;
+  let filledAt: FocusPoint | null = null;
+  let drawn = 0;
+  const cells = new Map<string, GroundCoverInstance[]>();
+  const meshes = new Map<GroundCoverKind, InstancedMesh[]>();
+
+  const radius = (k: GroundCoverKind): number => VEGETATION_LEVELS[level].radiusM[k];
+  const maxRadius = (): number => Math.max(...gc.kinds.map((k) => radius(k.kind)));
+
+  const clearMeshes = (): void => {
+    for (const list of meshes.values()) for (const m of list) m.dispose();
+    meshes.clear();
+    group.clear();
+    drawn = 0;
+  };
+  const build = (): void => {
+    clearMeshes();
+    cells.clear();
+    filledAt = null;
+    if (!models || maxRadius() <= 0) return;
+    for (const k of gc.kinds) {
+      const list = (models.get(k.node) ?? []).map((part) => {
+        const mesh = new InstancedMesh(part.geometry, part.material, gc.maxInstances);
+        mesh.count = 0;
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        mesh.name = 'ground-cover';
+        return mesh;
+      });
+      meshes.set(k.kind, list);
+      group.add(...list);
+    }
+  };
+  const cell = (ci: number, cj: number): GroundCoverInstance[] => {
+    const key = `${ci},${cj}`;
+    let c = cells.get(key);
+    if (!c) {
+      c = groundCoverPlacements(hf, {
+        rect: { x0: ci * gc.cellM, z0: cj * gc.cellM, x1: (ci + 1) * gc.cellM, z1: (cj + 1) * gc.cellM },
+        seaLevelM: world.seaLevel,
+        launchPad: world.launchPad,
+        padClearanceM: gc.padClearanceM,
+        kinds: gc.kinds,
+        layers: TERRAIN_MATERIAL_CONFIG,
+        masks: world.masks,
+      });
+      cells.set(key, c);
+    }
+    return c;
+  };
+  const hide = (): void => {
+    for (const list of meshes.values()) for (const m of list) m.count = 0;
+    drawn = 0;
+    filledAt = null;
+  };
+  const refresh = (): void => {
+    if (!models || !focus || meshes.size === 0) return;
+    const f = focus;
+    if (f.y - world.groundHeightAt(f.x, f.z) > gc.maxFocusHeightM) {
+      if (drawn > 0) hide();
+      return;
+    }
+    const R = maxRadius();
+    const around = groundCoverCellsAround(f.x, f.z, R, gc.cellM);
+    let computed = 0;
+    const ready: GroundCoverInstance[][] = [];
+    for (const c of around) {
+      const key = `${c.ci},${c.cj}`;
+      const have = cells.get(key);
+      if (have) ready.push(have);
+      else if (filledAt === null || computed < CELLS_PER_FRAME) {
+        ready.push(cell(c.ci, c.cj));
+        computed++;
+      }
+    }
+    if (cells.size > around.length * 2) {
+      const keep = new Set(around.map((c) => `${c.ci},${c.cj}`));
+      for (const key of cells.keys()) if (!keep.has(key)) cells.delete(key);
+    }
+    const moved = filledAt ? Math.hypot(f.x - filledAt.x, f.z - filledAt.z) : Infinity;
+    // refill when moved far enough, or when new cells arrived (missing ones come in the next frames)
+    if (moved < gc.refreshMoveM && computed === 0) return;
+    fill(ready.flat(), f);
+    filledAt = f;
+  };
+  const m4 = new Matrix4();
+  const q = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  const pos = new Vector3();
+  const scl = new Vector3();
+  const tint = new Color();
+  const fill = (all: readonly GroundCoverInstance[], f: FocusPoint): void => {
+    drawn = 0;
+    for (const k of gc.kinds) {
+      const R = radius(k.kind);
+      const list = meshes.get(k.kind) ?? [];
+      let n = 0;
+      for (const p of all) {
+        if (p.kind !== k.kind || n >= gc.maxInstances) continue;
+        const s = groundCoverFade(Math.hypot(p.x - f.x, p.z - f.z), R, gc.fadeFraction);
+        if (s <= 0) continue;
+        m4.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.setScalar(p.scale * s));
+        for (const mesh of list) {
+          mesh.setMatrixAt(n, m4);
+          mesh.setColorAt(n, tint.setScalar(1 + p.shade * COLOR_JITTER));
+        }
+        n++;
+      }
+      for (const mesh of list) {
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+      drawn += n;
+    }
+  };
+  const ensureLoaded = (): void => {
+    if (models || loading) return;
+    loading = loadModels()
+      .then((m) => {
+        if (disposed) return;
+        models = m;
+        build();
+        refresh();
+      })
+      .catch((err: unknown) => console.warn('Vegetation models unavailable, no ground cover:', err));
+  };
+
+  return {
+    group,
+    setQuality(g) {
+      if (level === g.vegetation) return;
+      level = g.vegetation;
+      if (maxRadius() > 0) ensureLoaded();
+      build();
+      refresh();
+    },
+    update(f) {
+      focus = f;
+      refresh();
+    },
+    instanceCount: () => drawn,
+    dispose() {
+      disposed = true;
+      clearMeshes();
+      cells.clear();
+    },
+  };
+}

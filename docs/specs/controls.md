@@ -1,0 +1,125 @@
+# Controls / Input
+
+| Field | Value |
+|---|---|
+| Status | implemented |
+| Stage | 1 |
+| Depends on | [architecture](architecture.md), [core](core.md) (`ControlState` contract), [camera](camera.md) |
+| Owner files | `src/config/controls.ts`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `devices/*` DOM adapters) |
+
+## 1. Purpose
+Turn every supported device (keyboard, optional pointer-lock mouse, gamepad, touch, optional gyro) into **one
+device-independent `ControlState`** per sim tick (60 Hz). The sim never knows which device was used. Pure mapping
+logic (dead zones, curves, clamping, throttle integration, invert, edge detection, merging) is separated from DOM
+listeners so it is unit-tested in Node.
+
+Stage 1 uses **direct rates** (stick/keys → pitch/yaw/roll commands). The mouse-aim / drag-to-steer autopilot
+schemes from research §3.6 are deferred (see §6).
+
+## 2. Behaviour
+
+### 2.1 Pipeline
+1. Each device adapter (`InputSource`) produces a `DeviceFrame` when sampled:
+   `{ pitch, yaw, roll ∈ [-1,1] (already dead-zoned & curved), throttleRate ∈ [-1,1], throttleSet: number|null, launch: boolean (edge, already consumed), boost: boolean }`.
+2. `InputManager.sample(dtS)` reads all enabled sources and calls the pure `mergeControls(frames, prevThrottle, settings, dtS)`.
+3. The result is a frozen `ControlState`. It is sampled **once per sim tick**, never per render frame.
+
+### 2.2 Merge rules (decision)
+1. **Axes (pitch, yaw, roll): largest magnitude wins**, per axis, across all sources. Ties keep the earlier source
+   in registration order. Rationale: stateless, deterministic, no "stuck" device; a resting touch stick (0) never
+   masks a held key, and a held key never fights a stick (no summing → no overshoot beyond ±1).
+2. Settings are applied **after** merging: `pitch *= invertY ? -1 : 1`; `pitch, yaw, roll *= sensitivity`; then each
+   axis is clamped to [-1, 1].
+3. **Throttle** is state owned by the manager (starts at `initialThrottle` = 1, like `NEUTRAL_CONTROLS`):
+   - If any source has `throttleSet ≠ null` (touch slider held) → throttle = that value (the last such source in
+     registration order wins). Absolute beats rate.
+   - Else `throttle += clamp(Σ throttleRate, -1, 1) · throttleRatePerS · dt`.
+   - Always clamped to [0, 1].
+4. **Launch** is edge-triggered: true for exactly **one** sample per physical press, from any source. Holding the key
+   does not repeat; key auto-repeat is ignored; a press+release between two samples still produces one launch.
+   Implementation: DOM adapters latch presses in a `PressLatch` (consumed on read); polled devices (gamepad) use an
+   `EdgeDetector` on the button level.
+5. **Boost** is OR across sources (reserved, Stage 4+).
+
+### 2.3 Sign conventions
+- `pitch +1` = nose up. Default (**invertY = false**): W / ArrowUp / stick pushed up / touch dragged up / mouse moved up
+  → **nose up** (screen-up = up, casual and mobile friendly). `invertY = true` gives the flight-sim convention
+  (push forward = nose down). invertY affects pitch only.
+- `yaw +1` = turn right (D / ArrowRight / stick right). `roll +1` = roll right (E / right stick right).
+
+### 2.4 Devices
+| Device | Mapping | Notes |
+|---|---|---|
+| Keyboard | W/S or ↑/↓ pitch, A/D or ←/→ yaw, Q/E roll, R or Shift throttle up, F throttle down, Space launch, B boost | Digital ±1. Opposite keys cancel to 0. Bound keys `preventDefault` (no page scroll). All keys released on `blur`. **Ctrl is not bound** for throttle: Ctrl+W closes the browser tab and cannot be prevented. |
+| Mouse (optional, off by default) | Pointer-lock relative motion moves a virtual stick (`pitch`/`yaw`) that recentres over time | `movementX/Y · mouseSensitivity`, clamped to unit disc, decays toward 0 at `mouseRecenterPerS`. Only active while pointer lock is held. |
+| Gamepad | Standard mapping: left stick X → yaw, left stick Y → pitch (up = nose up), right stick X → roll, RT (b7) throttle up, LT (b6) throttle down, A (b0) launch, RB (b5) boost | Radial dead zone on sticks, expo curve. Trigger dead zone. First connected standard pad only. |
+| Touch | Custom on-screen zones in normalized viewport coords: **stick zone** (floating virtual stick: origin where the finger lands), **throttle slider** (absolute, top = 1, bottom = 0), **launch button** | Multi-touch via Pointer Events; each pointer is captured by the zone it started in. Drag vector / `touchStickRadiusPx` → stick, radial dead zone + expo. Finger lift → stick returns to 0, throttle holds. Exposes `getVisual()` so the UI can draw stick/knob/slider. |
+| Gyro (optional, off by default) | `deviceorientation` beta/gamma relative to a calibrated neutral → pitch/yaw | `(angle − neutral) / gyroMaxTiltDeg`, dead zone, clamp. iOS needs `requestPermission()` on a user gesture. Portrait-oriented in Stage 1. |
+
+### 2.5 Shaping (analog sources)
+1. Radial dead zone (2D sticks): `m = |v|; m < dz → 0; else v̂ · (m − dz)/(1 − dz)`, magnitude clamped to 1.
+2. Scalar dead zone (triggers, single axes): same formula on `|v|` keeping sign.
+3. Expo curve: `out = (1 − e)·x + e·x³`, `e ∈ [0,1]` (0 = linear).
+
+## 3. Parameters
+Mirrored in `src/config/controls.ts`.
+
+| Name | Value | Unit | Range | Notes |
+|---|---|---|---|---|
+| `initialThrottle` | 1 | — | 0..1 | Throttle at start/reset |
+| `throttleRatePerS` | 0.5 | 1/s | 0.1..2 | Full sweep 0→1 in 2 s from keys/triggers |
+| `defaultSettings.invertY` | false | bool | — | Settings hook |
+| `defaultSettings.sensitivity` | 1 | × | 0.25..2 | Settings hook; scales pitch/yaw/roll |
+| `gamepad.stickDeadZone` | 0.15 | — | 0..0.5 | Radial |
+| `gamepad.triggerDeadZone` | 0.05 | — | 0..0.5 | |
+| `gamepad.expo` | 0.3 | — | 0..1 | |
+| `touch.stickRadiusPx` | 60 | px | 30..120 | Drag distance for full deflection |
+| `touch.stickDeadZone` | 0.1 | — | 0..0.5 | Radial |
+| `touch.expo` | 0.2 | — | 0..1 | |
+| `touch.zones.stick` | x 0–0.5, y 0.25–1 | viewport fraction | — | y measured from top |
+| `touch.zones.throttle` | x 0.85–1, y 0.15–0.65 | viewport fraction | — | top = 1 |
+| `touch.zones.launch` | x 0.62–0.84, y 0.70–1 | viewport fraction | — | |
+| `mouse.enabled` | false | bool | — | Optional pointer-lock steering |
+| `mouse.sensitivity` | 0.004 | 1/px | 0.001..0.02 | Stick units per px of movement |
+| `mouse.recenterPerS` | 2 | 1/s | 0..10 | Exponential decay rate to centre |
+| `gyro.enabled` | false | bool | — | |
+| `gyro.maxTiltDeg` | 25 | deg | 10..45 | Tilt for full deflection |
+| `gyro.deadZone` | 0.08 | — | 0..0.3 | |
+
+## 4. Interfaces
+- **Produces** `ControlState` (`src/core/contracts/control-state.ts`) — shape unchanged.
+- `InputManager` (`src/input/input-manager.ts`): `constructor(sources?, opts?)`, `add(source)`, `remove(source)`,
+  `sample(dtS): ControlState`, `setSettings(partial)`, `resetThrottle(value?)`, `dispose()`.
+- Pure (Node-tested): `mergeControls`, `applyDeadZone`, `applyRadialDeadZone`, `applyExpo`, `integrateThrottle`,
+  `mapKeyboard`, `mapGamepad`, `stickFromDrag`, `hitTestTouchZone`, `throttleFromSlider`, `stepMouseStick`, `mapGyro`,
+  `PressLatch`, `EdgeDetector`.
+- DOM adapters (each takes an `EventTarget` in its constructor, has `dispose()`): `KeyboardSource`, `MouseSource`,
+  `TouchSource`, `GyroSource`; `GamepadSource` takes a `getGamepads` provider (polled).
+- Consumers: `game/` composition root wires sources, calls `sample(dt)` each sim tick, forwards `settings:changed` to
+  `setSettings`, calls `resetThrottle()` on restart. UI reads `TouchSource.getVisual()` to draw touch controls.
+
+## 5. Rendering / Assets
+None in `input/`. Touch control visuals are drawn by `ui/` from `TouchSource.getVisual()`. The touch overlay element
+must use `touch-action: none` (research: rendering-and-stack §gestures).
+
+## 6. Out of scope (this stage)
+Mouse-aim reticle + autopilot, camera-relative drag-to-steer, rebinding UI, multiple gamepads, input recording/replay
+(the `ControlState` stream is already replay-ready), mouse-wheel throttle, haptics.
+
+## 7. Acceptance criteria
+- [x] Dead zone: analog input inside the dead zone maps to 0; just outside it maps near 0; full deflection maps to ±1.
+- [x] invertY flips pitch only; sensitivity scales axes; output axes always within [-1, 1].
+- [x] Throttle ramps at `throttleRatePerS` and is clamped to [0, 1]; touch slider sets throttle absolutely.
+- [x] Merge: largest magnitude per axis wins (keyboard vs touch); absolute throttle beats rate.
+- [x] Launch is true exactly once per press (hold, auto-repeat, quick tap between samples).
+- [x] Keyboard/touch DOM adapters work with a plain `EventTarget` and detach all listeners on `dispose()`.
+- [ ] Playable with keyboard only and with touch only (needs game wiring; manual check).
+
+## 8. Open questions
+- Should Stage 2 switch desktop default to mouse-aim (research §3.6)? Needs the autopilot in `sim/`.
+- Landscape gyro axis remapping (screen.orientation) — later.
+
+## Changelog
+- 2026-12-09 — created (draft)
+- 2026-12-09 — implemented: pure mapping + merge, InputManager, Keyboard/Gamepad/Touch/Mouse/Gyro sources; 58 tests.
+  DOM adapters are tested against a plain Node `EventTarget` (no jsdom needed). `ControlState` shape unchanged.

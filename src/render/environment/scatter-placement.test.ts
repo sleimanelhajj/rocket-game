@@ -1,0 +1,122 @@
+import { readFileSync } from 'node:fs';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
+import { SCATTER_CONFIG, SCATTER_LEVELS } from '@/config/scatter';
+import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
+import { sampleHeightBilinear } from '@/sim/world/heightfield';
+import { parseHeightmapAsset, type HeightmapMeta } from '@/sim/world/heightmap-asset';
+import { terrainLayerWeights } from './terrain-layers';
+import {
+  scatterFade,
+  scatterPlacements,
+  scatterTileRect,
+  scatterTilesAround,
+  selectScatterAround,
+  surfaceNormalY,
+  type ScatterOptions,
+  type ScatterRect,
+} from './scatter-placement';
+
+// The shipped Blender island (the game's real terrain).
+const dir = 'public/assets/terrain/';
+const meta = JSON.parse(readFileSync(dir + 'island-01.json', 'utf8')) as HeightmapMeta;
+const bytes = readFileSync(dir + 'island-01.u16');
+const hf = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+const pad = { x: meta.launchPad.x, z: meta.launchPad.z, flatRadiusM: meta.launchPad.flatRadiusM };
+// A 1 km × 1 km block of forest and foothills below the northern range (the full 10 km map is placed tile by tile at runtime).
+const block: ScatterRect = { x0: -500, z0: -1800, x1: 500, z1: -800 };
+const opts = (tierDensity: number, rect: ScatterRect = block): ScatterOptions => ({
+  rect,
+  seaLevelM: ENVIRONMENT_CONFIG.seaLevelM,
+  launchPad: pad,
+  kinds: SCATTER_CONFIG.kinds,
+  padClearanceM: SCATTER_CONFIG.padClearanceM,
+  tierDensity,
+  layers: TERRAIN_MATERIAL_CONFIG,
+  clump: { seed: SCATTER_CONFIG.clumpSeed, low: SCATTER_CONFIG.clumpLow, high: SCATTER_CONFIG.clumpHigh },
+});
+const maxDensity = Math.max(...Object.values(SCATTER_LEVELS).map((l) => l.density));
+const high = scatterPlacements(hf, opts(maxDensity));
+const kindCfg = (k: string) => SCATTER_CONFIG.kinds.find((c) => c.kind === k)!;
+
+describe('scatterPlacements', () => {
+  it('places trees and rocks on the island', () => {
+    expect(high.filter((p) => p.kind === 'pine').length).toBeGreaterThan(100);
+    expect(high.filter((p) => p.kind === 'broadleaf').length).toBeGreaterThan(30);
+    expect(high.filter((p) => p.kind === 'rock').length).toBeGreaterThan(30);
+  });
+  it('is deterministic', () => {
+    expect(scatterPlacements(hf, opts(maxDensity))).toEqual(high);
+  });
+  it('density 0 places nothing; a lower level places fewer', () => {
+    expect(scatterPlacements(hf, opts(0))).toHaveLength(0);
+    expect(scatterPlacements(hf, opts(SCATTER_LEVELS.off.density))).toHaveLength(0);
+    expect(scatterPlacements(hf, opts(SCATTER_LEVELS.low.density)).length).toBeLessThan(high.length);
+  });
+  it('tiles partition the map: four quarter tiles give exactly the block', () => {
+    const q = (x0: number, z0: number) => scatterPlacements(hf, opts(maxDensity, { x0, z0, x1: x0 + 500, z1: z0 + 500 }));
+    const parts = [...q(-500, -1800), ...q(0, -1800), ...q(-500, -1300), ...q(0, -1300)];
+    const key = (p: { kind: string; x: number; z: number }) => `${p.kind}${p.x},${p.z}`;
+    expect(parts.map(key).sort()).toEqual(high.map(key).sort());
+  });
+  it('keeps clear of the launch pad, the sea and steep slopes', () => {
+    const minR = pad.flatRadiusM + SCATTER_CONFIG.padClearanceM;
+    for (const p of high) {
+      const c = kindCfg(p.kind);
+      const ground = sampleHeightBilinear(hf, p.x, p.z);
+      expect(Math.hypot(p.x - pad.x, p.z - pad.z)).toBeGreaterThanOrEqual(minR);
+      expect(ground).toBeGreaterThanOrEqual(c.minHeightM);
+      expect(ground).toBeLessThanOrEqual(c.maxHeightM);
+      expect(1 - surfaceNormalY(hf, p.x, p.z)).toBeLessThanOrEqual(c.maxSlope + 1e-9);
+      expect(p.y).toBeCloseTo(ground - c.sinkM * p.scale, 6);
+      expect(p.scale).toBeGreaterThanOrEqual(c.minScale);
+      expect(p.scale).toBeLessThanOrEqual(c.maxScale);
+    }
+  });
+  it('puts trees only on grass and rocks only on rock ground', () => {
+    for (const p of high) {
+      const h = sampleHeightBilinear(hf, p.x, p.z) - ENVIRONMENT_CONFIG.seaLevelM;
+      const w = terrainLayerWeights(h, surfaceNormalY(hf, p.x, p.z), 0, TERRAIN_MATERIAL_CONFIG);
+      expect(p.kind === 'rock' ? w[2] : w[1]).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('camera-centred selection (scatter.md §2.3)', () => {
+  const tile = SCATTER_CONFIG.tileM;
+  const focus = { x: 10, z: 1210 };
+  it('lists tiles within the radius, nearest first', () => {
+    const t = scatterTilesAround(focus.x, focus.z, 600, tile, hf.halfExtentM);
+    expect(t[0]!.d).toBe(0);
+    for (let k = 1; k < t.length; k++) expect(t[k]!.d).toBeGreaterThanOrEqual(t[k - 1]!.d);
+    for (const e of t) expect(e.d).toBeLessThanOrEqual(600);
+    const r = scatterTileRect(t[0]!.ti, t[0]!.tj, tile, hf.halfExtentM);
+    expect(focus.x).toBeGreaterThanOrEqual(r.x0);
+    expect(focus.x).toBeLessThan(r.x1);
+  });
+  it('fades as (near/d)² and stops at far', () => {
+    expect(scatterFade(100, 300, 2000)).toBe(1);
+    expect(scatterFade(600, 300, 2000)).toBeCloseTo(0.25);
+    expect(scatterFade(2000, 300, 2000)).toBe(0);
+  });
+  it('keeps full density near the focus and stays within every level budget', () => {
+    for (const lv of ['medium', 'ultra'] as const) {
+      const L = SCATTER_LEVELS[lv];
+      const tiles = scatterTilesAround(focus.x, focus.z, L.farM, tile, hf.halfExtentM).map((t) =>
+        scatterPlacements(hf, opts(L.density, scatterTileRect(t.ti, t.tj, tile, hf.halfExtentM))),
+      );
+      const all = tiles.flat();
+      const picked = selectScatterAround(tiles, focus.x, focus.z, L.nearM, L.farM, L.maxInstances);
+      expect(picked.length).toBeGreaterThan(500);
+      expect(picked.length).toBeLessThanOrEqual(L.maxInstances);
+      const near = (list: readonly { x: number; z: number }[]) =>
+        list.filter((p) => Math.hypot(p.x - focus.x, p.z - focus.z) < L.nearM).length;
+      expect(near(picked)).toBe(near(all));
+      for (const p of picked) expect(Math.hypot(p.x - focus.x, p.z - focus.z)).toBeLessThan(L.farM);
+    }
+  });
+  it('is deterministic for a focus', () => {
+    const tiles = [scatterPlacements(hf, opts(1))];
+    expect(selectScatterAround(tiles, 0, -1300, 200, 900, 300)).toEqual(selectScatterAround(tiles, 0, -1300, 200, 900, 300));
+    expect(selectScatterAround(tiles, 0, -1300, 200, 900, 300)).toHaveLength(300);
+  });
+});

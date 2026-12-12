@@ -1,0 +1,149 @@
+import { Color, MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
+import {
+  cameraPosition,
+  cameraViewMatrix,
+  clamp,
+  color,
+  dot,
+  float,
+  mix,
+  mx_noise_float,
+  mx_noise_vec3,
+  positionWorld,
+  smoothstep,
+  texture,
+  time,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import type { WaterDetail, WaterQuality } from '@/config/graphics';
+import { OCEAN_CONFIG, OCEAN_DETAIL, type OceanConfig } from '@/config/ocean';
+import { prepareWaves } from '../environment/ocean-waves';
+import { PALETTE, type PaletteKey } from './palette';
+
+/**
+ * Shared material factory. Node materials work on both WebGPU and WebGL2 backends of WebGPURenderer.
+ * Callers own the returned material and must dispose() it.
+ */
+
+export interface FlatMaterialOptions {
+  readonly roughness?: number;
+  readonly metalness?: number;
+  /** Use derivative (per-face) normals; for meshes without authored flat normals. */
+  readonly flatShading?: boolean;
+}
+
+const DEFAULT_ROUGHNESS = 0.85;
+const DEFAULT_METALNESS = 0;
+
+const resolveColor = (c: number | PaletteKey): number => (typeof c === 'number' ? c : PALETTE[c]);
+
+/** Plain stylized surface in one palette colour. */
+export function createFlatMaterial(
+  c: number | PaletteKey,
+  opts: FlatMaterialOptions = {},
+): MeshStandardNodeMaterial {
+  const mat = new MeshStandardNodeMaterial();
+  mat.color = new Color(resolveColor(c));
+  mat.roughness = opts.roughness ?? DEFAULT_ROUGHNESS;
+  mat.metalness = opts.metalness ?? DEFAULT_METALNESS;
+  mat.flatShading = opts.flatShading ?? false;
+  return mat;
+}
+
+const TERRAIN_ROUGHNESS = 0.95;
+const FLAT_WATER_ROUGHNESS = 0.35;
+
+/** Terrain: colours come from the per-vertex (per-face) colour attribute. */
+export function createTerrainMaterial(): MeshStandardNodeMaterial {
+  const mat = new MeshStandardNodeMaterial();
+  mat.vertexColors = true;
+  mat.roughness = TERRAIN_ROUGHNESS;
+  mat.metalness = 0;
+  return mat;
+}
+
+/** What the animated ocean needs beyond the quality flag. Spec: docs/specs/ocean.md */
+export interface OceanMaterialOptions {
+  /** Player water option; picks waves/chop/foam (OCEAN_DETAIL). */
+  readonly detail: WaterDetail;
+  /** R8 water depth bake (buildWaterDepthData), verticesPerSide² texels covering the map. */
+  readonly depthTexture: Texture;
+  readonly depthTexels: number;
+  readonly mapHalfExtentM: number;
+  /** sRGB colour mirrored at grazing angles (atmosphere haze / sky horizon). */
+  readonly skyColor: number;
+  readonly cfg?: OceanConfig;
+}
+
+type N1 = Node<'float'>;
+
+/** Analytic slope (∂h/∂x, ∂h/∂z) of the sum of sines, faded with distance. */
+function waveSlopeNode(cfg: OceanConfig, waveCount: number, chopOctaves: number): { dx: N1; dz: N1 } {
+  const waves = prepareWaves(cfg.waves.slice(0, waveCount), cfg.gravityMps2);
+  let dx: N1 = float(0);
+  let dz: N1 = float(0);
+  for (const w of waves) {
+    const ph = positionWorld.x.mul(w.k * w.dirX).add(positionWorld.z.mul(w.k * w.dirZ)).sub(time.mul(w.omega));
+    const c = ph.cos().mul(w.amplitudeM * w.k);
+    dx = dx.add(c.mul(w.dirX));
+    dz = dz.add(c.mul(w.dirZ));
+  }
+  for (const c of cfg.chop.slice(0, chopOctaves)) {
+    const n = mx_noise_vec3(vec3(positionWorld.x.div(c.scaleM), positionWorld.z.div(c.scaleM), time.mul(c.speed)));
+    dx = dx.add(n.x.mul(c.strength));
+    dz = dz.add(n.y.mul(c.strength));
+  }
+  const dist = positionWorld.sub(cameraPosition).length();
+  const fade = float(1).sub(smoothstep(cfg.fadeStartM, cfg.fadeEndM, dist)).max(cfg.farSlopeKeep);
+  return { dx: dx.mul(fade), dz: dz.mul(fade) };
+}
+
+/** Shore foam amount in [0,1] from water depth (m): moving bands broken up by noise. */
+function foamNode(cfg: OceanConfig, depthM: N1, width: number): N1 {
+  const shore = float(1).sub(smoothstep(0, cfg.foamDepthM * width, depthM));
+  const bands = depthM.mul(cfg.foamBandsPerM * 2 * Math.PI).add(time.mul(cfg.foamSpeed)).sin().mul(0.5).add(0.5);
+  const p = vec3(positionWorld.x.mul(cfg.foamNoiseScale), positionWorld.z.mul(cfg.foamNoiseScale), time.mul(0.15));
+  const noise = mx_noise_float(p).mul(0.5).add(0.5);
+  const streaks = smoothstep(0.5, 0.85, bands.mul(noise).mul(1.7));
+  return clamp(shore.pow(3).add(shore.mul(streaks)), 0, 1).mul(cfg.foamStrength);
+}
+
+function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial {
+  const cfg = o.cfg ?? OCEAN_CONFIG;
+  const tierCfg = OCEAN_DETAIL[o.detail];
+  const mat = new MeshStandardNodeMaterial();
+  mat.metalness = 0;
+  // Depth bake: texel k sits at vertex k → map world to texel centres.
+  const n = o.depthTexels;
+  const toUv = (c: N1) => c.add(o.mapHalfExtentM).div(2 * o.mapHalfExtentM).mul((n - 1) / n).add(0.5 / n);
+  const depthM = texture(o.depthTexture, vec2(toUv(positionWorld.x), toUv(positionWorld.z))).r.mul(cfg.deepAtM);
+  const water = mix(
+    mix(color(cfg.shallowColor), color(cfg.midColor), smoothstep(0, cfg.midAtM, depthM)),
+    color(cfg.deepColor),
+    smoothstep(cfg.midAtM, cfg.deepAtM, depthM),
+  );
+  const { dx, dz } = waveSlopeNode(cfg, tierCfg.waveCount, tierCfg.chopOctaves);
+  const nWorld = vec3(dx.negate(), 1, dz.negate()).normalize();
+  mat.normalNode = cameraViewMatrix.mul(vec4(nWorld, 0)).xyz.normalize();
+  const view = cameraPosition.sub(positionWorld).normalize();
+  const fresnel = float(cfg.fresnelF0).add(
+    float(1 - cfg.fresnelF0).mul(float(1).sub(dot(nWorld, view).max(0)).pow(5)),
+  );
+  const foam = tierCfg.foam ? foamNode(cfg, depthM, tierCfg.foamWidth) : float(0);
+  mat.colorNode = mix(water.mul(float(1).sub(fresnel)), vec3(1), foam);
+  mat.roughnessNode = mix(float(tierCfg.roughness), float(cfg.foamRoughness), foam);
+  mat.emissiveNode = color(o.skyColor).mul(fresnel.mul(cfg.skyReflection)).mul(float(1).sub(foam));
+  return mat;
+}
+
+/** Sea surface. 'flat' = one plain colour (cheap, low tier); 'animated' needs `ocean` (else falls back to flat). */
+export function createWaterMaterial(quality: WaterQuality, ocean?: OceanMaterialOptions): MeshStandardNodeMaterial {
+  if (quality === 'animated' && ocean) return createOceanMaterial(ocean);
+  const mat = new MeshStandardNodeMaterial();
+  mat.roughness = FLAT_WATER_ROUGHNESS;
+  mat.metalness = 0;
+  mat.color = new Color(PALETTE.waterDeep);
+  return mat;
+}

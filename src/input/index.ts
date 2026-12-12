@@ -1,0 +1,23 @@
+/** Input layer public API. Spec: docs/specs/controls.md */
+export { InputManager } from './input-manager';
+export type { InputManagerOptions } from './input-manager';
+export { emptyFrame } from './types';
+export type { DeviceFrame, InputSource, Vec2 } from './types';
+export { mergeControls } from './mapping/merge';
+export { applyDeadZone, applyRadialDeadZone, applyExpo, shapeStick, integrateThrottle } from './mapping/shaping';
+export { PressLatch, EdgeDetector } from './mapping/edge';
+export { mapKeyboard } from './mapping/keyboard-mapping';
+export { mapGamepad, gamepadLaunchHeld } from './mapping/gamepad-mapping';
+export type { GamepadLike } from './mapping/gamepad-mapping';
+export { hitTestTouchZone, stickFromDrag, throttleFromSlider } from './mapping/touch-mapping';
+export type { TouchZone } from './mapping/touch-mapping';
+export { stepMouseStick } from './mapping/mouse-mapping';
+export { mapGyro } from './mapping/gyro-mapping';
+export { KeyboardSource } from './devices/keyboard-source';
+export { GamepadSource } from './devices/gamepad-source';
+export type { GamepadSourceOptions } from './devices/gamepad-source';
+export { TouchSource } from './devices/touch-source';
+export type { TouchSourceOptions, TouchVisualState, ViewportRect } from './devices/touch-source';
+export { MouseSource } from './devices/mouse-source';
+export type { MouseSourceOptions } from './devices/mouse-source';
+export { GyroSource } from './devices/gyro-source';

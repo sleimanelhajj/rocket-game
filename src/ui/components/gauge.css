@@ -1,0 +1,51 @@
+/* Spec: docs/specs/ui-kit.md — Gauge. Fill uses transform (compositor-only) for cheap updates. */
+.ui-gauge {
+  --gauge-color: var(--color-hud);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ui-gauge--warning {
+  --gauge-color: var(--color-warning);
+}
+.ui-gauge--danger {
+  --gauge-color: var(--color-danger);
+}
+.ui-gauge__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-gauge__value {
+  color: var(--gauge-color);
+  font-size: var(--font-size-sm);
+}
+.ui-gauge__track {
+  position: relative;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-hud-dim);
+  border-radius: var(--radius-sm);
+  background: var(--color-scrim);
+}
+.ui-gauge--horizontal .ui-gauge__track {
+  width: var(--gauge-length);
+  height: var(--gauge-thickness);
+}
+.ui-gauge--vertical .ui-gauge__track {
+  width: var(--gauge-thickness);
+  height: var(--gauge-length);
+}
+.ui-gauge__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--gauge-color);
+  transition: transform var(--duration-fast) linear;
+}
+.ui-gauge--horizontal .ui-gauge__fill {
+  transform-origin: left center;
+  transform: scaleX(var(--gauge-fill));
+}
+.ui-gauge--vertical .ui-gauge__fill {
+  transform-origin: center bottom;
+  transform: scaleY(var(--gauge-fill));
+}

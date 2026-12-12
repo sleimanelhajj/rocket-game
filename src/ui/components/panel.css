@@ -1,0 +1,36 @@
+/* Spec: docs/specs/ui-kit.md — Panel */
+.ui-panel {
+  width: 100%;
+  max-width: var(--panel-max-width);
+  border: var(--border-width) solid var(--color-border);
+  border-top: var(--focus-ring-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+.ui-panel--translucent {
+  background: var(--color-surface);
+  backdrop-filter: blur(var(--blur-panel));
+}
+.ui-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.ui-panel__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.ui-panel__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-panel__body {
+  padding: var(--space-4);
+}

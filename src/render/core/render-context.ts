@@ -1,0 +1,115 @@
+import {
+  ACESFilmicToneMapping,
+  Material,
+  Mesh,
+  PCFShadowMap,
+  SRGBColorSpace,
+  Scene,
+  WebGPURenderer,
+} from 'three/webgpu';
+import { resolvePixelRatio, type GraphicsQualitySettings } from '@/config/graphics';
+import { shouldForceWebGL } from './backend-flags';
+
+/** Renderer bootstrap. Spec: docs/specs/renderer.md */
+
+export type RenderBackend = 'webgpu' | 'webgl2';
+export type ResizeListener = (widthPx: number, heightPx: number) => void;
+
+export interface RenderContextOptions {
+  /** Force the WebGL2 backend. Defaults to the `?webgl=1` URL flag. */
+  readonly forceWebGL?: boolean;
+}
+
+export interface RenderContext {
+  readonly renderer: WebGPURenderer;
+  readonly scene: Scene;
+  readonly backend: RenderBackend;
+  /** Applies pixel ratio and shadow-map toggle. `antialias` needs a new context. */
+  setQuality(settings: GraphicsQualitySettings): void;
+  /** Called immediately with the current size, then on every resize. Returns an unsubscribe function. */
+  onResize(listener: ResizeListener): () => void;
+  size(): { readonly width: number; readonly height: number };
+  dispose(): void;
+}
+
+function detectBackend(renderer: WebGPURenderer): RenderBackend {
+  const backend = renderer.backend as { isWebGPUBackend?: boolean };
+  return backend.isWebGPUBackend === true ? 'webgpu' : 'webgl2';
+}
+
+/** Forces materials to rebuild their pipelines (needed after toggling the shadow map). */
+function invalidateMaterials(scene: Scene): void {
+  scene.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return;
+    const mats: Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) m.needsUpdate = true;
+  });
+}
+
+export async function createRenderContext(
+  canvasParent: HTMLElement,
+  graphics: GraphicsQualitySettings,
+  options: RenderContextOptions = {},
+): Promise<RenderContext> {
+  const forceWebGL = options.forceWebGL ?? shouldForceWebGL(window.location.search);
+  const renderer = new WebGPURenderer({ antialias: graphics.antialias, forceWebGL });
+  await renderer.init();
+
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.enabled = graphics.shadows;
+  renderer.setPixelRatio(resolvePixelRatio(window.devicePixelRatio, graphics));
+  const canvas = renderer.domElement;
+  canvas.style.display = 'block';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.touchAction = 'none';
+  canvasParent.appendChild(canvas);
+
+  const scene = new Scene();
+  const listeners = new Set<ResizeListener>();
+  let current = graphics;
+  let width = 1;
+  let height = 1;
+
+  const applySize = (): void => {
+    width = Math.max(1, canvasParent.clientWidth);
+    height = Math.max(1, canvasParent.clientHeight);
+    renderer.setSize(width, height, false);
+    for (const l of listeners) l(width, height);
+  };
+  const observer = new ResizeObserver(applySize);
+  observer.observe(canvasParent);
+  window.addEventListener('resize', applySize);
+  applySize();
+
+  return {
+    renderer,
+    scene,
+    backend: detectBackend(renderer),
+    setQuality(settings) {
+      renderer.setPixelRatio(resolvePixelRatio(window.devicePixelRatio, settings));
+      if (settings.shadows !== current.shadows) {
+        renderer.shadowMap.enabled = settings.shadows;
+        invalidateMaterials(scene);
+      }
+      current = settings;
+      applySize();
+    },
+    onResize(listener) {
+      listeners.add(listener);
+      listener(width, height);
+      return () => listeners.delete(listener);
+    },
+    size: () => ({ width, height }),
+    dispose() {
+      void renderer.setAnimationLoop(null);
+      observer.disconnect();
+      window.removeEventListener('resize', applySize);
+      listeners.clear();
+      canvas.remove();
+      renderer.dispose();
+    },
+  };
+}

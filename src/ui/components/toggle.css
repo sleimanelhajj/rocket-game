@@ -1,0 +1,70 @@
+/* Spec: docs/specs/ui-kit.md — Toggle */
+.ui-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch-target-min);
+}
+.ui-toggle__text {
+  display: flex;
+  flex-direction: column;
+}
+.ui-toggle__desc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.ui-toggle__switch {
+  position: relative;
+  flex: none;
+  /* hit area >= touch target, visual track via ::before */
+  width: var(--touch-target-lg);
+  height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ui-toggle__switch::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--toggle-track-width);
+  height: var(--toggle-track-height);
+  transform: translate(-50%, -50%);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.ui-toggle__thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--toggle-track-width) / 2 + var(--space-1));
+  width: calc(var(--toggle-track-height) - 2 * var(--space-1));
+  height: calc(var(--toggle-track-height) - 2 * var(--space-1));
+  transform: translateY(-50%);
+  border-radius: var(--radius-sm);
+  background: var(--color-text-muted);
+  transition:
+    left var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.ui-toggle__switch--on::before {
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+.ui-toggle__switch--on .ui-toggle__thumb {
+  left: calc(50% + var(--toggle-track-width) / 2 - var(--toggle-track-height) + var(--space-1));
+  background: var(--color-accent);
+}
+.ui-toggle__switch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.ui-toggle__switch:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}

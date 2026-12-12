@@ -1,0 +1,41 @@
+/* Spec: docs/specs/ui-kit.md — StatReadout */
+.ui-stat {
+  --stat-color: var(--color-hud);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  line-height: var(--line-height-tight);
+}
+.ui-stat--end {
+  align-items: flex-end;
+  text-align: right;
+}
+.ui-stat--warning {
+  --stat-color: var(--color-warning);
+}
+.ui-stat--danger {
+  --stat-color: var(--color-danger);
+}
+.ui-stat__line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--stat-color);
+}
+.ui-stat__value {
+  font-weight: var(--font-weight-bold);
+}
+.ui-stat__unit {
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.ui-stat--sm .ui-stat__value {
+  font-size: var(--font-size-md);
+}
+.ui-stat--md .ui-stat__value {
+  font-size: var(--font-size-xl);
+}
+.ui-stat--lg .ui-stat__value {
+  font-size: var(--font-size-hud-value);
+}

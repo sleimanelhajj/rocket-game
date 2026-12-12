@@ -1,0 +1,14 @@
+.touch { position: fixed; inset: 0; pointer-events: none; }
+.touch__throttle, .touch__launch {
+  position: absolute; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center;
+  border: var(--border-width) solid var(--color-hud-dim); border-radius: var(--radius-lg);
+  padding: var(--space-2); color: var(--color-hud); font: 600 var(--font-size-xs) var(--font-mono);
+}
+.touch__throttle { margin: var(--space-3); overflow: hidden; }
+.touch__throttle-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-hud-dim); }
+.touch__launch { margin: var(--space-3); align-items: center; border-color: var(--color-accent); color: var(--color-accent); font-size: var(--font-size-lg); }
+.touch__throttle.is-active, .touch__launch.is-active { border-color: var(--color-text); }
+.touch__label { position: relative; }
+.touch__stick-base, .touch__stick-knob { position: fixed; border-radius: 50%; transform: translate(-50%, -50%); }
+.touch__stick-base { width: 120px; height: 120px; border: 2px solid var(--color-hud-dim); }
+.touch__stick-knob { width: 56px; height: 56px; background: var(--color-hud-dim); border: 2px solid var(--color-hud); }

@@ -1,0 +1,34 @@
+/* Spec: docs/specs/ui-kit.md — Screen */
+.ui-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-screen);
+  display: flex;
+  overflow-y: auto;
+  padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.ui-screen--opaque {
+  background:
+    repeating-linear-gradient(0deg, var(--color-border) 0 var(--border-width), transparent var(--border-width) var(--space-7)),
+    repeating-linear-gradient(90deg, var(--color-border) 0 var(--border-width), transparent var(--border-width) var(--space-7)),
+    var(--color-bg);
+}
+.ui-screen--dim {
+  background: var(--color-scrim);
+}
+.ui-screen--none {
+  background: transparent;
+}
+.ui-screen__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: auto;
+}
+.ui-screen--start .ui-screen__content {
+  margin-top: 0;
+}

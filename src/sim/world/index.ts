@@ -1,0 +1,13 @@
+export type { WorldQuery } from './types';
+export { createSandboxWorld, createWorldFromHeightmap } from './sandbox-world';
+export { parseHeightmapAsset, encodeHeightmapU16 } from './heightmap-asset';
+export type { HeightmapMeta } from './heightmap-asset';
+export type { SandboxWorld, LaunchPad } from './sandbox-world';
+export { generateHeightfield, sampleHeightBilinear, heightAtVertex } from './heightfield';
+export type { Heightfield } from './heightfield';
+export { createNoise2D, fbm01 } from './noise';
+export type { Noise2D } from './noise';
+export { erodeTerrain } from './terrain-erosion';
+export type { ErosionGrid, ErosionParams, ErosionProtect, ErosionResult } from './terrain-erosion';
+export { parseTerrainMasks, encodeTerrainMasks, maskAtVertex } from './terrain-masks';
+export type { TerrainMasks, TerrainMasksMeta } from './terrain-masks';

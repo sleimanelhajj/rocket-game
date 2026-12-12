@@ -1,0 +1,214 @@
+import {
+  Color,
+  Fog,
+  Group,
+  Mesh,
+  PlaneGeometry,
+  type DirectionalLight,
+  type Material,
+  type Scene,
+} from 'three/webgpu';
+import type { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from '@/config/environment';
+import type { GraphicsQualitySettings } from '@/config/graphics';
+import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import { createTerrainMaterial, createWaterMaterial } from '../materials/material-factory';
+import { createLighting } from './lighting';
+import { applyClouds, createLaunchPadMarker, createSky, createWater, createWaterDepthTexture, waterPlaneSizeM } from './sky-water-pad';
+import { ATMOSPHERE_CONFIG } from '@/config/atmosphere';
+import { cloudLookFor } from '@/config/clouds';
+import { OCEAN_CONFIG } from '@/config/ocean';
+import type { OceanMaterialOptions } from '../materials/material-factory';
+import { createAtmosphereFog } from './atmosphere';
+import { sunColorForElevation } from './atmosphere-math';
+import { createScatterLayer } from './scatter';
+import { createGroundCoverLayer } from './ground-cover';
+import { disposeVegetationModels, lazyVegetationModels, type VegetationModels } from './vegetation-models';
+import { createTerrainGeometry } from './terrain-mesh';
+import { createTerrainLod, type ChunkGeometryBuilder } from './terrain-lod-mesh';
+import { TERRAIN_LOD_CONFIG } from '@/config/terrain-lod';
+import type { FocusPoint } from './types';
+import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
+import {
+  createSmoothTerrainGeometry,
+  createTexturedTerrainMaterial,
+  disposeTerrainTextures,
+  type TerrainTextures,
+} from './terrain-material';
+
+export interface SandboxEnvironmentOptions {
+  /** Loaded CC0 ground textures; null/undefined → vertex-colour terrain on every tier. */
+  readonly terrainTextures?: TerrainTextures | null;
+}
+
+/** Sandbox island scene content. Spec: docs/specs/environment-sandbox.md §2.2 */
+export interface SandboxEnvironment {
+  /** Group added to the scene; contains terrain, water, pad, lights and (optionally) sky. */
+  readonly root: Group;
+  readonly sun: DirectionalLight;
+  /** Call once per render frame with the camera/missile position (water + shadow camera follow it). */
+  update(focus: FocusPoint): void;
+  setQuality(graphics: GraphicsQualitySettings): void;
+  dispose(): void;
+}
+
+function disposeTree(root: Group): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return;
+    obj.geometry.dispose();
+    const mats: Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) m.dispose();
+  });
+}
+
+export function createSandboxEnvironment(
+  scene: Scene,
+  world: SandboxWorld,
+  graphics: GraphicsQualitySettings,
+  cfg: EnvironmentConfig = ENVIRONMENT_CONFIG,
+  opts: SandboxEnvironmentOptions = {},
+): SandboxEnvironment {
+  const root = new Group();
+  root.name = 'sandbox-environment';
+  let current = graphics;
+
+  const lighting = createLighting(cfg, graphics);
+  const hf = world.heightfield;
+  // Chunked LOD terrain (terrain-lod.md): textured builder on medium+, vertex colours on low.
+  const terrainLook = (g: GraphicsQualitySettings): { build: ChunkGeometryBuilder; material: Material } => {
+    const tex = opts.terrainTextures;
+    if (g.terrainTextures && tex) {
+      return {
+        build: (region, stride, skirtM) =>
+          createSmoothTerrainGeometry(hf, stride, world.seaLevel, TERRAIN_MATERIAL_CONFIG, region, skirtM, world.masks),
+        material: createTexturedTerrainMaterial(
+          tex,
+          TERRAIN_MATERIAL_CONFIG,
+          world.seaLevel,
+          cfg.seaFloorM,
+          TERRAIN_MATERIAL_CONFIG.detailNormals[g.terrainDetail],
+          TERRAIN_MATERIAL_CONFIG.grassVariation[g.terrainDetail],
+          TERRAIN_MATERIAL_CONFIG.antiTiling.enabled[g.terrainDetail],
+        ),
+      };
+    }
+    return {
+      build: (region, stride, skirtM) => createTerrainGeometry(hf, cfg, stride, region, skirtM),
+      material: createTerrainMaterial(),
+    };
+  };
+  const initialLook = terrainLook(graphics);
+  const padFocus = { x: world.launchPad.x, y: world.launchPad.heightM, z: world.launchPad.z };
+  const terrain = createTerrainLod(
+    hf,
+    world.seaLevel,
+    initialLook.build,
+    initialLook.material,
+    TERRAIN_LOD_CONFIG.levels[graphics.terrainDetail],
+    padFocus,
+  );
+  const depthTexture = createWaterDepthTexture(world.heightfield, world.seaLevel, OCEAN_CONFIG.deepAtM);
+  const oceanFor = (g: GraphicsQualitySettings): OceanMaterialOptions => ({
+    detail: g.waterDetail,
+    depthTexture,
+    depthTexels: world.heightfield.verticesPerSide,
+    mapHalfExtentM: world.heightfield.halfExtentM,
+    skyColor: ATMOSPHERE_CONFIG.hazeColor,
+  });
+  const water = createWater(cfg, graphics, oceanFor(graphics));
+  const pad = createLaunchPadMarker(world.launchPad, cfg);
+  // one shared vegetation GLB for trees, rocks, bushes and grass (vegetation.md)
+  let vegModels: VegetationModels | null = null;
+  const loadVegOnce = lazyVegetationModels(lighting.sunDir);
+  const loadVeg = (): Promise<VegetationModels> => loadVegOnce().then((m) => (vegModels = m));
+  const scatter = createScatterLayer(world, padFocus, loadVeg);
+  const groundCover = createGroundCoverLayer(world, loadVeg);
+  let sky: SkyMesh | null = null;
+  root.add(terrain.group, water, pad, scatter.group, groundCover.group, ...lighting.objects);
+
+  // Haze colour = background on every tier; low keeps cheap linear fog, medium/high get aerial haze (atmosphere.md).
+  const fogColor = new Color(ATMOSPHERE_CONFIG.hazeColor);
+  const haze = createAtmosphereFog(
+    ATMOSPHERE_CONFIG,
+    lighting.sunDir,
+    sunColorForElevation(cfg.lighting.sunElevationDeg, ATMOSPHERE_CONFIG),
+    graphics.viewDistanceM,
+  );
+  const applyFog = (g: GraphicsQualitySettings): void => {
+    scene.fog = g.fog ? new Fog(fogColor, g.viewDistanceM * cfg.fog.nearFraction, g.viewDistanceM) : null;
+    haze.setViewDistance(g.viewDistanceM);
+    haze.setDensityScale(ATMOSPHERE_CONFIG.densityScale[g.viewDistance]);
+    scene.fogNode = g.fog && g.skyQuality === 'physical' ? haze.node : null;
+    scene.background = fogColor;
+  };
+
+  const applySky = (g: GraphicsQualitySettings): void => {
+    const wantSky = g.skyQuality === 'physical';
+    if (wantSky && !sky) {
+      sky = createSky(cfg, lighting.sunDir);
+      root.add(sky);
+    } else if (!wantSky && sky) {
+      root.remove(sky);
+      sky.geometry.dispose();
+      sky.material.dispose();
+      sky = null;
+    }
+    if (sky) applyClouds(sky, cloudLookFor(g.clouds, g.viewDistance));
+  };
+
+  const applyQuality = (g: GraphicsQualitySettings, prev: GraphicsQualitySettings | null): void => {
+    if (prev && (prev.terrainTextures !== g.terrainTextures || prev.terrainDetail !== g.terrainDetail)) {
+      const look = terrainLook(g);
+      terrain.setLook(look.build, look.material, TERRAIN_LOD_CONFIG.levels[g.terrainDetail]);
+    }
+    if (prev && (prev.waterQuality !== g.waterQuality || prev.waterDetail !== g.waterDetail)) {
+      (water.material as Material).dispose();
+      water.material = createWaterMaterial(g.waterQuality, oceanFor(g));
+    }
+    if (prev && prev.viewDistanceM !== g.viewDistanceM) {
+      const size = waterPlaneSizeM(cfg, g);
+      water.geometry.dispose();
+      water.geometry = new PlaneGeometry(size, size).rotateX(-Math.PI / 2);
+    }
+    lighting.applyQuality(g);
+    scatter.setQuality(g);
+    groundCover.setQuality(g);
+    applyFog(g);
+    applySky(g);
+  };
+
+  applyQuality(graphics, null);
+  scene.add(root);
+
+  return {
+    root,
+    sun: lighting.sun,
+    update(focus) {
+      water.position.x = focus.x;
+      water.position.z = focus.z;
+      lighting.follow(focus);
+      terrain.update(focus);
+      scatter.update(focus);
+      groundCover.update(focus);
+    },
+    setQuality(g) {
+      applyQuality(g, current);
+      current = g;
+    },
+    dispose() {
+      scene.remove(root);
+      if (opts.terrainTextures) disposeTerrainTextures(opts.terrainTextures);
+      scene.fog = null;
+      scene.fogNode = null;
+      scene.background = null;
+      scatter.dispose();
+      groundCover.dispose();
+      if (vegModels) disposeVegetationModels(vegModels);
+      terrain.dispose();
+      depthTexture.dispose();
+      disposeTree(root);
+      lighting.dispose();
+      sky = null;
+    },
+  };
+}

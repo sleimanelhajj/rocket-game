@@ -1,0 +1,44 @@
+/* Spec: docs/specs/screens.md — shared screen composition styles */
+.screen-title {
+  text-align: center;
+}
+.screen-title__kicker {
+  margin: 0;
+  color: var(--color-hud);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.screen-title__name {
+  margin: 0;
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.screen-actions {
+  width: 100%;
+  max-width: var(--modal-max-width);
+}
+.screen-panel {
+  max-width: var(--panel-max-width);
+}
+.screen-panel--danger {
+  border-top-color: var(--color-danger);
+}
+.screen-text {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.settings-section__title {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-border);
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}

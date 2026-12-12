@@ -1,0 +1,64 @@
+# Atmosphere (aerial haze, sun colour, clouds)
+
+| Field | Value |
+|---|---|
+| Status | implemented |
+| Stage | 1 |
+| Depends on | [environment-sandbox](environment-sandbox.md), [renderer](renderer.md) |
+| Owner files | `src/config/atmosphere.ts`, `src/render/environment/atmosphere-math.ts`, `src/render/environment/atmosphere-math.test.ts`, `src/render/environment/atmosphere.ts`, `src/render/environment/lighting.ts` (sun colour), `src/render/environment/sandbox-environment.ts` (`applyFog`, `applySky`), `src/config/clouds.ts`, `src/config/clouds.test.ts`, `src/render/environment/sky-water-pad.ts` (`applyClouds`) |
+
+## 1. Purpose
+Distant terrain should fade into the sky the way real air does (aerial perspective): bluer and lighter with
+distance, thinner haze higher up, a warm glow looking towards the sun. The sun's light colour and the glow
+come from the same function, so lighting and haze agree.
+
+## 2. Behaviour
+1. **Sun colour**: `sunColorForElevation(elevationDeg)` (pure, tested) blends linearly in elevation from `sunLowColor` at `lowElevationDeg` to `sunHighColor` at `highElevationDeg` (clamped). Used by the sun `DirectionalLight` (replaces the fixed palette colour) and by the haze sun glow.
+2. **Haze factor** (pure mirror `hazeFactor`, tested; shader in `atmosphere.ts`):
+   - `d` = distance camera → fragment, `hAvg` = max(0, mean of camera and fragment height above sea).
+   - `optical = d · densityPerM · densityScale[viewDistance] · exp(−hAvg / scaleHeightM)`; `f = 1 − exp(−optical)`.
+   - Far-plane hide: `f = max(f, smoothstep(fadeStartFraction · viewDistance, viewDistance, d))`, so the terrain/sea edge is always fully hazed at the view distance.
+   - `f ≤ maxHaze` before the far-plane term.
+3. **Haze colour**: `hazeColor` (matches the physical sky's horizon) mixed towards the sun colour by `sunGlow · max(0, dot(viewDir, sunDir))^sunGlowExponent`.
+4. Applied with `scene.fogNode` (all fog-enabled materials, including other systems' meshes). The sky mesh has fog off.
+5. **Quality**: `graphics.fog = false` → no fog at all. Otherwise `skyQuality = 'gradient'` (low preset) keeps the cheap linear `Fog` (environment-sandbox §2.2.6); `'physical'` uses the aerial haze node. `scene.background` = `hazeColor` always.
+6. **Clouds** (player option `graphics.clouds`): the physical sky's built-in procedural cloud layer (three `SkyMesh`: fbm clouds projected on a sky plane, drifting). On → `CLOUDS_CONFIG.on`, or `CLOUDS_CONFIG.rich` at `viewDistance = 'max'` (ultra preset; clouds is only on/off, so richness follows the view distance); off → coverage and density 0, which skips the cloud branch in the sky shader (no cost). Applied on every quality change (`applyClouds`, mapping `cloudLookFor`, pure, tested). Needs the physical sky: with `skyQuality = 'gradient'` (low preset) there are no clouds.
+
+## 3. Parameters
+Mirrored in `src/config/atmosphere.ts`.
+
+| Name | Value | Unit | Notes |
+|---|---|---|---|
+| hazeColor | 0xb4cde4 | sRGB | ≈ physical sky horizon |
+| densityPerM | 0.00009 | 1/m | at sea level: 30 % haze at 4 km, 50 % at ≈ 7.7 km (clear day; 10 km map) |
+| densityScale by viewDistance near / medium / far / max | 1 / 1 / 1 / 0.6 | × | softer, longer haze at max (ultra preset) |
+| scaleHeightM | 700 | m | haze thins with height |
+| maxHaze | 0.92 | — | before far-plane hide |
+| fadeStartFraction | 0.8 | × viewDistance | |
+| sunGlow / sunGlowExponent | 0.55 / 8 | — | |
+| sunLowColor / sunHighColor | 0xffa860 / 0xfff6ea | sRGB | |
+| lowElevationDeg / highElevationDeg | 5 / 65 | ° | |
+| clouds on: coverage / density / scale / speed / elevation | 0.42 / 0.55 / 0.0002 / 0.00002 / 0.5 | — | `src/config/clouds.ts`; SkyMesh uniforms |
+| clouds rich (viewDistance max) | 0.52 / 0.75 / 0.00016 / 0.000025 / 0.45 | — | more, denser, larger clouds |
+
+## 4. Interfaces
+- `sunColorForElevation(deg) → [r,g,b]` sRGB 0…1; `hazeFactor(distanceM, cameraHeightM, pointHeightM, viewDistanceM, cfg)` (pure, `src/render/environment/atmosphere-math.ts`).
+- `createAtmosphereFog(cfg, sunDir, sunColorSrgb, viewDistanceM) → { node, setViewDistance }` (TSL, `src/render/environment/atmosphere.ts`); view distance is a uniform, so tier changes don't rebuild shaders.
+- Which settings get the haze: `graphics.fog && graphics.skyQuality === 'physical'`; no new graphics setting.
+
+## 6. Out of scope
+Volumetric 3D clouds and cloud shadows on the ground, light shafts, time of day, height fog in valleys.
+
+## 7. Acceptance criteria
+- [x] Sun colour is warmer at low elevation, whiter at high (tests)
+- [x] Haze grows with distance, shrinks with height, reaches 1 at view distance (tests)
+- [x] Browser (medium/high): far ridges fade into the sky colour, no visible terrain/sea edge at the horizon
+- [x] Low tier: linear fog only
+
+## Changelog
+- 2026-12-11 — draft (terrain-authoring §9 step 4)
+- 2026-12-11 — implemented; `scene.fog` stays set (linear) for anything that reads it, `scene.fogNode` overrides it on medium/high. Verified in the browser.
+- 2026-12-11 — respects the player's `fog` option (off = no fog).
+- 2026-12-11 — clouds toggle (§2.6) via the SkyMesh cloud layer.
+- 2026-12-11 — ultra (viewDistance max): softer, longer haze (densityScale 0.6) and a richer cloud look.
+- 2026-12-12 — 10 km map: `densityPerM` 0.00028 → 0.00009 (mountains 4 km away were washed out); view distances now 3 / 5 / 8 / 12 km ([graphics-settings](graphics-settings.md))

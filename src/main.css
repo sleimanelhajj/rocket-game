@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game-root__canvas, .game-root__ui { position: absolute; inset: 0; }
+.game-root__canvas canvas { display: block; width: 100%; height: 100%; }
+.game-root__ui { pointer-events: none; }
+.game-root__ui > * { pointer-events: auto; }

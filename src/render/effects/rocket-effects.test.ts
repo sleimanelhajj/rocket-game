@@ -1,0 +1,68 @@
+import { Scene, Vector3 } from 'three/webgpu';
+import { EFFECTS_CONFIG, EFFECTS_TIERS } from '@/config/effects';
+import { createRocketEffects, type RocketEffectsState } from './rocket-effects';
+
+const burning = (z: number): RocketEffectsState => ({
+  engineOn: true,
+  throttle: 1,
+  nozzle: new Vector3(0, 50, z),
+  exhaustDir: new Vector3(0, 0, -1),
+  velocity: new Vector3(0, 0, 200),
+});
+
+describe('rocket effects', () => {
+  it('leaves a continuous trail while the engine burns, none when off', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+    for (let i = 0; i < 30; i++) fx.update(burning(i * (200 / 60)), 1 / 60);
+    const expected = (29 * 200) / 60 / EFFECTS_CONFIG.trail.spacingM;
+    expect(fx.counts().smoke).toBeGreaterThan(expected * 0.9);
+    const before = fx.counts().smoke;
+    fx.update({ ...burning(200), engineOn: false }, 1 / 60);
+    expect(fx.counts().smoke).toBeLessThanOrEqual(before);
+    fx.dispose();
+  });
+
+  it('launch blast, ground explosion and reset', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium);
+    fx.launched({ x: 0, y: 8, z: 0 });
+    fx.update({ ...burning(0), engineOn: false }, 1 / 60);
+    expect(fx.counts().smoke).toBeGreaterThan(0);
+    fx.crashed('ground', { x: 0, y: 20, z: 300 });
+    fx.update({ ...burning(0), engineOn: false }, 1 / 60);
+    expect(fx.counts().fire).toBeGreaterThan(0);
+    fx.reset();
+    expect(fx.counts()).toEqual({ smoke: 0, fire: 0 });
+    fx.dispose();
+  });
+
+  it('never exceeds the tier budget', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
+    for (let i = 0; i < 300; i++) fx.update(burning(i * 10), 1 / 60);
+    const c = fx.counts();
+    expect(c.smoke + c.fire).toBeLessThanOrEqual(EFFECTS_TIERS.low.particleBudget);
+    fx.dispose();
+  });
+});
+
+describe('rocket effects: propulsion modes', () => {
+  it('cruise trail is much fainter than the booster trail and has no nozzle fire', () => {
+    const run = (propulsion: 'booster' | 'cruise') => {
+      const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+      for (let i = 0; i < 30; i++) fx.update({ ...burning(i * 4), propulsion }, 1 / 60);
+      const c = fx.counts();
+      fx.dispose();
+      return c;
+    };
+    expect(run('booster').fire).toBeGreaterThan(0);
+    expect(run('cruise').fire).toBe(0);
+    expect(run('cruise').smoke).toBeGreaterThan(0);
+  });
+
+  it('booster separation adds a puff', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium);
+    fx.boosterSeparated({ x: 0, y: 300, z: 0 });
+    fx.update({ ...burning(0), engineOn: false }, 1 / 60);
+    expect(fx.counts().smoke).toBe(EFFECTS_CONFIG.separation.puffs);
+    fx.dispose();
+  });
+});

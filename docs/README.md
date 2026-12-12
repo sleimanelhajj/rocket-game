@@ -1,0 +1,66 @@
+# Missile Launcher — Documentation (Source of Truth)
+
+> Working title: **Missile Launcher**. An original web-based 3D game: launch a missile, pilot it in flight,
+> evade air defenses, hit the target, earn money, upgrade, and progress through military eras.
+
+## Rule #1: Docs are the source of truth
+
+- Every part of the game (each system, entity, setting, environment, UI screen) has **one MD spec file**.
+- **Code follows the spec.** If code and spec disagree, the spec wins — fix the code, or update the spec *first* (with a changelog line) and then change the code.
+- No feature is implemented without a spec. No tuning value lives only in code — it lives in the spec (and later in a config file generated from / mirrored by the spec).
+- Specs are written for both humans and AI agents: concrete numbers, units, and acceptance criteria. No vague "feels good".
+
+## Folder layout
+
+| Folder | Purpose |
+|---|---|
+| [`stages/`](stages/README.md) | Development stages (roadmap). Each stage = scope, deliverables, acceptance criteria. |
+| [`specs/`](specs/) | One file per game part (missile, environment, camera, controls, settings, …). The "what". |
+| [`research/`](research/) | Research reports that informed decisions. Reference only — **not** source of truth. |
+| `decisions/` *(later)* | Architecture Decision Records (ADR) for big choices (engine, physics, …). |
+
+## Spec file conventions
+
+Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
+
+- **Status**: `draft` → `approved` → `implemented` → `verified`
+- **Stage**: the stage that introduces it
+- **Units**: SI — meters, seconds, kilograms, radians internally (degrees allowed in docs if labelled)
+- **Coordinate system**: right-handed, **+Y up**, 1 unit = 1 meter. Models face **+Z** (glTF convention); cameras look down −Z (Three.js default). See [asset-pipeline](specs/asset-pipeline.md).
+- **Parameters** in tables: name · value · unit · range · notes
+- **Acceptance criteria**: checklist that can be tested
+- **Changelog** at the bottom
+
+## Spec index
+
+| Spec | Status | Stage | Built by |
+|---|---|---|---|
+| [Game overview](specs/game-overview.md) | draft | 0 | — |
+| [Tech stack](specs/tech-stack.md) | approved | 0 | — |
+| [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
+| [Architecture](specs/architecture.md) | approved | 1 | — |
+| [Coding standards & workflow](specs/coding-standards.md) | approved | 1 | — |
+| [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
+| [Missile baseline](specs/missile-baseline.md) | implemented | 1 | `src/config/missiles.ts` |
+| [Flight model](specs/flight-model.md) | implemented | 1 | `src/sim/flight`, `src/sim/missile` |
+| [Environment (sandbox)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
+| [Renderer](specs/renderer.md) | implemented | 1 | `src/render/core` |
+| [Controls / input](specs/controls.md) | implemented | 1 | `src/input` |
+| [Camera](specs/camera.md) | implemented | 1 | `src/render/camera` |
+| [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
+| [HUD](specs/hud.md) | implemented | 1 | `src/ui/hud` |
+| [Screens](specs/screens.md) | implemented | 1 | `src/ui/screens` |
+| [Settings](specs/settings.md) | implemented | 1 | `src/game/settings` |
+| [Game composition (wiring, run flow, loop)](specs/game-composition.md) | implemented | 1 | `src/game/app.ts`, `src/game/session` |
+| [Terrain authoring (Blender → height map)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/game/load-terrain.ts` |
+| [Terrain erosion (valleys + surface masks)](specs/terrain-erosion.md) | implemented | 1 | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-masks.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts` |
+| [Terrain LOD (chunked level of detail)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
+| [Terrain material (textured ground)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
+| [Ocean (waves, depth colour, shore foam)](specs/ocean.md) | implemented | 1 | `src/render/environment/ocean-waves.ts`, `src/render/environment/water-depth.ts`, `src/render/materials/material-factory.ts`, `src/config/ocean.ts` |
+| [Atmosphere (aerial haze, sun colour, clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
+| [Scatter (trees, rocks)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
+| [Vegetation (Blender trees, stand-ins, wind, grass & bushes)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,wind,ground-cover,ground-cover-placement}.ts` |
+| [Rocket effects (flame, glow, smoke, blast, explosion)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
+| [Missile & launcher views](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
+| [Missile — Tomahawk (first real missile)](specs/missile-tomahawk.md) | implemented | 1 | `src/config/missiles.ts`, `src/game/session/propulsion.ts`, `src/render/missile/spent-booster.ts`, `assets-src/blender/build_tomahawk.py` |
+| [Graphics settings (presets + overrides)](specs/graphics-settings.md) | implemented | 1 | `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |

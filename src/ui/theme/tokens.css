@@ -1,0 +1,96 @@
+/* Design tokens. Spec: docs/specs/ui-kit.md §3 — change values here only. */
+:root {
+  /* Surfaces */
+  --color-bg: #0a0e11;
+  --color-surface: rgb(14 20 25 / 0.92);
+  --color-surface-raised: #18232b;
+  --color-scrim: rgb(3 6 8 / 0.72);
+
+  /* Lines & text */
+  --color-border: #2b3a45;
+  --color-border-strong: #4a6070;
+  --color-text: #eaf2f4;
+  --color-text-muted: #93a8b3;
+  --color-text-inverse: #140e00;
+
+  /* Accents */
+  --color-accent: #ffb000;
+  --color-accent-hover: #ffc640;
+  --color-hud: #7dffb4;
+  --color-hud-dim: rgb(125 255 180 / 0.35);
+  --color-focus: #4dd2ff;
+
+  /* States */
+  --color-warning: #ffd23f;
+  --color-danger: #ff4b3a;
+  --color-danger-hover: #ff6e60;
+  --color-disabled: #56656e;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii & shape */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --chamfer: 8px;
+  --border-width: 1px;
+  --focus-ring-width: 2px;
+
+  /* Typography */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  --font-size-2xl: 32px;
+  --font-size-3xl: 48px;
+  --font-size-hud-value: clamp(20px, 4vw, 32px);
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --tracking-wide: 0.12em;
+  --line-height-tight: 1.1;
+  --line-height-base: 1.4;
+
+  /* Touch targets */
+  --touch-target-min: 44px;
+  --touch-target-lg: 56px;
+
+  /* Component sizes */
+  --panel-max-width: 560px;
+  --modal-max-width: 420px;
+  --gauge-thickness: 10px;
+  --gauge-length: 160px;
+  --toggle-track-width: 48px;
+  --toggle-track-height: 26px;
+  --icon-size: 20px;
+  --blur-panel: 6px;
+  --opacity-disabled: 0.5;
+
+  /* Z layers */
+  --z-scene: 0;
+  --z-hud: 10;
+  --z-controls: 20;
+  --z-screen: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Safe area */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}

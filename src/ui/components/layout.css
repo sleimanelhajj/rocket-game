@@ -1,0 +1,30 @@
+/* Spec: docs/specs/ui-kit.md — Stack / Row */
+.ui-stack,
+.ui-row {
+  display: flex;
+  min-width: 0;
+}
+.ui-stack {
+  flex-direction: column;
+}
+.ui-row {
+  flex-direction: row;
+}
+.ui-wrap {
+  flex-wrap: wrap;
+}
+.ui-gap--none { gap: 0; }
+.ui-gap--xs { gap: var(--space-1); }
+.ui-gap--sm { gap: var(--space-2); }
+.ui-gap--md { gap: var(--space-4); }
+.ui-gap--lg { gap: var(--space-5); }
+.ui-gap--xl { gap: var(--space-6); }
+.ui-align--start { align-items: flex-start; }
+.ui-align--center { align-items: center; }
+.ui-align--end { align-items: flex-end; }
+.ui-align--stretch { align-items: stretch; }
+.ui-align--baseline { align-items: baseline; }
+.ui-justify--start { justify-content: flex-start; }
+.ui-justify--center { justify-content: center; }
+.ui-justify--end { justify-content: flex-end; }
+.ui-justify--between { justify-content: space-between; }
