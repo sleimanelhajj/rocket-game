@@ -11,6 +11,8 @@ export interface ViewportRect {
 }
 
 export interface TouchSourceOptions {
+  /** Disable the legacy launch hit area when the UI provides a native button. */
+  readonly launchEnabled?: boolean;
   readonly config?: ControlsConfig['touch'];
   /** Rect the normalized zones refer to. Defaults to the target's bounding rect, else the window. */
   readonly getViewport?: () => ViewportRect;
@@ -49,6 +51,7 @@ export class TouchSource implements InputSource {
   private readonly config: ControlsConfig['touch'];
   private readonly getViewport: () => ViewportRect;
   private readonly pointerTypes: readonly string[];
+  private readonly launchEnabled: boolean;
   private readonly pointers = new Map<number, TrackedPointer>();
   private readonly launchLatch = new PressLatch();
 
@@ -59,6 +62,7 @@ export class TouchSource implements InputSource {
     this.config = opts.config ?? CONTROLS_CONFIG.touch;
     this.getViewport = opts.getViewport ?? (() => defaultViewport(target));
     this.pointerTypes = opts.pointerTypes ?? ['touch', 'pen'];
+    this.launchEnabled = opts.launchEnabled ?? true;
     POINTER_EVENTS.forEach((t) => target.addEventListener(t, this.onPointer));
   }
 
@@ -105,7 +109,7 @@ export class TouchSource implements InputSource {
   private down(p: PointerLike): void {
     const v = this.getViewport();
     const zone = hitTestTouchZone((p.clientX - v.left) / v.width, (p.clientY - v.top) / v.height, this.config.zones);
-    if (!zone) return;
+    if (!zone || (zone === 'launch' && !this.launchEnabled)) return;
     p.preventDefault();
     // One stick at a time: a second finger in the stick zone is ignored.
     if (zone === 'stick' && [...this.pointers.values()].some((t) => t.zone === 'stick')) return;

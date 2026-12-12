@@ -12,7 +12,8 @@
 }
 .screen-title__name {
   margin: 0;
-  font-size: var(--font-size-3xl);
+  font-size: min(var(--font-size-3xl), 10vw);
+  text-wrap: balance;
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
   letter-spacing: var(--tracking-wide);

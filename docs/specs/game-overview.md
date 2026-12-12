@@ -1,10 +1,15 @@
-# Game Overview
+# Tactical Missile Launcher — Game Overview
 
 | Field | Value |
 |---|---|
-| Status | draft |
+| Status | title implemented, roadmap draft |
 | Stage | 0 |
 | Depends on | — |
+| Owner files | `index.html`, `src/ui/screens/main-menu.tsx`, `src/ui/screens/screens.css`, `src/ui/app-shell/app-shell.test.tsx` |
+
+## Game name
+The browser tab and main menu heading both read **Tactical Missile Launcher**.
+Distance Run remains the name of the optional mode. Keep all existing save keys.
 
 ## 1. Purpose
 Top-level vision of the game. Every other spec must be consistent with this file.
@@ -43,9 +48,9 @@ which buys upgrades and unlocks more advanced missiles from later eras.
 Multiplayer, accounts/servers, real-money purchases, native app builds.
 
 ## 8. Open questions
-- Final game name.
 - Monetization (none / ads / cosmetic) — decide later.
 - Camera style default (chase cam vs nose cam).
 
 ## Changelog
+- 2026-12-12 — Set the game title to Tactical Missile Launcher.
 - 2026-12-09 — created

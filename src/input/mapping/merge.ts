@@ -30,8 +30,11 @@ const mergeThrottle = (
     rate += f.throttleRate;
     presses += f.throttleStep ?? 0;
   }
-  if (set !== null) return clamp(set, 0, 1);
-  return step ? clamp(prev + presses * step, 0, 1) : integrateThrottle(prev, rate, ratePerS, dtS);
+  const value = set ?? (step ? prev + presses * step : integrateThrottle(prev, rate, ratePerS, dtS));
+  // Fractional keyboard ticks and fixed steps must reach true idle and full throttle.
+  if (value <= 1e-12) return 0;
+  if (value >= 1 - 1e-12) return 1;
+  return value;
 };
 
 /**

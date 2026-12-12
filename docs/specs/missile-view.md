@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [asset-pipeline](asset-pipeline.md), [flight-model](flight-model.md) |
-| Owner files | `src/render/missile/**`, `src/config/missile-visuals.ts`, models `public/assets/models/{mk1-dart,launcher-01}.glb`, sources `assets-src/` |
+| Owner files | `src/render/missile/**` including `pad-art.ts`, `pad-art.test.ts` and `career-cosmetics.ts`, `src/config/missile-visuals.ts`, models `public/assets/models/{mk1-dart,launcher-01}.glb`, sources `assets-src/` |
 
 ## 1. Purpose
 Draws the missile (with engine flame) and the launcher from sim state.
@@ -34,7 +34,18 @@ Draws the missile (with engine flame) and the launcher from sim state.
 - [x] `socket_rail` lands on the launch pose; launcher stays level and faces the launch heading (tests: `computeLauncherPlacement`)
 - [x] Load failure → placeholders, game still starts (tests: `createVehicleViews(null, …)`)
 
+## Distance Run presentation
+Only the Distance Run copy of the Blender scene receives changes. The selected angle rotates the
+upper platform artwork and player together, leaving the base planted. Use a shared visual transform,
+always relative to the authored pose. Preserve it on departure and keep the platform still during flight.
+Keep the default garage and sandbox staging, with no accumulated offsets across retries. Blend out
+the visual shift over 0.65 seconds as the character departs. The pivot on the supplied Blender
+artwork is offset from the scene marker by (0, −1.24, −0.75) in model space. These display transforms must never add to scoring.
+Show the purchased cosmetic layers per [career cosmetics](career-cosmetics.md).
+The authoring files and original GLBs remain untouched.
+
 ## Changelog
+- 2026-12-12 — Implemented slider-driven platform animation, return to Play and transform reset tests.
 - 2026-12-09 — placeholder implemented
 - 2026-12-09 — Blender GLB models (Mk1 Dart, Launcher 01) + loader/factory; placeholder kept as load-failure fallback
 - 2026-12-11 — exhaust replaced by the layered HDR flame + engine light ([rocket-effects](rocket-effects.md)); `flameMaxLengthM`/`flameRadiusM` removed from `MISSILE_VISUALS`; views gained `exhaust()` and `setEffectsTier()`

@@ -6,6 +6,7 @@ import { Matrix4, type BufferGeometry, type Material, type Mesh, type Object3D }
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VEGETATION_CONFIG, type VegetationConfig } from '@/config/vegetation';
 import { createVegetationMaterial } from './wind';
+import { visibleTree } from './tree-clearance';
 import type { Direction3 } from './sun-direction';
 
 /** One drawable part of a model (a glTF primitive), geometry in the model's root space. */
@@ -39,6 +40,7 @@ function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Di
       translucency: cfg.translucency,
       sunDir,
     });
+    if (node.startsWith('Tree_')) material.maskNode = visibleTree;
     parts.push({ geometry: g, material });
   });
   return parts;

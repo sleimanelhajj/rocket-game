@@ -113,11 +113,28 @@ A repeat after optimisation gave High 3.00 / 2.80 / 2.80 and Ultra 2.80 / 2.60 /
 GPU clocks, browser scheduling and pipeline warmup can vary. Do not attribute the full difference to culling.
 Screen inspection at all tiers confirmed populated views. Low has no scatter or AO.
 
+#### Distance Run follow-up, 2026-12-12
+After [scatter and ground cover reuse](scatter.md), the in-app WebGPU preview reported
+`nvidia blackwell` on all tiers. Each value is the median of 30 queue wall times in ms
+at 1280×720. Both columns use pad / meadow / island order.
+
+| Tier | First pass | Repeat |
+|---|---|---|
+| Low | 3.60 / 3.90 / 3.30 | 3.40 / 3.20 / 3.20 |
+| Medium | 2.80 / 2.80 / 3.00 | 2.70 / 2.90 / 3.00 |
+| High | 2.90 / 2.80 / 3.00 | 2.80 / 2.80 / 3.00 |
+| Ultra | 2.80 / 2.85 / 3.05 | 2.85 / 2.90 / 2.90 |
+
+The live in-app preview intermittently slowed down. The [HUD](hud.md) measured 1 FPS
+on High during a slow period in portrait and at 1280×720. No console errors accompanied
+the slowdown. Its cause remains open. The queue benchmark cannot establish live frame rate.
+
 ### 8.2 Cost controls
 AO uses half resolution with 9 samples on High and lower overrides, 12 on Ultra. Rebuild on budget changes.
 Near trees use spatial batches and include altitude in the distance to full-detail geometry.
 
 ## Changelog
+- 2026-12-12 — Repeated the queue benchmark after the Distance Run changes and recorded the live preview slowdown separately.
 - 2026-12-12 — confirmed production ignores `?perf=1` and ships no benchmark gallery. WebGPU and forced WebGL2 both reached the game.
 - 2026-12-12 — added adapter identity and low-power Medium probe via `src/render/core/render-context.ts`.
 - 2026-12-12 — recorded queue baseline and specified tier-dependent AO sampling.

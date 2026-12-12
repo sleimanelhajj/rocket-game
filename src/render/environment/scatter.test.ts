@@ -1,4 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial } from 'three/webgpu';
+import { vi } from 'vitest';
+import * as placement from './scatter-placement';
 import { getGraphicsSettings } from '@/config/graphics';
 import { SCATTER_CONFIG } from '@/config/scatter';
 import { createSandboxWorld } from '@/sim/world/sandbox-world';
@@ -57,4 +59,38 @@ it('refills cullable near batches with wind margin after vertical movement witho
   far.dispose();
   alternate.dispose();
   alternateFar.dispose();
+});
+
+it('skips completed scans but continues streaming at a stationary point after a jump', async () => {
+  const scan = vi.spyOn(placement, 'scatterTilesAround');
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 3500, cellsPerSide: 50 });
+  const focus = { x: -2500, z: 0, y: 10 };
+  const models = Promise.resolve(new Map());
+  const layer = createScatterLayer(world, focus, () => models, { ...SCATTER_CONFIG, kinds: [] });
+  try {
+    layer.setQuality(getGraphicsSettings('medium'));
+    await models;
+    expect(scan).toHaveBeenCalledOnce();
+    focus.y += 10;
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledOnce();
+    focus.y += 30;
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledTimes(2);
+    focus.x = 2500;
+    layer.update(focus);
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledTimes(4);
+    for (let i = 0; i < 80; i++) layer.update(focus);
+    const settled = scan.mock.calls.length;
+    expect(settled).toBeGreaterThan(10);
+    expect(settled).toBeLessThan(84);
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledTimes(settled);
+    layer.setQuality(getGraphicsSettings('high'));
+    expect(scan).toHaveBeenCalledTimes(settled + 1);
+  } finally {
+    layer.dispose();
+    scan.mockRestore();
+  }
 });

@@ -48,12 +48,12 @@ interface Layers {
   readonly fire: ParticleLayer;
 }
 
-function makeLayers(tier: EffectsTierSettings, cfg: EffectsConfig): Layers {
+function makeLayers(tier: EffectsTierSettings, cfg: EffectsConfig, previous?: Layers): Layers {
   const fireCap = Math.max(16, Math.round(tier.particleBudget * FIRE_SHARE));
   const smokeCap = Math.max(32, tier.particleBudget - fireCap);
   return {
-    smokePool: createParticlePool(smokeCap),
-    firePool: createParticlePool(fireCap),
+    smokePool: createParticlePool(smokeCap, previous?.smokePool),
+    firePool: createParticlePool(fireCap, previous?.firePool),
     smoke: createParticleLayer(smokeCap, 'smoke'),
     fire: createParticleLayer(fireCap, 'fire', cfg.fireIntensity),
   };
@@ -194,13 +194,16 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
       flashOn = t.engineLight;
       dustCount = t.dustPuffs;
       shimmer = t.shimmer;
-      heat.strength = 0;
+      if (!shimmer) heat.strength = 0;
+      if (t.particleBudget === layers.smokePool.capacity + layers.firePool.capacity) return;
+      const next = makeLayers(t, cfg, layers);
+      next.smoke.sync(next.smokePool);
+      next.fire.sync(next.firePool);
       root.remove(layers.smoke.mesh, layers.fire.mesh);
       layers.smoke.dispose();
       layers.fire.dispose();
-      layers = makeLayers(t, cfg);
+      layers = next;
       root.add(layers.smoke.mesh, layers.fire.mesh);
-      hasPrev = false;
     },
     counts: () => ({ smoke: layers.smokePool.alive, fire: layers.firePool.alive }),
     dispose() {

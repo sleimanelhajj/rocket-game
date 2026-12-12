@@ -65,3 +65,19 @@ describe('createUiStateStore', () => {
     expect(ui.screen.value).toBe('menu');
   });
 });
+
+it('reserves the garage for distance runs across restart and pause', () => {
+  const ui = createUiStateStore();
+  ui.openGarage();
+  expect(ui.screen.value).toBe('garage');
+  ui.play();
+  ui.pause();
+  ui.openSettings();
+  ui.closeSettings();
+  ui.restart();
+  expect(ui.distanceMode.value).toBe(true);
+  ui.crash('structure');
+  ui.toMenu();
+  ui.play();
+  expect(ui.distanceMode.value).toBe(false);
+});

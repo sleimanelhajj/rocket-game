@@ -4,8 +4,25 @@
  */
 import type { ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
+import type { Career, Track } from '@/config/career';
 
-export type ScreenId = 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
+export interface CareerView {
+  readonly active: ReadonlySignal<boolean>;
+  openGarage(): void;
+  readonly career: ReadonlySignal<Career>;
+  readonly distance: ReadonlySignal<number>;
+  readonly earned: ReadonlySignal<number>;
+  readonly persistent: ReadonlySignal<boolean>;
+  readonly canUndoReset: ReadonlySignal<boolean>;
+  resetProgress(): boolean;
+  undoReset(): boolean;
+  readonly angle: ReadonlySignal<number>;
+  setAngle(deg: number): void;
+  launch(): void;
+  buy(track: Track): boolean;
+}
+
+export type ScreenId = 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
 
 /** Known causes get dedicated text; any other string shows a generic message. */
 export type CrashCause = 'terrain' | 'water' | 'fuel' | 'bounds' | (string & {});

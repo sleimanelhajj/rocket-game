@@ -1,5 +1,6 @@
 /** HUD signal store + rate-limited publisher. Spec: docs/specs/hud.md */
 import { batch, signal, type Signal } from '@preact/signals';
+import { GAME_CONFIG } from '@/config/game';
 import type { HudView } from '@/ui/hud/types';
 
 /** Max HUD updates per second (spec: hud.md §3). */
@@ -56,8 +57,9 @@ export function createHudStore(): HudStore {
 }
 
 export interface HudPublisher {
-  /** Publishes `build()` if at least 1/hz s passed since the last publish. Returns true if published. */
+  /** Call once per rendered frame. Build a snapshot only when the HUD interval has passed. */
   maybePublish(nowMs: number, build: () => Partial<HudSnapshot>): boolean;
+  resetFrameRate(): void;
   /** Publishes immediately (e.g. on crash / reset) and restarts the interval. */
   publishNow(snapshot: Partial<HudSnapshot>, nowMs?: number): void;
 }
@@ -65,11 +67,25 @@ export interface HudPublisher {
 export function createHudPublisher(store: HudStore, hz: number = HUD_PUBLISH_HZ): HudPublisher {
   const intervalMs = MS_PER_S / hz;
   let lastMs = Number.NEGATIVE_INFINITY;
+  let startMs: number | undefined;
+  let frames = 0;
   return {
+    resetFrameRate() {
+      startMs = undefined;
+      frames = 0;
+    },
     maybePublish(nowMs, build) {
+      if (startMs === undefined) startMs = nowMs;
+      else frames++;
       if (nowMs - lastMs < intervalMs) return false;
       lastMs = nowMs;
-      store.publish(build());
+      const elapsed = nowMs - startMs;
+      const snapshot = build();
+      if (elapsed >= GAME_CONFIG.fpsWindowMs) {
+        store.publish({ ...snapshot, fps: frames * MS_PER_S / elapsed });
+        startMs = nowMs;
+        frames = 0;
+      } else store.publish(snapshot);
       return true;
     },
     publishNow(snapshot, nowMs) {

@@ -1,0 +1,34 @@
+import { Group, Vector3, Quaternion } from 'three/webgpu';
+import { createPadArt } from './pad-art';
+
+it('rotates only the display artwork, holds the same offset on release and restores the original pose', () => {
+  const root = new Group();
+  const upper = new Group();
+  upper.name = 'rail';
+  root.add(upper);
+  const base = new Group();
+  base.name = 'chassis';
+  root.add(base);
+  const home = new Group();
+  home.name = 'socket_rail';
+  home.position.set(0, 3, 1);
+  root.add(home);
+  const source = root.clone(true);
+  const art = createPadArt(root, 45);
+  const p = new Vector3(5, 3, 2);
+  const point = art.update(p, 0, 0).clone();
+  expect(point.equals(p)).toBe(false);
+  expect(upper.rotation.x).toBeCloseTo(Math.PI / 4);
+  expect(base.quaternion.equals(new Quaternion())).toBe(true);
+  expect(art.update(p, 0, 0.001).distanceTo(point)).toBeLessThan(0.001);
+  expect(art.update(p, 0, 2).equals(p)).toBe(true);
+  expect(upper.rotation.x).toBeCloseTo(Math.PI / 4);
+  art.update(p, 85, 0);
+  expect(upper.rotation.x).toBeCloseTo((-40 * Math.PI) / 180);
+  for (let i = 0; i < 20; i++) art.update(p, 0, 0);
+  expect(upper.rotation.x).toBeCloseTo(Math.PI / 4);
+  expect(art.update(p, undefined, 0).equals(p)).toBe(true);
+  expect(upper.quaternion.equals(source.getObjectByName('rail')!.quaternion)).toBe(true);
+  expect(upper.position.length()).toBe(0);
+  expect(p.toArray()).toEqual([5, 3, 2]);
+});

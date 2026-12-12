@@ -13,7 +13,7 @@ export { hitTestTouchZone, stickFromDrag, throttleFromSlider } from './mapping/t
 export type { TouchZone } from './mapping/touch-mapping';
 export { stepMouseStick } from './mapping/mouse-mapping';
 export { mapGyro } from './mapping/gyro-mapping';
-export { KeyboardSource } from './devices/keyboard-source';
+export { isButtonNavigation, isRangeAdjustment, KeyboardSource } from './devices/keyboard-source';
 export { GamepadSource } from './devices/gamepad-source';
 export type { GamepadSourceOptions } from './devices/gamepad-source';
 export { TouchSource } from './devices/touch-source';

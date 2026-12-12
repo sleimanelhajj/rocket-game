@@ -5,17 +5,52 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [flight-model](flight-model.md), [environment-sandbox](environment-sandbox.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
+| Owner files | `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
+
+## Optional Distance Run
+Preserve the original Play session, assets, rendering, camera rig and world. Distance Run alone
+uses a [separate follow camera](camera.md), animated platform artwork and [upgrade layers](career-cosmetics.md).
+Keep garage projection separate from the follow camera. Start each run at camera age zero and freeze
+the displayed frame on pause. Restore the original pad presentation on return to Play.
+The new menu action opens a garage. In distance mode drive the existing view with the
+[arcade run](arc-run.md), the [career](career.md) and its own HUD. Only the active session advances.
+A distance run starts on Play from the garage or Retry. Pause freezes the run and any delayed result.
+Return to main menu clears distance mode. Isolate all savings and purchases from the sandbox.
+Use the existing launch view in the garage with a projection offset to clear the panel.
+The desktop shop reserves the right edge, so shift the backdrop left by 22% of the screen. On portrait
+phones (≤760 CSS px wide), shift it up 46% to keep the original rocket above the shop. Remove this
+offset on leaving the garage. The benchmark still renders the original session.
+
+After Distance Run contact, close the wallet once and emit exactly one surface effect. The session
+owns a separate 2.5 s presentation clock. Draw the first visible impact frame at age zero.
+Count at most 0.05 s per frame, pausing when hidden, paused or in settings. Play the effect at
+65% speed during that interval. Hold the final camera through results and purchases, with no
+garage projection shift. A new run or exit cancels the pending result. Leave sandbox timing intact.
+The HUD shows the terminal state immediately. Show the stats only once the clock finishes.
+Pass the active Distance Run target to the [tree visibility mask](vegetation.md) each frame
+from departure to results. Clear it for the pad, garage, menu and sandbox.
+Trigger the Distance Run damage presentation only after sustained movement above the
+displayed limit. The one-time Structure purchase rules out this result. Ordinary turns
+still reach the normal results panel. Keep the sandbox load display independent.
+Pass the run's damage age into the original artwork overlay with its control level and live
+steering. Freeze damage age on pause. A missing age clears the breakaway on retry or mode exit.
+Allow the garage to reset or restore the local cash and upgrades, guarded by the active
+mode and screen. Recreate the garage preview with the new levels immediately.
+Interpolate Distance Run velocity and display age alongside pose. Use this display age for
+pad artwork and the chase transition. Hold the last rendered sample while paused and use
+the exact terminal sample on impact. Simulation, scoring and charge use the tick clock.
+Pass the interpolated position directly to the environment. Layers retaining a movement
+reference for future frames must snapshot it only at a refill, never alias a moving vector.
 
 ## 1. Purpose
 The composition root. Connects settings → world → renderer → input → flight session → views → UI. Contains wiring only; logic lives in modules.
 
 ## 2. Run flow
-The **UI state store** (`src/game/stores/ui-state.ts`, see [screens](screens.md)) is the single source of truth for the run lifecycle: `menu → flight → paused / crashed / settings`.
+The **UI state store** (`src/game/stores/ui-state.ts`, see [screens](screens.md)) is the single source of truth for the run lifecycle: `menu → flight → paused / crashed / settings`, with `menu → garage → flight` for Distance Run.
 1. `ui.runId` changes (Play / Restart) → `session.reset()`, `input.resetThrottle()`, camera snaps to launch framing.
 2. While `screen === 'flight'` the sim steps. Missile starts `onLauncher`; **launch** control fires it.
 3. Session event `launched` → camera switches to chase.
-4. Session event `crashed` → `ui.crash(cause)` → crash screen.
+4. Session event `crashed` → impact playback → `ui.crash(cause)` → crash screen or Distance Run stats.
 5. The mapped pause key/button or Escape toggles pause. See controls §9. Only read gameplay input during flight. Release pointer lock in menus.
 6. If a browser policy blocks gamepad polling, keep other inputs usable. Recreate active devices on resume, retain throttle, calibrate tilt and discard held pad buttons.
 
@@ -48,7 +83,7 @@ Crash cause: `outOfBounds → bounds`; otherwise out of fuel → `fuel`; `ground
 | maxStepsPerFrame | 5 | spiral-of-death guard |
 | rAF max frame gap | 0.25 s | tab switching |
 | cameraFarMultiplier | 1.2 | far = fog distance × this |
-| fpsSmoothing | 0.05 | FPS readout EMA |
+| FPS sample window | 500 ms minimum | Count rendered frames over elapsed wall time in the [HUD publisher](hud.md). Reset on tab visibility change. |
 
 Per render frame: interpolate missile pose (`interpolateSnapshot`, alpha from loop) → update missile view → camera (launch or chase) → `env.update(focus)` → render → HUD publish (≤ 20 Hz) → touch visuals (touch devices only).
 
@@ -67,6 +102,16 @@ loop, apply the initial model pose, await the environment and dispose scene reso
 The production entry always uses normal startup.
 
 ## Changelog
+- 2026-12-12 — Checked high-speed damage, continued earnings and the normal low-speed result with the single Structure purchase available.
+- 2026-12-12 — Synchronized the pad and camera with the interpolated Distance Run pose.
+  Guarded reset and undo in the garage and refreshed the model after either operation.
+- 2026-12-12 — Connected breakaway animation to the run clock, removed the per-frame environment position copy and moved frame counting to the HUD publisher.
+- 2026-12-12 — Implemented the visible Distance Run clock and contact-only results.
+  Covered hidden frames, pause, purchases, restarts and exit to sandbox in session tests.
+- 2026-12-12 — Specified impact playback and a persistent terminal view for Distance Run.
+- 2026-12-12 — Integrated the independent camera, pad artwork and upgrade layers for Distance Run.
+- 2026-12-12 — Added optional Distance Run routing, garage framing and an independent save lifecycle.
+- 2026-12-12 — specified the career session as the only active game path.
 - 2026-12-12 — verified in-browser keyboard remap, saved pause, reset and live hints, plus automated blocked-API and connected-pad selection tests.
 - 2026-12-12 — wire live controls through `src/game/player-input.ts` and support pause edges.
 - 2026-12-12 — specified dev-only fixed-camera entry and cleanup.

@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented (launch in motion performance check pending) |
+| Status | implemented, including paused impact continuity (launch in motion performance check pending) |
 | Stage | 1 |
 | Depends on | [missile-view](missile-view.md), [renderer](renderer.md), [flight-model](flight-model.md), [game-composition](game-composition.md) |
-| Owner files | `src/config/effects.ts`, `src/render/effects/*` (`particle-pool`, `emitters`, `particle-layer`, `emissive`, `rocket-effects`, `heat-shimmer`, `post-processing`, tests), `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts` (wiring), `src/game/session/crash-delay.ts` |
+| Owner files | `src/config/effects.ts`, `src/render/effects/*` (`particle-pool.ts` and `rocket-effects.ts` own tier changes, with `particle-pool.test.ts` and `rocket-effects.test.ts`, plus `emitters`, `particle-layer`, `emissive`, `heat-shimmer`, `post-processing` and their tests), `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts` (wiring), `src/game/session/crash-delay.ts`, `src/game/arc-session.ts`, `src/config/game.ts` |
 
 ## 1. Purpose
 Make the rocket feel powerful: a bright, flickering, layered exhaust flame that lights its surroundings and glows (bloom),
@@ -47,10 +47,15 @@ water splash) on impact. All built in code (shaders + particles); no textures to
    - *fire layer*: additive blending.
    When the pool is full the oldest particle is replaced. Puffs fade out within 2–10 m of the camera so trail puffs
    passing the chase camera never fill the screen.
+   Changing settings during an impact must keep live particles visible, including while paused. Reuse the layers if
+   their budget is unchanged. On resize, keep the youngest live particles that fit each layer, preserving their age,
+   motion and appearance. Populate the replacement meshes immediately without advancing playback.
 8. **Reset**: a new run clears all particles and lights.
 9. Effects never affect the simulation (render only). They pause with the game.
-10. **Crash screen delay**: the crash screen appears `GAME_CONFIG.crashScreenDelayS` (1.6 s) after impact so the
-    explosion is seen; the camera holds on the impact point (`createCrashDelay`, tested).
+10. **Crash screen delay**. The sandbox holds its camera for `GAME_CONFIG.crashScreenDelayS`
+    (1.6 s). Distance Run uses the visible 2.5 s playback clock in [game composition](game-composition.md).
+    Emit ground fire and smoke or water spray once, even when Structure disabled the controls.
+    Preserve the final view behind the summary until the player chooses another action.
 11. **Pad dust** (Medium and up). The initial blast also lifts a second ring of ochre grit, spread evenly
     in angle with seeded jitter. It rolls outward close to the surface and dissipates before the smoke.
     Reuse the smoke pool and leave its capacity unchanged. Low keeps the initial blast alone.
@@ -99,7 +104,7 @@ water splash) on impact. All built in code (shaders + particles); no textures to
   - `state`: nozzle world position, exhaust direction, missile velocity, throttle, engineOn.
 - `createScenePresenter(renderer, scene, camera, { tier, heat, bloom, ambientOcclusion })` → `{ render(), setOptions(o), dispose() }`. The presenter samples the scene at displaced UVs only where the depth is behind the heat centre. Set `heat` from `fx.heat` at startup and after changing tiers.
 - `MissileView.exhaust(outPos, outDir)` and `MissileView.setEffectsTier(tier)`; `MissileVisualState.timeS` drives flicker.
-- Pure: `createParticlePool(capacity)`, `spawn`, `stepParticles(pool, dt, env)`, `trailSpawnCount`, `blastParticles(rng, …)`, `explosionParticles(rng, cause, …)`, `flameLength(throttle, cfg)`.
+- Pure: `createParticlePool(capacity, previous?)`, `spawnParticle`, `stepParticles(pool, dt, env)`, `trailSpawnCount`, `blastParticles(rng, …)`, `explosionParticles(rng, cause, …)`, `flameLength(throttle, cfg)`.
 
 ## 5. Rendering / Assets
 No new files. Sprites use `SpriteNodeMaterial` with instanced attributes (works on WebGPU and WebGL2).
@@ -108,6 +113,7 @@ No new files. Sprites use `SpriteNodeMaterial` with instanced attributes (works 
 Sound, debris meshes, scorch decals, wind from settings.
 
 ## 7. Acceptance criteria
+- [x] Paused impacts survive settings changes, including a switch to Low and back. Smaller pools drop older particles first.
 - [x] Tier changes update grit and shimmer, reset clears shimmer, and projection shrinks with distance (`heat-shimmer.test.ts`).
 - [x] Pool: spawn, age, expire, overwrite-oldest when full, reset (tests)
 - [x] Trail spawn count continuous across frame rates and speeds (tests)
@@ -118,6 +124,8 @@ Sound, debris meshes, scorch decals, wind from settings.
 - [ ] Frame rate not visibly hurt on medium — not measurable yet: the whole game ran at ~1.5 fps during parallel environment work, with or without effects (2026-12-11)
 
 ## Changelog
+- 2026-12-12 — Preserved live particles across settings changes. Tests cover bloom changes, High → Low → Ultra while paused, and particle age, motion and replacement order after resizing.
+- 2026-12-12 — Specified the longer Distance Run impact sequence independently of the sandbox.
 - 2026-12-12 — WebGPU preview entered flight with effects enabled. The static benchmark excludes active exhaust.
 - 2026-12-12 — implemented preset-gated dust and local heat shimmer. Tests cover seeded dust, tier changes, projection, pause, engine-off and reset.
 - 2026-12-12 — specified local refraction and a second dust ring with per-tier budgets.

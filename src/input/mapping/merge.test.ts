@@ -7,6 +7,18 @@ const RATE = 0.5;
 const frame = (p: Partial<DeviceFrame>): DeviceFrame => ({ ...emptyFrame(), ...p });
 
 describe('mergeControls', () => {
+  it.each(['hold', 'steps'] as const)('reaches exact throttle endpoints in %s mode', (throttleMode) => {
+    const count = throttleMode === 'hold' ? 120 : 10;
+    let throttle = 1;
+    for (const direction of [-1, 1]) {
+      const input = frame({ throttleRate: direction, throttleStep: direction });
+      for (let i = 0; i < count; i++) {
+        throttle = mergeControls([input], throttle, { ...settings, throttleMode }, RATE, 1 / 60).throttle;
+      }
+      expect(throttle).toBe(direction === -1 ? 0 : 1);
+    }
+    expect(mergeControls([frame({ throttleSet: 0.0001 })], 0, settings, RATE, 1 / 60).throttle).toBe(0.0001);
+  });
   it('returns neutral axes and keeps throttle with no input', () => {
     const s = mergeControls([], 0.7, settings, RATE, 1 / 60);
     expect(s).toMatchObject({ pitch: 0, yaw: 0, roll: 0, throttle: 0.7, launch: false, boost: false });

@@ -64,7 +64,7 @@ const KEY_NAMES: Record<string, string> = {
   Slash: '/',
 };
 
-function label(value: number | string): string {
+export function label(value: number | string): string {
   if (typeof value === 'number') return BUTTON_NAMES[value] ?? String(value);
   return KEY_NAMES[value] ?? value.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 }

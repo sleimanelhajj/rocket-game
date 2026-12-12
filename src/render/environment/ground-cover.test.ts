@@ -1,4 +1,10 @@
-import { groundCoverFade } from './ground-cover';
+import { vi } from 'vitest';
+import { BufferGeometry, MeshBasicMaterial, InstancedMesh } from 'three/webgpu';
+import { getGraphicsSettings } from '@/config/graphics';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
+import { createSandboxWorld } from '@/sim/world/sandbox-world';
+import * as placement from './ground-cover-placement';
+import { createGroundCoverLayer, groundCoverFade } from './ground-cover';
 
 // Spec: docs/specs/vegetation.md §3.5 (fade over the last part of the radius)
 describe('groundCoverFade', () => {
@@ -9,4 +15,60 @@ describe('groundCoverFade', () => {
     expect(groundCoverFade(100, 100, 0.3)).toBe(0);
     expect(groundCoverFade(150, 100, 0.3)).toBe(0);
   });
+});
+
+it('keeps streamed grass correct with a mutable focus and skips stationary scans only after coverage', async () => {
+  const scan = vi.spyOn(placement, 'groundCoverCellsAround');
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 120 });
+  world.heightfield.heights.fill(30);
+  // No new cell enters the 90 m radius during the first 6 m, so refill depends on the copied position.
+  const focus = { x: -308, z: 0, y: 35 };
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const part = [{ geometry, material }];
+  const models = Promise.resolve(
+    new Map([
+      ['Grass_A', part],
+      ['Bush_A', part],
+    ]),
+  );
+  const layer = createGroundCoverLayer(world, () => models);
+  const settings = getGraphicsSettings('medium');
+  try {
+    layer.setQuality(settings);
+    layer.update(focus);
+    await models;
+    const grass = layer.group.children[0] as InstancedMesh;
+    const initialVersion = grass.instanceMatrix.version;
+    expect(layer.instanceCount()).toBeGreaterThan(0);
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledOnce();
+    focus.x += 6;
+    layer.update(focus);
+    expect(grass.instanceMatrix.version).toBeGreaterThan(initialVersion);
+    focus.x = 300;
+    layer.update(focus);
+    const first = layer.instanceCount();
+    for (let i = 0; i < 20; i++) layer.update(focus);
+    expect(layer.instanceCount()).toBeGreaterThan(first);
+    const completed = scan.mock.calls.length;
+    layer.update(focus);
+    expect(scan).toHaveBeenCalledTimes(completed);
+    const settled = layer.instanceCount();
+    focus.y = 300;
+    layer.update(focus);
+    expect(layer.instanceCount()).toBe(0);
+    focus.y = 35;
+    layer.update(focus);
+    expect(layer.instanceCount()).toBe(settled);
+    layer.setQuality(getGraphicsSettings('low'));
+    expect(layer.instanceCount()).toBe(0);
+    layer.setQuality(settings);
+    expect(layer.instanceCount()).toBe(settled);
+  } finally {
+    layer.dispose();
+    scan.mockRestore();
+    geometry.dispose();
+    material.dispose();
+  }
 });

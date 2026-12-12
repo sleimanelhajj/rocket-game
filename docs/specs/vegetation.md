@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [scatter](scatter.md), [terrain-material](terrain-material.md), [terrain-erosion](terrain-erosion.md), [graphics-settings](graphics-settings.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `assets-src/blender/build_vegetation_01.py`, `assets-src/vegetation-01.blend`, `assets-src/textures/vegetation/`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/vegetation-models.ts`, `vegetation-lod.ts`, `vegetation-lod.test.ts`, `vegetation-variation.ts`, `vegetation-variation.test.ts`, `vegetation-asset.test.ts`, `wind.ts`, `ground-cover-placement.ts`, `ground-cover.ts`, `scatter.ts` (tree LOD) |
+| Owner files | `assets-src/blender/build_vegetation_01.py`, `assets-src/vegetation-01.blend`, `assets-src/textures/vegetation/`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/vegetation-models.ts`, `vegetation-lod.ts`, `vegetation-lod.test.ts`, `vegetation-variation.ts`, `vegetation-variation.test.ts`, `vegetation-asset.test.ts`, `tree-clearance.ts`, `tree-clearance.test.ts`, `src/game/app.ts`, `wind.ts`, `ground-cover-placement.ts`, `ground-cover.ts`, `ground-cover.test.ts`, `scatter.ts` (tree LOD) |
 
 ## 1. Purpose
 The v1 trees are 70-triangle cones and blobs; from the launch pad the island reads as a toy. This step replaces them
@@ -44,6 +44,14 @@ G = leaf flutter weight: 1 on needle/leaf/grass cards) used only by the wind sha
 flat-card facets). Stand-in quads likewise (from the tree's mid-height axis).
 
 ## 3. Rendering
+### Distance Run camera clearance
+Keep the original trees and their shadows. In Distance Run flight and impact playback only,
+mask tree fragments that block the camera's line of sight. Use a per-camera sphere centred
+halfway to the subject, extending three game units past either end. Other cameras, including
+shadow passes, have no mask. Disable the cutaway immediately on mode exit, in the garage or
+on the pad. Never edit tree placements or the Blender assets. Test camera isolation, bounds,
+motion and reset.
+
 1. **Detail levels.** Full trees use a 3D radius `lodDistanceM` from focus to the placed tree origin, including the boundary.
    More distant trees use stand-ins. Radius zero forces stand-ins. Refill and batching follow [scatter](scatter.md) §2.
 2. **Materials:** one `MeshStandardNodeMaterial` per glTF material (`createVegetationMaterial`); foliage materials
@@ -61,6 +69,12 @@ flat-card facets). Stand-in quads likewise (from the tree's mid-height axis).
    incl. erosion masks — none in riverbeds or on rock), not inside the pad clearance, under the slope limit.
    Instances fade (scale → 0) over the last 30 % of the radius. Hidden when the focus is more than
    `maxFocusHeightM` above the ground.
+   Once all cells are ready, repeat calls at the same horizontal position reuse the previous selection.
+   Continue vertical visibility checks. A first fill, descent after hiding or quality change recomputes
+   coverage. While streaming, process up to six new cells each frame even when stopped.
+   Copy the refill position so horizontal motion accumulates correctly for a mutable focus.
+   Preserve cell order, fade and caps without flattening all candidate arrays into one per refill.
+   Cache each plant's fixed colour and rotation on placement so movement only changes its distance fade.
 6. **Tree diversity.** Medium and above mix roughly equal numbers of the primary and alternate silhouettes. A stable hash of floored X/Z and salt 89 selects the alternate below 0.5. The same decision survives changes in distance, density and order. Retain the original tree where either alternate asset is missing. Apply a per-tree linear RGB multiplier (1 + 0.16s, 1 + 0.04s, 1 − 0.12s) on top of brightness jitter where s is the existing shade in [−1,1]. Rocks keep brightness alone.
 7. **Dry grass.** All meadow presets (Medium+) give a subset of `Grass_A` instances straw colour and a taller, thinner silhouette. Dry when sin(0.18x + 0.09z) + sin(0.32z − 0.07x) + 0.65s > 1, coordinates in metres. Multiply linear RGB by (1.95, 1.18, 0.85) and XYZ scale by (0.83, 1.22, 0.83), preserving distance fade, wind and the same instance budget. Bushes stay green.
 
@@ -107,6 +121,7 @@ spacing and scale ranges there are retuned (pine 0.85 – 1.25 of 16 m, broadlea
 Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-leaf animation, downloaded scans.
 
 ## 7. Acceptance criteria
+- [x] Check stationary reuse, mutable focus motion, height cutoff and deferred streaming while stationary.
 - [x] Both variant meshes are distinct from the originals, with matching alpha-tested stand-ins. Variant selection and dry patches are deterministic, with no new draws for grass.
 - [x] A climb past the tree-detail radius selects only stand-ins even at the same X/Z. Every near tree belongs to exactly one batch including grid boundaries (`vegetation-lod.test.ts`, `scatter.test.ts`).
 - [x] Blender build: budgets above met; required nodes present; foliage MASK + double-sided; sway colours; GLB ≤ 3 MB
@@ -119,6 +134,11 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
 ## Changelog
+- 2026-12-12 — Cached settled coverage and fixed plant data, removed array flattening and copied refill positions.
+  See [scatter §8](scatter.md) for CPU measurements and transform checks.
+- 2026-12-12 — Specified ground-cover reuse for stationary and moving views after measuring update CPU time.
+- 2026-12-12 — Verified tree clearance at a previously obscured forest impact, with unchanged placements.
+- 2026-12-12 — Specified a camera-only tree cutaway after observing an obscured forest impact.
 - 2026-12-12 — Blender 5.3.1 generated the alternate pine (1962 triangles) and oak (1328 triangles) with 12-triangle stand-ins. GLB size 1,855,684 bytes. Tested the shipped assets, warm/cool foliage tints and patches of dry grass.
 - 2026-12-12 — Implemented altitude-aware LOD and a bounded near-tree grid. Verified partitioning and movement in Vitest.
 - 2026-12-12 — implemented: GLB built headless; shared model loader; tree LOD; wind + translucency materials;

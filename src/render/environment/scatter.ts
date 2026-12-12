@@ -105,6 +105,7 @@ export function createScatterLayer(
   let focus = initialFocus;
   /** Focus at the last refill; null = refill needed. */
   let filledAt: FocusPoint | null = null;
+  let coveredAt: FocusPoint | null = null;
   let drawn = 0;
   const tiles = new Map<string, ScatterInstance[]>();
   /** Per kind: full-detail meshes and stand-in meshes (empty when the kind has no stand-in). */
@@ -133,7 +134,6 @@ export function createScatterLayer(
         rect: scatterTileRect(ti, tj, cfg.tileM, hf.halfExtentM),
       });
       tiles.set(key, tile);
-      filledAt = null;
     }
     return tile;
   };
@@ -141,6 +141,8 @@ export function createScatterLayer(
   const refresh = (firstFill: boolean): void => {
     const lv = SCATTER_LEVELS[level];
     if (!models || lv.density <= 0) return;
+    const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
+    if (coveredAt && focus.x === coveredAt.x && focus.z === coveredAt.z && moved < cfg.refreshMoveM) return;
     const around = scatterTilesAround(focus.x, focus.z, lv.farM, cfg.tileM, hf.halfExtentM);
     const wanted: ScatterInstance[][] = [];
     let placed = 0;
@@ -153,11 +155,16 @@ export function createScatterLayer(
         placed++;
       }
     }
-    // forget tiles well outside the radius
-    const keep = new Set(around.map((t) => `${t.ti},${t.tj}`));
-    for (const key of tiles.keys()) if (!keep.has(key) && tiles.size > keep.size * 1.5) tiles.delete(key);
-    const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
-    if (moved < cfg.refreshMoveM) return;
+    // A partially streamed area must be visited again, even after the focus stops moving.
+    coveredAt = wanted.length === around.length ? { ...focus } : null;
+    if (tiles.size > around.length * 1.5) {
+      const keep = new Set(around.map((t) => `${t.ti},${t.tj}`));
+      for (const key of tiles.keys()) {
+        if (tiles.size <= keep.size * 1.5) break;
+        if (!keep.has(key)) tiles.delete(key);
+      }
+    }
+    if (moved < cfg.refreshMoveM && placed === 0) return;
     const picked = selectScatterAround(wanted, focus.x, focus.z, lv.nearM, lv.farM, lv.maxInstances);
     const lod = VEGETATION_LEVELS[level].lodDistanceM;
     for (const k of cfg.kinds) {
@@ -178,6 +185,7 @@ export function createScatterLayer(
     clearMeshes();
     tiles.clear();
     filledAt = null;
+    coveredAt = null;
     const lv = SCATTER_LEVELS[level];
     if (!models || lv.density <= 0) return;
     for (const k of cfg.kinds) {

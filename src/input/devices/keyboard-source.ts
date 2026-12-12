@@ -12,6 +12,35 @@ interface KeyLike {
   preventDefault(): void;
 }
 
+const BUTTON_KEYS = new Set(['Tab', 'Space', 'Enter', 'NumpadEnter']);
+
+export function isButtonNavigation(target: EventTarget | null, code: string): boolean {
+  return (
+    BUTTON_KEYS.has(code) && typeof HTMLButtonElement !== 'undefined' && target instanceof HTMLButtonElement
+  );
+}
+
+const RANGE_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
+
+/** Share native range key handling between capture-phase UI edges and gameplay listeners. */
+export function isRangeAdjustment(target: EventTarget | null, code: string): boolean {
+  return (
+    RANGE_KEYS.has(code) &&
+    typeof HTMLInputElement !== 'undefined' &&
+    target instanceof HTMLInputElement &&
+    target.type === 'range'
+  );
+}
+
 /** Keyboard adapter. Pass `window` (or any EventTarget receiving keydown/keyup/blur). */
 export class KeyboardSource implements InputSource {
   readonly id = 'keyboard';
@@ -23,6 +52,7 @@ export class KeyboardSource implements InputSource {
   constructor(
     private readonly target: EventTarget,
     private readonly bindings: KeyBindings = CONTROLS_CONFIG.keyboard,
+    private readonly options: { readonly preserveRangeKeys?: boolean } = {},
   ) {
     this.bound = boundCodes(bindings);
     target.addEventListener('keydown', this.onKeyDown);
@@ -46,6 +76,8 @@ export class KeyboardSource implements InputSource {
   private readonly onKeyDown = (e: Event): void => {
     const k = e as unknown as KeyLike;
     if (k.ctrlKey || k.altKey || k.metaKey || e.defaultPrevented || !this.bound.has(k.code)) return;
+    if (isButtonNavigation(e.target, k.code)) return;
+    if (this.options.preserveRangeKeys && isRangeAdjustment(e.target, k.code)) return;
     k.preventDefault();
     if (k.repeat || this.pressed.has(k.code)) return;
     this.pressed.add(k.code);

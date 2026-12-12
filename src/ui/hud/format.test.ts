@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAltitude, formatGLoad, formatPercent, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
+import { formatAltitude, formatDistance, formatGLoad, formatPercent, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
 import { CRITICAL_FUEL_FRACTION, HIGH_G_WARNING, LOW_FUEL_FRACTION } from './hud-config';
 
 describe('formatSpeed', () => {
@@ -11,6 +11,15 @@ describe('formatSpeed', () => {
   });
   it('renders a dash for non-finite input', () => {
     expect(formatSpeed(Number.NaN, 'metric').value).toBe('—');
+  });
+});
+
+describe('formatDistance', () => {
+  it('uses the altitude unit and groups thousands for personal records and results', () => {
+    expect(formatDistance(1234, 'metric')).toBe('1,234 m');
+    expect(formatDistance(1000, 'imperial')).toBe('3,281 ft');
+    expect(formatDistance(0, 'imperial')).toBe('0 ft');
+    expect(formatDistance(Infinity, 'metric')).toBe('—');
   });
 });
 

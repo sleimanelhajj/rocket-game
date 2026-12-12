@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md) (`ControlState` contract), [camera](camera.md) |
-| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `devices/*` DOM adapters) |
+| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters) |
 
 ## 1. Purpose
 Turn every supported device (keyboard, optional pointer-lock mouse, gamepad, touch, optional gyro) into **one
@@ -79,7 +79,7 @@ Mirrored in `src/config/controls.ts`.
 | `touch.expo` | 0.2 | — | 0..1 | |
 | `touch.zones.stick` | x 0–0.5, y 0.25–1 | viewport fraction | — | y measured from top |
 | `touch.zones.throttle` | x 0.85–1, y 0.15–0.65 | viewport fraction | — | top = 1 |
-| `touch.zones.launch` | x 0.62–0.84, y 0.70–1 | viewport fraction | — | |
+| `touch.zones.launch` | x 0.62–0.84, y 0.70–1 | viewport fraction | — | sandbox Play only |
 | `mouse.enabled` | false | bool | — | Optional pointer-lock steering |
 | `mouse.sensitivity` | 0.004 | 1/px | 0.001..0.02 | Stick units per px of movement |
 | `mouse.recenterPerS` | 2 | 1/s | 0..10 | Exponential decay rate to centre |
@@ -129,10 +129,41 @@ Mapping uses live settings, discards held input across context changes, ignores 
 and never treats captured bindings as gameplay. Mouse is opt-in via canvas click in flight, release lock
 on pause or disable. Gyro is opt-in with permission from the toggle gesture and neutral on first reading.
 Hold mode integrates as before. Steps change throttle by ±0.1 once per press, release to re-arm.
+Resolve floating point residue within 1e-12 of either endpoint to exactly 0 or 1
+after merging devices. Ten steps or 120 ticks at 60 Hz must cover the full range in either
+direction. This prevents an empty throttle readout with an enabled launch button.
 Touch absolute throttle wins either way. Invert Y affects pitch only.
 - [x] Test custom keyboard, button, step and axis mapping, conflict handling and UI transitions.
 
+## 10. Distance Run input and focus (implemented)
+Direction and throttle remain independent through damage. Holding A cannot consume, reset
+or lock the throttle command. Verify ordinary A input stays safe and reducing and raising
+the throttle after a separate sustained high-speed turn still works in both modes in
+`src/game/mode-navigation.test.tsx`.
+Play from the main menu retains the original sandbox touch overlay, launch zone, keyboard bindings
+and pause behaviour. Entering the garage sets `ui.distanceMode`. Play from the garage starts Distance Run and uses a visible Launch button.
+Disable the sandbox launch zone in this mode alone with `launchEnabled: false`. Both modes retain
+the same touch stick and throttle. Re-entering sandbox Play restores its touch launch zone.
+
+In Distance Run only, when the angle range has focus, keep Arrow keys, Home, End, PageUp and PageDown for native
+range adjustment, even when assigned to steering, launch or pause. Other bindings remain active.
+When paused, Tab, Enter, NumpadEnter and Space keep their native dialog behaviour even if rebound to
+pause. Escape still resumes. Outside the dialog, the player's pause binding works normally.
+
+- [x] Tested sandbox launch, returning from Distance Run to Play, simultaneous stick and throttle,
+      native range keys and per-mode pause shortcuts in `src/game/player-input.test.ts`.
+
+## 11. Mode navigation (implemented)
+In both modes, a focused navigation button keeps native Tab, Space, Enter and NumpadEnter behaviour.
+These keys must not launch the game or toggle pause while the player is selecting a menu option.
+Keep existing bindings outside the buttons.
+
 ## Changelog
+- 2026-12-12 — Verified that ordinary A steering stays within budget and both throttle modes work after a separate sustained overload.
+- 2026-12-12 — Fixed residual throttle at zero and full power. Tested hold and steps with A held through damage, pause and resumption.
+- 2026-12-12 — Reserved button navigation keys for the mode controls and pause dialog.
+- 2026-12-12 — Scoped the new launch controls and focus behaviour to Distance Run and restored
+  sandbox Play's existing touch overlay and shortcuts.
 - 2026-12-12 — implemented action maps, step latches and device activation scoped to flight. Fixed steps use ten percentage points per press.
 - 2026-12-12 — specified ten live actions, optional mouse/gyro, independent axes and throttle modes.
 - 2026-12-09 — created (draft)

@@ -7,6 +7,8 @@ import {
   GamepadSource,
   GyroSource,
   InputManager,
+  isButtonNavigation,
+  isRangeAdjustment,
   KeyboardSource,
   MouseSource,
   TouchSource,
@@ -15,6 +17,7 @@ import {
 import type { UiStore } from './stores';
 
 type PadReader = () => GamepadLike | undefined;
+const DIALOG_KEYS = new Set(['Tab', 'Enter', 'NumpadEnter', 'Space']);
 function browserPadReader(): PadReader {
   let unavailable = false;
   return () => {
@@ -51,10 +54,16 @@ function releasedButtons(read: PadReader) {
   };
 }
 
-function flightDevices(root: HTMLElement, canvas: HTMLCanvasElement, s: Settings, read: PadReader) {
-  const touch = new TouchSource(root);
+function flightDevices(
+  root: HTMLElement,
+  canvas: HTMLCanvasElement,
+  s: Settings,
+  read: PadReader,
+  distanceMode: boolean,
+) {
+  const touch = new TouchSource(root, { launchEnabled: !distanceMode });
   const manager = new InputManager([
-    new KeyboardSource(window, keyboardCodes(s.keyboard)),
+    new KeyboardSource(window, keyboardCodes(s.keyboard), { preserveRangeKeys: distanceMode }),
     new GamepadSource({
       config: { ...CONTROLS_CONFIG.gamepad, buttons: s.gamepad },
       getGamepads: releasedButtons(read),
@@ -94,6 +103,11 @@ export function createPlayerInput(
     if (ui.screen.value !== 'flight' && ui.screen.value !== 'paused') return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code !== settings.value.keyboard.pause && e.code !== 'Escape') return;
+    if (isButtonNavigation(e.target, e.code)) return;
+    if (ui.distanceMode.value) {
+      if (isRangeAdjustment(e.target, e.code)) return;
+      if (ui.screen.value === 'paused' && DIALOG_KEYS.has(e.code)) return;
+    }
     e.preventDefault();
     e.stopPropagation();
     toggle();
@@ -118,7 +132,7 @@ export function createPlayerInput(
     const s = settings.value;
     pauseHeld = read()?.buttons[s.gamepad.pause]?.pressed ?? false;
     if (screen !== 'flight') return;
-    const active = flightDevices(root, canvas, s, read);
+    const active = flightDevices(root, canvas, s, read, ui.distanceMode.value);
     active.manager.resetThrottle(throttle);
     devices = active;
     if (s.mouseEnabled) canvas.addEventListener('click', lock);

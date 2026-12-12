@@ -38,6 +38,7 @@ it('updates the two visual budgets without changing the initial blast', () => {
     ['ultra', 40, true],
     ['low', 0, false],
   ] as const) {
+    fx.reset();
     fx.setTier(EFFECTS_TIERS[tier]);
     fx.launched({ x: 0, y: 0, z: 0 });
     expect(fx.counts().smoke).toBe(EFFECTS_CONFIG.blast.puffs + count);

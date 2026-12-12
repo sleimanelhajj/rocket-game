@@ -24,6 +24,12 @@ no collision in Stage 1 (the missile flies through trees).
 4. **Quality** follows the player's `graphics.vegetation` option: `off` (low preset) → no scatter at all (the model is not even loaded); other levels are density multipliers. Changing any other graphics option does not rebuild the scatter.
 5. Loaded asynchronously by the environment; the game starts without it and it pops in when ready. Load failure → warning, no scatter.
 6. Medium and above split selected trees between two Blender designs per species and their matching cards ([vegetation](vegetation.md) §3.6). The density, maximum count and placement remain shared. Both designs use the existing 4 × 4 culling grid per primitive. On High and Ultra, enable shadow casting for scatter when the renderer's shadow map is active.
+7. **Settled focus.** Remember the last fully covered horizontal position separately from the copied
+   3D refill position. When the same X/Z recurs within the refill threshold, reuse the existing selection.
+   Any horizontal motion checks the tile frontier. Keep processing four missing tiles per frame after
+   travel, including while stopped, until all requested tiles exist. First fill and the inner radius
+   retain immediate placement. Check eviction only when the cache exceeds 1.5 times the requested tiles.
+   Rebuilds invalidate both positions. Never retain caller-owned positions for distance comparisons.
 
 ## 3. Parameters
 Mirrored in `src/config/scatter.ts`.
@@ -57,6 +63,7 @@ See [vegetation](vegetation.md) §2 for models. Density falls by (nearM / d)² b
 Collision with trees, octahedral impostors, buildings. (Wind, stand-ins and ground cover moved into [vegetation](vegetation.md).)
 
 ## 7. Acceptance criteria
+- [x] Check stationary reuse, vertical changes, mutable focus and continuing work after a teleport.
 - [x] Both designs share one placement budget and switch to their own cards. High scatter casts shadows, Medium does not (`scatter.test.ts`).
 - [x] Near-tree batches have conservative updated bounds, at most 16 batches per primitive, no lost instances on climb/descent (`scatter.test.ts`).
 - [x] Deterministic; nothing inside the pad clearance, under water, above max slope (tests)
@@ -64,7 +71,26 @@ Collision with trees, octahedral impostors, buildings. (Wind, stand-ins and grou
 - [x] Tier density 0 → no instances; high stays within the instance budget (tests)
 - [x] Browser (medium/high): forests on the meadows, boulders on the slopes; low: none
 
+## 8. CPU measurements for scatter and ground cover
+
+Node 24.22.3 on Windows, Island 01 heightfield and masks, Three.js instanced meshes using the
+vegetation GLB's primitive counts and position bounds. Median of five elapsed-time averages
+after one warm-up run and 120 pad updates before each pass. Times include both layer updates
+and instance counts. They exclude rendering, model loading and GPU work.
+
+| View | High before → after (µs/update) | Ultra before → after (µs/update) |
+|---|---|---|
+| Stationary pad | 45.682 → 0.081 | 73.177 → 0.203 |
+| Moving | 223.769 → 153.004 | 419.751 → 257.521 |
+
+Pad uses 2,000 updates at (0, 17, 2600). Moving uses 300 updates at
+(0.25i, 17 + 35 sin(πi / 300), 2600 − 0.55i), i from 0 to 299. All count checksums matched.
+In a separate replay, the SHA-256 digest of each tier's mesh counts, active transforms and tints
+matched the original implementation. Timing varies with CPU load and cache state.
+
 ## Changelog
+- 2026-12-12 — Implemented stationary reuse and deferred eviction checks. Tested the streaming backlog and measured §8.
+- 2026-12-12 — Specified reuse of completed scatter selections after measuring update CPU time.
 - 2026-12-12 — Implemented two tree designs per species and shadow casting on High. Verified the shared budget, stand-ins and tier gates.
 - 2026-12-12 — Implemented cullable full-tree batches and vertical movement invalidation. GPU comparisons in [graphics settings](graphics-settings.md).
 - 2026-12-11 — draft (terrain-authoring §9 step 5)

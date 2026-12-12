@@ -6,7 +6,8 @@
 
 ## Goal
 Prove the core feel: **one missile** launched from a launcher, piloted by the player over **one environment**,
-on desktop and mobile. No targets, no enemies, no economy yet.
+on desktop and mobile. Play remains a free sandbox. Distance Run adds an optional local career
+on the same pad and island, using the same models. Neither mode includes targets or enemies.
 
 ## Scope
 - 1 baseline missile, designed in Blender (see `asset-pipeline.md`), with thrust, fuel, steering.
@@ -27,13 +28,15 @@ on desktop and mobile. No targets, no enemies, no economy yet.
 | Flight model | `specs/flight-model.md` |
 | Environment | `specs/environment-sandbox.md` |
 | Camera | `specs/camera.md` |
+| Optional Distance Run | [arc-run.md](../specs/arc-run.md) |
+| Local earnings, Structure limits and upgrades | [career.md](../specs/career.md) |
 | Controls | `specs/controls.md` |
 | HUD | `specs/hud.md` |
 | Settings | `specs/settings.md` |
 | Asset pipeline | `specs/asset-pipeline.md` |
 
 ## Out of scope
-Targets, explosions (beyond a simple crash effect), enemies, money, upgrades, audio beyond placeholders.
+Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra vehicles and audio beyond placeholders.
 
 ## Acceptance criteria (draft)
 - [ ] Runs at ≥ 60 fps desktop, ≥ 30 fps on a mid-range phone at "low".
@@ -42,7 +45,57 @@ Targets, explosions (beyond a simple crash effect), enemies, money, upgrades, au
 - [x] Crash → restart in < 2 s without page reload.
 - [x] All tunable values come from config mirroring the specs.
 
+## Optional Distance Run
+- [x] Original Play route, models, pad, island and sandbox simulation preserved.
+- [x] Garage, launch angle, short arcade flights, throttle, fuel, pause, retry and local saves.
+- [x] Award each new whole metre once per run and keep cash between runs.
+- [x] Offer Fuel, Propulsion, Controls, Structure and Income. Control levels grant pitch stability,
+      yaw stability and level glide. Reveal the existing artwork in three steps without editing source models.
+- [x] Live pad angle preview and a dedicated follow camera, tested on portrait and landscape viewports.
+- [x] Replace scripted flight timing with continuous arcade movement, coast and terrain contact.
+- [x] Validate visible upgrades, the uphill glide case and return to the original sandbox.
+- [x] Start at 7 G and sell a single $12,275 Structure upgrade covering the maximum 9 G.
+      Only a sustained high-speed turn above the displayed limit triggers damage. Keep the throttle usable.
+- [x] Retain momentum on empty, slow the winged descent and return to the original chase view.
+- [x] Keep the impact visible before showing distance in m or ft and USD earned. Wait for explicit retry.
+- [x] Start without fins. Increase pitch response with the first pair and match Play's pitch command at Controls 3.
+- [x] Frame the pad from behind at a slight angle. Blend into the original chase and avoid vertical roll flips.
+- [x] Verify F/R with A held after damage, part loss in results and intact artwork on retry.
+- [x] Keep the new heading after steering and match all three Play input responses at Controls 3.
+- [x] Verify the two fin animations from the right and above. Match chase framing under A/D reversal.
+- [x] Slow late purchases, show the next goal and offer a reversible local cash and upgrades reset.
+
 ## Progress log
+- 2026-12-12 — Replaced the input-based [meter](../specs/arc-run.md) and consolidated
+  [Structure](../specs/career.md) into one purchase. Earlier purchases count as owned.
+  In the browser a slow run with A held showed 1.0 / 7 G and paid $71 normally. Checked
+  both shops at 319 px. All 636 tests, TypeScript, ESLint and the Vite build passed.
+- 2026-12-12 — Fixed the [yaw and chase issue](../specs/camera.md) and verified 1,152 camera
+  scenarios. Checked the [steering artwork](../specs/career-cosmetics.md) on the original model.
+  Tested the [new pricing](../specs/career.md) with two spending strategies, verified garage
+  reset after reload and played a separate run through impact and results. All 628 tests,
+  TypeScript, ESLint and production build passed. The embedded preview still slowed intermittently.
+- 2026-12-12 — Verified the [steering and damage revision](../specs/arc-run.md) across 2,112 simulated
+  runs and in the browser. Fin loss left throttle adjustable and a 135 m run paid $135.
+  [Moving scatter and ground cover](../specs/scatter.md) took 32% less CPU time on High and
+  39% less on Ultra in the local benchmark. The live preview still dropped to 1 FPS intermittently.
+  See [graphics measurements](../specs/graphics-settings.md) for both fixed-camera passes.
+  Corrected the FPS readout to track actual time. All 611 tests, tsc, ESLint and Vite build passed.
+- 2026-12-12 — Reproduced the early ending with Controls 1 and S. Verified a 34 m ground
+  impact, explosion and $34 summary after the fix. Also checked a winged forest run, collision
+  visibility, the original chase view and a 233 ft imperial result on a narrow browser viewport.
+  All 579 tests, TypeScript, ESLint and Vite build passed. Physical phone verification remains open.
+- 2026-12-12 — Revised [Distance Run](../specs/arc-run.md) motion, [camera](../specs/camera.md)
+  and [control visuals](../specs/career-cosmetics.md). Tested angle changes, all three purchases,
+  launch, glide and returning to Play in the local browser. The production preview paid $100
+  for a 100 m starter run. All 557 tests, TypeScript, lint and the production build passed.
+- 2026-12-12 — Added Main menu to both pads and a direct mode switch below Resume in Pause.
+  Browser preview confirmed both routes and a switch from a partial run that took cash from $32 to $38.
+  All 538 tests, TypeScript, lint and the production build passed.
+- 2026-12-12 — Set the main menu and browser title to **Tactical Missile Launcher**.
+- 2026-12-12 — Added the optional Distance Run career and checked both paths in the browser.
+  Verified a $175 Structure purchase, retry, reload, warning recovery and a 32 m overload payout.
+  Desktop and portrait previews used browser viewports. Physical phone checks remain open.
 - 2026-12-09 — built in parallel by 4 agents (flight, environment, input+camera, UI kit) + integration. 250 tests, typecheck, lint, build passing. Verified in browser on WebGPU and `?webgl=1`: menu → launch → fly → crash → restart.
 - 2026-12-09 — Mk1 Dart + Launcher 01 designed in Blender (approved by user), exported to GLB, loaded before the menu with placeholder fallback; 267 tests passing.
 

@@ -1,6 +1,6 @@
-# Missile Launcher — Documentation (Source of Truth)
+# Tactical Missile Launcher — Documentation (Source of Truth)
 
-> Working title: **Missile Launcher**. An original web-based 3D game: launch a missile, pilot it in flight,
+> **Tactical Missile Launcher**. An original web-based 3D game: launch a missile, pilot it in flight,
 > evade air defenses, hit the target, earn money, upgrade, and progress through military eras.
 
 ## Rule #1: Docs are the source of truth
@@ -35,7 +35,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 
 | Spec | Status | Stage | Built by |
 |---|---|---|---|
-| [Game overview](specs/game-overview.md) | draft | 0 | — |
+| [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
 | [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
 | [Architecture](specs/architecture.md) | approved | 1 | — |
@@ -45,22 +45,25 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Flight model](specs/flight-model.md) | implemented | 1 | `src/sim/flight`, `src/sim/missile` |
 | [Environment (sandbox, skylight & long shadows)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer](specs/renderer.md) | implemented | 1 | `src/render/core` |
-| [Controls / input (bindings, devices & response)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
-| [Camera](specs/camera.md) | implemented | 1 | `src/render/camera` |
+| [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | implemented | 1 | `src/render/missile/career-cosmetics.ts` |
+| [Distance Run (steering, G-load, damage and impact)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/game/arc-session.ts` |
+| [Career (one-time Structure, other upgrades, saves and reset)](specs/career.md) | implemented | 1 | `src/config/career.ts`, `src/game/career.ts` |
+| [Controls / input (bindings, steering and throttle recovery)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
+| [Camera (pad view, chase transition and yaw checks)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
-| [HUD](specs/hud.md) | implemented | 1 | `src/ui/hud` |
-| [Screens (rebind flow & pause hints)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
+| [HUD (units, 7–9 G limits, impact and frame rate)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
+| [Screens (one-time upgrades, goals, results and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v3 migration)](specs/settings.md) | implemented | 1 | `src/game/settings` |
-| [Game composition (wiring, run flow, loop & dev benchmark)](specs/game-composition.md) | implemented | 1 | `src/game/app.ts`, `src/game/session` |
+| [Game composition (run timing, damage, garage preview and camera interpolation)](specs/game-composition.md) | implemented | 1 | `src/game/app.ts`, `src/game/session` |
 | [Terrain authoring (Blender → height map)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/game/load-terrain.ts` |
 | [Terrain erosion (valleys + surface masks)](specs/terrain-erosion.md) | implemented | 1 | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-masks.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts` |
 | [Terrain LOD (chunked level of detail)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
 | [Terrain material (cliffs, wet sand & riverbed stones)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
 | [Ocean (waves, depth colour, shore foam & outer surf)](specs/ocean.md) | implemented | 1 | `src/render/environment/ocean-waves.ts`, `src/render/environment/water-depth.ts`, `src/render/materials/material-factory.ts`, `src/config/ocean.ts` |
 | [Atmosphere (valley haze, glare & clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
-| [Scatter (culled trees, rocks & tint variation)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
-| [Vegetation (Blender tree variants, wind, grass & bushes)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,wind,ground-cover,ground-cover-placement}.ts` |
-| [Rocket effects (heat shimmer, dust, flame, smoke & blast)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
-| [Missile & launcher views](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
+| [Scatter (trees, rocks, cached updates and CPU measurements)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
+| [Vegetation (trees, wind, cached ground cover and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
+| [Rocket effects (heat shimmer, dust, flame, smoke and impact continuity)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
+| [Vehicle views and pad angle preview](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
 | [Missile — Tomahawk (first real missile)](specs/missile-tomahawk.md) | implemented | 1 | `src/config/missiles.ts`, `src/game/session/propulsion.ts`, `src/render/missile/spent-booster.ts`, `assets-src/blender/build_tomahawk.py` |
-| [Graphics settings (presets, overrides & GPU measurements)](specs/graphics-settings.md) | implemented | 1 | `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
+| [Graphics settings (presets, GPU timings and live FPS checks)](specs/graphics-settings.md) | implemented | 1 | `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |

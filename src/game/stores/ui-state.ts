@@ -6,6 +6,7 @@ export type { CrashCause, ScreenId } from '@/ui/app-shell/types';
 
 export interface UiState {
   readonly screen: ScreenId;
+  readonly distanceMode: boolean;
   readonly crashCause: CrashCause | null;
   /** Incremented whenever a new run must start (play / restart). */
   readonly runId: number;
@@ -13,6 +14,7 @@ export interface UiState {
 }
 
 export type UiAction =
+  | { readonly type: 'openGarage' }
   | { readonly type: 'play' }
   | { readonly type: 'pause' }
   | { readonly type: 'resume' }
@@ -24,6 +26,7 @@ export type UiAction =
 
 export const INITIAL_UI_STATE: UiState = Object.freeze({
   screen: 'menu',
+  distanceMode: false,
   crashCause: null,
   runId: 0,
   settingsReturn: 'menu',
@@ -34,8 +37,10 @@ const newRun = (s: UiState): UiState => ({ ...s, screen: 'flight', crashCause: n
 /** Pure transition function. Invalid actions return the same state object. */
 export function transition(s: UiState, a: UiAction): UiState {
   switch (a.type) {
+    case 'openGarage':
+      return s.screen === 'menu' ? { ...s, screen: 'garage', distanceMode: true } : s;
     case 'play':
-      return s.screen === 'menu' ? newRun(s) : s;
+      return s.screen === 'menu' || s.screen === 'garage' ? newRun(s) : s;
     case 'pause':
       return s.screen === 'flight' ? { ...s, screen: 'paused' } : s;
     case 'resume':
@@ -51,14 +56,19 @@ export function transition(s: UiState, a: UiAction): UiState {
     case 'closeSettings':
       return s.screen === 'settings' ? { ...s, screen: s.settingsReturn } : s;
     case 'toMenu':
-      return s.screen === 'paused' || s.screen === 'crashed' || s.screen === 'settings'
-        ? { ...s, screen: 'menu', crashCause: null }
+      return s.screen === 'paused' ||
+        s.screen === 'crashed' ||
+        s.screen === 'settings' ||
+        s.screen === 'garage'
+        ? { ...s, screen: 'menu', distanceMode: false, crashCause: null }
         : s;
   }
 }
 
 export interface UiStore extends UiStateView, UiActions {
   readonly state: ReadonlySignal<UiState>;
+  readonly distanceMode: ReadonlySignal<boolean>;
+  openGarage(): void;
   readonly runId: ReadonlySignal<number>;
   dispatch(action: UiAction): void;
   crash(cause: CrashCause): void;
@@ -71,6 +81,8 @@ export function createUiStateStore(initial: UiState = INITIAL_UI_STATE): UiStore
   };
   return {
     state,
+    distanceMode: computed(() => state.value.distanceMode),
+    openGarage: () => dispatch({ type: 'openGarage' }),
     screen: computed(() => state.value.screen),
     crashCause: computed(() => state.value.crashCause),
     runId: computed(() => state.value.runId),

@@ -1,0 +1,304 @@
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { CAMERA_CONFIG } from '@/config/camera';
+import { NEUTRAL_CONTROLS } from '@/core';
+import { ArcRun } from '@/sim/arc-run';
+import { ChaseCameraRig } from './chase-camera-rig';
+import { DistanceCamera } from './distance-camera';
+
+const up = new Vector3(0, 1, 0);
+const pad = {
+  position: new Vector3(50, 0, 80),
+  orientation: new Quaternion().setFromAxisAngle(up, 0.86),
+};
+const forward = new Vector3(0, 0, 1).applyQuaternion(pad.orientation);
+const side = new Vector3().crossVectors(up, forward);
+const origin = pad.position.clone().addScaledVector(up, 2);
+const snapshot = (position: Vector3) => ({ position, orientation: pad.orientation, velocity: forward });
+
+// Rotate a generic bounding box through the transition to exercise both long and short silhouettes.
+const corners: Vector3[] = [];
+for (const x of [-0.6, 0.6]) {
+  for (const y of [-0.6, 0.6]) {
+    for (const z of [-3.2, 3.2]) corners.push(new Vector3(x, y, z));
+  }
+}
+
+describe('DistanceCamera', () => {
+  it.each([390 / 844, 16 / 9])('follows the nose through A, D and release at aspect %f', (aspect) => {
+    const camera = new PerspectiveCamera(60, aspect);
+    const view = new DistanceCamera(camera, () => 0);
+    const original = new ChaseCameraRig();
+    const run = new ArcRun(
+      { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
+      { x: 0, z: 0, heightM: 0 },
+      { controls: 3, fuel: 3, propulsion: 3, structure: 1, income: 0 },
+      0,
+      { position: new Vector3(0, 5, 0), orientation: new Quaternion().setFromAxisAngle(up, Math.PI) },
+    );
+    const dt = 1 / 60;
+    const start = { position: run.position.clone(), orientation: run.orientation.clone() };
+    const previous = new Quaternion();
+    let sweep = 0;
+    for (let i = 0; i <= 240; i++) {
+      const yaw = i < 120 ? 0 : i < 144 ? -1 : i < 174 ? 1 : 0;
+      run.step({ ...NEUTRAL_CONTROLS, launch: i === 0, yaw }, dt);
+      const frame = run.snapshot(1);
+      view.update(start, frame, run.ageS, dt);
+      if (i > 0) original.updateChase(frame, dt);
+      if (i < 100) continue;
+      expect(camera.position).toEqual(original.camera.position);
+      expect(camera.quaternion.toArray()).toEqual(original.camera.quaternion.toArray());
+      if (i >= 120) sweep += previous.angleTo(camera.quaternion);
+      previous.copy(camera.quaternion);
+      camera.updateMatrixWorld();
+      const center = frame.position.clone().project(camera);
+      expect(Math.abs(center.x)).toBeLessThan(0.1);
+      if (i === 142 || i === 172) {
+        const nose = new Vector3(0, 0, 3)
+          .applyQuaternion(frame.orientation)
+          .add(frame.position)
+          .project(camera);
+        expect((nose.x - center.x) * yaw).toBeGreaterThan(0);
+      }
+    }
+    expect(sweep).toBeLessThan(0.15);
+  });
+
+  it('advances the transition on each visible frame at 165 Hz', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const run = new ArcRun(
+      { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
+      { x: pad.position.x, z: pad.position.z, heightM: 0 },
+      { controls: 3, fuel: 0, propulsion: 0, structure: 0, income: 0 },
+      0,
+      { position: origin, orientation: pad.orientation },
+    );
+    run.step({ ...NEUTRAL_CONTROLS, launch: true }, 1 / 60);
+    for (let i = 0; i < 120; i++) {
+      const ticks = (i * 60) / 165;
+      while (run.ageS * 60 < Math.floor(ticks) + 0.5) run.step(NEUTRAL_CONTROLS, 1 / 60);
+      const frame = run.snapshot(ticks % 1);
+      const before = camera.quaternion.clone();
+      view.update(pad, frame, frame.ageS, 1 / 165);
+      if (i >= 102) {
+        const change = before.angleTo(camera.quaternion);
+        expect(change).toBeGreaterThan(0.001);
+        expect(change).toBeLessThan(0.005);
+      }
+    }
+  });
+
+  it.each([
+    [320, 568, 30],
+    [390, 844, 60],
+    [568, 320, 60],
+    [1920, 1080, 30],
+  ])('keeps a turning, steeply rising subject in frame at %i × %i and %i Hz', (w, h, hz) => {
+    const camera = new PerspectiveCamera(60, w / h, 0.5, 20000);
+    const view = new DistanceCamera(camera, () => 0);
+    const position = origin.clone();
+    const rotation = new Quaternion();
+    const point = new Vector3();
+    const velocity = new Vector3();
+    const modelForward = new Vector3(0, 0, 1);
+    for (let frame = 0; frame <= hz * 3; frame++) {
+      const t = frame / hz;
+      velocity
+        .copy(up)
+        .multiplyScalar(25)
+        .addScaledVector(forward, 2 + t * 18)
+        .addScaledVector(side, t * t);
+      if (frame > 0) position.addScaledVector(velocity, 1 / hz);
+      rotation.setFromUnitVectors(modelForward, point.copy(velocity).normalize());
+      view.update(pad, { position, orientation: rotation, velocity }, t, 1 / hz);
+      camera.updateMatrixWorld();
+
+      const center = point.copy(position).project(camera);
+      if (frame === 0) {
+        expect(center.x).toBeCloseTo(0);
+        expect(center.y).toBeCloseTo(0.28);
+      }
+      for (const corner of corners) {
+        point.copy(corner).applyQuaternion(rotation).add(position).project(camera);
+        expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThan(0.85);
+        expect(Math.abs(point.z)).toBeLessThan(1);
+        if (frame === 0) expect(point.y).toBeGreaterThan(-0.1);
+      }
+    }
+  });
+
+  it('looks forward over the back with a slight side offset and eases directly behind', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    view.update(pad, snapshot(origin), 0, 1 / 60);
+    const heading = camera.getWorldDirection(new Vector3()).setY(0).normalize();
+    expect(heading.dot(forward)).toBeGreaterThan(0.95);
+    const eye = camera.position.clone().sub(origin);
+    expect(eye.dot(forward)).toBeCloseTo(-19);
+    expect(eye.dot(side)).toBeCloseTo(5);
+    expect(eye.y).toBeCloseTo(3.5);
+    expect(camera.fov).toBe(50);
+    let lateral = eye.dot(side);
+    for (let frame = 1; frame <= 90; frame++) {
+      const t = frame / 60;
+      const p = origin.clone().addScaledVector(forward, t);
+      const previous = camera.position.clone();
+      const rotation = camera.quaternion.clone();
+      const fov = camera.fov;
+      view.update(pad, snapshot(p), t, 1 / 60);
+      const offset = eye.copy(camera.position).sub(p);
+      expect(offset.dot(side)).toBeLessThanOrEqual(lateral + 1e-8);
+      expect(offset.dot(forward)).toBeLessThan(-13);
+      expect(camera.position.distanceTo(previous)).toBeLessThan(0.3);
+      expect(camera.quaternion.angleTo(rotation)).toBeLessThan(0.04);
+      expect(Math.abs(camera.fov - fov)).toBeLessThan(0.3);
+      lateral = offset.dot(side);
+    }
+    expect(lateral).toBeCloseTo(0);
+  });
+
+  it('holds a paused transition and restores the exact pad composition on retry', () => {
+    const camera = new PerspectiveCamera(60, 390 / 844);
+    const view = new DistanceCamera(camera, () => 0);
+    const pose = () => [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov];
+    view.update(pad, snapshot(origin), 0, 1 / 60);
+    const start = pose();
+    const frame = snapshot(origin.clone().addScaledVector(forward, 10));
+    view.update(pad, frame, 0.55, 1 / 60);
+    const paused = pose();
+    view.update(pad, frame, 0.55, 0);
+    expect(pose()).toEqual(paused);
+    view.update(pad, frame, 2, 1 / 60);
+    view.update(pad, snapshot(origin), 0, 1 / 60);
+    expect(pose()).toEqual(start);
+  });
+
+  it('aims after clearing terrain, even with a vertical pad axis', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 20);
+    const orientation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+    view.update({ ...pad, orientation }, snapshot(origin), 0, 1 / 60);
+    camera.updateMatrixWorld();
+    expect(camera.position.y).toBeCloseTo(20 + CAMERA_CONFIG.groundClearanceM);
+    const center = origin.clone().project(camera);
+    expect(center.x).toBeCloseTo(0);
+    expect(center.y).toBeCloseTo(0.28);
+  });
+
+  it('gives a short starter run at least one second of full chase', () => {
+    const camera = new PerspectiveCamera(60, 16 / 9);
+    const view = new DistanceCamera(camera, () => 0);
+    view.update(pad, snapshot(origin), 0, 1 / 60);
+    const eye = new Vector3();
+    let chaseFrames = 0;
+    for (let frame = 1; frame < 150; frame++) {
+      const position = origin.clone().addScaledVector(forward, frame / 2);
+      view.update(pad, snapshot(position), frame / 60, 1 / 60);
+      const lateral = eye.copy(camera.position).sub(position).dot(side);
+      if (Math.abs(lateral) < 1e-8 && camera.fov === CAMERA_CONFIG.chase.baseFovDeg) chaseFrames++;
+    }
+    expect(chaseFrames).toBeGreaterThanOrEqual(60);
+  });
+
+  it('returns to the original chase rig including its smoothing, FOV and pause behavior', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const original = new ChaseCameraRig();
+    for (const t of [0, 0.65, 0.8, 1, 1.2, 1.3, 1.35, 2.4, 3, 5]) {
+      const p = origin.clone().addScaledVector(forward, t * 70);
+      const frame = { ...snapshot(p), velocity: forward.clone().multiplyScalar(t * 50) };
+      view.update(pad, frame, t, 1 / 60);
+      if (t > 0) original.updateChase(frame, 1 / 60);
+      if (t < 1.35) continue;
+      view.update(pad, frame, t, 0);
+      expect(camera.position).toEqual(original.camera.position);
+      expect(camera.quaternion.toArray()).toEqual(original.camera.quaternion.toArray());
+      expect(camera.fov).toEqual(original.camera.fov);
+    }
+    view.update(pad, snapshot(origin), 0, 1 / 60);
+    view.update(pad, snapshot(origin), 3, 1 / 60);
+    original.reset();
+    original.updateChase(snapshot(origin), 1 / 60);
+    expect(camera.position).toEqual(original.camera.position);
+  });
+
+  it.each([-1, 1])('keeps the screen upright through repeated vertical crossings (sign %i)', (sign) => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const original = new ChaseCameraRig();
+    const position = new Vector3(0, 100, 0);
+    const velocity = new Vector3();
+    const frame = { ...snapshot(position), velocity };
+    const direction = new Vector3();
+    const reference = new Vector3();
+    for (let i = 0; i < 180; i++) {
+      const previous = camera.quaternion.clone();
+      const nearVertical = i >= 10 && i < 135;
+      velocity.set(0, sign * 40, nearVertical ? 0.4 * Math.cos(i / 5) : 8);
+      original.updateChase(frame, 1 / 60);
+      view.update(pad, frame, 3 + i / 60, 1 / 60);
+      expect(camera.position).toEqual(original.camera.position);
+      expect(camera.fov).toBe(original.camera.fov);
+      camera.getWorldDirection(direction);
+      original.camera.getWorldDirection(reference);
+      expect(direction.distanceTo(reference)).toBeLessThan(1e-8);
+      if (i > 0) expect(previous.angleTo(camera.quaternion)).toBeLessThan(0.1);
+      if (i === 0 || i === 179)
+        expect(camera.quaternion.toArray()).toEqual(original.camera.quaternion.toArray());
+      if (i === 85) {
+        const paused = camera.quaternion.clone();
+        view.update(pad, frame, 3 + i / 60, 0);
+        expect(paused.angleTo(camera.quaternion)).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('keeps easing in one direction when leaving vertical with small sideways jitter', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const frame = snapshot(new Vector3(0, 100, 0));
+    for (let i = 0; i < 190; i++) {
+      const previous = camera.quaternion.clone();
+      const velocity = new Vector3(i > 100 ? Math.cos(i * 2) * 1e-5 : 0, -40, 8 - i * 0.085);
+      view.update(pad, { ...frame, velocity }, 4 + i / 60, 1 / 60);
+      if (i > 0) expect(previous.angleTo(camera.quaternion)).toBeLessThan(0.25);
+    }
+  });
+
+  it('preserves the screen orientation when the final point is across vertical', () => {
+    const camera = new PerspectiveCamera();
+    const view = new DistanceCamera(camera, () => 0);
+    const position = new Vector3(0, 100, 0);
+    view.update(pad, { ...snapshot(position), velocity: new Vector3(0, -40, 0.1) }, 5, 1 / 60);
+    const previous = camera.quaternion.clone();
+    const finalPoint = camera.position.clone().add(new Vector3(0, -20, -0.01));
+    for (let i = 0; i < 3; i++) {
+      view.impact(finalPoint);
+      expect(previous.angleTo(camera.quaternion)).toBeLessThan(0.01);
+      camera.updateMatrixWorld();
+      const point = finalPoint.clone().project(camera);
+      expect(point.x).toBeCloseTo(0);
+      expect(point.y).toBeCloseTo(0);
+    }
+  });
+
+  it.each([0.35, 1, 4])('holds the final viewpoint and centres impact at %fs', (age) => {
+    const camera = new PerspectiveCamera(60, 390 / 844);
+    const view = new DistanceCamera(camera, () => 0);
+    view.update(pad, snapshot(origin), age, 1 / 60);
+    const eye = camera.position.clone();
+    const fov = camera.fov;
+    const finalPoint = origin.clone().addScaledVector(side, 4).setY(0);
+    for (let frame = 0; frame < 2; frame++) {
+      view.impact(finalPoint);
+      camera.updateMatrixWorld();
+      expect(camera.position).toEqual(eye);
+      expect(camera.fov).toBe(fov);
+      const projected = finalPoint.clone().project(camera);
+      expect(projected.x).toBeCloseTo(0);
+      expect(projected.y).toBeCloseTo(0);
+      expect(Math.abs(projected.z)).toBeLessThan(1);
+    }
+  });
+});

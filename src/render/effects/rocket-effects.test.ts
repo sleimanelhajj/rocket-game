@@ -35,6 +35,35 @@ describe('rocket effects', () => {
     fx.dispose();
   });
 
+  it('keeps the current impact meshes when only bloom changes', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+    fx.crashed('ground', new Vector3());
+    fx.update({ ...burning(0), engineOn: false }, 0.12);
+    const fire = fx.root.getObjectByName('particles_fire');
+    fx.setTier({ ...EFFECTS_TIERS.high, bloom: false });
+    expect(fx.root.getObjectByName('particles_fire') === fire).toBe(true);
+    fx.dispose();
+  });
+
+  it('keeps the impact visible immediately when switching tiers while paused', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+    const off = { ...burning(0), engineOn: false };
+    fx.crashed('ground', new Vector3());
+    fx.update(off, 0.12);
+    const before = fx.counts();
+    expect(before.fire).toBeGreaterThan(0);
+    expect(before.smoke).toBeGreaterThan(0);
+    for (const tier of [EFFECTS_TIERS.low, EFFECTS_TIERS.ultra]) {
+      fx.setTier(tier);
+      expect(fx.counts()).toEqual(before);
+      expect(fx.root.getObjectByName('particles_fire')).toMatchObject({ visible: true, count: before.fire });
+      expect(fx.root.getObjectByName('particles_smoke')).toMatchObject({ visible: true, count: before.smoke });
+      fx.update(off, 0);
+      expect(fx.counts()).toEqual(before);
+    }
+    fx.dispose();
+  });
+
   it('never exceeds the tier budget', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
     for (let i = 0; i < 300; i++) fx.update(burning(i * 10), 1 / 60);

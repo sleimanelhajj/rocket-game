@@ -3,11 +3,20 @@
  * Placement is pure (ground-cover-placement.ts); models come from the shared vegetation GLB.
  */
 import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { VEGETATION_CONFIG, VEGETATION_LEVELS, type GroundCoverKind, type VegetationConfig } from '@/config/vegetation';
+import {
+  VEGETATION_CONFIG,
+  VEGETATION_LEVELS,
+  type GroundCoverKind,
+  type VegetationConfig,
+} from '@/config/vegetation';
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
-import { groundCoverCellsAround, groundCoverPlacements, type GroundCoverInstance } from './ground-cover-placement';
+import {
+  groundCoverCellsAround,
+  groundCoverPlacements,
+  type GroundCoverInstance,
+} from './ground-cover-placement';
 import type { FocusPoint } from './types';
 import type { VegetationModels } from './vegetation-models';
 import { dryGrass } from './vegetation-variation';
@@ -25,6 +34,23 @@ const CELLS_PER_FRAME = 6;
 const COLOR_JITTER = 0.15;
 const STRAW_RGB = [1.95, 1.18, 0.85] as const;
 const STRAW_SCALE = [0.83, 1.22, 0.83] as const;
+
+/** Reuse the immutable yaw quaternion and tint inputs until the cell is evicted. */
+function preparePlant(p: GroundCoverInstance) {
+  const { x, y, z, kind, scale } = p;
+  return {
+    x,
+    y,
+    z,
+    kind,
+    scale,
+    dry: dryGrass(p),
+    tint: 1 + p.shade * COLOR_JITTER,
+    rotationY: Math.sin(p.yawRad / 2),
+    rotationW: Math.cos(p.yawRad / 2),
+  };
+}
+type PlantCell = ReturnType<typeof preparePlant>[];
 
 /** Scale multiplier: 1 inside, → 0 over the last `fadeFraction` of the radius. Pure. */
 export function groundCoverFade(d: number, radiusM: number, fadeFraction: number): number {
@@ -50,8 +76,9 @@ export function createGroundCoverLayer(
   let disposed = false;
   let focus: FocusPoint | null = null;
   let filledAt: FocusPoint | null = null;
+  let coveredAt: FocusPoint | null = null;
   let drawn = 0;
-  const cells = new Map<string, GroundCoverInstance[]>();
+  const cells = new Map<string, PlantCell>();
   const meshes = new Map<GroundCoverKind, InstancedMesh[]>();
 
   const radius = (k: GroundCoverKind): number => VEGETATION_LEVELS[level].radiusM[k];
@@ -67,6 +94,7 @@ export function createGroundCoverLayer(
     clearMeshes();
     cells.clear();
     filledAt = null;
+    coveredAt = null;
     if (!models || maxRadius() <= 0) return;
     for (const k of gc.kinds) {
       const list = (models.get(k.node) ?? []).map((part) => {
@@ -82,7 +110,7 @@ export function createGroundCoverLayer(
       group.add(...list);
     }
   };
-  const cell = (ci: number, cj: number): GroundCoverInstance[] => {
+  const cell = (ci: number, cj: number): PlantCell => {
     const key = `${ci},${cj}`;
     let c = cells.get(key);
     if (!c) {
@@ -94,7 +122,7 @@ export function createGroundCoverLayer(
         kinds: gc.kinds,
         layers: TERRAIN_MATERIAL_CONFIG,
         masks: world.masks,
-      });
+      }).map(preparePlant);
       cells.set(key, c);
     }
     return c;
@@ -103,6 +131,7 @@ export function createGroundCoverLayer(
     for (const list of meshes.values()) for (const m of list) m.count = 0;
     drawn = 0;
     filledAt = null;
+    coveredAt = null;
   };
   const refresh = (): void => {
     if (!models || !focus || meshes.size === 0) return;
@@ -111,10 +140,11 @@ export function createGroundCoverLayer(
       if (drawn > 0) hide();
       return;
     }
+    if (coveredAt && f.x === coveredAt.x && f.z === coveredAt.z) return;
     const R = maxRadius();
     const around = groundCoverCellsAround(f.x, f.z, R, gc.cellM);
     let computed = 0;
-    const ready: GroundCoverInstance[][] = [];
+    const ready: PlantCell[] = [];
     for (const c of around) {
       const key = `${c.ci},${c.cj}`;
       const have = cells.get(key);
@@ -124,6 +154,7 @@ export function createGroundCoverLayer(
         computed++;
       }
     }
+    coveredAt = ready.length === around.length ? { ...f } : null;
     if (cells.size > around.length * 2) {
       const keep = new Set(around.map((c) => `${c.ci},${c.cj}`));
       for (const key of cells.keys()) if (!keep.has(key)) cells.delete(key);
@@ -131,40 +162,44 @@ export function createGroundCoverLayer(
     const moved = filledAt ? Math.hypot(f.x - filledAt.x, f.z - filledAt.z) : Infinity;
     // refill when moved far enough, or when new cells arrived (missing ones come in the next frames)
     if (moved < gc.refreshMoveM && computed === 0) return;
-    fill(ready.flat(), f);
-    filledAt = f;
+    fill(ready, f);
+    filledAt = { ...f };
   };
   const m4 = new Matrix4();
   const q = new Quaternion();
-  const up = new Vector3(0, 1, 0);
   const pos = new Vector3();
   const scl = new Vector3();
   const tint = new Color();
-  const fill = (all: readonly GroundCoverInstance[], f: FocusPoint): void => {
+  const fill = (ready: readonly PlantCell[], f: FocusPoint): void => {
     drawn = 0;
     for (const k of gc.kinds) {
       const R = radius(k.kind);
       const list = meshes.get(k.kind) ?? [];
       let n = 0;
-      for (const p of all) {
-        if (p.kind !== k.kind || n >= gc.maxInstances) continue;
-        const s = groundCoverFade(Math.hypot(p.x - f.x, p.z - f.z), R, gc.fadeFraction);
-        if (s <= 0) continue;
-        if (dryGrass(p)) {
-          tint.setRGB(...STRAW_RGB);
-          scl.set(...STRAW_SCALE);
-        } else {
-          tint.setScalar(1);
-          scl.setScalar(1);
+      for (const plants of ready)
+        for (const p of plants) {
+          if (p.kind !== k.kind || n >= gc.maxInstances) continue;
+          const s = groundCoverFade(Math.hypot(p.x - f.x, p.z - f.z), R, gc.fadeFraction);
+          if (s <= 0) continue;
+          if (p.dry) {
+            tint.setRGB(...STRAW_RGB);
+            scl.set(...STRAW_SCALE);
+          } else {
+            tint.setScalar(1);
+            scl.setScalar(1);
+          }
+          tint.multiplyScalar(p.tint);
+          m4.compose(
+            pos.set(p.x, p.y, p.z),
+            q.set(0, p.rotationY, 0, p.rotationW),
+            scl.multiplyScalar(p.scale * s),
+          );
+          for (const mesh of list) {
+            mesh.setMatrixAt(n, m4);
+            mesh.setColorAt(n, tint);
+          }
+          n++;
         }
-        tint.multiplyScalar(1 + p.shade * COLOR_JITTER);
-        m4.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.multiplyScalar(p.scale * s));
-        for (const mesh of list) {
-          mesh.setMatrixAt(n, m4);
-          mesh.setColorAt(n, tint);
-        }
-        n++;
-      }
       for (const mesh of list) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;

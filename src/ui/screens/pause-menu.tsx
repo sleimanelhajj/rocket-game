@@ -9,15 +9,28 @@ export interface PauseMenuProps {
   readonly onRestart: () => void;
   readonly onSettings: () => void;
   readonly onQuit: () => void;
+  readonly modeSwitch?: { readonly label: string; readonly onClick: () => void };
 }
 
-export function PauseMenu({ onResume, onRestart, onSettings, onQuit, settings = DEFAULT_SETTINGS }: PauseMenuProps) {
+export function PauseMenu({
+  onResume,
+  onRestart,
+  onSettings,
+  onQuit,
+  modeSwitch,
+  settings = DEFAULT_SETTINGS,
+}: PauseMenuProps) {
   return (
     <Modal open title="Paused" onClose={onResume}>
       <Stack gap="sm">
         <Button size="lg" icon={<IconPlay />} onClick={onResume} autoFocus fullWidth>
           Resume
         </Button>
+        {modeSwitch && (
+          <Button variant="secondary" onClick={modeSwitch.onClick} fullWidth>
+            {modeSwitch.label}
+          </Button>
+        )}
         <Button variant="secondary" icon={<IconRestart />} onClick={onRestart} fullWidth>
           Restart
         </Button>

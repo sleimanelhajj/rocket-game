@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [settings](settings.md), [architecture](architecture.md) |
-| Owner files | `src/ui/hud/**`, `src/game/stores/hud-store.ts` |
+| Owner files | `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx` and `hud.css`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit) |
 
 ## 1. Purpose
 Shows the pilot the minimum flight information — speed, altitude, fuel, throttle, g-load, flight phase/status —
@@ -22,7 +22,10 @@ over the 3D view, cheaply and readably on phones. Built only from ui-kit compone
 5. **G-load** tone `warning` when |g| ≥ `HIGH_G_WARNING`.
 6. **Status line**: phase label (`PHASE_LABELS[phase]`, unknown phase → upper-cased raw id); if fuel is low
    the status shows `LOW FUEL` / `FUEL CRITICAL` (tone) instead of nothing. Status uses `aria-live="polite"`.
-7. FPS readout visible only when settings `showFps` is true.
+7. FPS readout visible only when settings `showFps` is true. Count every rendered frame
+   between HUD samples, even when the publisher skips building a snapshot. Divide that count
+   by actual elapsed time over at least 500 ms. Include slow frames beyond the simulation
+   time cap. Start a fresh window on visibility changes and ignore forced HUD updates.
 8. A pause `IconButton` (top-right) calls `onPause`.
 9. **Touch-controls slot**: `controlsSlot` prop rendered in a full-screen layer (`--z-controls`) owned by the input module.
    HUD root is `pointer-events: none`; only its buttons and the slot re-enable pointer events.
@@ -61,6 +64,54 @@ Artificial horizon / pitch ladder, target markers, radar warning, minimap.
 - [x] FPS readout hidden unless `showFps`.
 - [x] Publisher publishes at most 20×/s.
 
+## 8. Career mode (implemented)
+`CareerView` provides read-only career, distance, earned, persistent and angle signals, plus setAngle,
+launch and buy actions. Show the furthest distance and earnings for this run in a live readout.
+Display distance as whole metres in metric and whole feet in imperial using the altitude conversion
+factor. Group thousands with commas. Reuse this format for the [results and garage](screens.md).
+The economy always pays per whole metre, independent of display units. Retain the signed dollar
+amount for both settings.
+Before launch (`prelaunch` in flight), show an angle slider 0–85° above the horizon, 1° steps, starting
+at 20°, and a Launch button. The keyboard hint follows the active binding, initially Space.
+Keep the touch throttle accessible. Stop pointer presses at the launch panel so they do not also
+activate touch flight controls. Remove the panel during pause, in flight after launch, and on results.
+The original sandbox HUD remains unchanged. In Distance Run, show the current arcade G reading and
+Structure limit. The [career](career.md) starts at 7 G and the single upgrade covers the full
+9 G arcade scale. Show OVER LIMIT only when the displayed tenth exceeds the current limit.
+Equality, including 7.0 / 7 G and 9.0 / 9 G, has a normal tone. Reserve space below the top bar for side
+readouts on narrow devices, isolate the Pause button from touch, and show full throttle immediately on retry.
+After sustained overload, replace the phase text with one compact warning naming the lost part.
+Controls levels 0, 1, 2 and 3 show “TIP LOST”, “FIN LOST”, “FIN LOST” and “WING LOST”
+respectively. Continue showing the live throttle and fuel gauges and touch controls during
+the `damaged` phase. Damage does not imply loss of power or controls.
+Use “IMPACT” when the run reaches `crashed`. Suppress the secondary fuel message for those two
+Distance Run phases, keeping the primary status visible within two lines on phones.
+
+- [x] Verified angle updates, Launch, pad touch isolation, live earnings and panel removal across phases in `app-shell.test.tsx`.
+
+## 9. Pad navigation (implemented)
+Show a labelled **Main menu** button with a back arrow at the top left on both pads.
+Only show it on the active flight screen during prelaunch. Stop pointer presses before they reach
+touch steering. Retain Pause and the distance readout. Keep the button reachable on phone screens
+with a minimum height of 44 CSS pixels. Hide it after takeoff and behind menus and dialogs.
+
+In Distance Run prelaunch, show “Raise throttle” at zero throttle and disable Launch until it is raised.
+
+- [x] Test live unit changes, rounding and grouping for the Distance Run HUD.
+- [x] Show the lost part by Controls level, keep throttle and controls live, then show impact.
+
 ## Changelog
+- 2026-12-12 — Matched the overload warning to the visible tenth. Tested the new
+  7 G start, an above-limit reading and the 9 G maximum with Structure owned.
+- 2026-12-12 — Counted actual frames over elapsed time. Verified uneven frame intervals, a stall after 200 FPS and tab visibility changes.
+- 2026-12-12 — Implemented and tested `lossLabel` in `format.ts` and the damage status in `hud.tsx`.
+- 2026-12-12 — Specified part loss messages instead of a forced coast on damage.
+- 2026-12-12 — Implemented and tested unit-aware career distances, overload coasting and compact impact status.
+- 2026-12-12 — Specified a compact coast status after exceeding the Structure limit.
+- 2026-12-12 — Specified shared distance formatting for the HUD, results and personal best.
+- 2026-12-12 — Implemented and tested disabled launch and the zero-power prompt.
+- 2026-12-12 — Added a Main menu button to both pads. Verified the 44 px control on the narrow browser preview.
+- 2026-12-12 — Added the current load, Structure limit and excess warning in Distance Run only.
+- 2026-12-12 — Implemented a compact run readout and prelaunch controls with a live keyboard hint and touch separation. At heights ≤410 CSS px, hide side readouts on the pad to leave room for the angle slider.
 - 2026-12-09 — created and implemented (Stage 1)
 - 2026-12-09 — added `TouchControls` visual layer (`src/ui/hud/touch-controls.tsx`, tested): throttle track with fill, launch zone before launch, floating stick base/knob; pointer-events none, aria-hidden. Zones from `CONTROLS_CONFIG.touch.zones`.

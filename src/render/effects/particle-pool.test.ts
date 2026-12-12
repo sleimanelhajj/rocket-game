@@ -51,6 +51,34 @@ describe('particle pool', () => {
     expect(xs).toEqual([2, 3]);
   });
 
+  it('shrinks a wrapped pool to its youngest particles and still overwrites the oldest first', () => {
+    const p = createParticlePool(3);
+    for (const x of [1, 2, 3]) spawnParticle(p, spec({ x }));
+    stepParticles(p, 0.25, ENV);
+    spawnParticle(p, spec({ x: 4 }));
+    const smaller = createParticlePool(2, p);
+    expect(smaller.alive).toBe(2);
+    expect([...smaller.px]).toEqual([3, 4]);
+    expect([...smaller.age]).toEqual([0.25, 0]);
+    spawnParticle(smaller, spec({ x: 5 }));
+    expect([...smaller.px]).toEqual([5, 4]);
+  });
+
+  it('grows without reviving expired particles or restarting motion and fades', () => {
+    const p = createParticlePool(2);
+    spawnParticle(p, spec({ lifeS: 0.1 }));
+    spawnParticle(p, spec({ vx: 3, drag: 1, buoyancy: 2, alpha: 0.7 }));
+    stepParticles(p, 0.25, ENV);
+    const larger = createParticlePool(4, p);
+    expect(larger.alive).toBe(1);
+    expect(larger.cursor).toBe(1);
+    stepParticles(larger, 0.25, ENV);
+    stepParticles(p, 0.25, ENV);
+    expect(larger.px[0]).toBe(p.px[1]);
+    expect(larger.py[0]).toBe(p.py[1]);
+    expect(particleVisual(larger, 0)).toEqual(particleVisual(p, 1));
+  });
+
   it('clear removes everything', () => {
     const p = createParticlePool(3);
     spawnParticle(p, spec());

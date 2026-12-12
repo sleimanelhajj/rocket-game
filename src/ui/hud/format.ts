@@ -17,6 +17,14 @@ export interface Formatted {
 }
 
 export const NO_VALUE = '—';
+const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+export const cash = (amount: number): string => '$' + integer.format(amount);
+export function formatDistance(distanceM: number, units: UnitSystem): string {
+  if (!Number.isFinite(distanceM)) return NO_VALUE;
+  return units === 'imperial'
+    ? integer.format(distanceM * M_TO_FT) + ' ft'
+    : integer.format(distanceM) + ' m';
+}
 const PERCENT = 100;
 const G_DECIMALS = 1;
 
@@ -57,6 +65,11 @@ export function gLoadTone(g: number): Tone {
   return Math.abs(g) >= HIGH_G_WARNING ? 'warning' : 'normal';
 }
 
-export function phaseLabel(phase: string): string {
+export function lossLabel(controlsLevel: number): string {
+  return controlsLevel === 0 ? 'Tip lost' : controlsLevel === 3 ? 'Wing lost' : 'Fin lost';
+}
+
+export function phaseLabel(phase: string, controlsLevel?: number): string {
+  if (phase === 'damaged' && controlsLevel !== undefined) return lossLabel(controlsLevel).toUpperCase();
   return PHASE_LABELS[phase] ?? phase.toUpperCase();
 }

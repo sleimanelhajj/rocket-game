@@ -57,9 +57,23 @@ export type ParticlePool = Record<Field, Float32Array> & {
 /** Fraction of life spent fading in. */
 const FADE_IN = 0.08;
 
-export function createParticlePool(capacity: number): ParticlePool {
+export function createParticlePool(capacity: number, previous?: ParticlePool): ParticlePool {
   const pool = { capacity, alive: 0, cursor: 0 } as ParticlePool;
   for (const f of FIELDS) (pool as Record<Field, Float32Array>)[f] = new Float32Array(capacity);
+  if (!previous?.alive || capacity === 0) return pool;
+
+  // Only on a budget change. Stable sort preserves circular spawn order for equal ages.
+  const live: number[] = [];
+  for (let k = 0; k < previous.capacity; k++) {
+    const i = (previous.cursor + k) % previous.capacity;
+    if (isAlive(previous, i)) live.push(i);
+  }
+  live.sort((a, b) => previous.age[b]! - previous.age[a]!);
+  for (const i of live.slice(-capacity)) {
+    for (const field of FIELDS) pool[field][pool.alive] = previous[field][i]!;
+    pool.alive++;
+  }
+  pool.cursor = pool.alive === capacity ? 0 : pool.alive;
   return pool;
 }
 

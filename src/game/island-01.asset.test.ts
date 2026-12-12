@@ -4,7 +4,9 @@ import { parseHeightmapAsset, parseTerrainMasks, createWorldFromHeightmap, type 
 import { NEUTRAL_CONTROLS } from '@/core';
 import { TOMAHAWK } from '@/config/missiles';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
-import { createFlightSession } from '@/game/session';
+import { ArcRun } from '@/sim/arc-run';
+import { DEFAULT_CAREER } from '@/config/career';
+import { computeLauncherPose, createFlightSession } from '@/game/session';
 
 const dir = 'public/assets/terrain/';
 const meta = JSON.parse(readFileSync(dir + 'island-01.json', 'utf8')) as HeightmapMeta;
@@ -118,4 +120,43 @@ describe('island-01 asset', () => {
       expect(deepest).toBeGreaterThan(15);
     });
   });
+});
+
+function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
+  const racer = new ArcRun(
+    world,
+    world.launchPad,
+    { ...DEFAULT_CAREER.levels, ...levels },
+    angle,
+    computeLauncherPose(world.launchPad, LAUNCHER_CONFIG),
+  );
+  const input = { ...NEUTRAL_CONTROLS, launch: true };
+  for (let i = 0; i < 1200 && racer.phase !== 'crashed'; i++) racer.step(input, 1 / 60);
+  expect(racer.phase).toBe('crashed');
+  return racer.distance;
+}
+
+it('offers the starter and upgraded distance bands on the actual island', () => {
+  for (const fuel of [0, 1]) {
+    const distance = distanceOnIsland(45, { fuel });
+    expect(distance).toBeGreaterThan(fuel ? 178 : 95);
+    expect(distance).toBeLessThan(fuel ? 210 : 105);
+  }
+});
+
+it('keeps the initial climb after unlocking glide on the uphill course', () => {
+  const travel = (controls: number) => distanceOnIsland(44, { fuel: 1, propulsion: 1, controls });
+  expect(travel(3)).toBeGreaterThan(travel(2));
+});
+
+it('finishes even the longest held-input wing climbs on the island without cutting to results in the air', () => {
+  const levels = { ...DEFAULT_CAREER.levels, controls: 3, propulsion: 3, fuel: 3, structure: 1 };
+  const held = { ...NEUTRAL_CONTROLS, launch: true, pitch: 1 };
+  for (const angle of [0, 20, 45, 85]) {
+    const run = new ArcRun(world, world.launchPad, levels, angle, computeLauncherPose(world.launchPad, LAUNCHER_CONFIG));
+    for (let frame = 0; frame < 60 * 60 && run.phase !== 'crashed'; frame++) run.step(held, 1 / 60);
+    expect(run.phase, 'start ' + angle).toBe('crashed');
+    expect(run.hud().altitudeM).toBe(0);
+    expect(run.damaged).toBe(false);
+  }
 });

@@ -34,6 +34,29 @@ describe('createHudStore', () => {
 });
 
 describe('createHudPublisher', () => {
+  it('counts every frame between publications and reflects a stall in the next sample', () => {
+    const hud = createHudStore();
+    const pub = createHudPublisher(hud);
+    const build = () => ({});
+    for (let ms = 0; ms <= 500; ms += 5) pub.maybePublish(ms, build);
+    expect(hud.fps.value).toBe(200);
+    pub.publishNow({ phase: 'crashed' });
+    pub.maybePublish(1500, build);
+    expect(hud.fps.value).toBe(1);
+    for (const ms of [1510, 1520, 1750, 2000]) pub.maybePublish(ms, build);
+    expect(hud.fps.value).toBe(8);
+  });
+
+  it('discards the hidden interval when measuring the next visible frames', () => {
+    const hud = createHudStore();
+    const pub = createHudPublisher(hud);
+    const build = () => ({});
+    pub.maybePublish(0, build);
+    pub.resetFrameRate();
+    for (let ms = 10000; ms <= 10500; ms += 25) pub.maybePublish(ms, build);
+    expect(hud.fps.value).toBe(40);
+  });
+
   it(`publishes at most ${HUD_PUBLISH_HZ} times per second`, () => {
     const hud = createHudStore();
     const pub = createHudPublisher(hud);
