@@ -1,4 +1,4 @@
-import { aoFactor } from './post-processing';
+import { aoFactor, aoSamples } from './post-processing';
 
 // Spec: docs/specs/rocket-effects.md §2.3 (presenter: bloom + ambient occlusion)
 describe('aoFactor', () => {
@@ -12,4 +12,10 @@ describe('aoFactor', () => {
   it('strength 0 = no effect', () => {
     expect(aoFactor(0.2, 0)).toBe(1);
   });
+});
+
+it('preserves the Ultra sampling budget and trims one GTAO step per direction otherwise', () => {
+  expect(aoSamples('ultra')).toBe(12);
+  expect(aoSamples('high')).toBe(9);
+  expect(aoSamples('medium')).toBe(9);
 });

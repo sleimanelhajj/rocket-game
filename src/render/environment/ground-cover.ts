@@ -10,6 +10,7 @@ import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { groundCoverCellsAround, groundCoverPlacements, type GroundCoverInstance } from './ground-cover-placement';
 import type { FocusPoint } from './types';
 import type { VegetationModels } from './vegetation-models';
+import { dryGrass } from './vegetation-variation';
 
 export interface GroundCoverLayer {
   readonly group: Group;
@@ -22,6 +23,8 @@ export interface GroundCoverLayer {
 /** Cells computed per frame after the first fill (each ≈ 0.3 ms). */
 const CELLS_PER_FRAME = 6;
 const COLOR_JITTER = 0.15;
+const STRAW_RGB = [1.95, 1.18, 0.85] as const;
+const STRAW_SCALE = [0.83, 1.22, 0.83] as const;
 
 /** Scale multiplier: 1 inside, → 0 over the last `fadeFraction` of the radius. Pure. */
 export function groundCoverFade(d: number, radiusM: number, fadeFraction: number): number {
@@ -147,10 +150,18 @@ export function createGroundCoverLayer(
         if (p.kind !== k.kind || n >= gc.maxInstances) continue;
         const s = groundCoverFade(Math.hypot(p.x - f.x, p.z - f.z), R, gc.fadeFraction);
         if (s <= 0) continue;
-        m4.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.setScalar(p.scale * s));
+        if (dryGrass(p)) {
+          tint.setRGB(...STRAW_RGB);
+          scl.set(...STRAW_SCALE);
+        } else {
+          tint.setScalar(1);
+          scl.setScalar(1);
+        }
+        tint.multiplyScalar(1 + p.shade * COLOR_JITTER);
+        m4.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.multiplyScalar(p.scale * s));
         for (const mesh of list) {
           mesh.setMatrixAt(n, m4);
-          mesh.setColorAt(n, tint.setScalar(1 + p.shade * COLOR_JITTER));
+          mesh.setColorAt(n, tint);
         }
         n++;
       }

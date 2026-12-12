@@ -1,7 +1,8 @@
 import { mergeControls } from './merge';
 import { emptyFrame, type DeviceFrame } from '../types';
 
-const settings = { invertY: false, sensitivity: 1 };
+import { CONTROLS_CONFIG } from '@/config/controls';
+const settings = CONTROLS_CONFIG.defaultSettings;
 const RATE = 0.5;
 const frame = (p: Partial<DeviceFrame>): DeviceFrame => ({ ...emptyFrame(), ...p });
 
@@ -25,13 +26,19 @@ describe('mergeControls', () => {
   });
 
   it('inverts pitch only when invertY is set', () => {
-    const s = mergeControls([frame({ pitch: 0.5, yaw: 0.5 })], 1, { invertY: true, sensitivity: 1 }, RATE, 0);
+    const s = mergeControls([frame({ pitch: 0.5, yaw: 0.5 })], 1, { ...settings, invertY: true }, RATE, 0);
     expect(s.pitch).toBe(-0.5);
     expect(s.yaw).toBe(0.5);
   });
 
   it('applies sensitivity and clamps axes to ±1', () => {
-    const s = mergeControls([frame({ pitch: 0.4, yaw: 0.8, roll: -0.9 })], 1, { invertY: false, sensitivity: 2 }, RATE, 0);
+    const s = mergeControls(
+      [frame({ pitch: 0.4, yaw: 0.8, roll: -0.9 })],
+      1,
+      { ...settings, pitchSensitivity: 2, yawSensitivity: 2, rollSensitivity: 2 },
+      RATE,
+      0,
+    );
     expect(s.pitch).toBeCloseTo(0.8);
     expect(s.yaw).toBe(1);
     expect(s.roll).toBe(-1);
@@ -40,7 +47,10 @@ describe('mergeControls', () => {
   it('integrates throttle rate over dt and clamps to 0..1', () => {
     expect(mergeControls([frame({ throttleRate: -1 })], 1, settings, RATE, 0.5).throttle).toBeCloseTo(0.75);
     expect(mergeControls([frame({ throttleRate: 1 })], 0.9, settings, RATE, 1).throttle).toBe(1);
-    expect(mergeControls([frame({ throttleRate: -1 }), frame({ throttleRate: -1 })], 0.1, settings, RATE, 1).throttle).toBe(0);
+    expect(
+      mergeControls([frame({ throttleRate: -1 }), frame({ throttleRate: -1 })], 0.1, settings, RATE, 1)
+        .throttle,
+    ).toBe(0);
   });
 
   it('lets an absolute throttle set (touch slider) beat rate input', () => {

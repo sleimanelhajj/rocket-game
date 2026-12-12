@@ -72,6 +72,6 @@ export const SCATTER_LEVELS: Readonly<Record<VegetationLevel, ScatterTierSetting
   off: { density: 0, castShadows: false, nearM: 0, farM: 0, maxInstances: 0 },
   low: { density: 0.35, castShadows: false, nearM: 200, farM: 1200, maxInstances: 2000 },
   medium: { density: 0.6, castShadows: false, nearM: 250, farM: 1600, maxInstances: 3500 },
-  high: { density: 1, castShadows: false, nearM: 300, farM: 2000, maxInstances: 5500 },
+  high: { density: 1, castShadows: true, nearM: 300, farM: 2000, maxInstances: 5500 },
   ultra: { density: 1.5, castShadows: true, nearM: 320, farM: 2500, maxInstances: 8000 },
 };

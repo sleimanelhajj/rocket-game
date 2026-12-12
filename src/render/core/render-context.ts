@@ -18,6 +18,7 @@ export type ResizeListener = (widthPx: number, heightPx: number) => void;
 export interface RenderContextOptions {
   /** Force the WebGL2 backend. Defaults to the `?webgl=1` URL flag. */
   readonly forceWebGL?: boolean;
+  readonly powerPreference?: 'low-power';
 }
 
 export interface RenderContext {
@@ -52,7 +53,8 @@ export async function createRenderContext(
   options: RenderContextOptions = {},
 ): Promise<RenderContext> {
   const forceWebGL = options.forceWebGL ?? shouldForceWebGL(window.location.search);
-  const renderer = new WebGPURenderer({ antialias: graphics.antialias, forceWebGL });
+  const params = { antialias: graphics.antialias, forceWebGL, powerPreference: options.powerPreference };
+  const renderer = new WebGPURenderer(params);
   await renderer.init();
 
   renderer.toneMapping = ACESFilmicToneMapping;

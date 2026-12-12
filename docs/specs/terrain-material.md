@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [terrain-authoring](terrain-authoring.md), [environment-sandbox](environment-sandbox.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
+| Owner files | `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/sandbox-environment.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
 
 ## 1. Purpose
 Replace the flat-colour ground with **real photo textures** (sand, grass, rock, snow) blended by height and slope,
@@ -34,6 +34,20 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
    second sample of the same texture with UV rotated by `rotationDeg`, scaled by `scale` and offset by `offset` tiles
    (`antiTileUv`, tested CPU mirror), blended in by `smoothstep(blendLow, blendHigh, noise01(uv / noiseTiles))`. This
    removes the visible 12 m grid on the grass. One extra texture sample + one noise per layer.
+
+### 2.12 Coastal, cliff and riverbed detail (implemented)
+- Medium and above shade only the sand contribution. Wet sand at sea level reflects 58% of dry
+  diffuse light and has roughness 0.48 vs 0.95 dry. Smoothly fade wetness to zero 2 m above sea level.
+- High and Ultra raise the triplanar rock side projection normal strength from 1.2 to 1.65.
+  A second seamless rock texture adds weathered strata to cliff walls, with no downloads.
+  Build a 256² R8 tile of warped sediment bands once per detailed material, mipmap and repeat it
+  over 42 × 18 m using (x + z, y). Modulate side colour by 0.78–1.22. The top projection is unchanged.
+- High and Ultra terrain with vegetation enabled reuse the Blender Rock_A mesh for riverbed stones.
+  Test 12 deterministic candidates per 10 m terrain cell near focus (65 / 100 m radius).
+  Use the same triangle diagonal as terrain to interpolate height and flow. Require flow ≥0.6,
+  slope ≤0.08, dry land below snow and outside pad. Scale 0.04–0.16, random yaw.
+  Cap at 1,200 pebbles. Refill at 8 m of travel, skip above 150 m from ground and when masks are absent.
+  Dispose only instance buffers, leaving shared assets to the vegetation owner.
 
 ## 3. Parameters
 | Name | Value | Unit | Notes |
@@ -100,7 +114,10 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Anti-tiling: second sample never lands on the same texel one tile over; texel size ≈ base; on medium+ only (tests);
       browser (High): the grass grid is gone near the pad
 
+- [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
+
 ## Changelog
+- 2026-12-12 — specified wet shoreline, cliff relief and riverbed stones in §2.12.
 - 2026-12-09 — draft
 - 2026-12-11 — implemented. Textures downloaded from Poly Haven and converted in Blender. Added per-layer `tint` (the aerial grass photo is dry tan grass) and normalised the macro variation by each texture's average (lowest mip); the first version used a fixed 0.45 and darkened everything. `graphics.terrainTextures` flag: low = off.
 - 2026-12-11 — phase 2: detail normal maps (UDN blend, triplanar on rock, distance fade). `TerrainTextures` is now `{ color, normal }`; normal maps load independently (failure → no detail normals). Triplanar weights now use the geometric normal (`normalWorldGeometry`). Known, pre-existing: the grass colour texture shows a faint 12 m tiling grid from altitude (not caused by the normals; candidate for a later anti-tiling pass).
@@ -110,3 +127,4 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
   (0.35 / 0.5 / 0.6). GPU time not yet re-measured.
 - 2026-12-12: 10 km map — snow 600→660 m, rock height 470 m (blend 60). Terrain drawn by chunked LOD (terrain-lod.md).
 - 2026-12-12 — erosion masks feed the splat weights (rule 10, `erosion` config). Known, pre-existing: rock and grass textures show a visible tiling grid from mid range — candidate for an anti-tiling pass.
+- 2026-12-12 — implemented §2.12. Six detail tests cover the shader inputs, deterministic triangle-aligned stones and the shipped island riverbed at x 1200 m, z 2100 m.

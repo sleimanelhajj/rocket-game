@@ -13,8 +13,9 @@ export const mapKeyboard = (pressed: ReadonlySet<string>, b: KeyBindings): Devic
   throttleRate: axis(pressed, b.throttleDown, b.throttleUp),
   throttleSet: null,
   launch: false,
-  boost: anyHeld(pressed, b.boost),
+  boost: false,
 });
 
-/** All codes referenced by the bindings (to preventDefault only on bound keys). */
-export const boundCodes = (b: KeyBindings): ReadonlySet<string> => new Set(Object.values(b).flat());
+/** Pause is consumed by the screen controller, never by the simulation. */
+export const boundCodes = (b: KeyBindings): ReadonlySet<string> =>
+  new Set(Object.values(b).flat().filter((code) => !b.pause.includes(code)));

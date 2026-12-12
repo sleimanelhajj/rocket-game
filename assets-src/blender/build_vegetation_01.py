@@ -1,6 +1,6 @@
 """
 Realistic vegetation for the island -> public/assets/models/vegetation-01.glb. Spec: docs/specs/vegetation.md
-Objects: Tree_Pine, Tree_Broadleaf, Tree_Pine_Far, Tree_Broadleaf_Far, Bush_A, Grass_A, Rock_A.
+Objects: Tree_Pine and Tree_Broadleaf (each with a _B variant and matching _Far cards), Bush_A, Grass_A, Rock_A.
 Textures are painted here with numpy (no downloads) and saved to assets-src/textures/vegetation/; the stand-ins
 are Cycles renders of the trees. Real-world size, origin = ground contact, Blender +Z up. Deterministic.
 
@@ -27,6 +27,7 @@ rng = random.Random(SEED)
 nrng = np.random.default_rng(SEED)
 
 PINE_H, OAK_H = 16.0, 12.0
+PINE_B_H = 14.0
 
 
 # ======================================================================================= textures (numpy)
@@ -332,19 +333,20 @@ def curve(p0, d0, length, n, droop=0.0, wiggle=0.0):
 
 
 # ======================================================================================= models
-def build_pine(mats):
+def build_pine(mats, alternate=False):
     """Spruce-like conifer ≈ 16 m: whorls of drooping branches carrying needle-spray cards."""
-    b = Builder("Tree_Pine", [mats["bark_pine"], mats["needles"]])
-    H = PINE_H
+    b = Builder("Tree_Pine_B" if alternate else "Tree_Pine", [mats["bark_pine"], mats["needles"]])
+    H = PINE_B_H if alternate else PINE_H
     trunk_sway = lambda co, t: 0.3 * (co.z / H) ** 2
     pts = [Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), z)) for z in np.linspace(-0.3, H, 12)]
     radii = [0.36 - 0.33 * (k / 11) ** 0.85 for k in range(12)]
     b.tube(pts, radii, 8, 0, trunk_sway, tile_m=0.9)
     golden = math.pi * (3 - math.sqrt(5))
-    z, k = 1.4, 0
+    skirt = 2.2 if alternate else 1.4
+    z, k = skirt, 0
     while z < H - 0.6:
-        rel = (z - 1.4) / (H - 1.4)
-        length = 0.45 + 3.6 * (1 - rel) ** 1.05
+        rel = (z - skirt) / (H - skirt)
+        length = 0.45 + (2.65 if alternate else 3.6) * (1 - rel) ** 1.05
         count = 5 if rel < 0.75 else 4
         for i in range(count):
             a = k * golden + i * 2 * math.pi / count + rng.uniform(-0.25, 0.25)
@@ -377,17 +379,18 @@ def build_pine(mats):
     return b
 
 
-def build_broadleaf(mats):
+def build_broadleaf(mats, alternate=False):
     """Oak-like broadleaf ≈ 12 m: trunk splitting into limbs, branches, twigs; leaf-cluster cards at the tips."""
-    b = Builder("Tree_Broadleaf", [mats["bark_oak"], mats["leaves"]])
-    H = OAK_H
-    crown = Vector((0, 0, 7.6))
+    b = Builder("Tree_Broadleaf_B" if alternate else "Tree_Broadleaf", [mats["bark_oak"], mats["leaves"]])
+    H = 11.0 if alternate else OAK_H
+    crown = Vector((0.75, 0.1, 6.7) if alternate else (0, 0, 7.6))
     sway_at = lambda co: 0.25 * (co.z / H) ** 2 + 0.35 * min(1.0, (Vector((co.x, co.y, 0))).length / 5)
-    trunk = curve(Vector((0, 0, -0.3)), Vector((0.05, 0.02, 1)), 4.0, 6, 0, 0.05)
+    trunk = curve(Vector((0, 0, -0.3)), Vector((0.23 if alternate else 0.05, 0.02, 1)),
+                  3.3 if alternate else 4.0, 6, 0, 0.05)
     b.tube(trunk, [0.5, 0.44, 0.4, 0.38, 0.36, 0.34, 0.32], 9, 0, lambda co, t: sway_at(co), tile_m=0.9)
     top = trunk[-1]
     tips = []
-    nlimbs = 4
+    nlimbs = 3 if alternate else 4
     for i in range(nlimbs):
         a = i * 2 * math.pi / nlimbs + rng.uniform(-0.35, 0.35)
         d = Vector((math.cos(a) * 0.75, math.sin(a) * 0.75, 1.0))
@@ -429,7 +432,8 @@ def build_broadleaf(mats):
             q = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
             if q.length <= 1:
                 break
-        c = crown + Vector((q.x * 4.9, q.y * 4.9, q.z * 3.2 + 0.6))
+        axes = (4.6, 3.8, 2.7) if alternate else (4.9, 4.9, 3.2)
+        c = crown + Vector((q.x * axes[0], q.y * axes[1], q.z * axes[2] + 0.6))
         out = (c - crown).normalized() if (c - crown).length > 0.5 else Vector((0, 0, 1))
         right = out.orthogonal().normalized()
         right.rotate(Matrix.Rotation(rng.uniform(0, math.pi), 3, out))
@@ -506,6 +510,7 @@ def render_standin(scene, ob, name, width_m, height_m, res):
     r.image_settings.file_format = "PNG"
     r.image_settings.color_mode = "RGBA"
     scene.view_settings.view_transform = "Standard"
+    scene.render.engine = "CYCLES"
     scene.cycles.samples = 24
     scene.cycles.device = "CPU"
     # temporary emission-only materials: albedo × (0.55 + 0.45·AO), alpha-clipped
@@ -611,9 +616,15 @@ def run():
     oak_img = render_standin(scene, oak, "broadleaf_far", oak_w, oak_w, (512, 512))
     pine_far = build_standin("Tree_Pine_Far", pine_img, pine_w, PINE_H + 0.6, 60)
     oak_far = build_standin("Tree_Broadleaf_Far", oak_img, oak_w, oak_w, 70)
+    pine_b = build_pine(mats, alternate=True).finish(90)
+    oak_b = build_broadleaf(mats, alternate=True).finish(110)
+    pine_b_img = render_standin(scene, pine_b, "pine_b_far", 8.5, PINE_B_H + 0.6, (256, 512))
+    oak_b_img = render_standin(scene, oak_b, "broadleaf_b_far", 14.0, 14.0, (512, 512))
+    pine_b_far = build_standin("Tree_Pine_B_Far", pine_b_img, 8.5, PINE_B_H + 0.6, 130)
+    oak_b_far = build_standin("Tree_Broadleaf_B_Far", oak_b_img, 14.0, 14.0, 145)
     for o in scene.objects:
         o.hide_render = False
-    return [pine, oak, pine_far, oak_far, bush, grass, rock]
+    return [pine, oak, pine_far, oak_far, bush, grass, rock, pine_b, oak_b, pine_b_far, oak_b_far]
 
 
 win = bpy.context.window                     # None when run headless

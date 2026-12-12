@@ -5,7 +5,7 @@
  */
 import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { SCATTER_CONFIG, SCATTER_LEVELS, type ScatterConfig, type ScatterKind } from '@/config/scatter';
-import { VEGETATION_LEVELS } from '@/config/vegetation';
+import { VEGETATION_CONFIG, VEGETATION_LEVELS } from '@/config/vegetation';
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
@@ -17,15 +17,18 @@ import {
   type ScatterInstance,
 } from './scatter-placement';
 import type { FocusPoint } from './types';
-import { splitByDistance } from './vegetation-lod';
+import { nearTreeBatches, splitByDistance, TREE_GRID_SIDE } from './vegetation-lod';
 import type { ModelPart, VegetationModels } from './vegetation-models';
+import { alternateTree, treeTint } from './vegetation-variation';
 
-/** One InstancedMesh per model part, sized for the level's budget; refilled as the focus moves. */
+// Wind moves vertices after instancing. Include both sway harmonics and flutter in world space.
+const WIND_MARGIN_M = 1.35 * VEGETATION_CONFIG.wind.treeAmpM + VEGETATION_CONFIG.wind.flutterAmpM;
+
+/** One InstancedMesh per model part per batch, reused across refills. */
 function createPartMeshes(parts: readonly ModelPart[], capacity: number, castShadows: boolean): InstancedMesh[] {
   return parts.map((part) => {
     const mesh = new InstancedMesh(part.geometry, part.material, capacity);
     mesh.count = 0;
-    mesh.frustumCulled = false; // instances span the whole view; per-instance culling is not worth it
     mesh.castShadow = castShadows;
     mesh.receiveShadow = true;
     mesh.name = 'scatter';
@@ -41,15 +44,39 @@ function fillMeshes(meshes: readonly InstancedMesh[], instances: readonly Scatte
   const scl = new Vector3();
   const tint = new Color();
   for (const mesh of meshes) {
+    mesh.count = instances.length;
+    mesh.visible = mesh.count > 0;
+    if (!mesh.visible) continue;
     instances.forEach((p, i) => {
       m.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.setScalar(p.scale));
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, tint.setScalar(1 + p.shade * colorJitter));
+      if (p.kind === 'rock') tint.setScalar(1);
+      else tint.setRGB(...treeTint(p.shade));
+      mesh.setColorAt(i, tint.multiplyScalar(1 + p.shade * colorJitter));
     });
-    mesh.count = instances.length;
+    mesh.computeBoundingSphere();
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += WIND_MARGIN_M;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
+}
+
+interface ScatterDesign {
+  near: InstancedMesh[][];
+  far: InstancedMesh[];
+}
+
+function fillDesign(
+  design: ScatterDesign, trees: ScatterInstance[], focus: FocusPoint, lod: number, jitter: number,
+): void {
+  if (!design.far.length) {
+    fillMeshes(design.near[0] ?? [], trees, jitter);
+    return;
+  }
+  const { near, far } = splitByDistance(trees, focus, lod);
+  const cells = nearTreeBatches(near, focus, lod);
+  design.near.forEach((batch, i) => fillMeshes(batch, cells[i] ?? [], jitter));
+  fillMeshes(design.far, far, jitter);
 }
 
 /** Owns the scatter group; loads models on first need, places tiles around the focus (scatter.md §2.3). */
@@ -81,10 +108,12 @@ export function createScatterLayer(
   let drawn = 0;
   const tiles = new Map<string, ScatterInstance[]>();
   /** Per kind: full-detail meshes and stand-in meshes (empty when the kind has no stand-in). */
-  const meshes = new Map<ScatterKind, { near: InstancedMesh[]; far: InstancedMesh[] }>();
+  const meshes = new Map<ScatterKind, ScatterDesign[]>();
 
   const clearMeshes = (): void => {
-    for (const { near, far } of meshes.values()) for (const m of [...near, ...far]) m.dispose();
+    for (const designs of meshes.values()) {
+      for (const { near, far } of designs) for (const m of [...near.flat(), ...far]) m.dispose();
+    }
     meshes.clear();
     group.clear();
     drawn = 0;
@@ -127,23 +156,23 @@ export function createScatterLayer(
     // forget tiles well outside the radius
     const keep = new Set(around.map((t) => `${t.ti},${t.tj}`));
     for (const key of tiles.keys()) if (!keep.has(key) && tiles.size > keep.size * 1.5) tiles.delete(key);
-    const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.z - filledAt.z) : Infinity;
+    const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
     if (moved < cfg.refreshMoveM) return;
     const picked = selectScatterAround(wanted, focus.x, focus.z, lv.nearM, lv.farM, lv.maxInstances);
     const lod = VEGETATION_LEVELS[level].lodDistanceM;
     for (const k of cfg.kinds) {
-      const set = meshes.get(k.kind);
-      if (!set) continue;
-      const mine = picked.filter((p) => p.kind === k.kind);
-      if (set.far.length === 0) fillMeshes(set.near, mine, cfg.colorJitter);
-      else {
-        const { near, far } = splitByDistance(mine, focus.x, focus.z, lod);
-        fillMeshes(set.near, near, cfg.colorJitter);
-        fillMeshes(set.far, far, cfg.colorJitter);
+      const designs = meshes.get(k.kind);
+      if (!designs) continue;
+      const byDesign = designs.map((): ScatterInstance[] => []);
+      for (const p of picked) {
+        if (p.kind !== k.kind) continue;
+        const index = designs.length > 1 && alternateTree(p) ? 1 : 0;
+        byDesign[index]?.push(p);
       }
+      designs.forEach((design, i) => fillDesign(design, byDesign[i] ?? [], focus, lod, cfg.colorJitter));
     }
     drawn = picked.length;
-    filledAt = focus;
+    filledAt = { ...focus };
   };
   const rebuild = (): void => {
     clearMeshes();
@@ -153,10 +182,22 @@ export function createScatterLayer(
     if (!models || lv.density <= 0) return;
     for (const k of cfg.kinds) {
       const parts = (name: string | undefined): readonly ModelPart[] => (name ? (models?.get(name) ?? []) : []);
-      const near = createPartMeshes(parts(k.node), lv.maxInstances, lv.castShadows);
-      const far = createPartMeshes(parts(k.farNode), lv.maxInstances, lv.castShadows);
-      meshes.set(k.kind, { near, far });
-      group.add(...near, ...far);
+      const make = (name: string, standIn?: string): ScatterDesign => {
+        const far = createPartMeshes(parts(standIn), lv.maxInstances, lv.castShadows);
+        const side = far.length ? TREE_GRID_SIDE : 1;
+        const cellM = (2 * VEGETATION_LEVELS[level].lodDistanceM) / side;
+        // One tree per placement grid square, including a straddling square at either edge.
+        const capacity = far.length ? (Math.ceil(cellM / k.spacingM) + 2) ** 2 : lv.maxInstances;
+        const near = Array.from({ length: side ** 2 }, () => createPartMeshes(parts(name), capacity, lv.castShadows));
+        group.add(...near.flat(), ...far);
+        return { near, far };
+      };
+      const designs = [make(k.node, k.farNode)];
+      const alternate = k.node + '_B';
+      if (level !== 'low' && k.farNode && parts(alternate).length && parts(alternate + '_Far').length) {
+        designs.push(make(alternate, alternate + '_Far'));
+      }
+      meshes.set(k.kind, designs);
     }
     refresh(true);
   };

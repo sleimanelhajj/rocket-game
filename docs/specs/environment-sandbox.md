@@ -54,7 +54,7 @@ flat-shaded terrain with height/slope colours, a water plane at sea level, sky, 
    reaches the fog distance. `animated` quality: waves, depth colour and shore foam — see [ocean](ocean.md); `flat`: plain colour.
 4. **Sky**: `physical` → three `SkyMesh` (Preetham) with sun position from config; `gradient` → `scene.background` = fog colour.
 5. **Lights**: one `DirectionalLight` (sun) whose direction is from `sunElevationDeg/sunAzimuthDeg`, plus one
-   `HemisphereLight`. When shadows are enabled the sun's shadow camera (orthographic, ± `shadowHalfSizeM`) follows the focus point.
+   `HemisphereLight`. When shadows are enabled the sun's shadow camera (orthographic, range per §8.1) follows the focus point.
 6. **Fog**: linear `Fog(hazeColor, viewDistance·fogNearFraction, viewDistance)` on low; aerial haze on medium/high — see [atmosphere](atmosphere.md). View distance comes from the graphics tier. Sun colour also comes from [atmosphere](atmosphere.md). Trees/rocks: [scatter](scatter.md); grass and bushes: [vegetation](vegetation.md) (one shared vegetation GLB, loaded once,
    disposed with the environment).
 7. **Launch pad marker**: a flat concrete disc with a contrasting ring, sitting `padMarkerLiftM` above the pad height.
@@ -98,7 +98,7 @@ Mirrored in `src/config/environment.ts` (`ENVIRONMENT_CONFIG`).
 | lighting.sunAzimuthDeg               | 135         | deg   | 0–360          | from +Z towards +X                                    |
 | lighting.sunIntensity                | 3.0         | —     | —              |                                                       |
 | lighting.hemiIntensity               | 1.2         | —     | —              |                                                       |
-| lighting.shadowHalfSizeM             | 160         | m     | —              | shadow frustum half-size around focus                 |
+| lighting.shadowHalfSizeM             | 250         | m     | —              | shadow frustum half-size around focus                 |
 | lighting.sunDistanceM                | 600         | m     | —              | light placed this far from focus along sun dir        |
 | lighting.shadowBias                  | −0.0004     | —     | —              |                                                       |
 | lighting.shadowNormalBiasM           | 0.5         | m     | —              |                                                       |
@@ -149,7 +149,17 @@ clouds, day/night cycle, terrain textures.
   `|h00 + h11 − h10 − h01| / 4` (typically < 1 m at 10 m cells). If visible clipping appears, switch the query to
   triangle (barycentric) interpolation matching the mesh diagonal. At strides 2/4 the visual mesh is coarser than collision.
 
+### 8.1 Long-range sun & skylight
+Keep one orthographic sun map following the focus. Half width by shadow option off/low/high/ultra =
+250/250/380/540 m, High and Ultra with tree casters. Refresh bounds on live changes. Normal bias
+0.16 m on high/ultra to keep tree shadows grounded (0.5 otherwise). Medium+ hemisphere sky blends
+65% toward the atmospheric horizon in linear RGB, with 1.5× intensity and 1.25× ground bounce to
+reveal detail under tree crowns. Low retains the base light. Verify extents and reversible switching.
+Owner: `src/render/environment/lighting.ts`, `lighting.test.ts`. Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
+
 ## Changelog
+- 2026-12-12 — verified the longer-range lighting rig in WebGPU and forced WebGL2 production previews.
+- 2026-12-12 — specified longer-range shadow coverage and atmospheric skylight.
 
 - 2026-12-09 — created; implemented (heightfield, world query, terrain/water/sky/lights/fog/pad rendering).
 - 2026-12-09 — tuned after implementation: added `hillContrast`, island radii 480/740 m & coast amp 0.25 (edges guaranteed sea), rock 125 m / snow 160 m, pad flat zone grown by one cell diagonal, sky + shadow parameters; water animates via TSL `time` (no timeS arg).

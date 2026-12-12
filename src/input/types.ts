@@ -9,6 +9,8 @@ export interface DeviceFrame {
   readonly roll: number;
   /** -1 (throttle down) .. +1 (throttle up); integrated over dt by the manager. */
   readonly throttleRate: number;
+  /** Optional event-driven throttle edges, including quick taps between simulation samples. */
+  readonly throttleStep?: number;
   /** Absolute throttle request 0..1 (touch slider held), or null. Beats throttleRate. */
   readonly throttleSet: number | null;
   /** Rising edge already consumed: true at most once per physical press. */

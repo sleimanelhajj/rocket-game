@@ -22,10 +22,14 @@ describe('sanitizeSettings', () => {
   });
 
   it('clamps numbers and replaces NaN / wrong types with defaults', () => {
-    expect(sanitizeSettings({ sensitivity: 99 }).sensitivity).toBe(SENSITIVITY_LIMITS.max);
+    expect(sanitizeSettings({ pitchSensitivity: 99 }).pitchSensitivity).toBe(SENSITIVITY_LIMITS.max);
     expect(sanitizeSettings({ masterVolume: -1 }).masterVolume).toBe(MASTER_VOLUME_LIMITS.min);
-    expect(sanitizeSettings({ sensitivity: Number.NaN }).sensitivity).toBe(DEFAULT_SETTINGS.sensitivity);
-    expect(sanitizeSettings({ sensitivity: '2' }).sensitivity).toBe(DEFAULT_SETTINGS.sensitivity);
+    expect(sanitizeSettings({ pitchSensitivity: Number.NaN }).pitchSensitivity).toBe(
+      DEFAULT_SETTINGS.pitchSensitivity,
+    );
+    expect(sanitizeSettings({ pitchSensitivity: '2' }).pitchSensitivity).toBe(
+      DEFAULT_SETTINGS.pitchSensitivity,
+    );
   });
 
   it('replaces invalid enums and booleans with defaults', () => {
@@ -42,7 +46,7 @@ describe('migrateSettings', () => {
   });
 
   it('round-trips a serialized envelope', () => {
-    const s = { ...DEFAULT_SETTINGS, units: 'imperial' as const, sensitivity: 1.5 };
+    const s = { ...DEFAULT_SETTINGS, units: 'imperial' as const, pitchSensitivity: 1.5 };
     const env = serializeSettings(s);
     expect(env.version).toBe(SETTINGS_SCHEMA_VERSION);
     expect(migrateSettings(env)).toEqual(s);
@@ -76,5 +80,78 @@ describe('graphics overrides in settings (schema v2)', () => {
     const s = sanitizeSettings({ graphicsQuality: 'ultra', graphicsOverrides: { clouds: false, fog: 7 } });
     expect(s.graphicsQuality).toBe('ultra');
     expect(s.graphicsOverrides).toEqual({ clouds: false });
+  });
+});
+
+describe('v3 controls', () => {
+  it('preserves v2 preferences and copies sensitivity to all three axes', () => {
+    const prefs = {
+      graphicsQuality: 'high',
+      graphicsOverrides: { clouds: false },
+      invertY: true,
+      units: 'imperial',
+      masterVolume: 0.3,
+      showFps: true,
+    };
+    const out = migrateSettings({ version: 2, data: { ...prefs, sensitivity: 1.8 } });
+    expect(out).toEqual({
+      ...DEFAULT_SETTINGS,
+      ...prefs,
+      pitchSensitivity: 1.8,
+      yawSensitivity: 1.8,
+      rollSensitivity: 1.8,
+    });
+    expect(out).not.toHaveProperty('sensitivity');
+    expect(migrateSettings({ sensitivity: 5 }).yawSensitivity).toBe(3);
+  });
+  it('round trips custom maps and optional controls with a v3 envelope', () => {
+    const data = {
+      ...DEFAULT_SETTINGS,
+      mouseEnabled: true,
+      gyroEnabled: true,
+      mouseSensitivity: 0.013,
+      throttleMode: 'steps' as const,
+      keyboard: { ...DEFAULT_SETTINGS.keyboard, launch: 'KeyB' },
+      gamepad: { ...DEFAULT_SETTINGS.gamepad, pause: 5 },
+    };
+    const envelope = serializeSettings(data);
+    expect(envelope.version).toBe(3);
+    expect(migrateSettings(envelope)).toEqual(data);
+  });
+  it('clamps axis and mouse limits and discards corrupt preferences', () => {
+    expect(
+      sanitizeSettings({
+        yawSensitivity: Infinity,
+        rollSensitivity: -1,
+        mouseSensitivity: 5,
+        gyroEnabled: 1,
+        mouseEnabled: 'yes',
+        throttleMode: 'bad',
+      }),
+    ).toEqual({ ...DEFAULT_SETTINGS, rollSensitivity: 0.25, mouseSensitivity: 0.02 });
+  });
+  it('reserves every valid assignment before deterministic repairs, dropping unknown keys', () => {
+    const raw = {
+      keyboard: {
+        pitchUp: 'ControlRight',
+        pitchDown: 'KeyW',
+        yawLeft: 'KeyW',
+        boost: 'KeyB',
+        rollLeft: 'Escape',
+        pause: 'KeyA',
+      },
+      gamepad: { pitchDown: 12, rollRight: 12, pause: 17, boost: 5 },
+    };
+    const out = sanitizeSettings(raw);
+    expect(out.keyboard).toEqual({
+      ...DEFAULT_SETTINGS.keyboard,
+      pitchUp: 'KeyS',
+      pitchDown: 'KeyW',
+      yawLeft: 'KeyP',
+      pause: 'KeyA',
+    });
+    expect(out.gamepad).toEqual({ ...DEFAULT_SETTINGS.gamepad, pitchUp: 13, pitchDown: 12 });
+    expect(sanitizeSettings(out)).toEqual(out);
+    expect(sanitizeSettings({ keyboard: [], gamepad: '12' })).toEqual(DEFAULT_SETTINGS);
   });
 });

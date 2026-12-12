@@ -1,6 +1,8 @@
 /**
- * Input tuning. Mirrors docs/specs/controls.md §3 — change the spec first.
+ * Input tuning. Mirrors docs/specs/controls.md §§3, 9 — change the spec first.
  */
+import { DEFAULT_GAMEPAD, DEFAULT_KEYBOARD, keyboardCodes, type GamepadMap } from './bindings';
+import { DEFAULT_SETTINGS, SENSITIVITY_LIMITS, type Settings } from './settings-defaults';
 
 /** Rectangle in normalized viewport coordinates (0..1, y measured from the top). */
 export interface NormalizedRect {
@@ -10,29 +12,17 @@ export interface NormalizedRect {
   readonly y1: number;
 }
 
-export interface KeyBindings {
-  readonly pitchUp: readonly string[];
-  readonly pitchDown: readonly string[];
-  readonly yawLeft: readonly string[];
-  readonly yawRight: readonly string[];
-  readonly rollLeft: readonly string[];
-  readonly rollRight: readonly string[];
-  readonly throttleUp: readonly string[];
-  readonly throttleDown: readonly string[];
-  readonly launch: readonly string[];
-  readonly boost: readonly string[];
-}
+export type KeyBindings = ReturnType<typeof keyboardCodes>;
 
-export interface ControlSettings {
-  /** false: up = nose up (default). true: flight-sim convention (push forward = nose down). */
-  readonly invertY: boolean;
-  /** Multiplier on pitch/yaw/roll, 0.25..2. */
-  readonly sensitivity: number;
-}
+export type ControlSettings = Pick<
+  Settings,
+  'invertY' | 'pitchSensitivity' | 'yawSensitivity' | 'rollSensitivity' | 'throttleMode'
+>;
 
 export interface ControlsConfig {
   readonly initialThrottle: number;
   readonly throttleRatePerS: number;
+  readonly throttleStep: number;
   readonly sensitivityRange: { readonly min: number; readonly max: number };
   readonly defaultSettings: ControlSettings;
   /** KeyboardEvent.code values. Ctrl deliberately unbound (Ctrl+W closes the tab). */
@@ -43,18 +33,17 @@ export interface ControlsConfig {
     readonly expo: number;
     /** Standard-mapping indices. */
     readonly axes: { readonly yaw: number; readonly pitch: number; readonly roll: number };
-    readonly buttons: {
-      readonly throttleUp: number;
-      readonly throttleDown: number;
-      readonly launch: number;
-      readonly boost: number;
-    };
+    readonly buttons: GamepadMap;
   };
   readonly touch: {
     readonly stickRadiusPx: number;
     readonly stickDeadZone: number;
     readonly expo: number;
-    readonly zones: { readonly stick: NormalizedRect; readonly throttle: NormalizedRect; readonly launch: NormalizedRect };
+    readonly zones: {
+      readonly stick: NormalizedRect;
+      readonly throttle: NormalizedRect;
+      readonly launch: NormalizedRect;
+    };
   };
   readonly mouse: { readonly enabled: boolean; readonly sensitivity: number; readonly recenterPerS: number };
   readonly gyro: { readonly enabled: boolean; readonly maxTiltDeg: number; readonly deadZone: number };
@@ -63,26 +52,22 @@ export interface ControlsConfig {
 export const CONTROLS_CONFIG: ControlsConfig = {
   initialThrottle: 1,
   throttleRatePerS: 0.5,
-  sensitivityRange: { min: 0.25, max: 2 },
-  defaultSettings: { invertY: false, sensitivity: 1 },
-  keyboard: {
-    pitchUp: ['KeyW', 'ArrowUp'],
-    pitchDown: ['KeyS', 'ArrowDown'],
-    yawLeft: ['KeyA', 'ArrowLeft'],
-    yawRight: ['KeyD', 'ArrowRight'],
-    rollLeft: ['KeyQ'],
-    rollRight: ['KeyE'],
-    throttleUp: ['KeyR', 'ShiftLeft', 'ShiftRight'],
-    throttleDown: ['KeyF'],
-    launch: ['Space'],
-    boost: ['KeyB'],
+  throttleStep: 0.1,
+  sensitivityRange: SENSITIVITY_LIMITS,
+  defaultSettings: {
+    invertY: DEFAULT_SETTINGS.invertY,
+    pitchSensitivity: DEFAULT_SETTINGS.pitchSensitivity,
+    yawSensitivity: DEFAULT_SETTINGS.yawSensitivity,
+    rollSensitivity: DEFAULT_SETTINGS.rollSensitivity,
+    throttleMode: DEFAULT_SETTINGS.throttleMode,
   },
+  keyboard: keyboardCodes(DEFAULT_KEYBOARD),
   gamepad: {
     stickDeadZone: 0.15,
     triggerDeadZone: 0.05,
     expo: 0.3,
     axes: { yaw: 0, pitch: 1, roll: 2 },
-    buttons: { throttleUp: 7, throttleDown: 6, launch: 0, boost: 5 },
+    buttons: DEFAULT_GAMEPAD,
   },
   touch: {
     stickRadiusPx: 60,

@@ -14,6 +14,12 @@ const axisAt = (p: GamepadLike, i: number): number => p.axes[i] ?? 0;
 const buttonValue = (p: GamepadLike, i: number): number => p.buttons[i]?.value ?? 0;
 const buttonPressed = (p: GamepadLike, i: number): boolean => p.buttons[i]?.pressed ?? false;
 
+function buttonAxis(p: GamepadLike, negative: number, positive: number, stick: number): number {
+  const neg = buttonPressed(p, negative);
+  const pos = buttonPressed(p, positive);
+  return neg || pos ? Number(pos) - Number(neg) : stick + 0;
+}
+
 /** Pure: standard-mapping gamepad → frame (launch handled by GamepadSource's edge detector). */
 export const mapGamepad = (p: GamepadLike, cfg: GamepadConfig): DeviceFrame => {
   // Gamepad Y axis is -1 when pushed up; up = nose up.
@@ -22,13 +28,13 @@ export const mapGamepad = (p: GamepadLike, cfg: GamepadConfig): DeviceFrame => {
   const up = applyDeadZone(buttonValue(p, cfg.buttons.throttleUp), cfg.triggerDeadZone);
   const down = applyDeadZone(buttonValue(p, cfg.buttons.throttleDown), cfg.triggerDeadZone);
   return {
-    pitch: stick.y + 0,
-    yaw: stick.x + 0,
-    roll: roll + 0,
+    pitch: buttonAxis(p, cfg.buttons.pitchDown, cfg.buttons.pitchUp, stick.y),
+    yaw: buttonAxis(p, cfg.buttons.yawLeft, cfg.buttons.yawRight, stick.x),
+    roll: buttonAxis(p, cfg.buttons.rollLeft, cfg.buttons.rollRight, roll),
     throttleRate: up - down,
     throttleSet: null,
     launch: false,
-    boost: buttonPressed(p, cfg.buttons.boost),
+    boost: false,
   };
 };
 

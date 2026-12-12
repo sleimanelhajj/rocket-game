@@ -19,10 +19,10 @@ describe('mapKeyboard', () => {
     expect(f.yaw).toBe(0);
   });
 
-  it('maps throttle up/down keys to a rate and B to boost', () => {
+  it('maps throttle up/down keys to a rate and leaves B free', () => {
     expect(mapKeyboard(new Set(['ShiftLeft']), KB).throttleRate).toBe(1);
     expect(mapKeyboard(new Set(['KeyF']), KB).throttleRate).toBe(-1);
-    expect(mapKeyboard(new Set(['KeyB']), KB).boost).toBe(true);
+    expect(mapKeyboard(new Set(['KeyB']), KB).boost).toBe(false);
   });
 
   it('never reports launch (handled by an edge latch)', () => {
@@ -32,7 +32,10 @@ describe('mapKeyboard', () => {
 
 const pad = (axes: number[], pressed: Record<number, number> = {}): GamepadLike => ({
   axes,
-  buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: (pressed[i] ?? 0) > 0.5, value: pressed[i] ?? 0 })),
+  buttons: Array.from({ length: 16 }, (_, i) => ({
+    pressed: (pressed[i] ?? 0) > 0.5,
+    value: pressed[i] ?? 0,
+  })),
 });
 const GP = CONTROLS_CONFIG.gamepad;
 
@@ -131,4 +134,23 @@ describe('mapGyro', () => {
     expect(g.pitch).toBe(1);
     expect(g.yaw).toBeCloseTo(1);
   });
+});
+
+it('respects rebound gamepad directions and buttons, cancelling opposed buttons over stick input', () => {
+  const custom = {
+    ...GP,
+    buttons: { ...GP.buttons, pitchDown: 5, yawLeft: 4, rollRight: 1, launch: 8, throttleDown: 0 },
+  };
+  const held = pad([0.5, -0.5, -1], { 5: 1, 4: 1, 1: 1, 8: 1, 0: 1 });
+  expect(mapGamepad(held, custom)).toMatchObject({
+    pitch: -1,
+    yaw: -1,
+    roll: 1,
+    boost: false,
+    throttleRate: -1,
+  });
+  expect(gamepadLaunchHeld(held, custom)).toBe(true);
+  expect(gamepadLaunchHeld(pad([], { 0: 1 }), custom)).toBe(false);
+  expect(mapGamepad(pad([1, 0], { 4: 1, 15: 1 }), custom).yaw).toBe(0);
+  expect(mapGamepad(pad([], { 5: 1 }), GP).boost).toBe(false);
 });

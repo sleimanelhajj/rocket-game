@@ -22,3 +22,11 @@ describe('buildWaterDepthData', () => {
     expect(buildWaterDepthData(hf([0, 0, 0, 0]), 0, 10).length).toBe(4);
   });
 });
+
+import { surfProfile } from '@/config/ocean';
+it('only adds the outer surf line and longer shelf on High and Ultra', () => {
+  expect(surfProfile('medium')).toEqual({ outer: 0, shelfM: 4 });
+  expect(surfProfile('simple').outer).toBe(0);
+  expect(surfProfile('high')).toEqual({ outer: 0.35, shelfM: 5 });
+  expect(surfProfile('ultra').outer).toBe(0.35);
+});

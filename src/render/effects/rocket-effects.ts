@@ -6,7 +6,8 @@ import { Group, PointLight, Vector3, type Scene } from 'three/webgpu';
 import { createRng, type Rng } from '@/core';
 import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CrashCause } from '@/sim/missile/types';
-import { blastParticles, explosionParticles, separationParticles, trailSpawnCount, type Burst, type Point3 } from './emitters';
+import { blastParticles, explosionParticles, padDust, separationParticles, trailSpawnCount, type Burst, type Point3 } from './emitters';
+import { createHeat, updateHeat, type HeatState } from './heat-shimmer';
 import { clearParticles, createParticlePool, spawnParticle, stepParticles, type ParticlePool } from './particle-pool';
 import { createParticleLayer, type ParticleLayer } from './particle-layer';
 
@@ -23,6 +24,7 @@ export interface RocketEffectsState {
 
 export interface RocketEffects {
   readonly root: Group;
+  readonly heat: HeatState | undefined;
   update(state: RocketEffectsState, dtS: number): void;
   launched(groundPoint: Point3): void;
   crashed(cause: CrashCause, at: Point3): void;
@@ -61,6 +63,9 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
   const root = new Group();
   root.name = 'rocket-effects';
   let layers = makeLayers(tier, cfg);
+  let dustCount = tier.dustPuffs;
+  const heat = createHeat();
+  let shimmer = tier.shimmer;
   root.add(layers.smoke.mesh, layers.fire.mesh);
 
   const flash = new PointLight(cfg.light.color, 0, 0, 2);
@@ -142,7 +147,9 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
 
   return {
     root,
+    get heat() { return shimmer ? heat : undefined; },
     update(s, dt) {
+      if (shimmer) updateHeat(heat, s, dt, cfg);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
       emitTrail(s, dt);
@@ -158,6 +165,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     launched(at) {
       rng = createRng(++seed);
       addBurst(blastParticles(rng, at, cfg));
+      for (const p of padDust(rng, at, dustCount, cfg.dust)) spawnParticle(layers.smokePool, p);
       startFlash(at, flashOn);
       if (flashOn) flashT = cfg.light.flashDecayS * 1.5; // launch flash is a weaker, shorter one
     },
@@ -171,6 +179,8 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
       addBurst(separationParticles(rng, at, cfg));
     },
     reset() {
+      heat.strength = 0;
+      heat.timeS = 0;
       clearParticles(layers.smokePool);
       clearParticles(layers.firePool);
       layers.smoke.sync(layers.smokePool);
@@ -182,6 +192,9 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     },
     setTier(t) {
       flashOn = t.engineLight;
+      dustCount = t.dustPuffs;
+      shimmer = t.shimmer;
+      heat.strength = 0;
       root.remove(layers.smoke.mesh, layers.fire.mesh);
       layers.smoke.dispose();
       layers.fire.dispose();

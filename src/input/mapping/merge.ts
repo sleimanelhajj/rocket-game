@@ -1,5 +1,5 @@
 import { clamp, type ControlState } from '@/core';
-import type { ControlSettings } from '@/config/controls';
+import { CONTROLS_CONFIG, type ControlSettings } from '@/config/controls';
 import type { DeviceFrame } from '../types';
 import { integrateThrottle } from './shaping';
 
@@ -15,14 +15,23 @@ const pickAxis = (frames: readonly DeviceFrame[], key: AxisKey): number => {
   return best;
 };
 
-const mergeThrottle = (frames: readonly DeviceFrame[], prev: number, ratePerS: number, dtS: number): number => {
+const mergeThrottle = (
+  frames: readonly DeviceFrame[],
+  prev: number,
+  ratePerS: number,
+  dtS: number,
+  step: number,
+): number => {
   let set: number | null = null;
   let rate = 0;
+  let presses = 0;
   for (const f of frames) {
     if (f.throttleSet !== null) set = f.throttleSet;
     rate += f.throttleRate;
+    presses += f.throttleStep ?? 0;
   }
-  return set !== null ? clamp(set, 0, 1) : integrateThrottle(prev, rate, ratePerS, dtS);
+  if (set !== null) return clamp(set, 0, 1);
+  return step ? clamp(prev + presses * step, 0, 1) : integrateThrottle(prev, rate, ratePerS, dtS);
 };
 
 /**
@@ -35,14 +44,20 @@ export const mergeControls = (
   settings: ControlSettings,
   throttleRatePerS: number,
   dtS: number,
+  stepSize = CONTROLS_CONFIG.throttleStep,
 ): ControlState => {
-  const k = settings.sensitivity;
   const invert = settings.invertY ? -1 : 1;
   return Object.freeze({
-    pitch: axis(pickAxis(frames, 'pitch') * invert * k),
-    yaw: axis(pickAxis(frames, 'yaw') * k),
-    roll: axis(pickAxis(frames, 'roll') * k),
-    throttle: mergeThrottle(frames, prevThrottle, throttleRatePerS, dtS),
+    pitch: axis(pickAxis(frames, 'pitch') * invert * settings.pitchSensitivity),
+    yaw: axis(pickAxis(frames, 'yaw') * settings.yawSensitivity),
+    roll: axis(pickAxis(frames, 'roll') * settings.rollSensitivity),
+    throttle: mergeThrottle(
+      frames,
+      prevThrottle,
+      throttleRatePerS,
+      dtS,
+      settings.throttleMode === 'steps' ? stepSize : 0,
+    ),
     launch: frames.some((f) => f.launch),
     boost: frames.some((f) => f.boost),
   });

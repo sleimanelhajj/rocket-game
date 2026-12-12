@@ -18,7 +18,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { WaterDetail, WaterQuality } from '@/config/graphics';
-import { OCEAN_CONFIG, OCEAN_DETAIL, type OceanConfig } from '@/config/ocean';
+import { OCEAN_CONFIG, OCEAN_DETAIL, surfProfile, type OceanConfig } from '@/config/ocean';
 import { prepareWaves } from '../environment/ocean-waves';
 import { PALETTE, type PaletteKey } from './palette';
 
@@ -85,29 +85,55 @@ function waveSlopeNode(cfg: OceanConfig, waveCount: number, chopOctaves: number)
   let dx: N1 = float(0);
   let dz: N1 = float(0);
   for (const w of waves) {
-    const ph = positionWorld.x.mul(w.k * w.dirX).add(positionWorld.z.mul(w.k * w.dirZ)).sub(time.mul(w.omega));
+    const ph = positionWorld.x
+      .mul(w.k * w.dirX)
+      .add(positionWorld.z.mul(w.k * w.dirZ))
+      .sub(time.mul(w.omega));
     const c = ph.cos().mul(w.amplitudeM * w.k);
     dx = dx.add(c.mul(w.dirX));
     dz = dz.add(c.mul(w.dirZ));
   }
   for (const c of cfg.chop.slice(0, chopOctaves)) {
-    const n = mx_noise_vec3(vec3(positionWorld.x.div(c.scaleM), positionWorld.z.div(c.scaleM), time.mul(c.speed)));
+    const n = mx_noise_vec3(
+      vec3(positionWorld.x.div(c.scaleM), positionWorld.z.div(c.scaleM), time.mul(c.speed)),
+    );
     dx = dx.add(n.x.mul(c.strength));
     dz = dz.add(n.y.mul(c.strength));
   }
   const dist = positionWorld.sub(cameraPosition).length();
-  const fade = float(1).sub(smoothstep(cfg.fadeStartM, cfg.fadeEndM, dist)).max(cfg.farSlopeKeep);
+  const fade = float(1)
+    .sub(smoothstep(cfg.fadeStartM, cfg.fadeEndM, dist))
+    .max(cfg.farSlopeKeep);
   return { dx: dx.mul(fade), dz: dz.mul(fade) };
 }
 
 /** Shore foam amount in [0,1] from water depth (m): moving bands broken up by noise. */
-function foamNode(cfg: OceanConfig, depthM: N1, width: number): N1 {
+function foamNode(cfg: OceanConfig, depthM: N1, width: number, outer: number): N1 {
   const shore = float(1).sub(smoothstep(0, cfg.foamDepthM * width, depthM));
-  const bands = depthM.mul(cfg.foamBandsPerM * 2 * Math.PI).add(time.mul(cfg.foamSpeed)).sin().mul(0.5).add(0.5);
-  const p = vec3(positionWorld.x.mul(cfg.foamNoiseScale), positionWorld.z.mul(cfg.foamNoiseScale), time.mul(0.15));
+  const bands = depthM
+    .mul(cfg.foamBandsPerM * 2 * Math.PI)
+    .add(time.mul(cfg.foamSpeed))
+    .sin()
+    .mul(0.5)
+    .add(0.5);
+  const p = vec3(
+    positionWorld.x.mul(cfg.foamNoiseScale),
+    positionWorld.z.mul(cfg.foamNoiseScale),
+    time.mul(0.15),
+  );
   const noise = mx_noise_float(p).mul(0.5).add(0.5);
   const streaks = smoothstep(0.5, 0.85, bands.mul(noise).mul(1.7));
-  return clamp(shore.pow(3).add(shore.mul(streaks)), 0, 1).mul(cfg.foamStrength);
+  const wash = shore.pow(3).add(shore.mul(streaks));
+  if (!outer) return clamp(wash, 0, 1).mul(cfg.foamStrength);
+  const offset = depthM
+    .div(cfg.foamDepthM * width)
+    .sub(0.65)
+    .abs();
+  const line = float(1)
+    .sub(smoothstep(0, 0.27, offset))
+    .mul(noise)
+    .mul(outer);
+  return clamp(wash.add(line), 0, 1).mul(cfg.foamStrength);
 }
 
 function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial {
@@ -117,12 +143,20 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
   mat.metalness = 0;
   // Depth bake: texel k sits at vertex k → map world to texel centres.
   const n = o.depthTexels;
-  const toUv = (c: N1) => c.add(o.mapHalfExtentM).div(2 * o.mapHalfExtentM).mul((n - 1) / n).add(0.5 / n);
-  const depthM = texture(o.depthTexture, vec2(toUv(positionWorld.x), toUv(positionWorld.z))).r.mul(cfg.deepAtM);
+  const toUv = (c: N1) =>
+    c
+      .add(o.mapHalfExtentM)
+      .div(2 * o.mapHalfExtentM)
+      .mul((n - 1) / n)
+      .add(0.5 / n);
+  const depthM = texture(o.depthTexture, vec2(toUv(positionWorld.x), toUv(positionWorld.z))).r.mul(
+    cfg.deepAtM,
+  );
+  const { outer, shelfM } = surfProfile(o.detail, cfg);
   const water = mix(
-    mix(color(cfg.shallowColor), color(cfg.midColor), smoothstep(0, cfg.midAtM, depthM)),
+    mix(color(cfg.shallowColor), color(cfg.midColor), smoothstep(0, shelfM, depthM)),
     color(cfg.deepColor),
-    smoothstep(cfg.midAtM, cfg.deepAtM, depthM),
+    smoothstep(shelfM, cfg.deepAtM, depthM),
   );
   const { dx, dz } = waveSlopeNode(cfg, tierCfg.waveCount, tierCfg.chopOctaves);
   const nWorld = vec3(dx.negate(), 1, dz.negate()).normalize();
@@ -131,7 +165,7 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
   const fresnel = float(cfg.fresnelF0).add(
     float(1 - cfg.fresnelF0).mul(float(1).sub(dot(nWorld, view).max(0)).pow(5)),
   );
-  const foam = tierCfg.foam ? foamNode(cfg, depthM, tierCfg.foamWidth) : float(0);
+  const foam = tierCfg.foam ? foamNode(cfg, depthM, tierCfg.foamWidth, outer) : float(0);
   mat.colorNode = mix(water.mul(float(1).sub(fresnel)), vec3(1), foam);
   mat.roughnessNode = mix(float(tierCfg.roughness), float(cfg.foamRoughness), foam);
   mat.emissiveNode = color(o.skyColor).mul(fresnel.mul(cfg.skyReflection)).mul(float(1).sub(foam));
@@ -139,7 +173,10 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
 }
 
 /** Sea surface. 'flat' = one plain colour (cheap, low tier); 'animated' needs `ocean` (else falls back to flat). */
-export function createWaterMaterial(quality: WaterQuality, ocean?: OceanMaterialOptions): MeshStandardNodeMaterial {
+export function createWaterMaterial(
+  quality: WaterQuality,
+  ocean?: OceanMaterialOptions,
+): MeshStandardNodeMaterial {
   if (quality === 'animated' && ocean) return createOceanMaterial(ocean);
   const mat = new MeshStandardNodeMaterial();
   mat.roughness = FLAT_WATER_ROUGHNESS;

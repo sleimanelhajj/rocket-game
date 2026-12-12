@@ -1,12 +1,15 @@
 /** Player settings shape, defaults and limits. Spec: docs/specs/settings.md */
 
 import { QUALITY_TIERS, type GraphicsOverrides, type QualityTier } from './graphics';
+import { DEFAULT_GAMEPAD, DEFAULT_KEYBOARD, type GamepadMap, type KeyboardMap } from './bindings';
 
 export const GRAPHICS_QUALITIES: readonly QualityTier[] = QUALITY_TIERS;
 export type GraphicsQuality = QualityTier;
 
 export const UNIT_SYSTEMS = ['metric', 'imperial'] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
+export const THROTTLE_MODES = ['hold', 'steps'] as const;
+export type ThrottleMode = (typeof THROTTLE_MODES)[number];
 
 export interface Settings {
   readonly graphicsQuality: GraphicsQuality;
@@ -14,7 +17,15 @@ export interface Settings {
   readonly graphicsOverrides: GraphicsOverrides;
   readonly invertY: boolean;
   /** Steering multiplier (×). */
-  readonly sensitivity: number;
+  readonly pitchSensitivity: number;
+  readonly yawSensitivity: number;
+  readonly rollSensitivity: number;
+  readonly mouseEnabled: boolean;
+  readonly mouseSensitivity: number;
+  readonly gyroEnabled: boolean;
+  readonly throttleMode: ThrottleMode;
+  readonly keyboard: KeyboardMap;
+  readonly gamepad: GamepadMap;
   readonly units: UnitSystem;
   /** 0..1 */
   readonly masterVolume: number;
@@ -28,19 +39,28 @@ export interface NumberLimits {
 }
 
 export const SENSITIVITY_LIMITS: NumberLimits = Object.freeze({ min: 0.25, max: 3, step: 0.05 });
+export const MOUSE_SENSITIVITY_LIMITS: NumberLimits = Object.freeze({ min: 0.001, max: 0.02, step: 0.001 });
 export const MASTER_VOLUME_LIMITS: NumberLimits = Object.freeze({ min: 0, max: 1, step: 0.05 });
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   graphicsQuality: 'medium',
   graphicsOverrides: {},
   invertY: false,
-  sensitivity: 1,
+  pitchSensitivity: 1,
+  yawSensitivity: 1,
+  rollSensitivity: 1,
+  mouseEnabled: false,
+  mouseSensitivity: 0.004,
+  gyroEnabled: false,
+  throttleMode: 'hold',
+  keyboard: DEFAULT_KEYBOARD,
+  gamepad: DEFAULT_GAMEPAD,
   units: 'metric',
   masterVolume: 0.8,
   showFps: false,
 });
 
-/** Bump when the Settings shape changes and add a migration in src/game/settings/migrations.ts */
-export const SETTINGS_SCHEMA_VERSION = 2;
+/** Bump when the Settings shape changes and add a migration in src/game/settings/settings-schema.ts */
+export const SETTINGS_SCHEMA_VERSION = 3;
 export const SETTINGS_STORAGE_KEY = 'missile-launcher:settings';
 export const SETTINGS_SAVE_DEBOUNCE_MS = 300;

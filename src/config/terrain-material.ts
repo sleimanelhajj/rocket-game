@@ -117,3 +117,18 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
   },
   erosion: { gullyRock: 0.6, gullySlopeMin: 0.08, riverbedSand: 0.7, riverbedFlowMin: 0.6, screeRock: 0.5, screeSlopeMin: 0.12 },
 });
+
+/** Terrain-material §2.12. Secondary texture is generated once on High and Ultra. */
+export const SURFACE_DETAIL = {
+  wetSand: { dryAtM: 2, diffuse: 0.58, roughness: 0.48 },
+  cliffs: { normalStrength: 1.65, texels: 256, widthM: 42, heightM: 18, contrast: 0.22 },
+  pebbles: {
+    radiusM: { off: 0, lite: 0, full: 65, ultra: 100 },
+    maxCount: 1200,
+    perCell: 12,
+    minScale: 0.04,
+    maxScale: 0.16,
+    refreshM: 8,
+    maxHeightM: 150,
+  },
+} as const;

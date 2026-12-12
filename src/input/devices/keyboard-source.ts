@@ -6,6 +6,9 @@ import type { DeviceFrame, InputSource } from '../types';
 interface KeyLike {
   readonly code: string;
   readonly repeat?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly altKey?: boolean;
+  readonly metaKey?: boolean;
   preventDefault(): void;
 }
 
@@ -14,6 +17,7 @@ export class KeyboardSource implements InputSource {
   readonly id = 'keyboard';
   private readonly pressed = new Set<string>();
   private readonly launchLatch = new PressLatch();
+  private throttleStep = 0;
   private readonly bound: ReadonlySet<string>;
 
   constructor(
@@ -27,7 +31,9 @@ export class KeyboardSource implements InputSource {
   }
 
   read(): DeviceFrame {
-    return { ...mapKeyboard(this.pressed, this.bindings), launch: this.launchLatch.consume() };
+    const throttleStep = this.throttleStep;
+    this.throttleStep = 0;
+    return { ...mapKeyboard(this.pressed, this.bindings), launch: this.launchLatch.consume(), throttleStep };
   }
 
   dispose(): void {
@@ -39,10 +45,13 @@ export class KeyboardSource implements InputSource {
 
   private readonly onKeyDown = (e: Event): void => {
     const k = e as unknown as KeyLike;
-    if (!this.bound.has(k.code)) return;
+    if (k.ctrlKey || k.altKey || k.metaKey || e.defaultPrevented || !this.bound.has(k.code)) return;
     k.preventDefault();
+    if (k.repeat || this.pressed.has(k.code)) return;
     this.pressed.add(k.code);
-    if (!k.repeat && this.bindings.launch.includes(k.code)) this.launchLatch.press();
+    if (this.bindings.launch.includes(k.code)) this.launchLatch.press();
+    if (this.bindings.throttleUp.includes(k.code)) this.throttleStep++;
+    if (this.bindings.throttleDown.includes(k.code)) this.throttleStep--;
   };
 
   private readonly onKeyUp = (e: Event): void => {
@@ -53,6 +62,7 @@ export class KeyboardSource implements InputSource {
 
   private readonly onBlur = (): void => {
     this.pressed.clear();
-    this.launchLatch.release();
+    this.launchLatch.reset();
+    this.throttleStep = 0;
   };
 }

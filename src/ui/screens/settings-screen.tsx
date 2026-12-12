@@ -1,12 +1,8 @@
 /** Settings screen (live apply). Spec: docs/specs/screens.md §2.8, docs/specs/settings.md */
 import type { ComponentChildren } from 'preact';
+import { useRef } from 'preact/hooks';
 import type { ReadonlySignal } from '@preact/signals';
-import {
-  MASTER_VOLUME_LIMITS,
-  SENSITIVITY_LIMITS,
-  type Settings,
-  type UnitSystem,
-} from '@/config/settings-defaults';
+import { MASTER_VOLUME_LIMITS, type Settings, type UnitSystem } from '@/config/settings-defaults';
 import {
   Button,
   IconBack,
@@ -20,17 +16,17 @@ import {
   type SegmentOption,
 } from '@/ui/components';
 import { GraphicsSettings } from './graphics-settings';
+import { ControlsSettings } from './controls-settings';
+export { formatSensitivity } from './controls-settings';
 import './screens.css';
 
 const PERCENT = 100;
-const SENSITIVITY_DECIMALS = 2;
 
 const UNIT_OPTIONS: ReadonlyArray<SegmentOption<UnitSystem>> = [
   { value: 'metric', label: 'Metric' },
   { value: 'imperial', label: 'Imperial' },
 ];
 
-export const formatSensitivity = (v: number): string => `×${v.toFixed(SENSITIVITY_DECIMALS)}`;
 export const formatVolume = (v: number): string => `${Math.round(v * PERCENT)}%`;
 
 export interface SettingsScreenProps {
@@ -38,6 +34,7 @@ export interface SettingsScreenProps {
   readonly onChange: (patch: Partial<Settings>) => void;
   readonly onReset: () => void;
   readonly onBack: () => void;
+  readonly requestGyro?: () => Promise<boolean>;
 }
 
 function Section({ title, children }: { title: string; children: ComponentChildren }) {
@@ -49,27 +46,38 @@ function Section({ title, children }: { title: string; children: ComponentChildr
   );
 }
 
-export function SettingsScreen({ settings, onChange, onReset, onBack }: SettingsScreenProps) {
+export function SettingsScreen({ settings, onChange, onReset, onBack, requestGyro }: SettingsScreenProps) {
   const s = settings.value;
+  const controls = useRef<HTMLDivElement>(null);
+  const showControls = () => {
+    controls.current?.focus({ preventScroll: true });
+    controls.current?.scrollIntoView?.({ block: 'start' });
+  };
   return (
     <Screen title="Settings" backdrop="dim" align="start">
-      <Panel title="Settings" class="screen-panel">
+      <Panel
+        title="Settings"
+        class="screen-panel settings-panel"
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={showControls}>
+              Controls
+            </Button>
+            <Button size="sm" icon={<IconBack />} onClick={onBack} autoFocus>
+              Back
+            </Button>
+          </>
+        }
+      >
         <Stack gap="lg">
           <Section title="Graphics">
             <GraphicsSettings tier={s.graphicsQuality} overrides={s.graphicsOverrides} onChange={onChange} />
           </Section>
-          <Section title="Controls">
-            <Toggle label="Invert Y" checked={s.invertY} onChange={(invertY) => onChange({ invertY })} />
-            <Slider
-              label="Sensitivity"
-              value={s.sensitivity}
-              min={SENSITIVITY_LIMITS.min}
-              max={SENSITIVITY_LIMITS.max}
-              step={SENSITIVITY_LIMITS.step}
-              formatValue={formatSensitivity}
-              onChange={(sensitivity) => onChange({ sensitivity })}
-            />
-          </Section>
+          <div class="controls-section" ref={controls} tabIndex={-1}>
+            <Section title="Controls">
+              <ControlsSettings settings={s} onChange={onChange} requestGyro={requestGyro} />
+            </Section>
+          </div>
           <Section title="Display">
             <SegmentedControl
               label="Units"
@@ -93,9 +101,6 @@ export function SettingsScreen({ settings, onChange, onReset, onBack }: Settings
           <Row justify="between" wrap gap="sm">
             <Button variant="ghost" onClick={onReset}>
               Reset defaults
-            </Button>
-            <Button icon={<IconBack />} onClick={onBack} autoFocus>
-              Back
             </Button>
           </Row>
         </Stack>

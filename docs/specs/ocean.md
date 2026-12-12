@@ -51,7 +51,7 @@ Mirrored in `src/config/ocean.ts`.
 | roughness foam | 0.7 | — | water roughness is per detail (OCEAN_DETAIL) |
 | fresnelF0 | 0.02 | — | |
 | skyReflection | 0.85 | — | emissive multiplier |
-| OCEAN_DETAIL | simple: flat · medium: 4 waves, 1 chop, foam · high: 6 waves, 2 chop, foam · ultra: 7 waves, 3 chop, foam ×1.6 wider, roughness 0.035 (sharper sun glitter) | | keyed by `graphics.waterDetail`; others roughness 0.07 |
+| OCEAN_DETAIL | simple: flat · medium: 4 waves, 1 chop, foam · high: 6 waves, 2 chop, foam ×1.3 · ultra: 7 waves, 3 chop, foam ×1.6 wider, roughness 0.035 (sharper sun glitter) | | keyed by `graphics.waterDetail`; others roughness 0.07 |
 
 ## 4. Interfaces
 - `waveNormalAt(x, z, tS, waves) → {x,y,z}` and `waveSlopeAt` (pure, `src/render/environment/ocean-waves.ts`).
@@ -71,7 +71,15 @@ Vertex displacement, real reflections/refraction, transparency, underwater rende
 - [x] Browser (medium/high): moving wave shading, turquoise shallows, deep blue offshore, foam at the beaches
 - [x] Low tier: plain colour material, no depth texture
 
+### 7.1 Surf and depth
+Keep the existing depth-colour bake and moving nearshore foam on Medium+. High/Ultra add
+a second, broken line of surf offset by 0.65 of the local band width, scaled 0.35, tapering to zero
+0.27 widths away. Tint it by existing noise. Blend towards mid-water 25% later on these two tiers
+to show a wider turquoise shelf. Check Low has neither layer, and the outer line vanishes in deep water.
+
 ## Changelog
+- 2026-12-12 — implemented and tested detail-specific surf profiles. Reviewed coast in the island view.
+- 2026-12-12 — specified broken outer surf and wider shallow shelf.
 - 2026-12-11 — draft (terrain-authoring §9 step 3)
 - 2026-12-11 — implemented; verified in the browser on high/medium/low and WebGL2. First look had one dominant swell reading as parallel stripes → lowered the two longest waves and added noise chop octaves.
 - 2026-12-11 — quality now keyed by the player's `waterDetail` option (graphics options overhaul by another session) instead of the preset tier, so overrides work.

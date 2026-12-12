@@ -1,14 +1,17 @@
 /** Pause menu (modal over the frozen flight). Spec: docs/specs/screens.md §2.6 */
 import { Button, IconPlay, IconRestart, IconSettings, Modal, Stack } from '@/ui/components';
+import { DEFAULT_SETTINGS, type Settings } from '@/config/settings-defaults';
+import { BindingTable } from './binding-table';
 
 export interface PauseMenuProps {
+  readonly settings?: Settings;
   readonly onResume: () => void;
   readonly onRestart: () => void;
   readonly onSettings: () => void;
   readonly onQuit: () => void;
 }
 
-export function PauseMenu({ onResume, onRestart, onSettings, onQuit }: PauseMenuProps) {
+export function PauseMenu({ onResume, onRestart, onSettings, onQuit, settings = DEFAULT_SETTINGS }: PauseMenuProps) {
   return (
     <Modal open title="Paused" onClose={onResume}>
       <Stack gap="sm">
@@ -24,6 +27,7 @@ export function PauseMenu({ onResume, onRestart, onSettings, onQuit }: PauseMenu
         <Button variant="ghost" onClick={onQuit} fullWidth>
           Main menu
         </Button>
+        <BindingTable settings={settings} />
       </Stack>
     </Modal>
   );

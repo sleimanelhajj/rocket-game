@@ -36,7 +36,9 @@ describe('createSettingsStore', () => {
     const first = createSettingsStore(storage);
     first.update({ graphicsQuality: 'low' });
     await first.flush();
-    const store = createSettingsStore(storage, { defaults: { ...DEFAULT_SETTINGS, graphicsQuality: 'ultra' } });
+    const store = createSettingsStore(storage, {
+      defaults: { ...DEFAULT_SETTINGS, graphicsQuality: 'ultra' },
+    });
     await store.load();
     expect(store.settings.value.graphicsQuality).toBe('low');
   });
@@ -44,10 +46,10 @@ describe('createSettingsStore', () => {
   it('update replaces the settings object immutably and sanitizes', () => {
     const store = createSettingsStore(createMemorySettingsStorage());
     const before = store.settings.value;
-    store.update({ sensitivity: 100, invertY: true });
+    store.update({ pitchSensitivity: 100, invertY: true });
     expect(store.settings.value).not.toBe(before);
     expect(store.settings.value.invertY).toBe(true);
-    expect(store.settings.value.sensitivity).toBeLessThanOrEqual(3);
+    expect(store.settings.value.pitchSensitivity).toBeLessThanOrEqual(3);
   });
 
   it('persists a versioned envelope on flush and reloads in a new store', async () => {

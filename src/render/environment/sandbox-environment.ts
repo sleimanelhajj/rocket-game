@@ -20,9 +20,10 @@ import { cloudLookFor } from '@/config/clouds';
 import { OCEAN_CONFIG } from '@/config/ocean';
 import type { OceanMaterialOptions } from '../materials/material-factory';
 import { createAtmosphereFog } from './atmosphere';
-import { sunColorForElevation } from './atmosphere-math';
+import { atmosphereDetail, sunColorForElevation } from './atmosphere-math';
 import { createScatterLayer } from './scatter';
 import { createGroundCoverLayer } from './ground-cover';
+import { createPebbleLayer } from './terrain-pebbles';
 import { disposeVegetationModels, lazyVegetationModels, type VegetationModels } from './vegetation-models';
 import { createTerrainGeometry } from './terrain-mesh';
 import { createTerrainLod, type ChunkGeometryBuilder } from './terrain-lod-mesh';
@@ -45,6 +46,7 @@ export interface SandboxEnvironmentOptions {
 export interface SandboxEnvironment {
   /** Group added to the scene; contains terrain, water, pad, lights and (optionally) sky. */
   readonly root: Group;
+  ready(): Promise<void>;
   readonly sun: DirectionalLight;
   /** Call once per render frame with the camera/missile position (water + shadow camera follow it). */
   update(focus: FocusPoint): void;
@@ -123,6 +125,8 @@ export function createSandboxEnvironment(
   const loadVeg = (): Promise<VegetationModels> => loadVegOnce().then((m) => (vegModels = m));
   const scatter = createScatterLayer(world, padFocus, loadVeg);
   const groundCover = createGroundCoverLayer(world, loadVeg);
+  const pebbles = createPebbleLayer(world);
+  root.add(pebbles.group);
   let sky: SkyMesh | null = null;
   root.add(terrain.group, water, pad, scatter.group, groundCover.group, ...lighting.objects);
 
@@ -136,6 +140,8 @@ export function createSandboxEnvironment(
   );
   const applyFog = (g: GraphicsQualitySettings): void => {
     scene.fog = g.fog ? new Fog(fogColor, g.viewDistanceM * cfg.fog.nearFraction, g.viewDistanceM) : null;
+    const {valley,glare}=atmosphereDetail(g.viewDistance);
+    haze.setDetail(valley,glare);
     haze.setViewDistance(g.viewDistanceM);
     haze.setDensityScale(ATMOSPHERE_CONFIG.densityScale[g.viewDistance]);
     scene.fogNode = g.fog && g.skyQuality === 'physical' ? haze.node : null;
@@ -153,6 +159,8 @@ export function createSandboxEnvironment(
       sky.material.dispose();
       sky = null;
     }
+    if (sky) sky.mieDirectionalG.value = atmosphereDetail(g.viewDistance).glare
+      ? ATMOSPHERE_CONFIG.glare.mieG : cfg.sky.mieDirectionalG;
     if (sky) applyClouds(sky, cloudLookFor(g.clouds, g.viewDistance));
   };
 
@@ -183,6 +191,9 @@ export function createSandboxEnvironment(
   return {
     root,
     sun: lighting.sun,
+    async ready() {
+      if (current.vegetation !== 'off') await loadVegOnce();
+    },
     update(focus) {
       water.position.x = focus.x;
       water.position.z = focus.z;
@@ -190,6 +201,7 @@ export function createSandboxEnvironment(
       terrain.update(focus);
       scatter.update(focus);
       groundCover.update(focus);
+      pebbles.update(focus, current, vegModels);
     },
     setQuality(g) {
       applyQuality(g, current);
@@ -203,6 +215,7 @@ export function createSandboxEnvironment(
       scene.background = null;
       scatter.dispose();
       groundCover.dispose();
+      pebbles.dispose();
       if (vegModels) disposeVegetationModels(vegModels);
       terrain.dispose();
       depthTexture.dispose();

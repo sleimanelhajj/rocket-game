@@ -98,6 +98,20 @@ export function blastParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
   return { fire, smoke, flash: true };
 }
 
+/** One seeded radial sector per puff keeps gaps even around the pad. */
+export function padDust(rng: Rng, o: Point3, count: number, d: EffectsConfig['dust']): ParticleSpec[] {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i + rng.range(-d.jitter, d.jitter)) * 2 * Math.PI / count;
+    const dx = Math.cos(angle);
+    const dz = Math.sin(angle);
+    const r = rng.range(...d.radiusM);
+    const speed = rng.range(...d.radialMps);
+    const origin = { x: o.x + r * dx, y: o.y + d.liftM, z: o.z + r * dz };
+    const velocity = { x: speed * dx, y: rng.range(...d.upMps), z: speed * dz };
+    return puff(origin, velocity, rng.range(...d.lifeS), d.diameterM, d.startColor, d.endColor, d.opacity, 0, d.dragPerS);
+  });
+}
+
 /** Impact: fireball + rising smoke on ground, spray on water, nothing when out of bounds. */
 export function explosionParticles(rng: Rng, cause: CrashCause, o: Point3, cfg: EffectsConfig): Burst {
   if (cause === 'outOfBounds') return { fire: [], smoke: [], flash: false };

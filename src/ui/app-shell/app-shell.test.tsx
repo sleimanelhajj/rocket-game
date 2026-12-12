@@ -33,12 +33,28 @@ function setup(start: ScreenId) {
     phase: signal('prelaunch'),
     fps: signal(0),
   };
-  const settings: SettingsView = { settings: signal<Settings>(DEFAULT_SETTINGS), update: vi.fn(), reset: vi.fn() };
+  const settings = { settings: signal<Settings>(DEFAULT_SETTINGS), update: vi.fn(), reset: vi.fn() } satisfies SettingsView;
   render(<AppShell ui={ui} actions={actions} hud={hud} settings={settings} />);
   return { ui, actions, settings };
 }
 
 describe('AppShell', () => {
+  it('updates pause hints from live keyboard and gamepad settings', () => {
+    const { settings } = setup('paused');
+    const table = screen.getByRole('table', { name: /controls/i });
+    expect(table.textContent).toContain('Space');
+    act(() => {
+      settings.settings.value = {
+        ...DEFAULT_SETTINGS,
+        keyboard: { ...DEFAULT_SETTINGS.keyboard, launch: 'KeyL' },
+        gamepad: { ...DEFAULT_SETTINGS.gamepad, launch: 5 },
+      };
+    });
+    const row = screen.getByRole('row', { name: /launch/i });
+    expect(row.textContent).toContain('L');
+    expect(row.textContent).toContain('RB');
+    expect(row.textContent).not.toContain('Space');
+  });
   it('shows the main menu and starts play', () => {
     const { actions } = setup('menu');
     expect(screen.getByRole('region', { name: /main menu/i })).toBeTruthy();

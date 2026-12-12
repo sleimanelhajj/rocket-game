@@ -1,5 +1,5 @@
 import { ATMOSPHERE_CONFIG as cfg } from '@/config/atmosphere';
-import { hazeFactor, sunColorForElevation } from './atmosphere-math';
+import { atmosphereDetail, hazeFactor, sunColorForElevation } from './atmosphere-math';
 
 describe('sunColorForElevation', () => {
   it('is warm near the horizon and whiter high up', () => {
@@ -45,4 +45,17 @@ describe('hazeFactor', () => {
   it('treats points below sea level as sea level', () => {
     expect(hazeFactor(800, -30, -30, view, cfg)).toBeCloseTo(hazeFactor(800, 0, 0, view, cfg), 9);
   });
+});
+it('separates valleys from ridgelines without obscuring nearby ground', () => {
+  const enhanced = (h: number) =>
+    hazeFactor(1500, h, h, 8000, cfg, 1, true) - hazeFactor(1500, h, h, 8000, cfg);
+  expect(enhanced(0)).toBeGreaterThan(0.15);
+  expect(enhanced(600)).toBeLessThan(0.001);
+  expect(hazeFactor(0, 0, 0, 8000, cfg, 1, true)).toBe(0);
+});
+it('reserves the glare core for long view distances', () => {
+  expect(atmosphereDetail('near')).toEqual({ valley: false, glare: false });
+  expect(atmosphereDetail('medium')).toEqual({ valley: true, glare: false });
+  expect(atmosphereDetail('far').glare).toBe(true);
+  expect(atmosphereDetail('max').glare).toBe(true);
 });

@@ -98,9 +98,9 @@ describe('SettingsScreen', () => {
 
   it('changes sensitivity and volume sliders', () => {
     const { onChange } = setup();
-    fireEvent.input(screen.getByLabelText(/sensitivity/i), { target: { value: '1.5' } });
+    fireEvent.input(screen.getByLabelText(/pitch sensitivity/i), { target: { value: '1.5' } });
     fireEvent.input(screen.getByLabelText(/master volume/i), { target: { value: '0.25' } });
-    expect(onChange).toHaveBeenCalledWith({ sensitivity: 1.5 });
+    expect(onChange).toHaveBeenCalledWith({ pitchSensitivity: 1.5 });
     expect(onChange).toHaveBeenCalledWith({ masterVolume: 0.25 });
   });
 
@@ -113,7 +113,7 @@ describe('SettingsScreen', () => {
   it('back and reset', () => {
     const { onBack, onReset } = setup();
     click(/back/i);
-    click(/reset/i);
+    click(/reset defaults/i);
     expect(onBack).toHaveBeenCalled();
     expect(onReset).toHaveBeenCalled();
   });

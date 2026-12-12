@@ -21,7 +21,7 @@ come from the same function, so lighting and haze agree.
    - `f ≤ maxHaze` before the far-plane term.
 3. **Haze colour**: `hazeColor` (matches the physical sky's horizon) mixed towards the sun colour by `sunGlow · max(0, dot(viewDir, sunDir))^sunGlowExponent`.
 4. Applied with `scene.fogNode` (all fog-enabled materials, including other systems' meshes). The sky mesh has fog off.
-5. **Quality**: `graphics.fog = false` → no fog at all. Otherwise `skyQuality = 'gradient'` (low preset) keeps the cheap linear `Fog` (environment-sandbox §2.2.6); `'physical'` uses the aerial haze node. `scene.background` = `hazeColor` always.
+5. **Quality**: `graphics.fog = false` → no fog at all. Otherwise `skyQuality = 'gradient'` (when clouds and fog are both off) keeps the cheap linear `Fog` (environment-sandbox §2.2.6); `'physical'` uses the aerial haze node. `scene.background` = `hazeColor` always.
 6. **Clouds** (player option `graphics.clouds`): the physical sky's built-in procedural cloud layer (three `SkyMesh`: fbm clouds projected on a sky plane, drifting). On → `CLOUDS_CONFIG.on`, or `CLOUDS_CONFIG.rich` at `viewDistance = 'max'` (ultra preset; clouds is only on/off, so richness follows the view distance); off → coverage and density 0, which skips the cloud branch in the sky shader (no cost). Applied on every quality change (`applyClouds`, mapping `cloudLookFor`, pure, tested). Needs the physical sky: with `skyQuality = 'gradient'` (low preset) there are no clouds.
 
 ## 3. Parameters
@@ -31,7 +31,7 @@ Mirrored in `src/config/atmosphere.ts`.
 |---|---|---|---|
 | hazeColor | 0xb4cde4 | sRGB | ≈ physical sky horizon |
 | densityPerM | 0.00009 | 1/m | at sea level: 30 % haze at 4 km, 50 % at ≈ 7.7 km (clear day; 10 km map) |
-| densityScale by viewDistance near / medium / far / max | 1 / 1 / 1 / 0.6 | × | softer, longer haze at max (ultra preset) |
+| densityScale by viewDistance near / medium / far / max | 1 / 1 / 1 / 0.82 | × | softer, longer haze at max (ultra preset) |
 | scaleHeightM | 700 | m | haze thins with height |
 | maxHaze | 0.92 | — | before far-plane hide |
 | fadeStartFraction | 0.8 | × viewDistance | |
@@ -47,15 +47,26 @@ Mirrored in `src/config/atmosphere.ts`.
 - Which settings get the haze: `graphics.fog && graphics.skyQuality === 'physical'`; no new graphics setting.
 
 ## 6. Out of scope
-Volumetric 3D clouds and cloud shadows on the ground, light shafts, time of day, height fog in valleys.
+Volumetric 3D clouds and cloud shadows on the ground, light shafts, time of day.
 
 ## 7. Acceptance criteria
 - [x] Sun colour is warmer at low elevation, whiter at high (tests)
 - [x] Haze grows with distance, shrinks with height, reaches 1 at view distance (tests)
 - [x] Browser (medium/high): far ridges fade into the sky colour, no visible terrain/sea edge at the horizon
-- [x] Low tier: linear fog only
+- [x] Low tier: no added valley haze or glare
+
+### 7.1 Valley fog and glare
+The view distance override selects detail (near, medium, far, max). Medium and above, when fog is enabled, add optical depth equal to distance × 0.00016/m ×
+exp(−max(0, fragment height)/85 m) × 1/(1+abs(camera height−fragment height)/300 m).
+This keeps nearby ground clear and separates low valleys from high ridges. Increase the far-haze
+density multiplier at max distance from 0.6 to 0.82. Low keeps the original base haze without valley fog.
+High and Ultra add a sun-facing core of 0.4 × max(0,view·sun)^96 to the existing glow,
+and use Mie g = 0.88 in the sky (base 0.8). Keep sky visible when fog is disabled.
+Verify diminishing valley haze with elevation, peak glare toward sun only, and live toggle.
 
 ## Changelog
+- 2026-12-12 — implemented fog and glare controls keyed by view distance, tested height falloff and inspected the island.
+- 2026-12-12 — specified valley haze, ridge separation and directional sun glare.
 - 2026-12-11 — draft (terrain-authoring §9 step 4)
 - 2026-12-11 — implemented; `scene.fog` stays set (linear) for anything that reads it, `scene.fogNode` overrides it on medium/high. Verified in the browser.
 - 2026-12-11 — respects the player's `fog` option (off = no fog).

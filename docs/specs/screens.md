@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/**`, `src/ui/app-shell/**`, `src/game/stores/ui-state.ts` |
+| Owner files | `src/ui/screens/` (including `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/app-shell/**`, `src/game/stores/ui-state.ts` |
 
 ## 1. Purpose
 The menus around a flight (main menu, pause, crash, settings) and the root overlay (`AppShell`) that shows the
@@ -34,8 +34,7 @@ right one based on the `uiState` store. All screens are compositions of ui-kit c
    Esc / close → resume.
 7. **CrashScreen**: title by cause (`terrain` → GROUND IMPACT, `water` → WATER IMPACT, `fuel` → OUT OF FUEL,
    `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), `MAIN MENU`.
-8. **SettingsScreen**: Panel with sections *Graphics* (quality segmented), *Controls* (invert Y toggle,
-   sensitivity slider `×1.00`), *Display* (units segmented, show FPS toggle), *Audio* (master volume slider `%`);
+8. **SettingsScreen**: Panel with sections *Graphics* (quality segmented), *Controls* (see §8), *Display* (units segmented, show FPS toggle), *Audio* (master volume slider `%`);
    `BACK` and `RESET DEFAULTS` buttons. Each change calls `onChange(patch)` immediately (live apply).
 9. All screens: landscape-first, scrollable if taller than viewport, safe-area padded.
 
@@ -59,6 +58,35 @@ Missile select, briefing, results/rewards, upgrade shop, loading screen.
 - [x] Settings opened from pause returns to pause; from menu returns to menu.
 - [x] Buttons on each screen call the matching action.
 
+## 8. Controls (implemented)
+Settings groups the ten controls.md §9 actions in keyboard/gamepad rows, with live readable labels.
+Click to capture a key or newly pressed button, Escape or Cancel aborts. Ignore held buttons until released.
+Invalid codes never save. On conflict identify the owner, offer explicit Swap or Cancel. Reset either
+action (both devices, swapping displaced defaults) or all bindings. Include invert, pitch/yaw/roll sliders,
+mouse enable + sensitivity, gyro toggle with permission feedback, throttle Hold/Steps. Pause menu shows
+live bindings for both devices. Keep accessible labels, keyboard focus and narrow phone layouts usable.
+Use the existing modal to capture, with immediate saving only when the input is valid and unclaimed.
+Keep Cancel available on touch, return focus on dismissal and show the displaced action and old binding
+before any swap. For gamepads read the first connected standard pad each animation frame while capturing.
+Offer a Controls shortcut and a Back button in the sticky settings header. Show the current keyboard
+and standard gamepad hints in an accessible table under pause actions. Request gyro permission directly
+from the toggle gesture. Denial leaves tilt off and displays a warning. Adjust the grid below 480 CSS px.
+SettingsView supplies the optional `requestGyro(): Promise<boolean>` callback. Show a warning for a
+missing gamepad API or denied access, and keep Cancel available. The pause table includes keyboard
+aliases that are still available after remapping. Custom assignments use the accent colour in Settings.
+The sticky header covers the upper padding so the previous section cannot show above it. The Controls shortcut leaves space for the complete sticky header plus a 16 px gutter. Taking an active
+secondary alias requires confirmation (Move). Its owner retains the primary, which is never silently replaced.
+
+- [x] Tested key and button capture, Escape, Tab, Ctrl rejection, conflicts, individual and global resets,
+      held buttons, unavailable or blocked gamepads, steering controls, gyro grant/denial, section navigation
+      and live pause hints in jsdom.
+- [x] Browser checked keyboard swap, persistence after reload, pause table, reset, Escape, narrow and wide layouts. Unit tested alias transfer.
+- [ ] Verify physical controller and phone tilt input on hardware.
+
 ## Changelog
+- 2026-12-12 — added secondary-alias confirmation and clearance for the sticky header on phones.
+- 2026-12-12 — Implemented a responsive bindings table, capture and swap dialogs, steering options,
+  sticky navigation, and a live read-only controls table on pause.
+- 2026-12-12 — specified control capture, settings and live pause hints.
 - 2026-12-09 — created and implemented (Stage 1)
 - 2026-12-11 — graphics presets now Low/Medium/High/Ultra with per-option overrides (SettingsScreen uses the `GraphicsSettings` section: preset + toggles + option rows); see [graphics-settings](graphics-settings.md)

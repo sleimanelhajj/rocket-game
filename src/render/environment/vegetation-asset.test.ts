@@ -22,12 +22,24 @@ const BUDGET: Record<string, number> = {
   Tree_Broadleaf: 4000,
   Tree_Pine_Far: 12,
   Tree_Broadleaf_Far: 12,
+  Tree_Pine_B: 3500,
+  Tree_Broadleaf_B: 4000,
+  Tree_Pine_B_Far: 12,
+  Tree_Broadleaf_B_Far: 12,
   Bush_A: 300,
   Grass_A: 12,
   Rock_A: 80,
 };
 
 describe('vegetation-01.glb', () => {
+  it('has distinctive alternate silhouettes with matching stand-ins', () => {
+    for (const base of ['Tree_Pine', 'Tree_Broadleaf']) {
+      expect(node(base + '_B')?.mesh).toBeDefined();
+      expect(tris(base + '_B')).toBeGreaterThan(1000);
+      expect(tris(base + '_B')).not.toBe(tris(base));
+      expect(tris(base + '_B_Far')).toBe(12);
+    }
+  });
   it('has every node the game asks for', () => {
     const wanted = [
       ...SCATTER_CONFIG.kinds.flatMap((k) => [k.node, ...(k.farNode ? [k.farNode] : [])]),
@@ -46,7 +58,8 @@ describe('vegetation-01.glb', () => {
   });
 
   it('uses alpha-tested, double-sided foliage materials', () => {
-    for (const name of ['veg_needles', 'veg_leaves', 'veg_grass', 'veg_tree_pine_far', 'veg_tree_broadleaf_far']) {
+    for (const name of ['veg_needles', 'veg_leaves', 'veg_grass', 'veg_tree_pine_far', 'veg_tree_broadleaf_far',
+      'veg_tree_pine_b_far', 'veg_tree_broadleaf_b_far']) {
       const m = gltf.materials.find((x) => x.name === name);
       expect(m?.alphaMode, name).toBe('MASK');
       expect(m?.doubleSided, name).toBe(true);
@@ -54,7 +67,7 @@ describe('vegetation-01.glb', () => {
   });
 
   it('carries the sway vertex colour on all vegetation (not on rocks)', () => {
-    for (const name of ['Tree_Pine', 'Tree_Broadleaf', 'Bush_A', 'Grass_A', 'Tree_Pine_Far']) {
+    for (const name of Object.keys(BUDGET).filter((n) => n !== 'Rock_A')) {
       for (const p of gltf.meshes[node(name)!.mesh!]!.primitives) expect(p.attributes.COLOR_0, name).toBeDefined();
     }
   });

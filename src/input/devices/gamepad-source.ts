@@ -16,6 +16,8 @@ const defaultProvider = (): readonly (GamepadLike | null)[] =>
 export class GamepadSource implements InputSource {
   readonly id = 'gamepad';
   private readonly launchEdge = new EdgeDetector();
+  private readonly upEdge = new EdgeDetector();
+  private readonly downEdge = new EdgeDetector();
   private readonly getGamepads: () => readonly (GamepadLike | null)[];
   private readonly config: ControlsConfig['gamepad'];
 
@@ -26,11 +28,18 @@ export class GamepadSource implements InputSource {
 
   read(): DeviceFrame {
     const pad = this.getGamepads().find((p): p is GamepadLike => p !== null);
+    const { buttons, triggerDeadZone } = this.config;
+    const up = this.upEdge.update((pad?.buttons[buttons.throttleUp]?.value ?? 0) > triggerDeadZone);
+    const down = this.downEdge.update((pad?.buttons[buttons.throttleDown]?.value ?? 0) > triggerDeadZone);
     if (!pad) {
       this.launchEdge.update(false);
       return emptyFrame();
     }
-    return { ...mapGamepad(pad, this.config), launch: this.launchEdge.update(gamepadLaunchHeld(pad, this.config)) };
+    return {
+      ...mapGamepad(pad, this.config),
+      launch: this.launchEdge.update(gamepadLaunchHeld(pad, this.config)),
+      throttleStep: Number(up) - Number(down),
+    };
   }
 
   dispose(): void {

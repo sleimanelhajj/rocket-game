@@ -3,13 +3,16 @@ import {
   DEFAULT_SETTINGS,
   GRAPHICS_QUALITIES,
   MASTER_VOLUME_LIMITS,
+  MOUSE_SENSITIVITY_LIMITS,
   SENSITIVITY_LIMITS,
   SETTINGS_SCHEMA_VERSION,
+  THROTTLE_MODES,
   UNIT_SYSTEMS,
   type NumberLimits,
   type Settings,
 } from '@/config/settings-defaults';
 import { sanitizeGraphicsOverrides } from '@/config/graphics';
+import { ACTIONS, isBindableButton, isBindableCode, type Action } from '@/config/bindings';
 
 export interface SettingsEnvelope {
   readonly version: number;
@@ -24,6 +27,13 @@ export const MIGRATIONS: ReadonlyArray<(data: RawRecord) => RawRecord> = [
   (data) => ({ ...data }),
   // v1 → v2: graphics overrides added (Ultra preset + per-option settings).
   (data) => ({ ...data, graphicsOverrides: {} }),
+  // v2 → v3: inherit the single steering multiplier. Missing fields get defaults during validation.
+  ({ sensitivity, ...data }) => ({
+    pitchSensitivity: sensitivity,
+    yawSensitivity: sensitivity,
+    rollSensitivity: sensitivity,
+    ...data,
+  }),
 ];
 
 function isRecord(value: unknown): value is RawRecord {
@@ -31,7 +41,9 @@ function isRecord(value: unknown): value is RawRecord {
 }
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback;
 }
 
 function pickBool(value: unknown, fallback: boolean): boolean {
@@ -43,6 +55,37 @@ function pickNumber(value: unknown, limits: NumberLimits, fallback: number): num
   return Math.min(limits.max, Math.max(limits.min, value));
 }
 
+/** Reserve valid primaries, then each missing action's own default, then any remaining free defaults. */
+function sanitizeBindings<T extends string | number>(
+  raw: unknown,
+  defaults: Readonly<Record<Action, T>>,
+  valid: (value: unknown) => value is T,
+): Readonly<Record<Action, T>> {
+  if (!isRecord(raw)) return defaults;
+  const result = { ...defaults };
+  const used = new Set<T>();
+  const missing: Action[] = [];
+  for (const action of ACTIONS) {
+    const value = raw[action];
+    if (valid(value) && !used.has(value)) {
+      result[action] = value;
+      used.add(value);
+    } else missing.push(action);
+  }
+  const displaced: Action[] = [];
+  for (const action of missing) {
+    if (used.has(defaults[action])) displaced.push(action);
+    else used.add(defaults[action]);
+  }
+  const free = ACTIONS.map((action) => defaults[action]).filter((value) => !used.has(value));
+  // Ten unique defaults for ten actions guarantee a free slot for every displaced binding.
+  for (const action of displaced) {
+    const value = free.shift();
+    if (value !== undefined) result[action] = value;
+  }
+  return result;
+}
+
 /** Coerces any unknown input into a valid Settings object (unknown keys dropped). */
 export function sanitizeSettings(raw: unknown): Settings {
   const r = isRecord(raw) ? raw : {};
@@ -52,7 +95,15 @@ export function sanitizeSettings(raw: unknown): Settings {
     graphicsQuality,
     graphicsOverrides: sanitizeGraphicsOverrides(graphicsQuality, r.graphicsOverrides),
     invertY: pickBool(r.invertY, d.invertY),
-    sensitivity: pickNumber(r.sensitivity, SENSITIVITY_LIMITS, d.sensitivity),
+    pitchSensitivity: pickNumber(r.pitchSensitivity, SENSITIVITY_LIMITS, d.pitchSensitivity),
+    yawSensitivity: pickNumber(r.yawSensitivity, SENSITIVITY_LIMITS, d.yawSensitivity),
+    rollSensitivity: pickNumber(r.rollSensitivity, SENSITIVITY_LIMITS, d.rollSensitivity),
+    mouseEnabled: pickBool(r.mouseEnabled, d.mouseEnabled),
+    mouseSensitivity: pickNumber(r.mouseSensitivity, MOUSE_SENSITIVITY_LIMITS, d.mouseSensitivity),
+    gyroEnabled: pickBool(r.gyroEnabled, d.gyroEnabled),
+    throttleMode: pickEnum(r.throttleMode, THROTTLE_MODES, d.throttleMode),
+    keyboard: sanitizeBindings(r.keyboard, d.keyboard, isBindableCode),
+    gamepad: sanitizeBindings(r.gamepad, d.gamepad, isBindableButton),
     units: pickEnum(r.units, UNIT_SYSTEMS, d.units),
     masterVolume: pickNumber(r.masterVolume, MASTER_VOLUME_LIMITS, d.masterVolume),
     showFps: pickBool(r.showFps, d.showFps),

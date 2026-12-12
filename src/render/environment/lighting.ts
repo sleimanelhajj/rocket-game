@@ -32,10 +32,7 @@ export function createLighting(
   const sun = new DirectionalLight(new Color().setRGB(r, g, b, SRGBColorSpace), l.sunIntensity);
   sun.name = 'sun';
   const cam = sun.shadow.camera;
-  cam.left = -l.shadowHalfSizeM;
-  cam.right = l.shadowHalfSizeM;
-  cam.top = l.shadowHalfSizeM;
-  cam.bottom = -l.shadowHalfSizeM;
+
   cam.near = 1;
   cam.far = l.sunDistanceM * 2;
   cam.updateProjectionMatrix();
@@ -56,6 +53,16 @@ export function createLighting(
   };
 
   const applyQuality = (g: GraphicsQualitySettings): void => {
+    const range = g.shadowQuality === 'ultra' ? 540 : g.shadowQuality === 'high' ? 380 : l.shadowHalfSizeM;
+    cam.left = cam.bottom = -range;
+    cam.right = cam.top = range;
+    cam.updateProjectionMatrix();
+    sun.shadow.normalBias = range > l.shadowHalfSizeM ? 0.16 : l.shadowNormalBiasM;
+    const skylight = g.viewDistance !== 'near';
+    hemi.color.setHex(PALETTE.hemiSky);
+    if (skylight) hemi.color.lerp(new Color(ATMOSPHERE_CONFIG.hazeColor), 0.65);
+    hemi.groundColor.setHex(PALETTE.hemiGround).multiplyScalar(skylight ? 1.25 : 1);
+    hemi.intensity = l.hemiIntensity * (skylight ? 1.5 : 1);
     sun.castShadow = g.shadows;
     if (sun.shadow.mapSize.x !== g.shadowMapSize) {
       sun.shadow.mapSize.set(g.shadowMapSize, g.shadowMapSize);

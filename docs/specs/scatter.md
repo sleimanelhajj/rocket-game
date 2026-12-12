@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [vegetation](vegetation.md), [terrain-material](terrain-material.md), [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts` (models: [vegetation](vegetation.md) — `vegetation-01.glb`) |
+| Owner files | `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)) |
 
 ## 1. Purpose
 Give the island scale and life: conifers and broadleaf trees on the meadows, boulders on rocky ground.
@@ -20,9 +20,10 @@ no collision in Stage 1 (the missile flies through trees).
    - distance to the launch pad centre ≥ `flatRadiusM + padClearanceM`;
    - roll < `density · tierDensity · w · clump`, where `w` is the terrain-material weight of the kind's layer (`grass` or `rock`) at that point (`terrainLayerWeights`, jitter 0) and `clump = smoothstep(clumpLow, clumpHigh, noise01(x/λ, z/λ))` (seeded `createNoise2D`; λ = `clumpWavelengthM`, 0 = no clumping) so trees grow in groves with clearings.
    Output per instance: kind, x, y (ground height − `sinkM`·scale), z, yaw, scale. Same input → identical output.
-3. **Rendering**: one `InstancedMesh` per mesh primitive of each kind's full model and of its stand-in; at every refill trees within `VEGETATION_LEVELS[vegetation].lodDistanceM` of the focus go to the full model, the rest to the stand-in (`splitByDistance`); vegetation materials sway in the wind (vegetation.md §3); per-instance colour jitter (± `colorJitter` brightness). Shadows cast only where `SCATTER_LEVELS[vegetation].castShadows`; all receive shadows.
+3. **Rendering**. At each refill, group full-detail tree instances by a 4 × 4 grid centred on the focus, spanning the detail diameter in X/Z. Each nonempty cell draws once per model primitive at most. Stand-ins and rocks each keep a single batch per primitive. Recompute instance bounding spheres after refills, padding by the maximum wind displacement (1.35 × tree amplitude + flutter, 0.5125 m). Three.js culls each batch independently in the main and shadow cameras. Retain per-instance colour jitter (± `colorJitter` brightness). Shadows cast only where `SCATTER_LEVELS[vegetation].castShadows`. All receive shadows.
 4. **Quality** follows the player's `graphics.vegetation` option: `off` (low preset) → no scatter at all (the model is not even loaded); other levels are density multipliers. Changing any other graphics option does not rebuild the scatter.
 5. Loaded asynchronously by the environment; the game starts without it and it pops in when ready. Load failure → warning, no scatter.
+6. Medium and above split selected trees between two Blender designs per species and their matching cards ([vegetation](vegetation.md) §3.6). The density, maximum count and placement remain shared. Both designs use the existing 4 × 4 culling grid per primitive. On High and Ultra, enable shadow casting for scatter when the renderer's shadow map is active.
 
 ## 3. Parameters
 Mirrored in `src/config/scatter.ts`.
@@ -31,7 +32,7 @@ Mirrored in `src/config/scatter.ts`.
 |---|---|---|---|---|---|---|---|
 | pine | grass | 9 | 0.45 | 6 – 440 | 0.22 | 0.85 – 1.25 (of 16 m) | 0.3 |
 | broadleaf | grass | 12 | 0.3 | 4 – 260 | 0.16 | 0.85 – 1.2 (of 12 m) | 0.3 |
-| rock | rock | 14 | 0.35 | 3 – 260 | 0.6 | 0.6 – 2.2 | 0.4 |
+| rock | rock | 14 | 0.35 | 3 – 640 | 0.6 | 0.6 – 2.2 | 0.4 |
 
 clumpWavelengthM: pine 260 · broadleaf 170 · rock 0 (uniform).
 
@@ -39,9 +40,10 @@ clumpWavelengthM: pine 260 · broadleaf 170 · rock 0 (uniform).
 |---|---|---|
 | padClearanceM | 25 | m beyond the pad's flat radius |
 | colorJitter | 0.12 | brightness ± |
-| density by vegetation off / low / medium / high / ultra | 0 / 0.35 / 0.6 / 1 / 1.5 | presets: low→off, medium→low, high→medium, ultra→ultra |
-| castShadows | ultra only | |
-| maxInstances (all kinds, densest level) | ≤ 6000 | budget check (test, shipped Island 01). Density 1: 3540 instances ≈ 250k triangles; ultra 1.5: 3340 + 1197 + 737 = 5274 ≈ 372k triangles |
+| density by vegetation off / low / medium / high / ultra | 0 / 0.35 / 0.6 / 1 / 1.5 | presets map to off, medium, high, ultra |
+| castShadows | high and ultra | all active batches |
+| maxInstances across all kinds | 0 / 2000 / 3500 / 5500 / 8000 | nearest retained by horizontal distance |
+| refreshMoveM | 40 m | 3D focus displacement since last refill |
 | clumpSeed / clumpLow / clumpHigh | 7331 / 0.42 / 0.62 | |
 
 ## 4. Interfaces
@@ -49,18 +51,22 @@ clumpWavelengthM: pine 260 · broadleaf 170 · rock 0 (uniform).
 - `createScatterLayer(world, focus, loadModels) → { group, setQuality(g), update(focus), dispose() }` (`src/render/environment/scatter.ts`); `loadModels` is the shared vegetation loader (`vegetation-models.ts`), disposed by the environment.
 
 ## 5. Rendering / Assets
-v2 models: see [vegetation](vegetation.md) §2 (pine 2898 tris, broadleaf ≈ 1660, stand-ins 12, rock 80). Only trees within the detail distance (90 – 260 m by level) use the full model, so most of the forest costs 12 triangles per tree. (v1: 66 – 80-triangle flat-shaded models, 21 KB GLB.) All instances are drawn (no distance culling), so draw distance is limited only by the haze.
+See [vegetation](vegetation.md) §2 for models. Density falls by (nearM / d)² between the near and far horizontal radii. Within that selection, tree detail uses 3D distance to the focus. The far cards cost 12 triangles per tree.
 
 ## 6. Out of scope
 Collision with trees, octahedral impostors, buildings. (Wind, stand-ins and ground cover moved into [vegetation](vegetation.md).)
 
 ## 7. Acceptance criteria
+- [x] Both designs share one placement budget and switch to their own cards. High scatter casts shadows, Medium does not (`scatter.test.ts`).
+- [x] Near-tree batches have conservative updated bounds, at most 16 batches per primitive, no lost instances on climb/descent (`scatter.test.ts`).
 - [x] Deterministic; nothing inside the pad clearance, under water, above max slope (tests)
 - [x] Trees only where grass weight > 0, rocks only where rock weight > 0 (tests)
 - [x] Tier density 0 → no instances; high stays within the instance budget (tests)
 - [x] Browser (medium/high): forests on the meadows, boulders on the slopes; low: none
 
 ## Changelog
+- 2026-12-12 — Implemented two tree designs per species and shadow casting on High. Verified the shared budget, stand-ins and tier gates.
+- 2026-12-12 — Implemented cullable full-tree batches and vertical movement invalidation. GPU comparisons in [graphics settings](graphics-settings.md).
 - 2026-12-11 — draft (terrain-authoring §9 step 5)
 - 2026-12-11 — implemented. The first density gave 8.5k instances on Island 01 → added noise clumping (groves + clearings) and lowered tree densities to stay ≤ 4000. Tests run on the shipped island asset. Verified in the browser.
 - 2026-12-11 — density/shadows now keyed by the player's `vegetation` option (`SCATTER_LEVELS`) instead of the preset tier.

@@ -86,9 +86,14 @@ export const OCEAN_CONFIG: OceanConfig = Object.freeze({
 });
 
 /** Keyed by the player's water option (graphics.waterDetail); 'simple' = flat colour material. */
+export function surfProfile(detail: WaterDetail, cfg = OCEAN_CONFIG) {
+  const rich = detail === 'high' || detail === 'ultra';
+  return { outer: rich ? 0.35 : 0, shelfM: cfg.midAtM * (rich ? 1.25 : 1) };
+}
+
 export const OCEAN_DETAIL: Readonly<Record<WaterDetail, OceanTierSettings>> = {
   simple: { waveCount: 0, chopOctaves: 0, foam: false, foamWidth: 1, roughness: 0.07 },
   medium: { waveCount: 4, chopOctaves: 1, foam: true, foamWidth: 1, roughness: 0.07 },
-  high: { waveCount: 6, chopOctaves: 2, foam: true, foamWidth: 1, roughness: 0.07 },
+  high: { waveCount: 6, chopOctaves: 2, foam: true, foamWidth: 1.3, roughness: 0.07 },
   ultra: { waveCount: 7, chopOctaves: 3, foam: true, foamWidth: 1.6, roughness: 0.035 },
 };

@@ -134,3 +134,70 @@ describe('GamepadSource', () => {
     expect(src.read()).toMatchObject({ pitch: 0, yaw: 0, launch: false });
   });
 });
+
+it('uses the configured keys and ignores shortcuts, pause and held repeats after switching context', () => {
+  const target = new EventTarget();
+  const source = new KeyboardSource(target, {
+    ...CONTROLS_CONFIG.keyboard,
+    pitchUp: ['KeyB'],
+    launch: ['KeyL'],
+  });
+  expect(key(target, 'keydown', 'KeyW').defaultPrevented).toBe(false);
+  expect(key(target, 'keydown', 'KeyP').defaultPrevented).toBe(false);
+  key(target, 'keydown', 'KeyB', true);
+  expect(source.read().pitch).toBe(0);
+  key(target, 'keydown', 'KeyB');
+  expect(source.read().pitch).toBe(1);
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    expect(fire(target, 'keydown', { code: 'KeyL', [modifier]: true }).defaultPrevented).toBe(false);
+    expect(source.read().launch).toBe(false);
+  }
+  key(target, 'keydown', 'KeyL');
+  expect(source.read().launch).toBe(true);
+  key(target, 'keyup', 'KeyL');
+  key(target, 'keydown', 'KeyL');
+  fire(target, 'blur', {});
+  expect(source.read().launch).toBe(false);
+  source.dispose();
+});
+
+it('captures throttle taps between samples with step mode and does not repeat while held', () => {
+  const t = new EventTarget();
+  const manager = new InputManager([new KeyboardSource(t)], { settings: { throttleMode: 'steps' } });
+  const tick = () => manager.sample(1 / 60).throttle;
+  key(t, 'keydown', 'KeyF');
+  key(t, 'keyup', 'KeyF');
+  expect(tick()).toBeCloseTo(0.9);
+  key(t, 'keydown', 'KeyF');
+  expect(tick()).toBeCloseTo(0.8);
+  key(t, 'keydown', 'KeyF', true);
+  expect(tick()).toBeCloseTo(0.8);
+  key(t, 'keyup', 'KeyF');
+  key(t, 'keydown', 'KeyF');
+  expect(tick()).toBeCloseTo(0.7);
+  manager.dispose();
+});
+
+it('counts each gamepad trigger independently instead of stepping on release of an opposite trigger', () => {
+  const held = new Set<number>();
+  const gamepad = new GamepadSource({
+    getGamepads: () => [
+      {
+        axes: [],
+        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: held.has(i), value: Number(held.has(i)) })),
+      },
+    ],
+  });
+  const manager = new InputManager([gamepad], { settings: { throttleMode: 'steps' } });
+  manager.resetThrottle(0.5);
+  const tick = () => manager.sample(1 / 60).throttle;
+  held.add(7);
+  expect(tick()).toBeCloseTo(0.6);
+  held.add(6);
+  expect(tick()).toBeCloseTo(0.5);
+  held.delete(6);
+  expect(tick()).toBeCloseTo(0.5);
+  held.delete(7);
+  expect(tick()).toBeCloseTo(0.5);
+  manager.dispose();
+});

@@ -15,7 +15,8 @@ import { GAME_CONFIG } from '@/config/game';
 import { effectsSettingsFor } from '@/config/effects';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import { loadTerrainWorld } from '@/game/load-terrain';
-import { InputManager, KeyboardSource, GamepadSource, TouchSource } from '@/input';
+import { GyroSource } from '@/input';
+import { createPlayerInput } from './player-input';
 import {
   ChaseCameraRig,
   createRenderContext,
@@ -30,7 +31,15 @@ import {
 import { mountAppShell, TouchControls, type TouchControlsVisual } from '@/ui';
 import { createHudPublisher, createHudStore, createUiStateStore } from '@/game/stores';
 import { createIdbSettingsStorage, createSettingsStore } from '@/game/settings';
-import { createCrashDelay, createFlightSession, interpolateSnapshot, toHudPhase, toPropulsionVisual, toUiCrashCause } from '@/game/session';
+import {
+  createCrashDelay,
+  createFlightSession,
+  interpolateSnapshot,
+  toHudPhase,
+  toPropulsionVisual,
+  toUiCrashCause,
+} from '@/game/session';
+import type { Benchmark } from './perf';
 import { startRafDriver } from '@/game/loop/raf-driver';
 
 export interface GameHandle {
@@ -57,7 +66,7 @@ async function tryLoadVehicleModels(): Promise<VehicleModels | null> {
   }
 }
 
-export async function startGame(root: HTMLElement): Promise<GameHandle> {
+export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promise<GameHandle> {
   const { canvasLayer, uiLayer } = createLayers(root);
 
   // --- state stores
@@ -77,11 +86,17 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
   // --- world + rendering
   const world = await loadTerrainWorld();
   const initialSettings = settingsStore.settings.value;
-  let graphics = getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
-  const [ctx, vehicleModels] = await Promise.all([createRenderContext(canvasLayer, graphics), tryLoadVehicleModels()]);
+  let graphics =
+    benchmark?.graphics ??
+    getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
+  const [ctx, vehicleModels] = await Promise.all([
+    createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
+    tryLoadVehicleModels(),
+  ]);
   const terrainTextures = await loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
   const env = createSandboxEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
-  const groundForCamera = (x: number, z: number): number => Math.max(world.groundHeightAt(x, z), world.seaLevel);
+  const groundForCamera = (x: number, z: number): number =>
+    Math.max(world.groundHeightAt(x, z), world.seaLevel);
   const rig = new ChaseCameraRig({ groundHeightAt: groundForCamera });
   rig.camera.far = graphics.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
   rig.camera.updateProjectionMatrix();
@@ -102,6 +117,8 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
   missileView.setEffectsTier(effectsTier);
   const fx = createRocketEffects(ctx.scene, effectsTier);
   const presenter = createScenePresenter(ctx.renderer, ctx.scene, rig.camera, {
+    heat: fx.heat,
+    tier: graphics.tier,
     bloom: effectsTier.bloom,
     ambientOcclusion: graphics.ambientOcclusion,
   });
@@ -110,9 +127,41 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
   let effectsTimeS = 0;
   const crashDelay = createCrashDelay<ReturnType<typeof toUiCrashCause>>(GAME_CONFIG.crashScreenDelayS);
 
+  const disposeScene = () => {
+    offResize();
+    presenter.dispose();
+    fx.dispose();
+    missileView.dispose();
+    launcherView.dispose();
+    env.dispose();
+    rig.dispose();
+    settingsStore.dispose();
+    ctx.dispose();
+    root.replaceChildren();
+  };
+
+  if (import.meta.env.DEV && benchmark) {
+    try {
+      if (!terrainTextures || !vehicleModels) throw Error('Benchmark requires all scene assets');
+      missileView.update({
+        snapshot: interpolateSnapshot(session.missile, 0),
+        throttle: 0,
+        engineOn: false,
+        visible: true,
+        timeS: 0,
+        ...toPropulsionVisual('onLauncher', session.missile.fuelKg),
+      });
+      await env.ready();
+      await benchmark.run(ctx, env, rig.camera, presenter);
+    } finally {
+      disposeScene();
+    }
+    // The benchmark has already released the scene.
+    return { dispose: () => undefined };
+  }
+
   // --- input
-  const touch = new TouchSource(root);
-  const input = new InputManager([new KeyboardSource(window), new GamepadSource(), touch]);
+  const input = createPlayerInput(root, ctx.renderer.domElement, ui, settingsStore.settings);
   const touchVisual = signal<TouchControlsVisual>({
     stick: null,
     throttleActive: false,
@@ -127,7 +176,12 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
     ui,
     actions: ui,
     hud,
-    settings: { settings: settingsStore.settings, update: settingsStore.update, reset: settingsStore.reset },
+    settings: {
+      requestGyro: GyroSource.requestPermission,
+      settings: settingsStore.settings,
+      update: settingsStore.update,
+      reset: settingsStore.reset,
+    },
     controlsSlot: isTouchDevice
       ? createElement(TouchControls, { visual: touchVisual, zones: CONTROLS_CONFIG.touch.zones })
       : undefined,
@@ -146,7 +200,6 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
     }),
     effect(() => {
       const s = settingsStore.settings.value;
-      input.setSettings({ invertY: s.invertY, sensitivity: s.sensitivity });
       const next = getGraphicsSettings(s.graphicsQuality, s.graphicsOverrides);
       if (!sameGraphics(next, graphics)) {
         graphics = next;
@@ -155,17 +208,15 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
         effectsTier = effectsSettingsFor(graphics);
         missileView.setEffectsTier(effectsTier);
         fx.setTier(effectsTier);
-        presenter.setOptions({ bloom: effectsTier.bloom, ambientOcclusion: graphics.ambientOcclusion });
+        presenter.setOptions({
+          heat: fx.heat,
+          tier: graphics.tier,
+          bloom: effectsTier.bloom,
+          ambientOcclusion: graphics.ambientOcclusion,
+        });
       }
     }),
   ];
-
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
-    if (ui.screen.value === 'flight') ui.pause();
-    else if (ui.screen.value === 'paused') ui.resume();
-  };
-  window.addEventListener('keydown', onKeyDown);
 
   // --- loop
   let fps = 0;
@@ -174,7 +225,7 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
     maxStepsPerFrame: GAME_CONFIG.maxStepsPerFrame,
     onStep(dt) {
       const controls = input.sample(dt);
-      if (ui.screen.value !== 'flight') return;
+      if (!controls) return;
       for (const ev of session.step(controls, dt)) {
         if (ev.type === 'launched') {
           rig.setMode('chase');
@@ -209,7 +260,10 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
         boosterAttached,
       });
       missileView.exhaust(nozzle, exhaustDir);
-      fx.update({ engineOn, propulsion, throttle: m.throttle, nozzle, exhaustDir, velocity: m.velocity }, fxDt);
+      fx.update(
+        { engineOn, propulsion, throttle: m.throttle, nozzle, exhaustDir, velocity: m.velocity },
+        fxDt,
+      );
       if (m.phase === 'onLauncher') rig.updateLaunch(session.launcherPose, frameS);
       else if (m.phase !== 'crashed') rig.updateChase(snap, frameS);
       env.update(snap.position);
@@ -222,7 +276,11 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
         return { ...h, phase: toHudPhase(h.phase), fps };
       });
       if (isTouchDevice) {
-        touchVisual.value = { ...touch.getVisual(), throttle: m.throttle, showLaunch: m.phase === 'onLauncher' };
+        touchVisual.value = {
+          ...input.getVisual(),
+          throttle: m.throttle,
+          showLaunch: m.phase === 'onLauncher',
+        };
       }
     },
   });
@@ -231,19 +289,10 @@ export async function startGame(root: HTMLElement): Promise<GameHandle> {
   return {
     dispose() {
       stopDriver();
-      window.removeEventListener('keydown', onKeyDown);
       disposers.forEach((d) => d());
-      offResize();
       unmountUi();
       input.dispose();
-      presenter.dispose();
-      fx.dispose();
-      missileView.dispose();
-      launcherView.dispose();
-      env.dispose();
-      rig.dispose();
-      settingsStore.dispose();
-      ctx.dispose();
+      disposeScene();
     },
   };
 }

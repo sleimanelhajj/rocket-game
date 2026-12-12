@@ -27,16 +27,19 @@ import {
   pow,
   smoothstep,
   texture,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
 import {
   TERRAIN_LAYERS,
+  SURFACE_DETAIL,
   type DetailNormalMode,
   type TerrainLayer,
   type TerrainMaterialConfig,
 } from '@/config/terrain-material';
 import { imageMeanLuma } from './texture-stats';
+import { createStrataTexture, terrainDetail } from './terrain-detail';
 import { antiTiledSample } from './terrain-anti-tiling';
 import type { Heightfield } from '@/sim/world/heightfield';
 import type { TerrainMasks } from '@/sim/world/terrain-masks';
@@ -173,13 +176,23 @@ function fullDetailOffset(nrm: LayerTextures, layers: TerrainMaterialConfig, pla
   const tx = tn(nrm.rock, positionWorld.zy.div(rt));
   const ty = tn(nrm.rock, xz.div(rt));
   const tz = tn(nrm.rock, positionWorld.xy.div(rt));
-  const rock = vec3(0, tx.y, tx.x).mul(bw.x)
-    .add(vec3(ty.x, 0, ty.y).mul(bw.y))
-    .add(vec3(tz.x, tz.y, 0).mul(bw.z))
-    .div(sum)
-    .mul(layers.normalStrength.rock);
+  const side = vec3(0, tx.y, tx.x).mul(bw.x).add(vec3(tz.x, tz.y, 0).mul(bw.z));
+  const top = vec3(ty.x, 0, ty.y).mul(bw.y);
+  const rock = side.mul(SURFACE_DETAIL.cliffs.normalStrength).add(top.mul(layers.normalStrength.rock)).div(sum);
   const w = attribute('splat', 'vec4');
   return planar('sand').mul(w.x).add(planar('grass').mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
+}
+
+/** Texture both side projections as one strata layer, preserving the original top projection. */
+function cliffRock(mat: MeshStandardNodeMaterial, map: Texture, tileM: number, bw: V3, mode: DetailNormalMode): V3 {
+  const side = texture(map, positionWorld.zy.div(tileM)).rgb.mul(bw.x)
+    .add(texture(map, positionWorld.xy.div(tileM)).rgb.mul(bw.z));
+  if (!terrainDetail(mode).cliff) return side;
+  const c = SURFACE_DETAIL.cliffs;
+  const strata = createStrataTexture();
+  mat.addEventListener('dispose', () => strata.dispose());
+  const uv = vec2(positionWorld.x.add(positionWorld.z).div(c.widthM), positionWorld.y.div(c.heightM));
+  return side.mul(texture(strata, uv).r.mul(2 * c.contrast).add(1 - c.contrast));
 }
 
 export function createTexturedTerrainMaterial(
@@ -192,6 +205,7 @@ export function createTexturedTerrainMaterial(
   antiTiling = false,
 ): MeshStandardNodeMaterial {
   const tex = textures.color;
+  const mat = new MeshStandardNodeMaterial();
   const at = antiTiling ? layers.antiTiling : null;
   const xz = positionWorld.xz;
   const third = vec3(1 / 3);
@@ -213,19 +227,20 @@ export function createTexturedTerrainMaterial(
   // Rock: triplanar so cliffs don't smear
   const rt = layers.tileSizeM.rock;
   const { bw, sum: bsum } = triplanarWeights();
-  const rock = texture(tex.rock, positionWorld.zy.div(rt)).rgb.mul(bw.x)
+  const rock = cliffRock(mat, tex.rock, rt, bw, normalMode)
     .add(antiTiledSample(tex.rock, xz.div(rt), at).mul(bw.y))
-    .add(texture(tex.rock, positionWorld.xy.div(rt)).rgb.mul(bw.z))
     .div(bsum)
     .mul(macro('rock', rt))
     .mul(tint('rock'));
   const w = attribute('splat', 'vec4');
-  const albedo = planar('sand').mul(w.x).add(grass.mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
+  const wet = SURFACE_DETAIL.wetSand;
+  const wetness = float(1).sub(smoothstep(0, wet.dryAtM, positionWorld.y.sub(seaLevelM)));
+  const sand = planar('sand').mul(mix(float(1), float(wet.diffuse), wetness));
+  const albedo = sand.mul(w.x).add(grass.mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
   const depth = clamp(positionWorld.y.sub(seaLevelM).negate().div(seaLevelM - seaFloorM), 0, 1);
-  const mat = new MeshStandardNodeMaterial();
   mat.colorNode = albedo.mul(mix(float(1), float(1 - layers.underwaterDarken), depth));
   if (textures.normal && normalMode !== 'off') mat.normalNode = detailNormalNode(textures.normal, layers, normalMode);
-  mat.roughness = TERRAIN_ROUGHNESS;
+  mat.roughnessNode = mix(float(TERRAIN_ROUGHNESS), float(wet.roughness), wetness.mul(w.x));
   mat.metalness = 0;
   return mat;
 }

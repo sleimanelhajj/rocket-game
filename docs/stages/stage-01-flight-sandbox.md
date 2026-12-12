@@ -17,7 +17,7 @@ on desktop and mobile. No targets, no enemies, no economy yet.
 - Minimal HUD: speed, altitude, fuel, throttle.
 - Run ends on: ground/water impact or fuel out + fall → restart button.
 - Debug panel to tweak flight parameters live.
-- Settings: graphics presets (low/medium/high/ultra) with per-option overrides incl. clouds/fog toggles, invert Y, sensitivity.
+- Settings: graphics presets (low/medium/high/ultra) with per-option overrides incl. clouds/fog toggles, v3 device bindings, mouse and gyro, invert Y, per-axis sensitivity and throttle modes.
 
 ## Specs to write (before code)
 | Spec | File |
@@ -56,7 +56,14 @@ Targets, explosions (beyond a simple crash effect), enemies, money, upgrades, au
 - [x] 10 km map for real-scale missiles: v2 island, chunked terrain LOD, camera-centred scatter ([terrain-authoring](../specs/terrain-authoring.md), [terrain-lod](../specs/terrain-lod.md))
 - [x] Realistic terrain: erosion simulation (gullies, ridges, riverbeds) + flow/deposit masks driving rock/gravel placement ([terrain-erosion](../specs/terrain-erosion.md))
 - [x] Realistic vegetation: Blender trees with painted needle/leaf/bark textures, distance stand-ins, wind sway, leaf translucency, grass + bush ground cover ([vegetation](../specs/vegetation.md)); terrain anti-tiling ([terrain-material](../specs/terrain-material.md) rule 11); GTAO ambient occlusion and desktop default High ([graphics-settings](../specs/graphics-settings.md))
-- [ ] Re-measure GPU frame time per preset after the vegetation/AO update (real browser window)
+- [x] Measured all 12 vegetation/AO views in browser via WebGPU queue (`?perf=1`, graphics-settings §8).
 - [x] Graphics presets Low/Medium/High/Ultra + overrides (clouds, fog, bloom, …) ([graphics-settings](../specs/graphics-settings.md))
 - [x] Terrain textures: CC0 sand/grass/rock/snow blended by height and slope ([terrain-material](../specs/terrain-material.md))
 - [x] Terrain look refinement: detail normals ([terrain-material](../specs/terrain-material.md)), [ocean](../specs/ocean.md), [atmosphere](../specs/atmosphere.md), [scatter](../specs/scatter.md) — terrain-authoring §9
+- [x] Bounded tree batches, altitude LOD, half-resolution High AO at 9 samples and fixed-view recheck (graphics-settings §8).
+- [x] Longer sun shadow range, sky fill, valley fog, glare, depth shelf and secondary foam line (environment-sandbox, atmosphere, ocean).
+- [x] Custom keyboard and controller maps, live pause hints, v3 migration, axes, hold/step throttle, mouse and tilt settings (controls §9). Browser verified swap, reload, pause, cancel and reset.
+- [ ] Measure Medium on an actual iGPU (low-power request still selected NVIDIA Blackwell).
+- [ ] Physical gamepad and phone tilt checks.
+- [x] Headless Blender tree variants, dry grass and tints, wet beach, cliff strata, flow stones, launch dust and heat shimmer. Re-measured after visuals (graphics-settings §8).
+- [x] 2026-12-12 verification: 504 Vitest tests, tsc, ESLint and Vite production build passed. Previewed WebGPU and forced WebGL2. Production ignores the perf query. Vite flagged a 1.08 MB minified bundle.

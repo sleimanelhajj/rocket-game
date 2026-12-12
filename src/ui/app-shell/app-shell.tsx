@@ -37,6 +37,7 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot }: AppShellP
       {screen === 'menu' && <MainMenu onPlay={actions.play} onSettings={actions.openSettings} />}
       {screen === 'paused' && (
         <PauseMenu
+          settings={settings.settings.value}
           onResume={actions.resume}
           onRestart={actions.restart}
           onSettings={actions.openSettings}
@@ -48,6 +49,7 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot }: AppShellP
       )}
       {screen === 'settings' && (
         <SettingsScreen
+          requestGyro={settings.requestGyro}
           settings={settings.settings}
           onChange={settings.update}
           onReset={settings.reset}

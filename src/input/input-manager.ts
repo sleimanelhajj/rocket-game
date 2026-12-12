@@ -17,6 +17,7 @@ export class InputManager {
   private readonly config: ControlsConfig;
   private settings: ControlSettings;
   private throttle: number;
+  private readonly heldDirections = new Map<InputSource, number>();
 
   constructor(sources: readonly InputSource[] = [], opts: InputManagerOptions = {}) {
     this.config = opts.config ?? CONTROLS_CONFIG;
@@ -33,12 +34,29 @@ export class InputManager {
   remove(source: InputSource): void {
     const i = this.sources.indexOf(source);
     if (i >= 0) this.sources.splice(i, 1);
+    this.heldDirections.delete(source);
   }
 
   /** Call exactly once per sim tick. */
   sample(dtS: number): ControlState {
-    const frames: DeviceFrame[] = this.sources.map((s) => s.read(dtS));
-    const state = mergeControls(frames, this.throttle, this.settings, this.config.throttleRatePerS, dtS);
+    const frames: DeviceFrame[] = this.sources.map((s) => {
+      const frame = s.read(dtS);
+      if (frame.throttleStep !== undefined) return frame;
+      // A custom source may only report a level. Track it even if touch owns the throttle.
+      const direction = Math.sign(frame.throttleRate);
+      if (!direction && !this.heldDirections.has(s)) return frame;
+      const held = this.heldDirections.get(s);
+      this.heldDirections.set(s, direction);
+      return direction ? { ...frame, throttleStep: held === direction ? 0 : direction } : frame;
+    });
+    const state = mergeControls(
+      frames,
+      this.throttle,
+      this.settings,
+      this.config.throttleRatePerS,
+      dtS,
+      this.config.throttleStep,
+    );
     this.throttle = state.throttle;
     return state;
   }
@@ -60,10 +78,18 @@ export class InputManager {
   dispose(): void {
     this.sources.forEach((s) => s.dispose?.());
     this.sources.length = 0;
+    this.heldDirections.clear();
   }
 
   private sanitize(s: ControlSettings): ControlSettings {
     const { min, max } = this.config.sensitivityRange;
-    return Object.freeze({ invertY: s.invertY, sensitivity: clamp(s.sensitivity, min, max) });
+    const gain = (value: number) => clamp(Number.isFinite(value) ? value : 1, min, max);
+    return Object.freeze({
+      invertY: s.invertY,
+      pitchSensitivity: gain(s.pitchSensitivity),
+      yawSensitivity: gain(s.yawSensitivity),
+      rollSensitivity: gain(s.rollSensitivity),
+      throttleMode: s.throttleMode,
+    });
   }
 }

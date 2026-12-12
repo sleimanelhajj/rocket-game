@@ -42,3 +42,112 @@
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
 }
+
+.settings-panel > .ui-panel__header {
+  position: sticky;
+  top: calc(-1 * var(--space-4));
+  z-index: 1;
+  background: var(--color-surface-raised);
+}
+
+.settings-panel :is(.controls-section, button, input) {
+  scroll-margin-top: calc(var(--safe-top) + var(--touch-target-min) + var(--space-6) + var(--space-4));
+}
+
+.controls-section:focus {
+  outline: none;
+}
+
+.controls-section .screen-text {
+  font-size: var(--font-size-sm);
+}
+
+.controls-warning {
+  color: var(--color-warning);
+}
+
+.bindings {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.bindings th,
+.bindings td {
+  padding: var(--space-1);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.bindings thead th {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.bindings th:first-child {
+  text-align: left;
+}
+
+.bindings tbody th {
+  font-weight: var(--font-weight-regular);
+}
+
+.bindings td {
+  font-family: var(--font-mono);
+  color: var(--color-hud);
+}
+
+.bindings--edit :is(td, th):last-child {
+  width: var(--touch-target-min);
+  padding-inline: 0;
+}
+
+.bindings .ui-btn {
+  padding-inline: var(--space-1);
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: var(--font-size-sm);
+}
+
+.bindings .ui-btn--icon {
+  color: var(--color-text-muted);
+}
+
+.bindings .binding--custom {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+@media (max-width: 480px) {
+  .settings-panel > .ui-panel__header,
+  .settings-panel > .ui-panel__body {
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
+  }
+
+  .settings-panel .ui-panel__actions .ui-btn,
+  .settings-panel .ui-segmented__option {
+    padding-inline: var(--space-1);
+    font-size: var(--font-size-xs);
+    letter-spacing: normal;
+  }
+
+  .settings-panel .ui-segmented__option {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .bindings,
+  .bindings .ui-btn {
+    font-size: var(--font-size-xs);
+  }
+
+  .bindings thead th {
+    letter-spacing: normal;
+    text-transform: none;
+  }
+}

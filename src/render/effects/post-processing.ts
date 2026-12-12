@@ -1,5 +1,5 @@
 /**
- * Scene rendering with optional emissive-only bloom and GTAO ambient occlusion. With both off it renders directly.
+ * Optional emissive-only bloom, GTAO and local refraction. With all three off, render directly.
  * Spec: docs/specs/rocket-effects.md §2.3, docs/specs/graphics-settings.md (ambientOcclusion).
  */
 import { RenderPipeline, type Camera, type Node, type Scene, type WebGPURenderer } from 'three/webgpu';
@@ -20,8 +20,17 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { EFFECTS_CONFIG } from '@/config/effects';
+import { heatDistortion, type HeatState } from './heat-shimmer';
+
+import type { QualityTier } from '@/config/graphics';
+
+export function aoSamples(tier: QualityTier, cfg = EFFECTS_CONFIG.ambientOcclusion): number {
+  return tier === 'ultra' ? cfg.ultraSamples : cfg.samples;
+}
 
 export interface PresenterOptions {
+  readonly tier: QualityTier;
+  readonly heat?: HeatState;
   readonly bloom: boolean;
   readonly ambientOcclusion: boolean;
 }
@@ -45,15 +54,24 @@ export function createScenePresenter(
   cfg = EFFECTS_CONFIG,
 ): ScenePresenter {
   let pipeline: RenderPipeline | null = null;
-  let current: PresenterOptions = { bloom: false, ambientOcclusion: false };
+  let updateHeat: (() => void) | undefined;
+  let current: PresenterOptions = { tier: initial.tier, bloom: false, ambientOcclusion: false };
   const build = (o: PresenterOptions): RenderPipeline => {
     const p = new RenderPipeline(renderer);
     const scenePass = pass(scene, camera);
     // Bloom only what materials mark as emissive (flame, fire) — sky, snow and water never glow.
     scenePass.setMRT(
-      mrt(o.ambientOcclusion ? { output, emissive, normal: packNormalToRGB(normalView) } : { output, emissive }),
+      mrt(
+        o.ambientOcclusion ? { output, emissive, normal: packNormalToRGB(normalView) } : { output, emissive },
+      ),
     );
-    let color: Node<'vec4'> = scenePass.getTextureNode('output');
+    const image = scenePass.getTextureNode('output');
+    let color: Node<'vec4'> = image;
+    if (o.heat) {
+      const distortion = heatDistortion(camera, o.heat, scenePass.getViewZNode(), cfg.shimmer);
+      updateHeat = distortion.update;
+      color = image.sample(distortion.coords);
+    }
     if (o.ambientOcclusion) {
       const c = cfg.ambientOcclusion;
       const normals = scenePass.getTextureNode('normal');
@@ -64,26 +82,41 @@ export function createScenePresenter(
       aoPass.radius.value = c.radiusM;
       aoPass.thickness.value = c.thicknessM;
       aoPass.distanceExponent.value = c.distanceExponent;
-      aoPass.samples.value = c.samples;
+      aoPass.samples.value = aoSamples(o.tier, c);
       // GTAO is noisy at few samples: depth/normal-aware denoise before use
       const smooth = denoise(aoPass.getTextureNode(), depth, normal, camera);
       const light = mix(float(1), (smooth as unknown as Node<'vec4'>).r, c.strength);
       color = vec4(color.rgb.mul(light), color.a);
     }
     p.outputNode = o.bloom
-      ? color.add(bloom(scenePass.getTextureNode('emissive'), cfg.bloom.strength, cfg.bloom.radius, cfg.bloom.threshold))
+      ? color.add(
+          bloom(
+            scenePass.getTextureNode('emissive'),
+            cfg.bloom.strength,
+            cfg.bloom.radius,
+            cfg.bloom.threshold,
+          ),
+        )
       : color;
     return p;
   };
   const setOptions = (o: PresenterOptions): void => {
-    if (o.bloom === current.bloom && o.ambientOcclusion === current.ambientOcclusion) return;
+    if (
+      o.bloom === current.bloom &&
+      o.ambientOcclusion === current.ambientOcclusion &&
+      o.tier === current.tier &&
+      o.heat === current.heat
+    )
+      return;
     current = { ...o };
     pipeline?.dispose();
-    pipeline = o.bloom || o.ambientOcclusion ? build(o) : null;
+    updateHeat = undefined;
+    pipeline = o.bloom || o.ambientOcclusion || o.heat ? build(o) : null;
   };
   setOptions(initial);
   return {
     render() {
+      updateHeat?.();
       if (pipeline) pipeline.render();
       else renderer.render(scene, camera);
     },

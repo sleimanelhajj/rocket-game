@@ -28,6 +28,7 @@ export interface UiActions {
 }
 
 export interface SettingsView {
+  readonly requestGyro?: () => Promise<boolean>;
   readonly settings: ReadonlySignal<Settings>;
   update(patch: Partial<Settings>): void;
   reset(): void;

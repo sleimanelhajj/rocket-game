@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [settings](settings.md), [renderer](renderer.md), [screens](screens.md), [rocket-effects](rocket-effects.md), [ocean](ocean.md), [atmosphere](atmosphere.md), [scatter](scatter.md), [vegetation](vegetation.md), [terrain-material](terrain-material.md) |
-| Owner files | `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
+| Owner files | `src/render/core/render-context.ts`, `src/game/perf.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
 
 ## 1. Purpose
 Four presets (**Low · Medium · High · Ultra**; Ultra looks best) plus per-option overrides, so players can, for
@@ -20,7 +20,7 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 4. Picking a preset clears all overrides. Any override → the preset label reads "Graphics preset (customised)".
 5. On change the game compares old/new with `sameGraphics` and only re-applies what changed (renderer, effects
    tier, bloom, environment). Anti-aliasing applies after a restart (WebGPU context option).
-6. Settings schema v2: migration v1 → v2 adds `graphicsOverrides: {}`.
+6. Settings schema v3 preserves the overrides added in v2, see [settings](settings.md).
 7. **First run** (nothing saved): the preset is `suggestQualityTier` — **High on every desktop**, Low on touch devices
    (renderer.md rule 9). A saved choice always wins; Reset returns to the suggested preset.
 
@@ -80,10 +80,48 @@ Automatic quality from measured FPS; per-option restart prompts.
 - [x] Picking a preset clears overrides; toggling Clouds stores an override and shows "customised" (tests: `screens.test.tsx`)
 - [x] Ambient occlusion on for High/Ultra only, overridable, invalid values dropped (tests); first-run desktop default
       High, saved choice wins (tests: `graphics.test.ts`, `settings-store.test.ts`)
-- [ ] GPU time per tier re-measured after the vegetation/AO update (2026-12-12; not yet — the pane is throttled)
+- [x] Vegetation/AO re-measured via WebGPU queue, see §8.
 - [x] GPU time per tier on the 10 km map (before the vegetation/AO update) (1280×960 canvas, DPR 1.25, three views over the island, 30 frames + GPU wait, 2026-12-12): low 3–5.5 ms, medium 1.9–2.4 ms, high 1.8–2.7 ms, ultra 3–5.6 ms — all far inside 16.7 ms. (In the desktop app's browser pane the page itself is throttled to ≈2 fps; that is the pane, not the game.)
 
+## 8. Development GPU benchmark (implemented)
+Vite dev only, exact ?perf=1 flag. Release renderer resources on success or error. Fresh renderer per preset, no stored overrides. Fixed 1280×720 canvas parent and drawing buffer independent of preview size,
+DPR 1, FOV 60°. Eye → target in metres: pad (22,17,2606) → (0,15,2600), meadow (520,59,2420) →
+(520,54,2350), island (0,1650,3050) → (0,120,0). Load the real scene including vegetation, settle
+120 environment ticks per view, discard 8 warm-ups, report median of 30 WebGPU queue-completion times (includes CPU submission).
+Use the queue for all presets because multipass timestamps returned zero on Medium.
+Display vendor and architecture reported by the active WebGPU device, or “undisclosed”. Optional
+`?perf=1&power=low` requests low-power and runs only Medium. The hint does not prove adapter selection.
+Never report a missing timer as zero. Show a still per view for comparison. Targets High ≤10 ms, Ultra ≤16.7 ms.
+- [x] Collect all twelve baseline cells, repeat after optimisation and check fixed views for visual regressions.
+
+### 8.1 Results, 2026-12-12
+In-app Chromium on a Windows laptop with RTX 5060 Laptop and AMD Radeon adapters. Milliseconds including JS submission and queue wait, not pure GPU execution or FPS.
+The fixed-camera workload excludes input and simulation. The initial measurement preceded the adapter label.
+Final verification with the label showed `nvidia blackwell` for all tiers. With `power=low`, Medium
+still selected NVIDIA (2.80 / 2.75 / 2.75 ms). Neither AMD integrated nor desktop hardware was verified.
+
+| Tier | Baseline pad / meadow / island | Optimised | With realism |
+|---|---|---|---|
+| Low | 3.30 / 3.40 / 3.30 | 3.45 / 3.35 / 3.45 | 3.60 / 3.40 / 3.20 |
+| Medium | 3.05 / 3.10 / 5.80 | 2.70 / 2.70 / 3.00 | 2.85 / 2.70 / 2.80 |
+| High | 6.05 / 5.95 / 5.55 | 3.20 / 2.90 / 3.05 | 2.90 / 2.80 / 2.80 |
+| Ultra | 6.30 / 7.80 / 6.10 | 2.90 / 2.95 / 2.80 | 2.90 / 3.00 / 2.75 |
+
+On the final adapter-labelled build, Low measured 3.20 / 3.30 / 3.20 ms, Medium 2.90 / 3.05 / 2.80,
+High 2.90 / 2.80 / 2.80, and Ultra 2.85 / 2.80 / 2.90.
+A repeat after optimisation gave High 3.00 / 2.80 / 2.80 and Ultra 2.80 / 2.60 / 2.90.
+GPU clocks, browser scheduling and pipeline warmup can vary. Do not attribute the full difference to culling.
+Screen inspection at all tiers confirmed populated views. Low has no scatter or AO.
+
+### 8.2 Cost controls
+AO uses half resolution with 9 samples on High and lower overrides, 12 on Ultra. Rebuild on budget changes.
+Near trees use spatial batches and include altitude in the distance to full-detail geometry.
+
 ## Changelog
+- 2026-12-12 — confirmed production ignores `?perf=1` and ships no benchmark gallery. WebGPU and forced WebGL2 both reached the game.
+- 2026-12-12 — added adapter identity and low-power Medium probe via `src/render/core/render-context.ts`.
+- 2026-12-12 — recorded queue baseline and specified tier-dependent AO sampling.
+- 2026-12-12 — specified fixed-camera benchmark, timing fallback and comparison criteria.
 - 2026-12-11 — created: 4 tiers (Ultra added), per-option overrides, clouds/fog/bloom toggles, settings schema v2
 - 2026-12-12 — `terrainRenderCells` and `terrainStrideFor` removed (chunked LOD replaced them); view distances 3 / 5 / 8 / 12 km for the 10 km map; GPU times measured per tier
 - 2026-12-12 — `ambientOcclusion` option (GTAO, High/Ultra); vegetation one step richer per preset (Medium → medium,

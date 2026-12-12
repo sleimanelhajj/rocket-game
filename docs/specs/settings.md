@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [screens](screens.md), [tech-stack](tech-stack.md) |
-| Owner files | `src/config/settings-defaults.ts`, `src/game/settings/**`, `src/ui/screens/settings-screen.tsx` |
+| Owner files | `src/config/bindings.ts`, `src/config/bindings.test.ts`, `src/config/settings-defaults.ts`, `src/game/settings/**`, `src/ui/screens/settings-screen.tsx` |
 
 ## 1. Purpose
 Player preferences (graphics, controls, units, audio, debug) held in one signal store, persisted locally in
@@ -38,11 +38,11 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 | `graphicsQuality` | `medium` | — | `low` · `medium` · `high` · `ultra` | preset, see [graphics-settings](graphics-settings.md) |
 | `graphicsOverrides` | `{}` | — | partial `GraphicsOptions` | per-option overrides, sanitized against the preset |
 | `invertY` | `false` | — | bool | pitch axis inversion |
-| `sensitivity` | 1.0 | × | 0.25–3.0, step 0.05 | steering multiplier |
+| `pitchSensitivity`, `yawSensitivity`, `rollSensitivity` | 1.0 | × | 0.25–3.0, step 0.05 | steering multiplier |
 | `units` | `metric` | — | `metric` · `imperial` | HUD units |
 | `masterVolume` | 0.8 | fraction | 0–1, step 0.05 | shown as % |
 | `showFps` | `false` | — | bool | HUD FPS readout |
-| `SETTINGS_SCHEMA_VERSION` | 2 | — | — | bump + add migration on shape change |
+| `SETTINGS_SCHEMA_VERSION` | 3 | — | — | bump + add migration on shape change |
 | `SETTINGS_STORAGE_KEY` | `missile-launcher:settings` | — | — | IndexedDB key |
 | `SETTINGS_SAVE_DEBOUNCE_MS` | 300 | ms | 0–2000 | |
 
@@ -56,7 +56,7 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 See [screens](screens.md) — SettingsScreen.
 
 ## 6. Out of scope (this stage)
-Key rebinding, per-channel audio volumes, language, cloud sync, auto-detecting quality from measured FPS.
+Per-channel audio volumes, language, cloud sync, auto-detecting quality from measured FPS.
 
 ## 7. Acceptance criteria
 - [x] `load()` on empty storage yields `DEFAULT_SETTINGS` (or the given first-run defaults; a saved choice wins).
@@ -66,7 +66,24 @@ Key rebinding, per-channel audio volumes, language, cloud sync, auto-detecting q
 - [x] Storage failure on load/save does not throw.
 - [x] Changing a control on SettingsScreen calls `onChange` with the right patch.
 
+## 8. Schema v3 (implemented)
+Replace sensitivity with pitchSensitivity, yawSensitivity, rollSensitivity (each inherits old value or 1).
+Keep invertY. Add mouseEnabled and gyroEnabled (false), mouseSensitivity (0.004, range 0.001–0.02 step
+0.001), throttleMode ('hold' default or 'steps'), keyboard and gamepad maps from controls §9.
+Migrate v2 without dropping graphics overrides, units, volume or FPS. Accept only supported physical
+KeyboardEvent.code values (letters, digits, arrows, punctuation, numpad, F1–F12, Shift, editing/navigation,
+Space, Enter). Exclude Ctrl, Alt, Meta and Escape. Buttons are integers 0–16. Repair duplicates deterministically,
+keeping valid assignments first then unclaimed defaults. Every action remains bound. Reject unknown keys.
+Scan in controls §9 order. Preserve the first owner of a valid primary, then restore each available
+own default, then distribute remaining unused defaults in action order. Alias keys never override primaries.
+Numpad codes include digits, arithmetic operators, decimal and Enter. Navigation/editing includes arrows,
+Home, End, PageUp, PageDown, Insert, Delete, Backspace and Tab. Physical letter and digit codes are case-sensitive.
+- [x] Check v2 migration, v3 roundtrip and duplicate/invalid binding repair.
+- [x] Validate default and custom aliases, code and button ranges, and immutable conflict swaps.
+
 ## Changelog
+- 2026-12-12 — specified v3 controls migration and sanitization.
 - 2026-12-09 — created and implemented (Stage 1)
 - 2026-12-11 — schema v2: `ultra` tier + `graphicsOverrides` (migration v1→v2); see [graphics-settings](graphics-settings.md)
 - 2026-12-12 — `options.defaults` (first-run / reset values): the game starts on the device-suggested graphics preset
+- 2026-12-12 — implemented schema v3, including independent axes, device preferences, throttle mode and repaired maps.
