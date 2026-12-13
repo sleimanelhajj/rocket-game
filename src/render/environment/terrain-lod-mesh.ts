@@ -1,7 +1,4 @@
-/**
- * Chunked terrain meshes: one Mesh per land chunk, stride chosen per frame from the focus distance.
- * Spec: docs/specs/terrain-lod.md §2.
- */
+/** Chunked terrain meshes. Spec: docs/specs/terrain-lod.md §2. */
 import { Group, Mesh, type BufferGeometry, type Material } from 'three/webgpu';
 import { TERRAIN_LOD_CONFIG, type TerrainLodConfig, type TerrainLodLevel } from '@/config/terrain-lod';
 import type { Heightfield } from '@/sim/world/heightfield';
@@ -9,25 +6,38 @@ import { buildTerrainChunks, chooseLodStride, distanceToChunk, type TerrainChunk
 import type { TerrainRegion } from './terrain-smooth-geometry';
 import type { FocusPoint } from './types';
 
-/** Builds one chunk's geometry (textured or vertex-colour builder). */
-export type ChunkGeometryBuilder = (region: TerrainRegion, stride: number, skirtM: number) => BufferGeometry;
+export type ChunkGeometryBuilder = (
+  region: TerrainRegion,
+  stride: number,
+  skirtM: number,
+  field: Heightfield,
+) => BufferGeometry;
 
 export interface TerrainLod {
   readonly group: Group;
-  update(focus: FocusPoint): void;
-  /** New builder/material/level (terrain option changed): rebuilds every chunk now. Old material is disposed. */
+  /** Select the active field. The next update attaches only its meshes. */
+  setField(field: Heightfield): void;
+  update(focus: FocusPoint, clipRadiusM: number): void;
+  /** Texture/detail change invalidates both caches and disposes the old material. */
   setLook(build: ChunkGeometryBuilder, material: Material, level: TerrainLodLevel): void;
-  /** Triangles currently held by chunk meshes (before frustum culling). */
   triangleCount(): number;
   dispose(): void;
 }
 
 interface ChunkState {
   readonly chunk: TerrainChunk;
-  readonly mesh: Mesh;
+  mesh: Mesh | null;
   stride: number;
-  /** stride → geometry; at most current + previous. */
+  /** At most current and previous geometries. */
   readonly cache: Map<number, BufferGeometry>;
+}
+
+function release(s: ChunkState) {
+  s.mesh?.removeFromParent();
+  s.mesh = null;
+  for (const geometry of s.cache.values()) geometry.dispose();
+  s.cache.clear();
+  s.stride = 0;
 }
 
 export function createTerrainLod(
@@ -41,90 +51,133 @@ export function createTerrainLod(
 ): TerrainLod {
   const group = new Group();
   group.name = 'terrain';
-  let builder = build;
-  let mat = material;
-  let lvl = level;
-  let focus = initialFocus;
-  const chunks: ChunkState[] = buildTerrainChunks(hf, cfg, seaLevelM).map((chunk) => {
-    const mesh = new Mesh(undefined, mat);
-    mesh.name = 'terrain-chunk';
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
-    mesh.matrixAutoUpdate = false;
-    mesh.updateMatrix();
-    return { chunk, mesh, stride: 0, cache: new Map() };
+  const prepare = (field: Heightfield) => ({
+    field,
+    chunks: buildTerrainChunks(field, cfg, seaLevelM).map((chunk): ChunkState => ({
+      chunk,
+      mesh: null,
+      stride: 0,
+      cache: new Map(),
+    })),
   });
+  const play = prepare(hf);
+  let course: typeof play | undefined;
+  let active = play;
+  let refill = true;
+  let settled = false;
+  const previous = { x: 0, y: 0, z: 0, radius: 0 };
+  const pending: { s: ChunkState; stride: number; d: number }[] = [];
 
-  const geometryFor = (s: ChunkState, stride: number): BufferGeometry => {
-    let g = s.cache.get(stride);
-    if (!g) {
+  function setStride(s: ChunkState, stride: number) {
+    let geometry = s.cache.get(stride);
+    if (!geometry) {
       const c = s.chunk;
-      g = builder({ i0: c.i0, j0: c.j0, cells: c.cells }, stride, c.skirtM);
-      s.cache.set(stride, g);
+      geometry = build({ i0: c.i0, j0: c.j0, cells: c.cells }, stride, c.skirtM, active.field);
+      s.cache.set(stride, geometry);
     }
-    return g;
-  };
-  const setStride = (s: ChunkState, stride: number): void => {
-    const prev = s.stride;
-    s.mesh.geometry = geometryFor(s, stride);
-    s.stride = stride;
-    for (const [k, g] of s.cache) {
-      if (k !== stride && k !== prev) {
-        g.dispose();
-        s.cache.delete(k);
-      }
+    if (!s.mesh) {
+      s.mesh = new Mesh(geometry, material);
+      s.mesh.receiveShadow = s.mesh.castShadow = true;
+      s.mesh.matrixAutoUpdate = false;
+    } else {
+      s.mesh.geometry = geometry;
     }
     if (!s.mesh.parent) group.add(s.mesh);
-  };
-  const clearCaches = (): void => {
-    for (const s of chunks) {
-      for (const g of s.cache.values()) g.dispose();
-      s.cache.clear();
-      s.stride = 0;
+    for (const [key, g] of s.cache) {
+      if (key !== stride && key !== s.stride) {
+        g.dispose();
+        s.cache.delete(key);
+      }
     }
-  };
-  const refresh = (all: boolean): void => {
-    const pending: { s: ChunkState; stride: number; d: number }[] = [];
-    const scaleXZ = group.scale.x;
-    const cellSizeM = hf.cellSizeM * scaleXZ;
-    for (const s of chunks) {
-      const d = distanceToChunk(s.chunk, focus.x, focus.y, focus.z, scaleXZ);
-      const current = s.stride || undefined;
-      const stride = chooseLodStride(d, cellSizeM, cfg.strides, lvl, current, cfg.hysteresis);
-      if (stride !== s.stride) pending.push({ s, stride, d });
+    s.stride = stride;
+  }
+
+  function update({ x, y, z }: FocusPoint, radius: number) {
+    if (
+      !refill &&
+      settled &&
+      x === previous.x &&
+      y === previous.y &&
+      z === previous.z &&
+      radius === previous.radius
+    )
+      return;
+    previous.x = x;
+    previous.y = y;
+    previous.z = z;
+    previous.radius = radius;
+    const streaming = active !== play;
+    for (const s of active.chunks) {
+      const d = distanceToChunk(s.chunk, x, y, z);
+      if (streaming && d > radius + cfg.preloadM) {
+        if (s.mesh && d > radius + cfg.evictionM) release(s);
+        continue;
+      }
+      const near = cfg.distanceNearM * (s.stride === 1 ? 1 + cfg.hysteresis : 1);
+      const stride =
+        streaming && d <= near
+          ? 1
+          : chooseLodStride(
+              d,
+              active.field.cellSizeM,
+              cfg.strides,
+              level,
+              s.stride || undefined,
+              cfg.hysteresis,
+            );
+      if (stride !== s.stride || !s.mesh?.parent) pending.push({ s, stride, d });
     }
     pending.sort((a, b) => a.d - b.d);
     let builds = 0;
-    for (const p of pending) {
-      const cached = p.s.cache.has(p.stride);
-      if (!all && !cached && builds >= cfg.maxRebuildsPerFrame) continue;
-      if (!cached) builds++;
-      setStride(p.s, p.stride);
+    settled = true;
+    for (const { s, stride } of pending) {
+      if (!s.cache.has(stride)) {
+        if (!refill && builds >= cfg.maxRebuildsPerFrame) {
+          settled = false;
+          continue;
+        }
+        builds++;
+      }
+      setStride(s, stride);
     }
-  };
+    pending.length = 0;
+    refill = false;
+  }
 
-  refresh(true);
+  function clearCaches() {
+    play.chunks.forEach(release);
+    course?.chunks.forEach(release);
+  }
 
+  update(initialFocus, Infinity);
   return {
     group,
-    update(f) {
-      focus = f;
-      refresh(false);
+    update,
+    setField(next) {
+      if (next === active.field) return;
+      group.clear();
+      if (next === play.field) active = play;
+      else {
+        if (course?.field !== next) {
+          course?.chunks.forEach(release);
+          course = prepare(next);
+        }
+        active = course;
+      }
+      refill = true;
     },
     setLook(b, m, l) {
-      const old = mat;
-      builder = b;
-      mat = m;
-      lvl = l;
       clearCaches();
-      for (const s of chunks) s.mesh.material = m;
-      refresh(true);
-      if (old !== m) old.dispose();
+      if (material !== m) material.dispose();
+      build = b;
+      material = m;
+      level = l;
+      refill = true;
     },
     triangleCount() {
       let t = 0;
-      for (const s of chunks) {
-        const g = s.mesh.geometry;
+      for (const child of group.children) {
+        const g = (child as Mesh).geometry;
         t += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
       }
       return t;
@@ -132,7 +185,7 @@ export function createTerrainLod(
     dispose() {
       group.removeFromParent();
       clearCaches();
-      mat.dispose();
+      material.dispose();
     },
   };
 }

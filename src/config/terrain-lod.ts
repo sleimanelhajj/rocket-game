@@ -16,6 +16,11 @@ export interface TerrainLodConfig {
   readonly skirtMarginM: number;
   readonly hysteresis: number;
   readonly maxRebuildsPerFrame: number;
+  /** Distance Run keeps the actual contact grid on every preset. */
+  readonly distanceNearM: number;
+  /** Margins beyond the far corner for loading and releasing course geometry. */
+  readonly preloadM: number;
+  readonly evictionM: number;
   readonly levels: Readonly<Record<TerrainDetail, TerrainLodLevel>>;
 }
 
@@ -26,6 +31,9 @@ export const TERRAIN_LOD_CONFIG: TerrainLodConfig = Object.freeze({
   skirtMarginM: 2,
   hysteresis: 0.15,
   maxRebuildsPerFrame: 6,
+  distanceNearM: 1300,
+  preloadM: 750,
+  evictionM: 1500,
   levels: {
     low: { finestStride: 2, errorRatio: 0.05 },
     medium: { finestStride: 1, errorRatio: 0.03 },

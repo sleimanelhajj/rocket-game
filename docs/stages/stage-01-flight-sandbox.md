@@ -48,6 +48,9 @@ Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra 
 - [x] All tunable values come from config mirroring the specs.
 
 ## Optional Distance Run
+- [x] Restore the original launch valley and ridge profile on the 200 km course. Match visible
+      slopes to ground contact, stream terrain and compare fixed and moving performance.
+- [x] Ease the displayed nose angle on long empty-tank descents according to the unlocked surfaces.
 - [x] Rotate pitch and yaw with the player’s roll in Distance Run. Compare both banks and inverted flight against Play.
 - [x] Offer Max all upgrades and Unlimited fuel independently in the garage and results. Preserve career progress and reset undo during practice.
 - [x] Original Play route, models, pad, island and sandbox simulation preserved.
@@ -78,6 +81,12 @@ Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra 
 - [x] Slow late purchases, show the next goal and offer a reversible local cash and upgrades reset.
 
 ## Progress log
+- 2026-12-13 — Verified [terrain relief](../specs/environment-sandbox.md), [streaming](../specs/terrain-lod.md)
+  and [empty-tank poses](../specs/arc-run.md). Two final [WebGPU measurements](../specs/graphics-settings.md#84-distance-run-relief-comparison)
+  gave moving medians of 5.70 ms on High and 6.70–7.15 ms on Ultra. The production browser preview
+  reached about 9 km above the terrain, coasted with an empty tank and showed a 39,436 m practice
+  result. Switched to Play and back with the same career. All 746 tests, TypeScript, ESLint and Vite
+  passed. Vite reported the existing large-chunk warning.
 - 2026-12-13 — Verified [roll-relative steering](../specs/arc-run.md) and [reversible practice](../specs/career.md).
   Checked the garage in portrait and landscape, then flew past 121 km with both options enabled.
   Returning from the menu restored the same cash, best distance and five upgrade levels with both

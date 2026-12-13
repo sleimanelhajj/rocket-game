@@ -1,6 +1,7 @@
 import { PerspectiveCamera, type Vector3 } from 'three';
 import type { KinematicSnapshot, Pose } from '@/core';
 import { CAMERA_CONFIG, type CameraConfig } from '@/config/camera';
+import { GAME_CONFIG } from '@/config/game';
 import {
   computeChaseTarget,
   computeLaunchTarget,
@@ -62,6 +63,13 @@ export class ChaseCameraRig {
 
   updateLaunch(launcher: Pose, dtS: number): void {
     this.apply(computeLaunchTarget(launcher, this.config.launch, this.target), dtS);
+  }
+
+  setViewDistance(distanceM: number): void {
+    const far = distanceM * GAME_CONFIG.cameraFarMultiplier;
+    if (this.camera.far === far) return;
+    this.camera.far = far;
+    this.camera.updateProjectionMatrix();
   }
 
   setAspect(aspect: number): void {

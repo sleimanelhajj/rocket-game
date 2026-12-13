@@ -3,6 +3,7 @@ import { Group, InstancedMesh, Matrix4, Vector3 } from 'three/webgpu';
 import { SURFACE_DETAIL, TERRAIN_MATERIAL_CONFIG as terrain } from '@/config/terrain-material';
 import type { GraphicsQualitySettings } from '@/config/graphics';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import { triangleSample } from '@/sim/world/heightfield';
 import { hash01, surfaceNormalY } from './scatter-placement';
 import { terrainDetail } from './terrain-detail';
 import type { FocusPoint } from './types';
@@ -14,13 +15,6 @@ interface Pebble extends FocusPoint {
   scale: number;
 }
 const cfg = SURFACE_DETAIL.pebbles;
-
-/** Interpolate on terrain-smooth-geometry's two triangles, avoiding suspended or buried pebbles. */
-export function triangleSample(data: Float32Array, k: number, stride: number, u: number, v: number): number {
-  const opposite = data[k + stride + 1] ?? 0;
-  const side = data[k + (u > v ? 1 : stride)] ?? 0;
-  return (1 - Math.max(u, v)) * (data[k] ?? 0) + Math.min(u, v) * opposite + Math.abs(u - v) * side;
-}
 
 export function pebblePlacements(site: Site, focus: FocusPoint, radiusM: number): Pebble[] {
   const { masks, launchPad: pad, seaLevel, heightfield: hf } = site;

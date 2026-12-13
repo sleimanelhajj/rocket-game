@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { NEUTRAL_CONTROLS as quiet, type ControlState } from '@/core';
+import { NEUTRAL_CONTROLS as quiet, RAD2DEG, type ControlState } from '@/core';
 import { DEFAULT_CAREER } from '@/config/career';
 import { TOMAHAWK } from '@/config/missiles';
 import { createFlyingMissileState, stepMissile } from './missile';
@@ -263,12 +263,82 @@ describe('long unpowered descents', () => {
     for (let i = 0; i < 80 * 60; i++) run.step(idle, dt);
     const settled = run.velocity.length();
     expect(settled).toBeCloseTo(420, 1);
+    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(1e-7);
     const fuel = run.fuelFraction;
     for (let i = 0; i < 60; i++) run.step({ ...quiet, throttle: 0.5 }, dt);
+    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(1e-7);
     expect(run.fuelFraction).toBeLessThan(fuel);
     expect(run.velocity.length()).toBeCloseTo(settled, 6);
     for (let i = 0; i < 60; i++) run.step(idle, dt);
     expect(run.velocity.length()).toBeLessThan(settled - 5);
+  });
+});
+
+describe('empty-tank display pose', () => {
+  it.each([
+    [0, 78],
+    [1, 70],
+    [14, 62],
+    [28, 50],
+    [40, 50],
+  ])('softens the displayed descent at Controls %i without changing the fall', (controls, pitch) => {
+    const run = play(45, { controls }, {}, 240);
+    run.position.y = 36000;
+    const previous = run.snapshot(1).orientation.clone();
+    let biggestStep = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      run.step(quiet, dt);
+      const rotation = run.snapshot(1).orientation;
+      biggestStep = Math.max(biggestStep, rotation.angleTo(previous));
+      previous.copy(rotation);
+    }
+    expect(biggestStep).toBeLessThan(0.02);
+    expect(run.fuelFraction).toBe(0);
+    expect(run.velocity.y).toBeCloseTo(-120, 1);
+    expect(new Vector3(0, 0, 1).applyQuaternion(run.orientation).y).toBeCloseTo(-1, 6);
+    const frame = run.snapshot(1);
+    expect(frame.velocity).toEqual(run.velocity);
+    const nose = new Vector3(0, 0, 1).applyQuaternion(frame.orientation);
+    expect(Math.atan2(-nose.y, nose.z) * RAD2DEG).toBeCloseTo(pitch, 2);
+  });
+
+  it('preserves the last heading and bank through interpolation, pause, impact and retry', () => {
+    const heading = 0.65;
+    const levels = { ...DEFAULT_CAREER.levels, controls: 40 };
+    const rotated = {
+      ...pose,
+      orientation: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), heading),
+    };
+    const run = new ArcRun(world, pad, levels, 45, rotated);
+    run.step(start, dt);
+    run.position.y = 36000;
+    for (let i = 0; i < 60 * 60; i++) run.step(quiet, dt);
+    const before = run.snapshot(1).orientation.clone();
+    const nose = new Vector3(0, 0, 1).applyQuaternion(before);
+    expect(Math.atan2(nose.x, nose.z)).toBeCloseTo(heading, 5);
+    run.step({ ...quiet, roll: 1 }, dt);
+    const after = run.snapshot(1).orientation.clone();
+    expect(after.angleTo(before)).toBeGreaterThan(0);
+    expect(new Vector3(0, 0, 1).applyQuaternion(after).distanceTo(nose)).toBeLessThan(1e-6);
+    const midpoint = run.snapshot(0.5).orientation.clone();
+    expect(midpoint.angleTo(before.slerp(after, 0.5))).toBeLessThan(1e-7);
+    expect(run.snapshot().orientation).toEqual(midpoint);
+    run.position.y = 0.2;
+    expect(run.step(quiet, dt)).toBe('finished');
+    const final = run.snapshot(0).orientation.clone();
+    expect(run.snapshot(1).orientation).toEqual(final);
+    expect(final.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(40, 2);
+    const retry = new ArcRun(world, pad, levels, 45, rotated);
+    expect(retry.snapshot(0).orientation.angleTo(retry.orientation)).toBeLessThan(1e-7);
+  });
+
+  it('uses the starter pose after losing the wing benefit', () => {
+    const run = play(10, fast, { yaw: 1 }, 335);
+    expect(run.damaged).toBe(true);
+    run.position.y = 100000;
+    for (let i = 0; i < 120 * 60; i++) run.step(quiet, dt);
+    expect(run.phase).toBe('coast');
+    expect(run.snapshot(1).orientation.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(12, 2);
   });
 });
 

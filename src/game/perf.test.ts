@@ -1,5 +1,35 @@
 import { benchmarkEnabled } from './benchmark-flag';
-import { adapterName, benchmarkPlan, benchmarkSize, benchmarkMedian, VIEWS, timeSubmission } from './perf';
+import {
+  adapterName,
+  benchmarkPlan,
+  benchmarkSize,
+  benchmarkMedian,
+  VIEWS,
+  timeSubmission,
+  benchmarkViews,
+  benchmarkP95,
+  routeZ,
+} from './perf';
+
+it('uses fixed Distance Run cameras and a 120-frame route only for its explicit benchmark', () => {
+  expect(benchmarkViews('?perf=1')).toBe(VIEWS);
+  expect(benchmarkViews('?perf=1&course=distance-test')).toBe(VIEWS);
+  const views = benchmarkViews('?perf=1&course=distance');
+  expect(views.map((v) => v.eye)).toEqual([
+    [6, 17, 52018],
+    [0, 220, 51000],
+    [0, 1100, 48400],
+  ]);
+  expect(routeZ(0)).toBe(52000);
+  expect(routeZ(119)).toBe(49977);
+});
+
+it('uses nearest rank p95 without masking invalid moving frame times', () => {
+  const values = Array.from({ length: 120 }, (_, i) => 120 - i);
+  expect(benchmarkP95(values)).toBe(114);
+  expect(values[0]).toBe(120);
+  expect(() => benchmarkP95([NaN, 4])).toThrow();
+});
 
 it('uses three fixed distinct views', () => {
   expect(VIEWS.map((v) => v.name)).toEqual(['pad', 'meadow', 'island']);

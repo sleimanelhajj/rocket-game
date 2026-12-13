@@ -1,5 +1,5 @@
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
-import { generateHeightfield, heightAtVertex, sampleHeightBilinear, type Heightfield } from './heightfield';
+import { generateHeightfield, heightAtVertex, sampleHeight, sampleHeightBilinear, type Heightfield } from './heightfield';
 
 const cfg = ENVIRONMENT_CONFIG;
 
@@ -75,6 +75,32 @@ describe('heightfield generation', () => {
       expect(heightAtVertex(hf, 0, k)).toBeLessThan(cfg.seaLevelM);
       expect(heightAtVertex(hf, n - 1, k)).toBeLessThan(cfg.seaLevelM);
     }
+  });
+});
+
+describe('sampleHeight', () => {
+  const play = syntheticField();
+  const distance: Heightfield = { ...play, interpolation: 'triangles' };
+
+  it('uses the rendered diagonal and both adjacent faces on the Distance Run grid', () => {
+    // Last cell, corners 15, 25, 20, 60. Its centre lies halfway from 15 to 60.
+    expect(sampleHeight(distance, 5, 5)).toBe(37.5);
+    expect(sampleHeight(distance, 7.5, 2.5)).toBe(31.25);
+    expect(sampleHeight(distance, 2.5, 7.5)).toBe(28.75);
+  });
+
+  it('clamps triangle queries to the same outer edges and vertices as Play', () => {
+    expect(sampleHeight(distance, 0, 0)).toBe(15);
+    expect(sampleHeight(distance, 10, 10)).toBe(60);
+    expect(sampleHeight(distance, 100, 5)).toBe(42.5);
+    expect(sampleHeight(distance, 5, 100)).toBe(40);
+    expect(sampleHeight(distance, -100, -100)).toBe(0);
+  });
+
+  it('retains the Play blend by default and permits explicit bilinear samples', () => {
+    expect(sampleHeight(play, 5, 5)).toBe(30);
+    expect(sampleHeight({ ...play, interpolation: 'bilinear' }, 5, 5)).toBe(30);
+    expect(sampleHeightBilinear(distance, 5, 5)).toBe(30);
   });
 });
 

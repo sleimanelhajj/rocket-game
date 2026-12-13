@@ -75,11 +75,11 @@ export function buildTerrainChunks(hf: Heightfield, cfg: TerrainLodConfig, seaLe
 }
 
 /** 3D distance from a point to the chunk's bounding box (0 inside). */
-export function distanceToChunk(c: TerrainChunk, x: number, y: number, z: number, scaleXZ = 1): number {
-  const dx = Math.max(c.minX * scaleXZ - x, 0, x - c.maxX * scaleXZ);
+export function distanceToChunk(c: TerrainChunk, x: number, y: number, z: number): number {
+  const dx = Math.max(c.minX - x, 0, x - c.maxX);
   const dy = Math.max(c.minY - y, 0, y - c.maxY);
-  const dz = Math.max(c.minZ * scaleXZ - z, 0, z - c.maxZ * scaleXZ);
-  return Math.hypot(dx, dy, dz);
+  const dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 function strideFor(d: number, cellSizeM: number, strides: readonly number[], level: TerrainLodLevel): number {

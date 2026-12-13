@@ -28,29 +28,59 @@ function buildPermutation(seed: number): Uint8Array {
   return p;
 }
 
+/** Shared interpolation kernel for point and regular-grid samples. */
+function createLattice(seed: number) {
+  const perm = buildPermutation(seed);
+  // The duplicated permutation keeps all four corner lookups within the table,
+  // including the row after 255. Both corners in a column reuse its offset.
+  const dotGrad = (index: number, dx: number, dy: number): number => {
+    const g = perm[index]! % GRADIENT_COUNT;
+    return GRAD_X[g]! * dx + GRAD_Y[g]! * dy;
+  };
+
+  return (col: number, row: number, fx: number, fy: number, u: number, v: number) => {
+    const left = perm[col]! + row;
+    const right = perm[col + 1]! + row;
+    const n00 = dotGrad(left, fx, fy);
+    const n10 = dotGrad(right, fx - 1, fy);
+    const n01 = dotGrad(left + 1, fx, fy - 1);
+    const n11 = dotGrad(right + 1, fx - 1, fy - 1);
+    const nx0 = n00 + (n10 - n00) * u;
+    const nx1 = n01 + (n11 - n01) * u;
+    const value = (nx0 + (nx1 - nx0) * v) * OUTPUT_SCALE;
+    return Math.max(-1, Math.min(1, value));
+  };
+}
+
 /** Seeded 2D gradient (Perlin-style) noise. Deterministic, dependency-free. */
 export function createNoise2D(seed: number): Noise2D {
-  const perm = buildPermutation(seed);
-  const hash = (ix: number, iy: number): number =>
-    (perm[(perm[ix & 255] ?? 0) + (iy & 255)] ?? 0) % GRADIENT_COUNT;
-  const dotGrad = (g: number, dx: number, dy: number): number =>
-    (GRAD_X[g] ?? 0) * dx + (GRAD_Y[g] ?? 0) * dy;
-
+  const sample = createLattice(seed);
   return (x, y) => {
     const x0 = Math.floor(x);
     const y0 = Math.floor(y);
     const fx = x - x0;
     const fy = y - y0;
-    const n00 = dotGrad(hash(x0, y0), fx, fy);
-    const n10 = dotGrad(hash(x0 + 1, y0), fx - 1, fy);
-    const n01 = dotGrad(hash(x0, y0 + 1), fx, fy - 1);
-    const n11 = dotGrad(hash(x0 + 1, y0 + 1), fx - 1, fy - 1);
-    const u = fade(fx);
-    const v = fade(fy);
-    const nx0 = n00 + (n10 - n00) * u;
-    const nx1 = n01 + (n11 - n01) * u;
-    const value = (nx0 + (nx1 - nx0) * v) * OUTPUT_SCALE;
-    return Math.max(-1, Math.min(1, value));
+    return sample(x0 & 255, y0 & 255, fx, fy, fade(fx), fade(fy));
+  };
+}
+
+/** Cache O(n) coordinates for an n by n grid. Call with integer vertex indices. */
+export function createGridNoise(
+  seed: number, n: number, cell: number, originX: number, originZ: number, spacing: number,
+): Noise2D {
+  const sample = createLattice(seed);
+  const axis = (origin: number) => Array.from({ length: n }, (_, i) => {
+    const p = (origin + i * cell) / spacing;
+    const lattice = Math.floor(p);
+    const fraction = p - lattice;
+    return { index: lattice & 255, fraction, weight: fade(fraction) };
+  });
+  const columns = axis(originX);
+  const rows = axis(originZ);
+  return (i, j) => {
+    const x = columns[i]!;
+    const z = rows[j]!;
+    return sample(x.index, z.index, x.fraction, z.fraction, x.weight, z.weight);
   };
 }
 

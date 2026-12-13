@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/config/arc-run.ts` (including terminal pace), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts` |
+| Owner files | `src/config/arc-run.ts` (terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -81,7 +81,7 @@ drop and lets the longest max-level climb finish within 210 seconds. The Structu
 purchase has no effect on the pace. Limit any increase in downward speed in this new motion to
 10 game m/s per second. After tip loss retain 40% of the usual pace, giving a
 48–168 m/s downward pace. These are game pacing choices. Preserve heading, align the
-displayed pose to the blended motion and keep the HUD speed and actual motion in sync.
+movement orientation to the blended motion and keep the HUD speed and actual motion in sync.
 Reapplying power must use the current speed. Releasing it again starts a new coast.
 
 The starting pitch and roll shares are 15% each and yaw is 0.12/0.65. From the first
@@ -112,7 +112,7 @@ Controls and full power, check the actual change in orientation against Play at 
 starting pose, speed, fuel fraction and input history. The existing arcade glide, downward
 drift, throttle scaling and straight-up and straight-down limits still apply. Keep
 automatic motion in world space. Roll alone must preserve the path and score 1 G.
-Use the resulting orientation for the model, the forward direction for movement and the
+Use the resulting orientation as the base pose, the forward direction for movement and the
 original local commands for the fin animations. Avoid a sudden flip at vertical.
 
 ### 3.2 Practice fuel
@@ -123,7 +123,25 @@ power, speed hold and coast. Zero throttle cannot launch and can still cut the e
 Restoring throttle works after the ordinary tank duration. The option grants no other
 benefits. The session owns the practice controls and isolates the save.
 
+### 3.3 Empty-tank descent pose
+
+During a long fall with an empty tank the model should tip down more gently, particularly
+with an intact wing. Apply a visual pitch offset to the interpolated display pose only.
+Keep movement, heading, player roll, HUD speed, scoring, contact and camera rules unchanged.
+Powered travel, manual idle with fuel left, climbing and unlimited fuel retain the ordinary pose.
+
+Ease the offset in over three seconds of empty-tank descent with a cubic smoothstep.
+Multiply it by the squared fraction of the current downward angle from level to vertical.
+This keeps the early, shallow glide close to the direction of travel. At vertical movement
+the maximum offsets are 12° for the starter, 20° for the first fin pair, 28° for both
+pairs and 40° for an intact wing. A damaged model uses the starter offset. These are animation
+choices. Raise the nose along the last heading even when banked or moving straight down.
+Interpolate successive poses at the existing fixed tick rate. Freeze on pause and contact
+and start each retry without an offset.
+
 ## 4. Acceptance
+- [x] Verify a smooth empty-tank pose across all four stages, bank, damage, interpolation,
+      pause, impact and retry. Verify that manual idle and powered travel remain unchanged.
 - [x] Compare banked pitch, yaw and mixed inputs with Play in both roll directions and inverted.
 - [x] Verify unrolled controls, roll alone, held input near vertical and release after rolling.
 - [x] Verify practice fuel, manual throttle cuts and restarts, and unchanged ordinary depletion.
@@ -136,6 +154,15 @@ benefits. The session owns the practice controls and isolates the save.
 - [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and Play command parity.
 - [x] Keep camera framing, pad artwork, mode switching, explicit retry and the original sandbox.
 - [x] Exercise the 20× island with real level data and measure career pacing.
+
+## Verification of empty-tank descents
+
+On 2026-12-13, a 60 Hz replay with extra height compared the display pose after 60 seconds
+of falling. Before the change every model pointed 90° below horizontal. The new starter
+showed 78°, the first fin pair 70°, both pairs 62° and the wing 50° at Controls 28 and 40.
+All five runs kept the same measured downward speed of 120 game m/s at Propulsion 0.
+The largest change per tick stayed below 0.02 radians in each replay. All 96 tests across
+the movement, session and Distance Run camera suites passed.
 
 ## Verification of banked controls and practice fuel
 
@@ -218,6 +245,8 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+- 2026-12-13 — Implemented and checked the display pose independently of motion, including banking, a damaged wing, pause, contact, retry and a manual restart.
+- 2026-12-13 — Specified a gentler display pose during long empty-tank falls, with increasing offsets for the two fin stages and wing.
 - 2026-12-12 — Implemented and tested roll-relative steering and optional unlimited fuel for practice.
 - 2026-12-12 — Implemented the terminal descent transition and verified idle, depletion,
   steady downward motion, glide, resumed power and the longest existing island runs.

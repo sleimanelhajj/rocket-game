@@ -6,11 +6,13 @@ import {
   PlaneGeometry,
   type DirectionalLight,
   type Material,
+  type PerspectiveCamera,
   type Scene,
 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import type { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from '@/config/environment';
+import { GAME_CONFIG } from '@/config/game';
 import type { GraphicsQualitySettings } from '@/config/graphics';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { createTerrainMaterial, createWaterMaterial } from '../materials/material-factory';
@@ -50,11 +52,19 @@ export interface SandboxEnvironment {
   ready(): Promise<void>;
   readonly sun: DirectionalLight;
   /** Call once per render frame with the camera/missile position (water + shadow camera follow it). */
-  update(focus: FocusPoint): void;
-  /** Switch between horizontal scales of this island while reusing its scene and assets. */
+  update(focus: FocusPoint, camera?: PerspectiveCamera): void;
+  /** Switch between native island grids while reusing the scene and assets. */
   setWorld(world: SandboxWorld): void;
   setQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
+}
+
+/** Enclose the whole far plane, even with an off-centre projection or fog disabled. */
+function clipRadius(camera: PerspectiveCamera, focus: FocusPoint): number {
+  const m = camera.projectionMatrix.elements;
+  const x = (1 + Math.abs(m[8])) / m[0];
+  const y = (1 + Math.abs(m[9])) / m[5];
+  return camera.position.distanceTo(focus) + camera.far * Math.sqrt(1 + x * x + y * y);
 }
 
 function disposeTree(root: Group): void {
@@ -85,8 +95,8 @@ export function createSandboxEnvironment(
     const tex = opts.terrainTextures;
     if (g.terrainTextures && tex) {
       return {
-        build: (region, stride, skirtM) =>
-          createSmoothTerrainGeometry(hf, stride, world.seaLevel, TERRAIN_MATERIAL_CONFIG, region, skirtM, world.masks),
+        build: (region, stride, skirtM, field) =>
+          createSmoothTerrainGeometry(field, stride, world.seaLevel, TERRAIN_MATERIAL_CONFIG, region, skirtM, world.masks),
         material: createTexturedTerrainMaterial(
           tex,
           TERRAIN_MATERIAL_CONFIG,
@@ -99,7 +109,7 @@ export function createSandboxEnvironment(
       };
     }
     return {
-      build: (region, stride, skirtM) => createTerrainGeometry(hf, cfg, stride, region, skirtM),
+      build: (region, stride, skirtM, field) => createTerrainGeometry(field, cfg, stride, region, skirtM),
       material: createTerrainMaterial(),
     };
   };
@@ -200,12 +210,15 @@ export function createSandboxEnvironment(
     async ready() {
       if (current.vegetation !== 'off') await loadVegOnce();
     },
-    update(focus) {
+    update(focus, camera) {
       if (sky && activeWorld !== world) sky.position.set(focus.x, focus.y, focus.z);
       water.position.x = focus.x;
       water.position.z = focus.z;
       lighting.follow(focus);
-      terrain.update(focus);
+      const radius = camera && activeWorld !== world
+        ? clipRadius(camera, focus)
+        : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
+      terrain.update(focus, radius);
       scatter.update(focus);
       groundCover.update(focus);
       pebbles.update(focus, current, vegModels);
@@ -213,15 +226,14 @@ export function createSandboxEnvironment(
     setWorld(next) {
       if (next === activeWorld) return;
       if (
-        next.heightfield.heights !== hf.heights ||
+        next.heightfield.verticesPerSide !== hf.verticesPerSide ||
         next.masks !== world.masks ||
         next.seaLevel !== world.seaLevel
       ) {
-        throw new Error('Island scale changes require shared height, mask and sea data');
+        throw new Error('Island changes require matching grid, mask and sea data');
       }
+      terrain.setField(next.heightfield);
       activeWorld = next;
-      const scale = next.halfExtent / world.halfExtent;
-      terrain.group.scale.set(scale, 1, scale);
       mapHalfExtentM.value = next.halfExtent;
       pad.position.set(next.launchPad.x - world.launchPad.x, 0, next.launchPad.z - world.launchPad.z);
       sky?.position.set(0, 0, 0);

@@ -170,7 +170,15 @@ Peak horizontal drift from screen centre fell from 25.87 to 0.51 pixels.
 The local camera sweep checked 1,152 scenarios at 30, 60 and 165 Hz through the first
 eight seconds or contact. No clipping or flips occurred in the sampled frames.
 
+### View distance and terrain streaming
+
+Set the active camera's far plane at startup and whenever the view distance changes.
+Use the configured view distance times `GAME_CONFIG.cameraFarMultiplier` and refresh the
+projection matrix. The terrain renderer reads the same camera. Preserve the current framing.
+
 ## Changelog
+- 2026-12-13 — Verified reversible projection changes at 3 and 12 km while keeping the existing launch and chase framing.
+- 2026-12-13 — Specified projection updates when the view distance changes during a session.
 - 2026-12-12 — Implemented the high-speed eye offset and checked pause, reduced motion, reversal,
   terrain clearance and turning at 30 and 60 Hz. All 24 Distance Run camera tests passed.
 - 2026-12-12 — Specified a bounded, reversible pullback for the Distance Run chase camera.

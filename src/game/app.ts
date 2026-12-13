@@ -94,23 +94,23 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   // --- world + rendering
   const world = await loadTerrainWorld();
-  const course = createDistanceWorld(world);
   let site = world;
   const initialSettings = settingsStore.settings.value;
   let graphics =
     benchmark?.graphics ??
     getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
-  const [ctx, vehicleModels] = await Promise.all([
+  const resources = Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
     tryLoadVehicleModels(),
   ]);
+  const course = createDistanceWorld(world);
+  const [ctx, vehicleModels] = await resources;
   const terrainTextures = await loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
   const env = createSandboxEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
   const groundForCamera = (x: number, z: number): number =>
     Math.max(site.groundHeightAt(x, z), site.seaLevel);
   const rig = new ChaseCameraRig({ groundHeightAt: groundForCamera });
-  rig.camera.far = graphics.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
-  rig.camera.updateProjectionMatrix();
+  rig.setViewDistance(graphics.viewDistanceM);
   const offResize = ctx.onResize((w, h) => rig.setAspect(w / h));
 
   // --- sim session + views
@@ -123,6 +123,13 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   );
   ctx.scene.add(missileView.object, missileView.debris, launcherView.object);
   const launcherOrigin = launcherView.object.position.clone();
+  const setSite = (next: typeof world) => {
+    site = next;
+    env.setWorld(site);
+    launcherView.object.position.copy(launcherOrigin);
+    launcherView.object.position.x += site.launchPad.x - pad.x;
+    launcherView.object.position.z += site.launchPad.z - pad.z;
+  };
   const waves = createSpeedEffects(ctx.scene, rig.camera);
   const camera = new DistanceCamera(rig.camera, groundForCamera);
   const padArt = createPadArt(launcherView.object, LAUNCHER_CONFIG.elevationDeg);
@@ -161,8 +168,14 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   if (import.meta.env.DEV && benchmark) {
     try {
       if (!terrainTextures || !vehicleModels) throw Error('Benchmark requires all scene assets');
+      const snapshot = interpolateSnapshot(session.missile, 0);
+      if (benchmark.distance) {
+        setSite(course);
+        snapshot.position.x += course.launchPad.x - pad.x;
+        snapshot.position.z += course.launchPad.z - pad.z;
+      }
       missileView.update({
-        snapshot: interpolateSnapshot(session.missile, 0),
+        snapshot,
         throttle: 0,
         engineOn: false,
         visible: true,
@@ -218,11 +231,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       void ui.runId.value;
       const active = ui.distanceMode.value;
       if (active) hud.publish(distance.run.hud());
-      site = active ? course : world;
-      env.setWorld(site);
-      launcherView.object.position.copy(launcherOrigin);
-      launcherView.object.position.x += site.launchPad.x - pad.x;
-      launcherView.object.position.z += site.launchPad.z - pad.z;
+      setSite(active ? course : world);
       waves.reset();
       session.reset();
       fx.reset();
@@ -236,6 +245,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const next = getGraphicsSettings(s.graphicsQuality, s.graphicsOverrides);
       if (!sameGraphics(next, graphics)) {
         graphics = next;
+        rig.setViewDistance(graphics.viewDistanceM);
         ctx.setQuality(graphics);
         env.setQuality(graphics);
         effectsTier = effectsSettingsFor(graphics);
@@ -339,7 +349,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         rig.camera.position,
       );
       setTreeClearance(rig.camera, playingRun && !onPad ? snap.position : null);
-      env.update(snap.position);
+      env.update(snap.position, rig.camera);
       waves.update(
         playingRun ? snap : undefined,
         playingRun?.velocity.length() ?? 0,

@@ -4,7 +4,7 @@
  */
 import type { GroundCoverKind, GroundCoverKindConfig } from '@/config/vegetation';
 import type { TerrainMaterialConfig } from '@/config/terrain-material';
-import { sampleHeightBilinear, type Heightfield } from '@/sim/world/heightfield';
+import { sampleHeight, type Heightfield } from '@/sim/world/heightfield';
 import type { TerrainMasks } from '@/sim/world/terrain-masks';
 import { terrainLayerWeights } from './terrain-layers';
 import { hash01, surfaceNormalY, type ScatterRect } from './scatter-placement';
@@ -49,7 +49,7 @@ export function groundCoverPlacements(hf: Heightfield, o: GroundCoverOptions): G
         if (Math.abs(x) >= hf.halfExtentM || Math.abs(z) >= hf.halfExtentM) continue;
         if (hash01(i, j, salt * 4 + 2) >= k.density) continue;
         if (Math.hypot(x - o.launchPad.x, z - o.launchPad.z) < clear) continue;
-        const y = sampleHeightBilinear(hf, x, z);
+        const y = sampleHeight(hf, x, z);
         if (y - o.seaLevelM < MIN_ABOVE_SEA_M) continue;
         const ny = surfaceNormalY(hf, x, z);
         if (1 - ny > k.maxSlope) continue;

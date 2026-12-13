@@ -22,9 +22,10 @@ Return to main menu clears distance mode. Isolate all savings and purchases from
 Use the existing launch view in the garage with a projection offset to clear the panel.
 The desktop shop reserves the right edge, so shift the backdrop left by 22% of the screen. On portrait
 phones (≤760 CSS px wide), shift it up 46% to keep the original rocket above the shop. Remove this
-offset on leaving the garage. The benchmark still renders the original session.
+offset on leaving the garage. The default benchmark still renders the original session.
 
-Use the enlarged course and its launch pose for Distance Run only. Restore the original
+Prepare the enlarged course once while the renderer and vehicle assets are loading. Reuse it on
+every retry. Use the enlarged course and its launch pose for Distance Run only. Restore the original
 environment, rig and launcher on leaving. Connect [audio](run-audio.md) to the simulation
 and [speed cues](speed-effects.md) to the displayed frame. Restore the camera after every
 draw. Reset transient effects on retry. A failed crossing uses the explosion burst in the air
@@ -50,7 +51,9 @@ mode and screen. Recreate the garage preview with the new levels immediately.
 Interpolate Distance Run velocity and display age alongside pose. Use this display age for
 pad artwork and the chase transition. Hold the last rendered sample while paused and use
 the exact terminal sample on impact. Simulation, scoring and charge use the tick clock.
-Pass the interpolated position directly to the environment. Layers retaining a movement
+Pass the interpolated position and active camera directly to the environment. Keep the camera
+far plane in sync with live changes in view distance so the chunk budget covers the whole view.
+Layers retaining a movement
 reference for future frames must snapshot it only at a refill, never alias a moving vector.
 
 ## 1. Purpose
@@ -110,9 +113,12 @@ Per render frame: interpolate missile pose (`interpolateSnapshot`, alpha from lo
 ## Development benchmark
 The Vite dev entry may pass a benchmark to startGame (graphics-settings §8). Skip input/UI and the RAF
 loop, apply the initial model pose, await the environment and dispose scene resources in a finally block.
+The optional Distance Run benchmark switches the same environment and model origins as the game.
 The production entry always uses normal startup.
 
 ## Changelog
+- 2026-12-13 — Shared the course switch with the development benchmark. Verified a complete practice run and return to Play in the production preview.
+- 2026-12-13 — Specified shared course switching and camera-aware terrain updates for the game and development views.
 - 2026-12-13 — Implemented and tested independent practice switches. Retry takes the new settings and leaving Distance Run clears them.
 - 2026-12-12 — Specified practice previews, per-run isolation and exit behaviour.
 - 2026-12-12 — Routed land contacts to the dedicated Distance Run effect and checked the delayed results in the browser.

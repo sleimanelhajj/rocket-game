@@ -1,6 +1,25 @@
-import { createNoise2D, fbm01 } from './noise';
+import { createNoise2D, createGridNoise, fbm01 } from './noise';
 
 describe('gradient noise', () => {
+  it('shares axis work on a regular grid without changing a single sampled value', () => {
+    const n = 27;
+    const scalar = createNoise2D(39);
+    const grid = createGridNoise(39, n, 200, -2300, 208200, 820);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        expect(grid(i, j)).toBe(scalar((i * 200 - 2300) / 820, (j * 200 + 208200) / 820));
+      }
+    }
+  });
+
+  it('preserves existing island gradients at signed and wrapped coordinates', () => {
+    const sample = createNoise2D(212);
+    expect(sample(-12.53, 4.1)).toBeCloseTo(0.2571505916917374, 12);
+    expect(sample(0.45, 0.456)).toBeCloseTo(0.34171571725941813, 12);
+    expect(sample(255.35, 1.59)).toBeCloseTo(0.3222351442385518, 12);
+    expect(sample(-102.54, 1997.3)).toBeCloseTo(-0.3832480252219077, 12);
+  });
+
   it('is deterministic for the same seed', () => {
     const a = createNoise2D(42);
     const b = createNoise2D(42);

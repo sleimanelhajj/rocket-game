@@ -43,32 +43,32 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
 | [Missile baseline](specs/missile-baseline.md) | implemented | 1 | `src/config/missiles.ts` |
 | [Flight model](specs/flight-model.md) | implemented | 1 | `src/sim/flight`, `src/sim/missile` |
-| [Environment (sandbox and 20× Distance Run island)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
+| [Environment (original island and 200 km Distance Run ridges)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer](specs/renderer.md) | implemented | 1 | `src/render/core` |
 | [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | implemented | 1 | `src/render/missile/career-cosmetics.ts` |
-| [Distance Run (roll-relative steering, speed hold, coasting and terminal descent)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
+| [Distance Run (steering, speed hold and empty-tank descent poses)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
 | [Distance Run audio (engine, double boom and impact)](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run speed cues (timed fade and vibration)](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
 | [Career (162 upgrades, reversible practice and save migration)](specs/career.md) | implemented | 1 | `src/config/career.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
 | [Controls / input (bindings, steering and throttle recovery)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
-| [Camera (pad view, chase transition and speed-dependent pullback)](specs/camera.md) | implemented | 1 | `src/render/camera` |
+| [Camera (pad, chase, pullback and live view distance)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
 | [HUD (practice, fuel, m/s, Mach, throttle hold, G limits and impact)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
 | [Screens (practice options, upgrade milestones, goals, results and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v3 migration)](specs/settings.md) | implemented | 1 | `src/game/settings` |
-| [Game composition (run timing, practice sessions, garage preview and camera interpolation)](specs/game-composition.md) | implemented | 1 | `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
-| [Terrain authoring (Blender → height map)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/game/load-terrain.ts` |
+| [Game composition (course switching, practice and camera updates)](specs/game-composition.md) | implemented | 1 | `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Terrain authoring (Blender height maps and triangle sampling)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightfield.ts`, `src/game/load-terrain.ts` |
 | [Terrain erosion (valleys + surface masks)](specs/terrain-erosion.md) | implemented | 1 | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-masks.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts` |
-| [Terrain LOD (chunked level of detail)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
-| [Terrain material (cliffs, wet sand & riverbed stones)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
+| [Terrain LOD (chunk streaming and near-ground detail)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
+| [Terrain material (cliffs, wet sand and stone placement on slopes)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
 | [Ocean (waves, depth colour, shore foam & outer surf)](specs/ocean.md) | implemented | 1 | `src/render/environment/ocean-waves.ts`, `src/render/environment/water-depth.ts`, `src/render/materials/material-factory.ts`, `src/config/ocean.ts` |
 | [Atmosphere (valley haze, glare & clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
-| [Scatter (trees, rocks, cached updates and CPU measurements)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
-| [Vegetation (trees, wind, cached ground cover and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
+| [Scatter (trees, rocks, slope queries and cached updates)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
+| [Vegetation (trees, wind, slope-aware ground cover and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
 | [Rocket effects (heat shimmer, dust, fireball and ground smoke)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
 | [Vehicle views and pad angle preview](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
 | [Missile — Tomahawk (first real missile)](specs/missile-tomahawk.md) | implemented | 1 | `src/config/missiles.ts`, `src/game/session/propulsion.ts`, `src/render/missile/spent-booster.ts`, `assets-src/blender/build_tomahawk.py` |
-| [Graphics settings (presets, GPU timings and live FPS checks)](specs/graphics-settings.md) | implemented | 1 | `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
+| [Graphics settings (presets, fixed and moving terrain benchmarks)](specs/graphics-settings.md) | implemented | 1 | `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
 
 ## Playtest notes
 

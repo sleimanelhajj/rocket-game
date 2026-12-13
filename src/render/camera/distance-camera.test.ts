@@ -5,6 +5,18 @@ import { NEUTRAL_CONTROLS } from '@/core';
 import { ArcRun } from '@/sim/arc-run';
 import { ChaseCameraRig } from './chase-camera-rig';
 import { DistanceCamera } from './distance-camera';
+import { GAME_CONFIG } from '@/config/game';
+
+it('updates the far clip and projection reversibly with the terrain view distance', () => {
+  const rig = new ChaseCameraRig();
+  rig.setViewDistance(3000);
+  const near = rig.camera.projectionMatrix.clone();
+  rig.setViewDistance(12000);
+  expect(rig.camera.far).toBe(12000 * GAME_CONFIG.cameraFarMultiplier);
+  expect(rig.camera.projectionMatrix.equals(near)).toBe(false);
+  rig.setViewDistance(3000);
+  expect(rig.camera.projectionMatrix.equals(near)).toBe(true);
+});
 
 const up = new Vector3(0, 1, 0);
 const pad = {

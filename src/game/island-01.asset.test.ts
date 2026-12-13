@@ -13,7 +13,9 @@ const dir = 'public/assets/terrain/';
 const meta = JSON.parse(readFileSync(dir + 'island-01.json', 'utf8')) as HeightmapMeta;
 const bytes = readFileSync(dir + 'island-01.u16');
 const hf = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-const world = createWorldFromHeightmap(meta, hf);
+const mb = readFileSync(dir + meta.masks!.file);
+const masks = parseTerrainMasks(meta.masks!, hf.verticesPerSide, mb.buffer.slice(mb.byteOffset, mb.byteOffset + mb.byteLength));
+const world = createWorldFromHeightmap(meta, hf, masks);
 
 describe('island-01 asset', () => {
   it('matches the spec grid (10 km, 10 m cells)', () => {
@@ -92,8 +94,6 @@ describe('island-01 asset', () => {
 
     it('ships flow + deposit masks declared in the metadata', () => {
       expect(meta.masks?.format).toBe('u8x2');
-      const mb = readFileSync(dir + meta.masks!.file);
-      const masks = parseTerrainMasks(meta.masks!, hf.verticesPerSide, mb.buffer.slice(mb.byteOffset, mb.byteOffset + mb.byteLength));
       let land = 0;
       let channel = 0;
       hf.heights.forEach((h, k) => {
@@ -124,6 +124,56 @@ describe('island-01 asset', () => {
 });
 
 const course = createDistanceWorld(world);
+
+describe('Distance Run relief on Island 01', () => {
+  const { x, z, heightM, flatRadiusM } = course.launchPad;
+  it('restores the original foothills, western shoulder, saddle and skyline at playable distances', () => {
+    expect(course.halfExtent).toBe(100000);
+    expect(course.heightfield.cellSizeM).toBe(200);
+    expect(course.heightfield.heights.length).toBe(hf.heights.length);
+    for (const [dx, ahead] of [[-400,1000], [-1800,2400], [0,4000], [-1400,4600], [1600,5000]] as const) {
+      const old = world.groundHeightAt(world.launchPad.x + dx, world.launchPad.z - ahead);
+      expect(course.groundHeightAt(x + dx, z - ahead)).toBeCloseTo(old, 1);
+    }
+    expect(course.groundHeightAt(x - 1800, z - 2400)).toBeGreaterThan(300);
+    expect(course.groundHeightAt(x - 1400, z - 4600)).toBeGreaterThan(600);
+    for (let i = 0; i < 32; i++) {
+      expect(course.groundHeightAt(x + flatRadiusM * Math.cos(i), z + flatRadiusM * Math.sin(i))).toBeCloseTo(heightM, 2);
+    }
+  });
+
+  it('keeps the shoreline, seabed and Play data intact and rebuilds identical relief', () => {
+    const next = createDistanceWorld(world);
+    const original = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    const derived = course.heightfield.heights;
+    expect(course.masks).toBe(world.masks);
+    expect(derived).not.toBe(hf.heights);
+    expect(hf.heights.every((h,k) => h === original.heights[k])).toBe(true);
+    expect(derived.every((h,k) => Number.isFinite(h) && next.heightfield.heights[k] === h)).toBe(true);
+    const n = hf.verticesPerSide;
+    let changed = 0;
+    for (let k = 0; k < derived.length; k++) {
+      const h = hf.heights[k]!;
+      if (derived[k] === h) continue;
+      changed++;
+      if (derived[k]! <= world.seaLevel ||
+          [0,-1,1,-n,n,-n-1,-n+1,n-1,n+1].some(d => hf.heights[k+d]! <= world.seaLevel))
+        throw Error('Changed shoreline at vertex ' + k);
+    }
+    expect(changed).toBeGreaterThan(250000);
+  });
+
+  it('keeps hills across the long course beyond the original launch valley', () => {
+    const relief = (start: number) => {
+      const samples = Array.from({length: 21}, (_, i) => course.groundHeightAt(0, z - start - i * 200));
+      return Math.max(...samples) - Math.min(...samples);
+    };
+    for (const start of [10000, 20000, 35000, 55000, 75000]) {
+      expect(relief(start), 'relief at ' + start).toBeGreaterThan(60);
+    }
+  });
+});
+
 function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
   const racer = new ArcRun(
     course,

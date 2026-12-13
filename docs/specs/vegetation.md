@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [scatter](scatter.md), [terrain-material](terrain-material.md), [terrain-erosion](terrain-erosion.md), [graphics-settings](graphics-settings.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `assets-src/blender/build_vegetation_01.py`, `assets-src/vegetation-01.blend`, `assets-src/textures/vegetation/`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/vegetation-models.ts`, `vegetation-lod.ts`, `vegetation-lod.test.ts`, `vegetation-variation.ts`, `vegetation-variation.test.ts`, `vegetation-asset.test.ts`, `tree-clearance.ts`, `tree-clearance.test.ts`, `src/game/app.ts`, `wind.ts`, `ground-cover-placement.ts`, `ground-cover.ts`, `ground-cover.test.ts`, `scatter.ts` (tree LOD) |
+| Owner files | `assets-src/blender/build_vegetation_01.py`, `assets-src/vegetation-01.blend`, `assets-src/textures/vegetation/`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/vegetation-models.ts`, `vegetation-lod.ts`, `vegetation-lod.test.ts`, `vegetation-variation.ts`, `vegetation-variation.test.ts`, `vegetation-asset.test.ts`, `tree-clearance.ts`, `tree-clearance.test.ts`, `src/game/app.ts`, `wind.ts`, `ground-cover-placement.ts`, `ground-cover-placement.test.ts`, `src/sim/world/heightfield.ts`, `ground-cover.ts`, `ground-cover.test.ts`, `scatter.ts` (tree LOD) |
 
 ## 1. Purpose
 The v1 trees are 70-triangle cones and blobs; from the launch pad the island reads as a toy. This step replaces them
@@ -86,6 +86,7 @@ motion and reset.
 On a change of world, empty the ground-cover placement cache and hide stale plants until the
 next update. Use the new world for height and mask queries while retaining the existing
 instance buffers, materials, plant sizes, radii, loading budget and per-kind limits.
+On slopes, use the [active surface](terrain-authoring.md#31-height-sampling) for both plant height and slope rejection.
 
 ## 4. Parameters (`src/config/vegetation.ts`)
 | Name | low | medium | high | ultra | Notes |
@@ -143,6 +144,7 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
 ## Changelog
+- 2026-12-13 — Ground cover follows each terrain triangle on Distance Run slopes. Verified placement on both sides of a ridge.
 - 2026-12-12 — Limited Ultra re-entry at an uncached location to six new cells per frame
   (previously 124 in the regression case), preserving the initial fill and cached return.
   Skipped distance roots outside the fade band and work after reaching the existing instance cap.

@@ -41,9 +41,11 @@ describe('buildTerrainChunks', () => {
     expect(distanceToChunk(c, (c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2, (c.minZ + c.maxZ) / 2)).toBe(0);
     expect(distanceToChunk(c, c.maxX + 30, c.maxY + 40, c.minZ)).toBeCloseTo(50);
   });
-  it('measures XZ at the active map scale and keeps altitude differences in metres', () => {
-    const c = chunks[0]!;
-    expect(distanceToChunk(c, c.maxX * 20 + 30, c.maxY + 40, c.minZ * 20, 20)).toBeCloseTo(50);
+  it('derives bounds and skirts from native Distance Run cells and heights', () => {
+    const ridge = makeHf(10, 200, (x) => 260 - Math.abs(x) / 4);
+    const c = buildTerrainChunks(ridge, cfg, 0)[0]!;
+    expect(c).toMatchObject({ minX: -1000, maxX: 1000, minY: 10, maxY: 260, skirtM: 502 });
+    expect(distanceToChunk(c, 1030, 300, 0)).toBeCloseTo(50);
   });
 });
 

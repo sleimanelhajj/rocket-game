@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [vegetation](vegetation.md), [terrain-material](terrain-material.md), [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)) |
+| Owner files | `src/sim/world/heightfield.ts`, `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)) |
 
 ## 1. Purpose
 Give the island scale and life: conifers and broadleaf trees on the meadows, boulders on rocky ground.
@@ -16,7 +16,11 @@ no collision in Stage 1 (the missile flies through trees).
 1. **Models** (v2): the shared vegetation GLB `public/assets/models/vegetation-01.glb` ([vegetation](vegetation.md) §2): `Tree_Pine`, `Tree_Broadleaf` (real-size Blender trees) with stand-ins `Tree_Pine_Far` / `Tree_Broadleaf_Far`, and `Rock_A`. Kinds name their `node` and optional `farNode`. (v1 `scatter-01.glb` / `build_scatter_01.py` are no longer loaded.)
 2. **Placement** (`scatterPlacements(hf, opts)`, pure): for each kind, a jittered grid of `spacingM` cells over the map; per cell a deterministic hash gives a candidate point, yaw, scale and an acceptance roll.
    A candidate is kept when all hold:
-   - height above sea in `[minHeightM, maxHeightM]`, slope (1 − normalY of the bilinear surface) ≤ `maxSlope`;
+   - height above sea in `[minHeightM, maxHeightM]`, slope (1 − normalY) ≤ `maxSlope`.
+     Evaluate both height and slope with the [grid's interpolation](terrain-authoring.md#31-height-sampling),
+     bilinear in Play and triangle-based in Distance Run. Keep Play's centred differences.
+     In Distance Run sample the face normal directly, including right beside a ridge,
+     to avoid blending the two sides or making four additional height queries.
    - distance to the launch pad centre ≥ `flatRadiusM + padClearanceM`;
    - roll < `density · tierDensity · w · clump`, where `w` is the terrain-material weight of the kind's layer (`grass` or `rock`) at that point (`terrainLayerWeights`, jitter 0) and `clump = smoothstep(clumpLow, clumpHigh, noise01(x/λ, z/λ))` (seeded `createNoise2D`; λ = `clumpWavelengthM`, 0 = no clumping) so trees grow in groves with clearings.
    Output per instance: kind, x, y (ground height − `sinkM`·scale), z, yaw, scale. Same input → identical output.
@@ -93,6 +97,7 @@ In a separate replay, the SHA-256 digest of each tier's mesh counts, active tran
 matched the original implementation. Timing varies with CPU load and cache state.
 
 ## Changelog
+- 2026-12-13 — Matched tree and rock heights to Distance Run triangles. Compute slope directly from the three face vertices, avoiding four height samples and keeping a sharp change of slope at the crest.
 - 2026-12-12 — Implemented squared XZ thinning and stable nearest selection in
   `scatter-placement.ts`. The reference test checks both capped and uncapped results on Island 01.
 - 2026-12-12 — Specified squared-distance thinning during moving frames.

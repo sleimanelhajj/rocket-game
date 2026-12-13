@@ -5,7 +5,7 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Scale switching lives in `distance-world.ts` and `sandbox-environment.ts` with matching tests. |
+| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, their tests, `src/game/island-01.asset.test.ts` and `src/game/app.ts`. |
 
 ## 1. Purpose
 
@@ -27,14 +27,17 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
    heights are stored row-major: `heights[j·(cellsPerSide+1) + i]`.
 3. Generation is **deterministic** for a given `(config, seed)`: same input → bit-identical `heights`.
    Noise is a local 2D gradient (Perlin-style) noise with a permutation table shuffled by `core/math createRng(seed)`.
-   No `Math.random`.
+   No `Math.random`. Preserve the gradient values at negative coordinates and wrapped
+   permutation boundaries when optimising the one-time Distance Run generation.
+   For regular grids, reuse lattice indices and fade weights along each axis. Results must
+   match the scalar sampler at the same coordinates, including the last grid vertex.
 4. Height at a vertex, with `d` = distance from origin:
    1. `hills = clamp((fbm(x, z) − 0.5) · hillContrast + 0.5, 0, 1)`; fbm in [0, 1] (octaves, wavelength, persistence, lacunarity from config). Coast noise uses a second noise (seed XOR salt, 3 octaves).
    2. `land = landBaseM + hillHeightM · hills^hillExponent`.
    3. Coast: `dCoast = d · (1 + coastNoiseAmp · (coastNoise(x,z) − 0.5)·2)`; `mask = 1 − smoothstep(islandInnerRadiusM, islandOuterRadiusM, dCoast)`.
    4. `h = lerp(seaFloorM, land, mask)`.
    5. Launch pad: `r0 = flatRadiusM + cellSizeM·√2` (one cell diagonal, so bilinear sampling is exactly flat within `flatRadiusM`); `w = 1 − smoothstep(r0, r0 + blendM, distance to pad centre)`; `h = lerp(h, padHeightM, w)`.
-5. `groundHeightAt(x, z)` = **bilinear** interpolation of the 4 surrounding grid vertices.
+5. Play uses **bilinear** interpolation of the four surrounding grid vertices for `groundHeightAt(x, z)`.
    Exactly returns the stored height at grid points.
    Coast guarantee: `outerRadiusM / (1 − coastNoiseAmp) < halfExtentM`, so all map edges are sea.
 6. Outside the map, `x` and `z` are **clamped** to `[−halfExtentM, +halfExtentM]` → edge height (which is sea floor).
@@ -64,13 +67,25 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
 
 Use the same Island 01 data at 20 times the horizontal span in Distance Run. The authored
 10 km square becomes a 200 km square with 200 m cells. The launch point moves from (0, 2,600)
-to (0, 52,000) in XZ. Keep every elevation, sea level, pad marker size, 80 m pad clearance
-and model dimension in metres. Apply the same multiplier to the procedural fallback.
+to (0, 52,000) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
+80 m pad clearance, marker and model dimensions. Apply the same horizontal multiplier to the
+procedural fallback. Keep Play's original elevations unchanged.
 
-Share the original height and mask arrays by reference. Sample collisions at the scaled cell size.
-Switch the existing environment in place on changing mode. Reuse the terrain chunks, sky, lighting,
-water, paint, vegetation models and instance buffers. Change the terrain group's XZ scale and move
-the pad marker. Update the water depth coordinate conversion. In Distance Run follow the displayed
+Build one derived array of 1,001² heights for the authored Distance Run island. Reuse the source
+erosion masks. Sample the original Blender hills at their old distances relative to the pad,
+preserving the western shoulder, the saddle and the northern ridge in the first 5 km.
+Feather this local relief into the wider island. Preserve a level pad plus a cell diagonal.
+Keep the large island's mountain ranges and add smaller, deterministic ridges and folds inland
+using the existing terrain noise. Fade them beside the shore and soften them along flow channels.
+Leave submerged vertices and the cells touching the water intact. Never generate hills per frame.
+Measure the one-time generation separately from the frame budget. Aim for less than 25 ms
+on the local machine after warm-up and keep the extra height storage under 4 MiB.
+
+Use [triangle sampling](terrain-authoring.md#31-height-sampling) for Distance Run collisions,
+camera clearance and placements. Use the same field for the active [terrain meshes](terrain-lod.md).
+Keep the same grid resolution, shaders, instance limits and one active terrain group. Switch the
+existing environment in place and reuse sky, lighting, water, paint, vegetation models and instance
+buffers. Move the pad marker and update the water depth coordinate conversion. In Distance Run follow the displayed
 position with the sky box so the scaled pad and far end of the island stay inside it. Remove these
 transforms on return to Play.
 
@@ -135,7 +150,7 @@ Triangle budgets (terrain only): 200 render cells = 80 000, 100 = 20 000, 50 = 5
   - `SandboxWorld = WorldQuery & { heightfield: Heightfield; launchPad: LaunchPad; masks: TerrainMasks | null }` (masks: [terrain-erosion](terrain-erosion.md); null for the procedural island)
 - `createDistanceWorld(world: SandboxWorld): SandboxWorld` returns a scaled view of the same island.
 - `generateHeightfield(config, seed): Heightfield`, `sampleHeightBilinear(hf, x, z): number`, `createNoise2D(seed)`.
-- `Heightfield { cellsPerSide, verticesPerSide, cellSizeM, halfExtentM, heights: Float32Array }`.
+- `Heightfield { cellsPerSide, verticesPerSide, cellSizeM, halfExtentM, heights: Float32Array, interpolation?: 'bilinear' | 'triangles' }`.
 - Render: `createSandboxEnvironment(scene, world, graphics): SandboxEnvironment`
   - `{ root: Group, sun: DirectionalLight, update(focus: {x,y,z}): void, setWorld(world): void, setQuality(graphics): void, dispose(): void }`
   - `setWorld` accepts alternate horizontal scales of the same height and mask data.
@@ -154,11 +169,13 @@ clouds, day/night cycle, terrain textures.
 
 ## 7. Acceptance criteria
 
-- [x] Scaled collision and bounds match original samples including the coast. Heights and masks stay shared.
+- [x] Restore recognisable authored heights near the pad, with peaks above 300 m within 3 km
+  and 600 m within 5 km. Check relief away from the start, shoreline continuity, career
+  runs, repeatability, mesh contact and [before/after timings](graphics-settings.md#84-distance-run-relief-comparison).
 - [x] Switching modes and quality reuses the scene, aligns the pad, depth and sky, and restores Play.
 
 - [x] Same seed → identical heightfield; different seed → different heightfield.
-- [x] `groundHeightAt` returns stored heights at grid points and bilinear values between them.
+- [x] Play returns stored heights at grid points and bilinear values between them.
 - [x] Outside the map, `groundHeightAt` returns the clamped edge height.
 - [x] Launch area: every point within `flatRadiusM` of the pad centre is at `heightM` (±0.01 m).
 - [x] Sea exists (some heights < seaLevel, all map edges under water) and hills exist (max > seaLevel + 80 m).
@@ -180,7 +197,35 @@ Keep one orthographic sun map following the focus. Half width by shadow option o
 reveal detail under tree crowns. Low retains the base light. Verify extents and reversible switching.
 Owner: `src/render/environment/lighting.ts`, `lighting.test.ts`. Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
 
+### Distance Run relief checks, 2026-12-13
+
+The local copy of the Blender heights uses a 5.3 km radius with a smooth blend to 7.1 km.
+The original flat pad has an extra cell diagonal of clearance and two cells of transition.
+Outside the launch valley the two terrain noise wavelengths are 2,600 and 820 m.
+Height gain tapers between 6 and 36 m above sea level. The original island and the new course
+both have 388,650 land vertices, with matching seabed and mixed water/land cell heights.
+
+| Highest vertex within 45° of the forward direction | 1 km | 3 km | 5 km |
+|---|---|---|---|
+| Play, original 10 m grid | 80 m | 413 m | 764 m |
+| Distance Run before | 12 m | 23 m | 67 m |
+| Distance Run after | 53 m | 387 m | 746 m |
+
+The median inland slope rose from 0.82° to 8.51° using central differences. The coarser
+200 m grid cannot retain every small fold in the original 10 m grid. The 20° starter replay
+travelled 73 m and the all-upgrades replay travelled 40,339 m. Terrain contact determines
+the final distance, so routes over the new ridges can finish earlier.
+
+The new height array uses 4,008,004 bytes (3.82 MiB). The original flat course shared Play's
+heights and had negligible setup cost. In a local Node 24.22.3 check, timed after decoding
+the shipped island and masks, ten warm calls to `createDistanceWorld` had a median of
+20.19 ms after optimisation versus 41.56 ms in the initial relief implementation. A cold
+call took 33.46 ms. Generation overlaps resource loading and never runs in the frame loop.
+Both relief builds produced the same height array checksum.
+
 ## Changelog
+- 2026-12-13 — Restored nearby hills and ridges, verified the remaining island, protected shorelines and measured warm setup time.
+- 2026-12-13 — Specified Distance Run ridge restoration with one derived height grid and shared water and erosion data.
 - 2026-12-12 — Implemented `createDistanceWorld` and `setWorld`. Tests check both data sources,
   shared buffers, scaled vegetation, the sky beyond 50 km and a round trip through graphics presets.
 - 2026-12-12 — Specified a shared 20× horizontal island for Distance Run and reversible scene switching.

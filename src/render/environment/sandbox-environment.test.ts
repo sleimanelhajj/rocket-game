@@ -5,6 +5,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  PerspectiveCamera,
   Scene,
   Vector3,
 } from 'three/webgpu';
@@ -17,7 +18,7 @@ import { createSandboxEnvironment } from './sandbox-environment';
 
 afterEach(() => vi.restoreAllMocks());
 
-it('switches island scale in place, retaining terrain, water and vegetation resources', async () => {
+it('switches native terrain fields in place, retaining material, water and vegetation resources', async () => {
   const scene = new Scene();
   const world = createSandboxWorld({
     ...ENVIRONMENT_CONFIG,
@@ -26,7 +27,12 @@ it('switches island scale in place, retaining terrain, water and vegetation reso
     launchPad: { ...ENVIRONMENT_CONFIG.launchPad, centerZ: 2600, heightM: 26, flatRadiusM: 30 },
   });
   world.heightfield.heights.fill(26);
-  const wide = createDistanceWorld(world);
+  const course = createDistanceWorld(world);
+  const wide = {
+    ...course,
+    heightfield: { ...course.heightfield, heights: world.heightfield.heights.slice() },
+    groundHeightAt: () => 26,
+  };
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
   const material = new MeshBasicMaterial();
@@ -38,6 +44,7 @@ it('switches island scale in place, retaining terrain, water and vegetation reso
   const env = createSandboxEnvironment(scene, world, getGraphicsSettings('medium'));
   const terrain = env.root.getObjectByName('terrain');
   const chunks = terrain?.children.map((m) => (m as Mesh).geometry);
+  const groundMaterial = (terrain?.children[0] as Mesh).material;
   const pad = env.root.getObjectByName('launch-pad')?.children[0];
   const padPosition = () => pad?.getWorldPosition(new Vector3());
   const sky = env.root.getObjectByName('sky');
@@ -53,13 +60,16 @@ it('switches island scale in place, retaining terrain, water and vegetation reso
     const grass = layer('ground-cover');
     expect(padPosition()?.z).toBe(2600);
     expect(grass.count).toBeGreaterThan(0);
-    expect(() => env.setWorld({ ...world, seaLevel: 5 })).toThrow('shared height, mask and sea data');
+    expect(() => env.setWorld({ ...world, seaLevel: 5 })).toThrow('grid, mask and sea data');
     expect(padPosition()?.z).toBe(2600);
     env.setWorld(wide);
     env.update({ ...focus, z: 52000 });
-    expect(terrain?.scale.toArray()).toEqual([20, 1, 20]);
-    expect(terrain?.children.length).toBe(chunks?.length);
-    terrain?.children.forEach((m, i) => expect((m as Mesh).geometry).toBe(chunks?.[i]));
+    expect(terrain?.scale.toArray()).toEqual([1, 1, 1]);
+    expect(terrain?.children).toHaveLength(2);
+    terrain?.children.forEach((m) => {
+      expect(chunks).not.toContain((m as Mesh).geometry);
+      expect((m as Mesh).material).toBe(groundMaterial);
+    });
     expect(padPosition()?.z).toBe(52000);
     expect(pad?.getWorldScale(new Vector3()).toArray()).toEqual([1, 1, 1]);
     expect(sky?.position.z).toBe(52000);
@@ -96,4 +106,46 @@ it('switches island scale in place, retaining terrain, water and vegetation reso
     env.dispose();
   }
   expect(scene.children).toHaveLength(0);
+});
+
+it('covers a wide fog-free view and uses the actual raised vertex at the finest stride even on Low', () => {
+  const base = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 300, halfExtentM: 1500 });
+  base.heightfield.heights.fill(8);
+  const course = createDistanceWorld(base);
+  const heights = base.heightfield.heights.slice();
+  heights[151 * 301 + 151] = 380; // Odd indices would be skipped by stride 2.
+  const wide = { ...course, heightfield: { ...course.heightfield, heights } };
+  const quality = getGraphicsSettings('low', { fog: false, clouds: false });
+  const env = createSandboxEnvironment(new Scene(), base, quality);
+  const terrain = env.root.getObjectByName('terrain')!;
+  const camera = new PerspectiveCamera(75, 5, 0.5, 3600);
+  const focus = { x: 0, y: 9, z: 0 };
+  camera.position.set(0, 9, 0);
+  const hasPeak = () => terrain.children.some((mesh) => {
+    const p = (mesh as Mesh).geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      if (p.getX(i) === 200 && p.getZ(i) === 200 && p.getY(i) === 380) return true;
+    }
+    return false;
+  });
+  try {
+    env.setWorld(wide);
+    env.update(focus, camera);
+    expect(terrain.children.length).toBeGreaterThan(4);
+    expect(terrain.children.length).toBeLessThan(36);
+    expect(hasPeak()).toBe(true);
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    env.update(focus, camera);
+    expect(terrain.children.length).toBe(4);
+    env.setQuality(getGraphicsSettings('high', { vegetation: 'off' }));
+    env.update(focus, camera);
+    expect(hasPeak()).toBe(true);
+    env.setWorld(base);
+    env.update(focus, camera);
+    expect(hasPeak()).toBe(false);
+    expect(terrain.children.length).toBe(36);
+  } finally {
+    env.dispose();
+  }
 });

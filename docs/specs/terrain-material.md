@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [terrain-authoring](terrain-authoring.md), [environment-sandbox](environment-sandbox.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/sandbox-environment.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
+| Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/sandbox-environment.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
 
 ## 1. Purpose
 Replace the flat-colour ground with **real photo textures** (sand, grass, rock, snow) blended by height and slope,
@@ -43,8 +43,9 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
   Build a 256² R8 tile of warped sediment bands once per detailed material, mipmap and repeat it
   over 42 × 18 m using (x + z, y). Modulate side colour by 0.78–1.22. The top projection is unchanged.
 - High and Ultra terrain with vegetation enabled reuse the Blender Rock_A mesh for riverbed stones.
-  Test 12 deterministic candidates per 10 m terrain cell near focus (65 / 100 m radius).
-  Use the same triangle diagonal as terrain to interpolate height and flow. Require flow ≥0.6,
+  Test 12 deterministic candidates per cell near focus (65 / 100 m radius).
+  Interpolate stone height and flow with the [shared triangle sampler](terrain-authoring.md#31-height-sampling).
+  Test slopes on the active grid surface. Require flow ≥0.6,
   slope ≤0.08, dry land below snow and outside pad. Scale 0.04–0.16, random yaw.
   Cap at 1,200 pebbles. Refill at 8 m of travel, skip above 150 m from ground and when masks are absent.
   Dispose only instance buffers, leaving shared assets to the vegetation owner.
@@ -117,6 +118,7 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+- 2026-12-13 — Shared the triangle interpolation used for pebble placement, flow masks and Distance Run ground queries.
 - 2026-12-12 — specified wet shoreline, cliff relief and riverbed stones in §2.12.
 - 2026-12-09 — draft
 - 2026-12-11 — implemented. Textures downloaded from Poly Haven and converted in Blender. Added per-layer `tint` (the aerial grass photo is dry tan grass) and normalised the macro variation by each texture's average (lowest mip); the first version used a fixed 0.45 and darkened everything. `graphics.terrainTextures` flag: low = off.

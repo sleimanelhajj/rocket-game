@@ -5,7 +5,7 @@ import { controlStage, fuelSeconds, MACH_ONE, MAX_LEVEL, speedLimit } from '@/co
 import { hasMachShield, MAX_GAME_LOAD, structureLimit, type Career } from '@/config/career';
 import { ARC, holdsSpeed } from '@/config/arc-run';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
-import { turnRateCapRadPerS, rollRateCapRadPerS, massKg } from './flight';
+import { turnRateCapRadPerS, rollRateCapRadPerS, massKg, smoothstep } from './flight';
 import type { WorldQuery } from './world/types';
 
 type Pad = { x: number; z: number; heightM: number };
@@ -36,6 +36,7 @@ export class ArcRun {
   private readonly delta = new Quaternion();
   private readonly rotation = new Euler(0, 0, 0, 'YXZ');
   private readonly prior = new Vector3();
+  private readonly modelRotation = new Quaternion();
   private readonly priorRotation = new Quaternion();
   private readonly priorVelocity = new Vector3();
   private priorAge = 0;
@@ -56,6 +57,7 @@ export class ArcRun {
   private breakTime?: number;
   private glideTime = 0;
   private fallTime = 0;
+  private emptyDescentS = 0;
   private coastEntry?: number;
   private ground: number;
   phase: Phase = 'prelaunch';
@@ -92,6 +94,7 @@ export class ArcRun {
     this.angle = clamp(Math.round(angle), 0, ARC.maxAngle);
     const tilt = this.angle * DEG2RAD;
     this.orientation.setFromEuler(this.rotation.set(-tilt, this.heading, 0));
+    this.modelRotation.copy(this.orientation);
     this.priorRotation.copy(this.orientation);
   }
   get ageS() {
@@ -143,7 +146,7 @@ export class ArcRun {
     if (alpha === undefined && this.elapsed > 0 && this.phase !== 'crashed') return this.frame;
     const t = alpha ?? 1;
     this.frame.position.lerpVectors(this.prior, this.position, t);
-    this.frame.orientation.slerpQuaternions(this.priorRotation, this.orientation, t);
+    this.frame.orientation.slerpQuaternions(this.priorRotation, this.modelRotation, t);
     this.frame.velocity.lerpVectors(this.priorVelocity, this.velocity, t);
     this.frame.ageS = lerp(this.priorAge, this.elapsed, t);
     return this.frame;
@@ -330,9 +333,27 @@ export class ArcRun {
     return 'finished' as const;
   }
 
+  /** Ease the model out of a vertical pose without feeding it back into movement or controls. */
+  private updateModelRotation(dt: number) {
+    this.modelRotation.copy(this.orientation);
+    const { x, y, z } = this.velocity;
+    if (this.spent < this.capacity || y >= 0) {
+      this.emptyDescentS = 0;
+      return;
+    }
+    this.emptyDescentS += dt;
+    const { easeS, offsetDeg } = ARC.emptyPose;
+    const stage = this.damaged ? 0 : controlStage(this.levels.controls);
+    const steepness = Math.atan2(-y, Math.hypot(x, z)) / (Math.PI / 2);
+    const offset = offsetDeg[stage] * DEG2RAD * steepness ** 2 * smoothstep(0, easeS, this.emptyDescentS);
+    // Use the last horizontal heading at vertical, preserving the player's bank.
+    this.axis.set(-Math.cos(this.heading), 0, Math.sin(this.heading));
+    this.modelRotation.premultiply(this.delta.setFromAxisAngle(this.axis, offset));
+  }
+
   private rememberPose() {
     this.prior.copy(this.position);
-    this.priorRotation.copy(this.orientation);
+    this.priorRotation.copy(this.modelRotation);
     this.priorVelocity.copy(this.velocity);
     this.priorAge = this.elapsed;
   }
@@ -349,6 +370,7 @@ export class ArcRun {
     this.steer(c, dt);
     const power = this.useCharge(dt);
     const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
+    this.updateModelRotation(dt);
     const { x, y, z } = this.position;
     const terrain = this.world.groundHeightAt(x, z);
     this.ground = Math.max(terrain, this.world.seaLevel);

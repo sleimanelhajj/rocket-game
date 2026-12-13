@@ -5,12 +5,14 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md), [renderer](renderer.md), [terrain-erosion](terrain-erosion.md) |
-| Owner files | `assets-src/blender/build_terrain_island_01.py`, `assets-src/blender/export_heightmap.py`, `assets-src/island-01.blend`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.json`, `public/assets/terrain/island-01.u16`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightmap-asset.test.ts`, `src/game/load-terrain.ts`, `src/game/island-01.asset.test.ts` |
+| Owner files | `src/sim/world/heightfield.ts`, `src/sim/world/heightfield.test.ts`, `src/sim/world/index.ts`, `assets-src/blender/build_terrain_island_01.py`, `assets-src/blender/export_heightmap.py`, `assets-src/island-01.blend`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.json`, `public/assets/terrain/island-01.u16`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightmap-asset.test.ts`, `src/game/load-terrain.ts`, `src/game/island-01.asset.test.ts` |
 
 ## 1. Purpose
 The island's **shape is designed in Blender** (user decision 2026-12-09) and exported as a **height map**.
 The game uses that one height map for **both** the rendered terrain and collision, so what you see is what you hit.
-Code then **refines the look** (materials, detail, water, sky, props) without changing the shape.
+Play uses the original heights. [Distance Run](environment-sandbox.md#23-distance-run-extent)
+derives a separate grid for its wider course from the same island. Both modes use their own grid
+for ground queries, placements and terrain geometry.
 
 ## 2. Pipeline
 
@@ -41,6 +43,19 @@ Blender (island-01.blend)  ──export_heightmap.py──►  assets-src/terrai
 | Grid vertex (i, j) | (x = −H + i·c, y = +H − j·c) | (x = −H + i·c, z = −H + j·c) |
 
 `H` = halfExtentM, `c` = cellSizeM. Heights are stored row-major by game z: `heights[j·verticesPerSide + i]`.
+
+### 3.1 Height sampling
+
+Use `sampleHeight(hf, x, z)` for placement and Distance Run contact. The grid's optional
+`interpolation` is `bilinear` by default, retaining Play's four-corner blend. The explicit
+`sampleHeightBilinear` always uses that blend. A grid marked `triangles` uses the full-resolution
+mesh's diagonal from (i, j) to (i + 1, j + 1). With local cell coordinates u and v, interpolate
+the two diagonal vertices and the remaining corner on the same side of the diagonal as the query.
+Select (i + 1, j) when u > v, otherwise (i, j + 1). Clamp both coordinates to map bounds.
+Use the same triangle weights for riverbed stones and flow masks. For slope rejection
+on triangle grids, take the exact normal of the selected face using its three corners
+and the cell width. Resolve ties with the same u ≤ v rule as above. Keep all queries allocation-free.
+
 
 ## 4. File format
 **`island-01.json`** (metadata):
@@ -79,7 +94,7 @@ Game coordinates (x east, z south); Blender y = −z.
 | Name | Value | Unit | Notes |
 |---|---|---|---|
 | Map size | 10 000 × 10 000 | m | `halfExtentM` 5000 |
-| cellsPerSide | 1000 | cells | 10 m cells, 1001² = 1 002 001 samples (≈1.9 MB). Collision is bilinear on this grid; small-scale look comes from detail normals (render only) |
+| cellsPerSide | 1000 | cells | 10 m cells, 1001² = 1 002 001 samples (≈1.9 MB). Play collision is bilinear. Distance Run uses triangle sampling on its own grid. The small-scale look comes from detail normals (render only) |
 | Ray-cast start height | 2000 | m | above any terrain |
 | Missing hit | seaFloor (−40) | m | ray missed the mesh (outermost grid edges — expected) |
 
@@ -103,6 +118,7 @@ graphics tier ([terrain-lod](terrain-lod.md)).
 - [x] Shipped asset (v2): 1000×10 m grid (10 km), pad flat at `launchPad.heightM` in the south, sea at every map edge with a ≥1 km open-sea band, mountains > 550 m in the north, land spans ≥ 7 km north–south (`src/game/island-01.asset.test.ts`)
 - [x] Game loads the asset; procedural fallback on failure
 - [x] Collision and render use the same heightfield
+- [x] Verify both triangle interiors, diagonal, edges and clamping. Check the original Play blend and ensure Distance Run placements and slope tests use the selected surface.
 
 ## 9. Code refinement roadmap (next)
 1. Terrain material: texture splatting (grass/rock/sand/snow by height + slope, CC0 textures), triplanar on cliffs.
@@ -112,6 +128,7 @@ graphics tier ([terrain-lod](terrain-lod.md)).
 5. Scatter: instanced trees/rocks from Blender, placed from slope/height masks. **Done** → [scatter](scatter.md)
 
 ## Changelog
+- 2026-12-13 — Added a shared triangle sampler for Distance Run. Verified diagonal, face, edge, clamping and original Play results.
 - 2026-12-09 — created: Blender-authored island + u16 height map + loader with procedural fallback
 - 2026-12-09 — Island 01 built in Blender and exported (160 801 samples, −40…312 m, 314 KB). Fixed first-build bugs: inverted coast band in the north (cliff formula made r_in > r_out) and gorge carving below sea level (floor now clamped to 6 m). Verified loading in the game (no fallback).
 - 2026-12-11 — §9 step 1 (texture splatting + triplanar rock + smooth normals) done → [terrain-material](terrain-material.md)

@@ -13,12 +13,14 @@ export interface Heightfield {
   readonly cellSizeM: number;
   readonly halfExtentM: number;
   readonly heights: Float32Array;
+  /** Play defaults to bilinear. Distance Run samples the two faces of each terrain cell. */
+  readonly interpolation?: 'bilinear' | 'triangles';
 }
 
 /** Seed offset so the coastline noise is uncorrelated with the hills noise. */
 const COAST_SEED_SALT = 0x9e3779b9;
 
-const smoothstep = (edge0: number, edge1: number, x: number): number => {
+export const smoothstep = (edge0: number, edge1: number, x: number): number => {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 };
@@ -72,13 +74,51 @@ export function generateHeightfield(cfg: EnvironmentConfig, seed: number): Heigh
   return { cellsPerSide: n, verticesPerSide: verts, cellSizeM, halfExtentM: cfg.halfExtentM, heights };
 }
 
-/** Bilinear height at world (x, z); positions outside the map are clamped to the edge. */
+/** Interpolate a height or mask on the two faces split by the (0,0) to (1,1) diagonal. */
+export function triangleSample(data: Float32Array, k: number, stride: number, u: number, v: number): number {
+  const start = data[k] ?? 0;
+  const opposite = data[k + stride + 1] ?? 0;
+  const side = data[k + (u > v ? 1 : stride)] ?? 0;
+  return start + Math.max(u, v) * (side - start) + Math.min(u, v) * (opposite - side);
+}
+
+function gridCoordinate(hf: Heightfield, value: number): number {
+  return clamp((value + hf.halfExtentM) / hf.cellSizeM, 0, hf.cellsPerSide);
+}
+
+/** Height at world (x, z) on the selected surface. Clamp outside queries to the edge. */
+export function sampleHeight(hf: Heightfield, x: number, z: number): number {
+  return hf.interpolation === 'triangles' ? sampleTriangle(hf, x, z, 'height') : sampleHeightBilinear(hf, x, z);
+}
+
+/** Vertical component of the selected terrain triangle's unit normal. */
+export function sampleTriangleNormalY(hf: Heightfield, x: number, z: number): number {
+  return sampleTriangle(hf, x, z, 'normalY');
+}
+
+function sampleTriangle(hf: Heightfield, x: number, z: number, query: 'height' | 'normalY'): number {
+  const gx = gridCoordinate(hf, x);
+  const gz = gridCoordinate(hf, z);
+  const i = Math.min(Math.floor(gx), hf.cellsPerSide - 1);
+  const j = Math.min(Math.floor(gz), hf.cellsPerSide - 1);
+  const k = j * hf.verticesPerSide + i;
+  const u = gx - i;
+  const v = gz - j;
+  if (query === 'height') return triangleSample(hf.heights, k, hf.verticesPerSide, u, v);
+  // The two axis-aligned edges have the same run. Swapping X and Z leaves normal Y unchanged.
+  const side = hf.heights[k + (u > v ? 1 : hf.verticesPerSide)]!;
+  const a = side - hf.heights[k]!;
+  const b = hf.heights[k + hf.verticesPerSide + 1]! - side;
+  const cell = hf.cellSizeM;
+  return cell / Math.sqrt(cell * cell + a * a + b * b);
+}
+
+/** Explicit four-corner blend, independent of the grid's active interpolation. */
 export function sampleHeightBilinear(hf: Heightfield, x: number, z: number): number {
-  const n = hf.cellsPerSide;
-  const gx = clamp((x + hf.halfExtentM) / hf.cellSizeM, 0, n);
-  const gz = clamp((z + hf.halfExtentM) / hf.cellSizeM, 0, n);
-  const i = Math.min(Math.floor(gx), n - 1);
-  const j = Math.min(Math.floor(gz), n - 1);
+  const gx = gridCoordinate(hf, x);
+  const gz = gridCoordinate(hf, z);
+  const i = Math.min(Math.floor(gx), hf.cellsPerSide - 1);
+  const j = Math.min(Math.floor(gz), hf.cellsPerSide - 1);
   const u = gx - i;
   const v = gz - j;
   const h00 = heightAtVertex(hf, i, j);

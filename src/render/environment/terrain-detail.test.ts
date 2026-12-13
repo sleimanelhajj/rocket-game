@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { createWorldFromHeightmap, parseHeightmapAsset, parseTerrainMasks, type HeightmapMeta } from '@/sim';
 import { rockStrata, sandWetness, terrainDetail } from './terrain-detail';
-import { pebblePlacements, triangleSample } from './terrain-pebbles';
+import { triangleSample } from '@/sim/world/heightfield';
+import { pebblePlacements } from './terrain-pebbles';
 
 const heightfield = {
   halfExtentM: 20,

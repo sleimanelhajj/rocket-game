@@ -1,7 +1,7 @@
 import { createDistanceWorld } from './distance-world';
 import { createSandboxWorld, createWorldFromHeightmap } from './sandbox-world';
 
-it('shares height and mask storage while expanding both horizontal axes and the pad location', () => {
+it('preserves shoreline vertices and masks while sampling the visible triangles at the new scale', () => {
   const heights = new Float32Array([0, 10, 20, 5, 10, 15, 2, 12, 6]);
   const masks = { verticesPerSide: 3, flow: new Float32Array(9), deposit: new Float32Array(9) };
   const grid = { heights, cellsPerSide: 2, verticesPerSide: 3, halfExtentM: 10, cellSizeM: 10 };
@@ -23,20 +23,16 @@ it('shares height and mask storage while expanding both horizontal axes and the 
   const wide = createDistanceWorld(base);
   expect(wide.halfExtent).toBe(200);
   expect(wide.heightfield).toMatchObject({ cellSizeM: 200, halfExtentM: 200, verticesPerSide: 3 });
-  expect(wide.heightfield.heights).toBe(heights);
+  expect(wide.heightfield.heights).toEqual(heights);
   expect(wide.masks).toBe(masks);
   expect(wide.launchPad).toEqual({ ...pad, x: 100, z: -140 });
   expect(wide.seaLevel).toBe(base.seaLevel);
   expect(grid.cellSizeM).toBe(10);
   expect(base.launchPad.x).toBe(5);
-  for (const [x, z] of [
-    [-7.5, -9],
-    [3, 0],
-    [10, -10],
-    [-200, 20],
-  ] as const) {
-    expect(wide.groundHeightAt(x * 20, z * 20)).toBeCloseTo(base.groundHeightAt(x, z));
-  }
+  expect(wide.groundHeightAt(-100, -100)).toBe(5);
+  expect(base.groundHeightAt(-5, -5)).toBe(6.25);
+  expect(wide.groundHeightAt(200, -200)).toBe(20);
+  expect(wide.groundHeightAt(-4000, 400)).toBe(2);
 });
 
 it('uses the same scale and seed on the procedural fallback, preserving pad altitude', () => {
@@ -46,5 +42,6 @@ it('uses the same scale and seed on the procedural fallback, preserving pad alti
   expect(wide.masks).toBeNull();
   expect(wide.seed).toBe(base.seed);
   expect(wide.groundHeightAt(wide.launchPad.x, wide.launchPad.z)).toBe(wide.launchPad.heightM);
-  expect(wide.groundHeightAt(9600, -1200)).toBeCloseTo(base.groundHeightAt(480, -60));
+  expect(wide.groundHeightAt(9600, -1200)).toBeGreaterThan(base.seaLevel);
+  expect(wide.heightfield.interpolation).toBe('triangles');
 });

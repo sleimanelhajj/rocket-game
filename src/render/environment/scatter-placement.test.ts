@@ -39,6 +39,32 @@ const high = scatterPlacements(hf, opts(maxDensity));
 const kindCfg = (k: string) => SCATTER_CONFIG.kinds.find((c) => c.kind === k)!;
 
 describe('scatterPlacements', () => {
+  const ridge = {
+    halfExtentM: 100, cellSizeM: 200, cellsPerSide: 1, verticesPerSide: 2,
+    heights: new Float32Array([20, 20, 20, 60]), interpolation: 'triangles' as const,
+  };
+  it('measures the slope of each side of a Distance Run ridge', () => {
+    // Each face rises 40 m over 200 m along one axis.
+    const normalY = 1 / Math.hypot(1, 0.2);
+    expect(surfaceNormalY(ridge, -50, 50)).toBeCloseTo(normalY, 8);
+    expect(surfaceNormalY(ridge, 50, -50)).toBeCloseTo(normalY, 8);
+  });
+  it('keeps the selected face normal near a ridge instead of smoothing across its crest', () => {
+    const asymmetric = { ...ridge, heights: new Float32Array([20, 20, 60, 20]) };
+    expect(surfaceNormalY(asymmetric, 0.01, 0)).toBe(1);
+    const steep = 1 / Math.hypot(1, 0.2, 0.2);
+    expect(surfaceNormalY(asymmetric, 0, 0.01)).toBeCloseTo(steep, 8);
+    expect(surfaceNormalY(asymmetric, 0, 0)).toBeCloseTo(steep, 8);
+  });
+  it('sinks scatter into the matching triangle on a Distance Run ridge', () => {
+    const trees = scatterPlacements(ridge, opts(1, { x0: -100, x1: 100, z0: -100, z1: 100 }));
+    expect(trees.length).toBeGreaterThan(0);
+    for (const p of trees) {
+      const ground = 40 + 0.2 * Math.min(p.x, p.z);
+      expect(p.y).toBeCloseTo(ground - kindCfg(p.kind).sinkM * p.scale, 6);
+    }
+  });
+
   it('places trees and rocks on the island', () => {
     expect(high.filter((p) => p.kind === 'pine').length).toBeGreaterThan(100);
     expect(high.filter((p) => p.kind === 'broadleaf').length).toBeGreaterThan(30);

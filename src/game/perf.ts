@@ -19,6 +19,7 @@ export function benchmarkPlan(search: string) {
 }
 
 export interface Benchmark {
+  distance: boolean;
   powerPreference?: 'low-power';
   graphics: GraphicsQualitySettings;
   run(
@@ -36,10 +37,30 @@ export const VIEWS = [
   { name: 'island', eye: [0, 1650, 3050], target: [0, 120, 0] },
 ] as const;
 
-export function benchmarkMedian(values: number[]): number {
+const DISTANCE_VIEWS = [
+  { name: 'pad', eye: [6, 17, 52018], target: [0, 16, 52000] },
+  { name: 'foothills', eye: [0, 220, 51000], target: [0, 120, 48800] },
+  { name: 'ridges', eye: [0, 1100, 48400], target: [0, 200, 45900] },
+] as const;
+
+export function benchmarkViews(search: string) {
+  return new URLSearchParams(search).get('course') === 'distance' ? DISTANCE_VIEWS : VIEWS;
+}
+
+export const routeZ = (frame: number) => 52000 - 17 * frame;
+
+function sortedTimes(values: number[]) {
   if (!values.length || values.some((v) => !Number.isFinite(v) || v <= 0))
     throw Error('GPU timer unavailable');
-  const sorted = [...values].sort((a, b) => a - b);
+  return [...values].sort((a, b) => a - b);
+}
+
+export function benchmarkP95(values: number[]): number {
+  return sortedTimes(values)[Math.ceil(values.length * 0.95) - 1]!;
+}
+
+export function benchmarkMedian(values: number[]): number {
+  const sorted = sortedTimes(values);
   const middle = Math.floor(sorted.length / 2);
   return sorted.slice(values.length % 2 ? middle : middle - 1, middle + 1).reduce((a, b) => (a + b) / 2);
 }
@@ -59,7 +80,11 @@ function timer({ renderer }: RenderContext, presenter: ScenePresenter) {
   if (!queue) throw Error('GPU timer requires WebGPU');
   return {
     label: adapterName(backend.device?.adapterInfo) + ' • queue wall time',
-    sample: () => timeSubmission(() => presenter.render(), queue),
+    sample: (update?: () => void) =>
+      timeSubmission(() => {
+        update?.();
+        presenter.render();
+      }, queue),
   };
 }
 export async function runBenchmark(root: HTMLElement, start: typeof startGame) {
@@ -74,9 +99,12 @@ export async function runBenchmark(root: HTMLElement, start: typeof startGame) {
   document.body.append(panel);
   try {
     const { tiers, powerPreference } = benchmarkPlan(location.search);
+    const views = benchmarkViews(location.search);
+    const distance = views === DISTANCE_VIEWS;
     for (const tier of tiers) {
       status.textContent = 'Loading ' + tier;
       await start(root, {
+        distance,
         powerPreference,
         graphics: getGraphicsSettings(tier),
         async run(ctx, env, camera, presenter) {
@@ -89,7 +117,7 @@ export async function runBenchmark(root: HTMLElement, start: typeof startGame) {
             }),
           );
           panel.append(row);
-          for (const view of VIEWS) {
+          for (const view of views) {
             status.textContent = tier + ' / ' + view.name;
             await new Promise(requestAnimationFrame);
             renderer.setPixelRatio(1);
@@ -99,7 +127,7 @@ export async function runBenchmark(root: HTMLElement, start: typeof startGame) {
             camera.position.fromArray(view.eye);
             camera.lookAt(view.target[0], view.target[1], view.target[2]);
             camera.updateProjectionMatrix();
-            for (let i = 0; i < 120; i++) env.update(camera.position.clone());
+            for (let i = 0; i < 120; i++) env.update(camera.position, camera);
             for (let i = 0; i < 8; i++) await gpu.sample();
             const samples = [];
             for (let i = 0; i < 30; i++) samples.push(await gpu.sample());
@@ -121,6 +149,27 @@ export async function runBenchmark(root: HTMLElement, start: typeof startGame) {
             };
             figure.append(img);
             row.append(figure);
+          }
+          if (distance) {
+            status.textContent = tier + ' / moving';
+            camera.position.set(0, 550, routeZ(0));
+            camera.lookAt(0, 0, routeZ(0) - 1800);
+            for (let i = 0; i < 120; i++) env.update(camera.position, camera);
+            for (let i = 0; i < 8; i++) await gpu.sample();
+            const times: number[] = [];
+            const update = () => {
+              camera.position.z = routeZ(times.length);
+              env.update(camera.position, camera);
+            };
+            for (let i = 0; i < 120; i++) times.push(await gpu.sample(update));
+            const result = document.createElement('div');
+            result.textContent =
+              'Moving median / p95: ' +
+              benchmarkMedian(times).toFixed(2) +
+              ' / ' +
+              benchmarkP95(times).toFixed(2) +
+              ' ms';
+            row.append(result);
           }
         },
       });

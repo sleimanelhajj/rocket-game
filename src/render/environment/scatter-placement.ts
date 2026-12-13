@@ -3,7 +3,7 @@
  */
 import type { ScatterKind, ScatterKindConfig } from '@/config/scatter';
 import type { TerrainMaterialConfig } from '@/config/terrain-material';
-import { sampleHeightBilinear, type Heightfield } from '@/sim/world/heightfield';
+import { sampleHeight, sampleHeightBilinear, sampleTriangleNormalY, type Heightfield } from '@/sim/world/heightfield';
 import { createNoise2D, type Noise2D } from '@/sim/world/noise';
 import { terrainLayerWeights } from './terrain-layers';
 
@@ -45,8 +45,9 @@ export interface ScatterOptions {
 const NORMAL_STEP_M = 2.5;
 const LAYER_INDEX = { grass: 1, rock: 2 } as const;
 
-/** Y of the unit normal of the bilinear ground surface at (x, z). */
+/** Y of the unit normal of the active ground surface at (x, z). */
 export function surfaceNormalY(hf: Heightfield, x: number, z: number): number {
+  if (hf.interpolation === 'triangles') return sampleTriangleNormalY(hf, x, z);
   const e = NORMAL_STEP_M;
   const dhdx = (sampleHeightBilinear(hf, x + e, z) - sampleHeightBilinear(hf, x - e, z)) / (2 * e);
   const dhdz = (sampleHeightBilinear(hf, x, z + e) - sampleHeightBilinear(hf, x, z - e)) / (2 * e);
@@ -99,7 +100,7 @@ function placeKind(
       const x = -half + (i + hash01(i, j, salt + 1)) * c.spacingM;
       const z = -half + (j + hash01(i, j, salt + 2)) * c.spacingM;
       if (Math.hypot(x - o.launchPad.x, z - o.launchPad.z) < minPadR) continue;
-      const ground = sampleHeightBilinear(hf, x, z);
+      const ground = sampleHeight(hf, x, z);
       const h = ground - o.seaLevelM;
       if (h < c.minHeightM || h > c.maxHeightM) continue;
       const clump = clumpFactor(noise, c, o, x, z);

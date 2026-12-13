@@ -29,6 +29,16 @@ const opts = (x0: number, z0: number, size = 64): GroundCoverOptions => ({
 const meadow = groundCoverPlacements(hf, opts(-400, 2400, 128));
 
 describe('groundCoverPlacements', () => {
+  it('roots ground cover on the selected Distance Run triangles', () => {
+    const field = {
+      halfExtentM: 100, cellSizeM: 200, cellsPerSide: 1, verticesPerSide: 2,
+      heights: new Float32Array([20, 20, 20, 60]), interpolation: 'triangles' as const,
+    };
+    const plants = groundCoverPlacements(field, { ...opts(-10, -10, 20), masks: null });
+    expect(plants.length).toBeGreaterThan(0);
+    for (const p of plants) expect(p.y).toBeCloseTo(40 + 0.2 * Math.min(p.x, p.z), 6);
+  });
+
   it('is deterministic and finds grass and bushes on a meadow', () => {
     expect(groundCoverPlacements(hf, opts(-400, 2400, 128))).toEqual(meadow);
     expect(meadow.filter((p) => p.kind === 'grass').length).toBeGreaterThan(500);

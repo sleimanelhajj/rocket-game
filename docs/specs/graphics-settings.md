@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [settings](settings.md), [renderer](renderer.md), [screens](screens.md), [rocket-effects](rocket-effects.md), [ocean](ocean.md), [atmosphere](atmosphere.md), [scatter](scatter.md), [vegetation](vegetation.md), [terrain-material](terrain-material.md) |
-| Owner files | `src/render/core/render-context.ts`, `src/game/perf.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
+| Owner files | `src/render/core/render-context.ts`, `src/game/perf.ts`, `src/game/perf.test.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
 
 ## 1. Purpose
 Four presets (**Low · Medium · High · Ultra**; Ultra looks best) plus per-option overrides, so players can, for
@@ -172,7 +172,55 @@ from 26.02 to 4.69 ms on High and from 41.69 to 5.97 ms on Ultra. At altitude th
 scatter update fell from 1.37 to 0.64 ms on High and from 3.15 to 1.90 ms on Ultra.
 See [vegetation](vegetation.md) and [scatter](scatter.md) for the streaming rules.
 
+### 8.4 Distance Run relief comparison
+
+In development, use `?perf=1&course=distance` to load the actual Distance Run environment,
+place both models at its pad and compare the same three views before and after the terrain change.
+Use metres and the existing resolution, warm-ups, timing method and presets.
+
+| View | Eye | Target |
+|---|---|---|
+| Pad | 6, 17, 52018 | 0, 16, 52000 |
+| Foothills | 0, 220, 51000 | 0, 120, 48800 |
+| Ridges | 0, 1100, 48400 | 0, 200, 45900 |
+
+Also time 120 moving frames per preset from (0, 550, 52000) toward −Z in 17 m steps.
+Include environment updates in each moving sample and report median and nearest-rank p95.
+Keep ordinary `?perf=1` on the original Play views. Run the comparison on the same device,
+repeat noisy runs and report any regressions. The normal game must never run this benchmark.
+
+#### Measured 2026-12-13
+
+The in-app Chromium preview reported WebGPU on `nvidia blackwell` for all passes.
+Each fixed cell lists the three medians in ms in pad / foothills / ridges order. Before uses
+the unchanged terrain from `af835c8` with the new test route. After uses the final relief,
+triangle queries, streamed meshes and cached noise coordinates.
+
+| Preset | Before A | Before B | After A | After B |
+|---|---|---|---|---|
+| Low | 3.50 / 3.55 / 3.20 | 4.15 / 3.55 / 3.15 | 4.45 / 3.30 / 3.25 | 3.45 / 3.10 / 3.75 |
+| Medium | 5.50 / 4.70 / 3.90 | 5.25 / 4.50 / 4.25 | 4.35 / 4.95 / 4.35 | 4.80 / 4.00 / 4.30 |
+| High | 6.00 / 5.60 / 4.45 | 5.70 / 4.35 / 4.45 | 5.60 / 3.85 / 4.00 | 5.70 / 4.35 / 5.25 |
+| Ultra | 5.80 / 5.10 / 4.50 | 5.55 / 5.25 / 4.05 | 5.70 / 5.35 / 4.00 | 5.80 / 5.50 / 4.00 |
+
+Moving route, median / 95th percentile in ms, including environment updates.
+
+| Preset | Before A | Before B | After A | After B |
+|---|---|---|---|---|
+| Low | 3.40 / 5.60 | 3.30 / 5.50 | 3.35 / 5.50 | 3.40 / 5.80 |
+| Medium | 5.70 / 6.60 | 5.60 / 6.60 | 4.80 / 6.50 | 4.85 / 6.50 |
+| High | 5.90 / 7.40 | 5.90 / 7.30 | 5.70 / 7.20 | 5.70 / 7.30 |
+| Ultra | 7.40 / 10.50 | 6.95 / 10.00 | 6.70 / 10.00 | 7.15 / 11.00 |
+
+No consistent moving median regression across presets. A few views cost more, including
+the Low and Medium ridge views and Ultra foothills. Ultra p95 reached 11.00 ms on the second
+pass. Earlier relief builds measured 6.00 ms moving on High and 6.95–7.10 on Ultra. These
+queue wall times include CPU submission and scheduling noise. They exclude game simulation,
+startup, switching modes and the HUD. Do not infer FPS or performance on other devices.
+
 ## Changelog
+- 2026-12-13 — Implemented and ran the Distance Run benchmark on both surfaces and inspected all twelve views.
+- 2026-12-13 — Specified repeatable 200 km terrain views and a moving test for Distance Run.
 - 2026-12-12 — Measured 10 km and 200 km courses with stationary and moving cameras and recorded descent CPU costs.
 - 2026-12-12 — Repeated the queue benchmark after the Distance Run changes and recorded the live preview slowdown separately.
 - 2026-12-12 — confirmed production ignores `?perf=1` and ships no benchmark gallery. WebGPU and forced WebGL2 both reached the game.

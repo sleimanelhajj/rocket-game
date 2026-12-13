@@ -4,7 +4,7 @@ export { createDistanceWorld } from './distance-world';
 export { parseHeightmapAsset, encodeHeightmapU16 } from './heightmap-asset';
 export type { HeightmapMeta } from './heightmap-asset';
 export type { SandboxWorld, LaunchPad } from './sandbox-world';
-export { generateHeightfield, sampleHeightBilinear, heightAtVertex } from './heightfield';
+export { generateHeightfield, sampleHeight, sampleHeightBilinear, heightAtVertex } from './heightfield';
 export type { Heightfield } from './heightfield';
 export { createNoise2D, fbm01 } from './noise';
 export type { Noise2D } from './noise';
