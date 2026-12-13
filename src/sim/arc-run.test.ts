@@ -353,6 +353,17 @@ it('keeps the meter at rest during launch, straight travel, automatic arcs and r
   }
 });
 
+it('gives starter controls a small quicker response without lowering lateral limits at the first unlock', () => {
+  const input = { pitch: 1, yaw: 1, roll: 1 };
+  const starter = play(20, {}, input, 5);
+  const first = play(20, { controls: 1 }, input, 5);
+  for (const axis of ['yaw', 'roll'] as const) {
+    expect(starter.steering[axis]).toBeGreaterThan(first.steering[axis]);
+    expect(starter.steering[axis]).toBeLessThanOrEqual(first.steering[axis] * 1.1);
+  }
+  expect(play(20, {}, input, 75).steering.pitch).toBeCloseTo(0.155, 2);
+});
+
 it('keeps slow steering and a barely turning starter safe regardless of held keys', () => {
   const slow = play(20, { controls: 40 }, turn, 90);
   expect(slow.engineOn).toBe(true);

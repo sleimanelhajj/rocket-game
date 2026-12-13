@@ -5,13 +5,19 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [settings](settings.md), [architecture](architecture.md) |
-| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit) |
+| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit), `src/ui/hud/target-marker.{tsx,css,test.tsx}`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/sim/world/{course-roads,target-course}.ts` |
 
 ## 1. Purpose
 Shows the pilot the minimum flight information — speed, altitude, fuel, throttle, g-load, flight phase/status —
 over the 3D view, cheaply and readably on phones. Built only from ui-kit components.
 
 ## 2. Behaviour
+Use the [remaining course IDs](target-course.md) for the Distance Run marker.
+For road traffic project the current elevation as well as the moving map position.
+On a clear, discard the old projection. With no targets left hide the picker and pin.
+When retrying after a clear, publish the new run's prelaunch HUD immediately
+so the prior impact state cannot suppress the next marker until the next HUD tick.
+
 1. The HUD reads the `hudStore` signals; the game writes them at most `HUD_PUBLISH_HZ` (20) times per second
    via `createHudPublisher(store).maybePublish(nowMs, snapshot)`. All fields of one snapshot are set in one `batch()`.
 2. Each readout is its own small component that subscribes to only its signal(s) → a change re-renders one readout.
@@ -112,13 +118,22 @@ For a practice attempt, keep the live distance in the selected units and replace
 earnings with **Practice** from the pad through impact. Read `runPractice` for that attempt.
 When Unlimited fuel is active, show a full meter named **Unlimited fuel** with the value ∞.
 Suppress low-fuel warnings and keep the hold hint available even during a stale HUD sample.
-With Max all upgrades alone, keep the normal percentage and low-fuel warnings. Use the same
+With Test upgrades alone, keep the normal percentage and low-fuel warnings. Use the same
 gauge and readout positions on phones. Returning to a paid run restores the regular readouts.
 
 - [x] Verify practice distance, units and fuel indicators separately and together.
 - [x] Verify the normal HUD returns when both options are off.
 
 ## Changelog
+- 2026-12-13 — Tested marker position and range as traffic changes elevation on the way to the gate.
+- 2026-12-13 — Fixed a stale Impact reading on Retry. Checked the new run's
+  speed, phase and selected marker before the next automatic HUD refresh.
+- 2026-12-13 — Cycle through remaining course IDs only and hide the marker on completion.
+- 2026-12-13 — Updated practice HUD coverage for custom upgrade levels with finite and unlimited fuel.
+- 2026-12-13 — Added the [course indicator](target-course.md). Tested projection, manual selection, units and visibility through impact.
+- 2026-12-13 — Specified [Distance Run indicators](target-course.md) with a projected
+  marker, edge arrow, live metric or imperial range, manual cycling and reward preview.
+  Hide them during impact and in Play.
 - 2026-12-12 — Implemented the practice readout and accessible unlimited fuel gauge. All 26 HUD tests passed.
 - 2026-12-12 — Specified the in-flight practice and unlimited fuel indicators.
 - 2026-12-12 — Verified the hint after tip loss, fin loss, fuel depletion and impact in the app shell.

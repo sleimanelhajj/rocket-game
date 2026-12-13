@@ -6,6 +6,9 @@ import { effect, signal } from '@preact/signals';
 import { createElement } from 'preact';
 import { Vector3 } from 'three/webgpu';
 import { DistanceCamera } from '@/render/camera/distance-camera';
+import { projectMarker } from '@/render/camera/course-marker';
+import { createCourseView } from '@/render/environment/course-view';
+import { createFlightGhost } from '@/render/missile/flight-ghost';
 import { setTreeClearance } from '@/render/environment/tree-clearance';
 import { createCareerCosmetics } from '@/render/missile/career-cosmetics';
 import { createPadArt } from '@/render/missile/pad-art';
@@ -193,7 +196,9 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   }
 
   // Optional distance mode uses the same world and views. Only one session advances.
-  const distance = createArcSession(course, ui);
+  const distance = createArcSession(course, ui, hud.publish);
+  const courseView = createCourseView(ctx.scene, course.targets ?? []);
+  const ghost = createFlightGhost(ctx.scene, vehicleModels?.missile);
   const audio = createRunAudio(ui, settingsStore.settings);
   const garagePose = { ...distance.start, velocity: new Vector3(), ageS: 0 };
   const portrait = window.matchMedia('(max-width: 760px) and (orientation: portrait)');
@@ -231,7 +236,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     effect(() => {
       void ui.runId.value;
       const active = ui.distanceMode.value;
-      if (active) hud.publish(distance.run.hud());
       setSite(active ? course : world);
       waves.reset();
       session.reset();
@@ -280,7 +284,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
           fx.launched({ x: site.launchPad.x, y: site.launchPad.heightM, z: site.launchPad.z });
         } else if (event === 'finished') {
           hud.publish(run.hud());
-          fx.crashed(run.cause, run.position, 'distance');
+          fx.crashed(run.cause, run.position, 'distance', run.hit);
         }
         return;
       }
@@ -345,13 +349,17 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         const w = rig.camera.aspect;
         rig.camera.setViewOffset(w, 1, w * offset[0], offset[1], w, 1);
       } else if (rig.camera.view?.enabled) rig.camera.clearViewOffset();
-      fx.update(
+      const propBurst = fx.update(
         { engineOn, propulsion, throttle: m.throttle, nozzle, exhaustDir, velocity: m.velocity },
         fxDt,
         rig.camera.position,
       );
+      if (propBurst) audio.propBurst();
       setTreeClearance(rig.camera, playingRun && !onPad ? snap.position : null);
       env.update(snap.position, rig.camera);
+      const seconds = frame?.ageS ?? 0;
+      courseView.update(active, snap.position, seconds, run?.hit ?? null, distance.completedIds.peek(), fxDt);
+      ghost.update(playingRun && !onPad && m.phase !== 'crashed' ? distance.ghost : null, seconds);
       waves.update(
         playingRun ? snap : undefined,
         playingRun?.velocity.length() ?? 0,
@@ -359,6 +367,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         playingRun?.phase === 'crashed',
         playingRun?.crossedMach,
       );
+      if (playingRun && m.phase !== 'crashed' && ui.screen.value === 'flight') {
+        const target = distance.view.targets[distance.view.selected.peek()];
+        if (target) distance.marker.value = projectMarker(rig.camera, target, seconds, snap.position);
+      }
       try {
         presenter.render();
       } finally {
@@ -390,6 +402,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       input.dispose();
       audio.dispose();
       distance.dispose();
+      courseView.dispose();
+      ghost.dispose();
       disposeScene();
     },
   };

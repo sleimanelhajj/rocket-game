@@ -1,0 +1,419 @@
+import { readFileSync } from 'node:fs';
+import { Mesh, Raycaster, Scene, Vector3, type Object3D, type MeshStandardMaterial } from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { courseBurstFor } from '@/config/effects';
+import { TARGETS, type CourseTarget } from '@/config/target-course';
+import { targetPose } from '@/sim/world/target-course';
+import { attachTruckRoutes } from '@/sim/world/course-roads';
+import { createCourseView } from './course-view';
+
+const landmarks = TARGETS.map((spec): CourseTarget => ({
+  ...spec,
+  x: spec.east,
+  y: 42,
+  z: -spec.north,
+  range: Math.hypot(spec.east, spec.north),
+}));
+const targets = attachTruckRoutes(landmarks, () => 42);
+const trucks = targets.filter((t) => t.road);
+const first = trucks[0]!;
+const focus = targets[0]!;
+const asset = () =>
+  new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public/assets/models/course-01.glb')).buffer, '');
+const mesh = (scene: Object3D, name: string) => scene.getObjectByName(name) as Mesh;
+
+afterEach(() => vi.restoreAllMocks());
+
+const buildings = targets.filter((site) => site.model === 'Hangar' || site.model === 'Barracks');
+
+it.each(buildings)(
+  'scatters the original $model, settles once and preserves adjacent scenery',
+  async (site) => {
+    const gltf = await asset();
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+    const scene = new Scene();
+    const view = createCourseView(scene, targets);
+    view.update(true, site, 1, null, []);
+    await Promise.resolve();
+    const building = mesh(scene, 'course-prop-' + site.id);
+    const source = building.geometry;
+    const original = source.getAttribute('position').array.slice();
+    const at = { x: site.x, y: site.y + 2, z: site.z + site.size[2] / 2 };
+    view.update(true, at, 1, site, [site.id], 0);
+    expect(building.visible).toBe(true);
+    const broken = building.geometry;
+    expect(broken).not.toBe(source);
+    expect(broken.getAttribute('position').count).toBeLessThan(50_000);
+    const positions = broken.getAttribute('position');
+    const colours = broken.getAttribute('color');
+    const originalColours = colours.array.slice();
+    const heightAt = (x: number, z: number) => {
+      building.updateMatrixWorld();
+      const ray = new Raycaster(new Vector3(site.x + x, site.y + 40, site.z + z), new Vector3(0, -1, 0));
+      return ray.intersectObject(building)[0]!.point.y - building.position.y;
+    };
+    expect(heightAt(0, 0)).toBeGreaterThan(site.size[1] * 0.9);
+    const hangar = site.model === 'Hangar';
+    const neighbour = () => (hangar ? heightAt(57, 12) : heightAt(33, 6));
+    const roofHeight = neighbour();
+    const paving = () => (hangar ? heightAt(0, 112) : heightAt(0, 18));
+    const pavingHeight = paving();
+    const before = positions.array.slice();
+    view.update(true, at, 1, site, [site.id], 0.49);
+    const moving = positions.array.slice();
+    expect(moving.some((value, i) => i % 3 !== 1 && Math.abs(value - before[i]!) > 1)).toBe(true);
+    expect(moving.some((value, i) => i % 3 === 1 && value - before[i]! > 1)).toBe(true);
+    expect(neighbour()).toBeCloseTo(roofHeight);
+    view.update(true, at, 1, site, [site.id], 0);
+    expect(positions.array.every((v, i) => v === moving[i])).toBe(true);
+    view.update(true, at, 1, site, [site.id], 1.1);
+    const settled = positions.array.slice();
+    expect(settled.every(Number.isFinite)).toBe(true);
+    expect(settled.some((v, i) => i % 3 !== 1 && Math.abs(v - before[i]!) > 6)).toBe(true);
+    let inside = 0,
+      moved = 0,
+      highest = 0;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i);
+      if (Math.abs(x - before[3 * i]!) + Math.abs(z - before[3 * i + 2]!) < 0.0001) continue;
+      moved++;
+      if (Math.abs(x) < (hangar ? 9 : 13) && Math.abs(z) < (hangar ? 12 : 8)) inside++;
+      highest = Math.max(y, highest);
+    }
+    expect(highest).toBeLessThan(hangar ? 5 : 3);
+    expect(inside / moved).toBeGreaterThan(0.12);
+    expect(colours.array.some((v, i) => v < originalColours[i]! * 0.7)).toBe(true);
+    expect(heightAt(0, 0)).toBeLessThan(site.size[1] * 0.6);
+    expect(neighbour()).toBeCloseTo(roofHeight);
+    expect(paving()).toBeCloseTo(pavingHeight);
+    expect(source.getAttribute('position').array.every((v, i) => v === original[i])).toBe(true);
+    const writes = vi.spyOn(positions, 'setXYZ');
+    view.update(true, at, 1, site, [site.id], 1);
+    view.update(true, at, 0, null, [site.id], 0.1);
+    expect(writes).not.toHaveBeenCalled();
+    expect(building.geometry).toBe(broken);
+    if (hangar) {
+      const jets = targets.filter((item) => item.model.startsWith('Jet'));
+      for (const jet of jets) expect(mesh(scene, 'course-prop-' + jet.id).visible).toBe(true);
+      let overlap = 0;
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i),
+          y = positions.getY(i),
+          z = positions.getZ(i);
+        if (Math.abs(Math.abs(x) - 18) < 8 && Math.abs(z - 5) < 11 && y > 0.1) overlap++;
+      }
+      expect(overlap).toBe(0);
+      view.update(true, at, 0, null, [site.id, jets[0]!.id], 0);
+      expect(mesh(scene, 'course-prop-' + jets[0]!.id).visible).toBe(false);
+      expect(mesh(scene, 'course-prop-' + jets[1]!.id).visible).toBe(true);
+    }
+    view.update(true, site, 0, null, []);
+    expect(building.geometry).toBe(source);
+    view.update(true, at, 1, site, [], 0.49);
+    expect(building.geometry).toBe(broken);
+    expect(positions.array.every((v, i) => v === moving[i])).toBe(true);
+    view.update(true, site, 0, null, []);
+    expect(building.geometry).toBe(source);
+    view.update(true, site, 0, null, [site.id]);
+    expect(positions.array.every((v, i) => v === settled[i])).toBe(true);
+    view.update(true, focus, 0, null, [site.id]);
+    expect(building.visible).toBe(false);
+    const release = vi.spyOn(broken, 'dispose');
+    view.dispose();
+    expect(release).toHaveBeenCalledOnce();
+  },
+);
+
+it('keeps cleared props and missing models hidden without removing either road', async () => {
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValue(new Promise(() => {}));
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  for (const site of targets) {
+    view.update(true, site, 0, null, [site.id]);
+    expect(mesh(scene, 'course-prop-' + site.id).visible).toBe(false);
+    if (site.road) expect(mesh(scene, 'course-road-' + site.id).visible).toBe(true);
+    view.update(true, site, 0, null, []);
+    expect(mesh(scene, 'course-prop-' + site.id).visible).toBe(true);
+  }
+  view.dispose();
+});
+
+it('resumes a late-arriving building at the current effect time', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const site = buildings[0]!;
+  view.update(true, site, 0, site, [], 0.45);
+  const prop = mesh(scene, 'course-prop-' + site.id);
+  expect(prop.visible).toBe(false);
+  await Promise.resolve();
+  view.update(true, site, 0, site, [], 0.05);
+  expect(prop.visible).toBe(true);
+  const saved = prop.geometry.getAttribute('position').array.slice();
+  view.update(true, site, 0, null, []);
+  view.update(true, site, 0, site, [], 0.5);
+  expect(prop.geometry.getAttribute('position').array.every((v, i) => v === saved[i])).toBe(true);
+  view.dispose();
+});
+
+it('prepares visible buildings incrementally, pausing offscreen and discarding unfinished work', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const site = buildings[0]!;
+  const source = mesh(gltf.scene, site.model).geometry;
+  const index = source.index!;
+  const reads = vi.spyOn(index, 'getX');
+  view.update(true, site, 0, null, [], 0.01);
+  await Promise.resolve();
+  view.update(true, site, 0, null, [], 0.01);
+  const batch = reads.mock.calls.length;
+  expect(batch).toBeGreaterThan(0);
+  expect(batch).toBeLessThan(index.count / 4);
+  view.update(true, site, 0, null, [], 0);
+  view.update(true, focus, 0, null, [], 0.01);
+  view.update(false, site, 0, null, [], 0.01);
+  expect(reads).toHaveBeenCalledTimes(batch);
+  view.update(true, site, 0, null, [], 0.01);
+  expect(reads).toHaveBeenCalledTimes(2 * batch);
+  expect(mesh(scene, 'course-prop-' + site.id).geometry).toBe(source);
+  view.dispose();
+  view.update(true, site, 0, site, [], 0.1);
+  expect(reads).toHaveBeenCalledTimes(2 * batch);
+});
+
+it('uses the prepared geometry on contact and restarts the wave at a new contact location', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const site = buildings[0]!;
+  const source = mesh(gltf.scene, site.model).geometry;
+  view.update(true, site, 0, null, [], 0.01);
+  await Promise.resolve();
+  for (let i = 0; i < 40; i++) view.update(true, site, 0, null, [], 0.01);
+  const prop = mesh(scene, 'course-prop-' + site.id);
+  expect(prop.geometry).toBe(source);
+  const reads = vi.spyOn(source.index!, 'getX');
+  view.update(true, site, 0, site, [], 0.1);
+  expect(reads.mock.calls.length).toBe(0);
+  const first = prop.geometry.getAttribute('position').array.slice();
+  view.update(true, site, 0, null, [], 0.01);
+  view.update(true, { ...site, x: site.x - 17 }, 0, site, [], 0.1);
+  expect(prop.geometry.getAttribute('position').array.some((v, i) => v !== first[i])).toBe(true);
+  view.dispose();
+});
+
+function roadHeight(road: Mesh, x: number, z: number) {
+  const down = new Raycaster(new Vector3(x, 2000, z), new Vector3(0, -1, 0));
+  return down.intersectObject(road)[0]?.point.y;
+}
+
+it('brings the two approaches side by side up to the original gate without closing the strip', () => {
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValue(new Promise(() => {}));
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const gate = buildings.find((b) => b.model === 'Barracks')!;
+  view.update(true, gate, 0, null);
+  const roads = trucks.map((t) => mesh(scene, 'course-road-' + t.id));
+  for (const [index, road] of roads.entries()) {
+    expect(road.visible).toBe(true);
+    expect(mesh(scene, 'course-prop-' + trucks[index]!.id).visible).toBe(false);
+    road.updateMatrixWorld();
+    const side = index === 0 ? -1 : 1;
+    for (const dz of [135, 312]) {
+      expect(roadHeight(road, gate.x + side * 0.004, gate.z + dz)).toBeCloseTo(gate.y + 0.12, 2);
+      expect(roadHeight(road, gate.x - side * 0.004, gate.z + dz)).toBeUndefined();
+    }
+    for (const dx of [0.05, 3, 5.95]) {
+      expect(roadHeight(road, gate.x + side * dx, gate.z + 36.1)).toBeCloseTo(gate.y + 0.12, 2);
+    }
+    expect(roadHeight(road, gate.x + side * 6.1, gate.z + 36.1)).toBeUndefined();
+    expect(roadHeight(road, gate.x - side * 3, gate.z + 36.1)).toBeUndefined();
+    expect(roadHeight(road, gate.x + side * 3, gate.z + 35)).toBeUndefined();
+  }
+  expect(roads[0]!.material).toBe(roads[1]!.material);
+  const map = (roads[0]!.material as MeshStandardMaterial).map!;
+  expect(map.generateMipmaps).toBe(true);
+  const cleanup = vi.spyOn(map, 'dispose');
+  view.dispose();
+  expect(cleanup).toHaveBeenCalledOnce();
+});
+
+it('supports the full trip on uphill and downhill stretches and culls trucks separately from roads', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const heightAt = (x: number, z: number) => 42 + 0.06 * x - 0.015 * z;
+  const hill = attachTruckRoutes(
+    landmarks.map((t) => ({ ...t, y: heightAt(t.x, t.z) })),
+    heightAt,
+  );
+  const view = createCourseView(scene, hill);
+  view.update(true, first, 0, null);
+  await Promise.resolve();
+  for (const truck of hill.filter((t) => t.route)) {
+    const road = mesh(scene, 'course-road-' + truck.id);
+    const vehicle = mesh(scene, 'course-prop-' + truck.id);
+    expect(road.geometry.index).not.toBeNull();
+    expect(road.geometry.getAttribute('uv').count).toBe(road.geometry.getAttribute('position').count);
+    road.updateMatrixWorld();
+    for (const fraction of [0, 0.125, 0.25, 0.5, 0.75, 0.99, 1]) {
+      const time = truck.route!.durationS * fraction;
+      const p = targetPose(truck, time);
+      view.update(true, p, time, null);
+      expect(road.visible).toBe(true);
+      expect(vehicle.visible).toBe(true);
+      expect(roadHeight(road, p.x, p.z)).toBeCloseTo(p.y + 0.12, 2);
+      expect(vehicle.position.y).toBeCloseTo(p.y + 0.12);
+      const direction = vehicle.getWorldDirection(new Vector3());
+      expect(direction.y).toBeCloseTo(-Math.sin(p.pitch));
+      expect(direction.x).toBeCloseTo(Math.sin(p.yaw) * Math.cos(p.pitch));
+      expect(direction.z).toBeCloseTo(Math.cos(p.yaw) * Math.cos(p.pitch));
+    }
+    view.update(true, truck, truck.route!.durationS, null);
+    expect(road.visible).toBe(true);
+    expect(vehicle.visible).toBe(false);
+    view.update(true, { x: 50000, y: 0, z: 50000 }, 0, null);
+    expect(road.visible).toBe(false);
+  }
+  view.dispose();
+});
+
+it('keeps the road on the terrain across grid edges and diagonals without long closing triangles', () => {
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValue(new Promise(() => {}));
+  const scene = new Scene();
+  const wave = (x: number) => Math.abs(x / 400 - Math.floor(x / 400) - 0.5) * 110;
+  const groundHeightAt = (x: number, z: number) => wave(x) + wave(z) + wave(x - z);
+  const terrain = { cellSizeM: 200, groundHeightAt };
+  const routes = attachTruckRoutes(landmarks, groundHeightAt);
+  const sites = routes.map((t) => (t.route ? { ...t, route: { ...t.route, terrain } } : t));
+  const view = createCourseView(scene, sites);
+  view.update(true, first, 0, null);
+  for (const t of sites.filter((t) => t.route)) {
+    const road = mesh(scene, 'course-road-' + t.id);
+    const pos = road.geometry.getAttribute('position'),
+      index = road.geometry.index!;
+    let maxError = 0,
+      longest = 0;
+    const a = new Vector3(),
+      b = new Vector3(),
+      c = new Vector3();
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(pos, index.getX(i));
+      b.fromBufferAttribute(pos, index.getX(i + 1));
+      c.fromBufferAttribute(pos, index.getX(i + 2));
+      longest = Math.max(longest, a.distanceTo(b), b.distanceTo(c), a.distanceTo(c));
+      a.add(b).add(c).divideScalar(3).add(road.position);
+      maxError = Math.max(maxError, Math.abs(a.y - groundHeightAt(a.x, a.z) - 0.12));
+    }
+    expect(maxError).toBeLessThan(0.002);
+    expect(longest).toBeLessThan(35);
+  }
+  view.dispose();
+});
+
+it('loads on demand, shares artwork and follows elapsed time, impact and retry', async () => {
+  const gltf = await asset();
+  const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const truck = () => mesh(scene, 'course-prop-' + first.id);
+  view.update(false, focus, 0, null);
+  expect(load).not.toHaveBeenCalled();
+  view.update(true, first, 0, null);
+  expect(truck().visible).toBe(true);
+  expect(truck().castShadow).toBe(false);
+  const sign = truck().geometry;
+  await Promise.resolve();
+  view.update(true, first, 5, null);
+  expect(truck().geometry).not.toBe(sign);
+  expect(truck().castShadow).toBe(true);
+  expect(load).toHaveBeenCalledExactlyOnceWith('/assets/models/course-01.glb');
+  const other = mesh(scene, 'course-prop-' + trucks[1]!.id);
+  expect(other.geometry).toBe(truck().geometry);
+  expect(other.visible).toBe(false);
+  const expected = targetPose(first, 5);
+  expect(truck().position.x).toBeCloseTo(expected.x);
+  expect(truck().position.z).toBeCloseTo(expected.z);
+  expect(truck().rotation.y).toBeCloseTo(expected.yaw);
+  expect(truck().visible).toBe(true);
+  view.update(true, first, 5, first, [first.id], courseBurstFor(first.model).delay + 0.06);
+  expect(truck().visible).toBe(false);
+  expect(mesh(scene, 'course-road-' + first.id).visible).toBe(true);
+  view.update(false, first, 0, null);
+  expect(scene.getObjectByName('distance-course')?.visible).toBe(false);
+  view.update(true, first, 0, null);
+  expect(truck().visible).toBe(true);
+  const dispose = vi.spyOn(truck().geometry, 'dispose');
+  view.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('keeps each newly collected model visible through the start of its own flash only', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  view.update(true, focus, 0, null);
+  await Promise.resolve();
+  for (const site of targets.filter((t) => !buildings.includes(t))) {
+    const prop = mesh(scene, 'course-prop-' + site.id);
+    const delay = courseBurstFor(site.model).delay;
+    view.update(true, site, 0, site, [site.id], delay + 0.04);
+    expect(prop.visible).toBe(true);
+    view.update(true, site, 0, site, [site.id], 0);
+    expect(prop.visible).toBe(true);
+    view.update(true, site, 0, site, [site.id], 0.02);
+    expect(prop.visible).toBe(false);
+    view.update(true, site, 0, null, [site.id], 0);
+    expect(prop.visible).toBe(false);
+    view.update(true, site, 0, null, [], 0);
+    expect(prop.visible).toBe(true);
+  }
+  view.dispose();
+});
+
+it('releases a late model without resurrecting a disposed view', async () => {
+  const gltf = await asset();
+  const dispose = vi.spyOn(mesh(gltf.scene, 'Truck').geometry, 'dispose');
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  view.update(true, focus, 0, null);
+  view.dispose();
+  await Promise.resolve();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('retains roads and fallback markers after a failed load without retrying every frame', async () => {
+  const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockRejectedValue(new Error('offline'));
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  view.update(true, first, 0, null);
+  await Promise.resolve();
+  await Promise.resolve();
+  view.update(true, first, 1, null);
+  expect(mesh(scene, 'course-road-' + first.id).visible).toBe(true);
+  const placeholder = mesh(scene, 'course-prop-' + first.id);
+  expect(placeholder.visible).toBe(true);
+  placeholder.updateMatrixWorld();
+  const down = new Raycaster(placeholder.position.clone().add(new Vector3(0, 10, 0)), new Vector3(0, -1, 0));
+  expect(down.intersectObject(placeholder)).toHaveLength(0);
+  down.ray.origin.set(0.375, 10, 0.475).applyMatrix4(placeholder.matrixWorld);
+  expect(down.intersectObject(placeholder).length).toBeGreaterThan(0);
+  const colour = placeholder.geometry.getAttribute('color');
+  for (let i = 0; i < colour.count; i++) {
+    const rgb = [colour.getX(i), colour.getY(i), colour.getZ(i)];
+    expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThan(0.2);
+  }
+  expect(load).toHaveBeenCalledOnce();
+  view.dispose();
+});

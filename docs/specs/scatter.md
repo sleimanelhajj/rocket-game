@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [vegetation](vegetation.md), [terrain-material](terrain-material.md), [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/sim/world/heightfield.ts`, `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)) |
+| Owner files | `src/sim/world/heightfield.ts`, `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)), `src/sim/world/target-course.ts` |
 
 ## 1. Purpose
 Give the island scale and life: conifers and broadleaf trees on the meadows, boulders on rocky ground.
@@ -130,6 +130,7 @@ frame during descent, leaving 27 additional trees in their stand-in levels at th
 boundary. No placements were lost.
 
 ## Changelog
+- 2026-12-13 — Skip final placements inside [Distance Run sites](target-course.md), preserving the shared scatter seeds.
 - 2026-12-13 — Implemented altitude thinning, idle high flight and a four-tile descent budget.
   Tested recovery after a short first slice and a sudden drop. Measured §8.1.
 - 2026-12-13 — Specified altitude culling and bounded recovery above the island.

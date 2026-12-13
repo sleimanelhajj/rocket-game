@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md) |
-| Owner files | `src/game/run-audio.ts`, `src/game/run-audio.test.ts` and `src/game/app.ts` |
+| Owner files | `src/game/run-audio.ts` (engine, roll and cues), `src/game/run-audio.test.ts` (mix and waveform checks), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing) |
 
 ## 1. Purpose
 Make thrust, a successful crossing and an impact distinguishable by ear. Use original synthesized
@@ -17,6 +17,13 @@ sounds so Distance Run stays playable offline without a sound pack.
    If graph creation fails, close the unfinished context and retry only on another gesture.
 2. Feed engine power only while the run reports an active engine. More throttle adds brightness
    and volume. Coasting fades the roar and resuming power brings it back.
+   Keep the original engine voice and controls through 50% throttle. Above halfway blend in
+   a separate thunder-like roll. At full power, the extra bass surges unevenly and carries
+   short raspy edges audible on smaller speakers. Keep the crossing and impact cues unchanged.
+   Prepare the stereo buffer with the other sounds when the mixer first opens,
+   keeping synthesis out of the simulation and render steps. Balance both channels
+   within 5% in RMS level. Start playback once on demand and reuse it until silence or teardown. Fade it
+   to zero on throttle reduction. A run at half power or less never starts the extra loop.
 3. On the first protected Mach crossing, play a short explosive double crack with a rolling
    low tail. Play a single heavier explosion on impact, with a broad, uneven rumble, a
    scatter of small crackles and stereo reflections. The first sound starts immediately.
@@ -24,18 +31,24 @@ sounds so Distance Run stays playable offline without a sound pack.
 4. Respect the live master volume. Silence all sources on pause, tab hide, restart, results,
    mode exit or mute. Never replay a finished burst when resuming. Dispose listeners and context
    on game teardown. Keep the free sandbox and benchmark silent.
-5. Render both one-shots into short stereo buffers at the context sample rate when the
+5. Render the one-shots into short stereo buffers at the context sample rate when the
    mixer is first created. Reuse them for the entire session. A common soft ceiling
    before the master fader keeps overlapping engine, crossing and impact within range.
    The impact must decay before the results panel appears at 2.5 seconds.
+6. Only on a course hit, play a shorter, distinct second thump on the frame the
+   prop flashes. Advance with the same presentation clock through slow frames.
+   Never replay a missed cue after hiding the tab, muting or retrying. Ordinary
+   ground impacts retain their original sound.
 
 ## 3. Parameters
 | Sound | Parameters |
 |---|---|
 | Shared noise | One 2 s mono white-noise buffer at the context sample rate |
 | Engine | Parallel 110 Hz rumble and 350–1,850 Hz low pass. Relative gains 1.35 and 0.35. Smooth power and cutoff changes with a 40 ms time constant. |
+| Upper throttle | One cached 5.3 s stereo roll. Square the fraction of power above 50% for its gain. Use 35 ms attack and 12 ms release, with a 90 ms crossfade at the loop boundary. |
 | Crossing | 1.15 s total. Two distinct hits separated by 95 ms, then a low-frequency roll. |
 | Explosion | 2.35 s total. A single heavy onset with a longer rumble, scattered grit and stereo echoes. |
+| Prop burst | 1.15 s total. Emphasise a short crack, a lower thump and a crumbling tail. Use the per-model flash delay in game effect seconds. |
 | Output | Keep the master fader linear. Soft-limit the combined voices below 0.95 full scale. |
 
 Use an original noise score for each one-shot. Each row gives onset in ms, low-pass
@@ -61,6 +74,15 @@ remove sub-bass below 28 Hz, and taper the final 60 ms of each buffer to zero.
 | Impact | 490 | 105 | 120 | 0.18 |
 | Impact | 861 | 86 | 155 | 0.12 |
 | Impact | 1334 | 62 | 200 | 0.06 |
+| Prop | 0 | 4200 | 14 | 0.70 |
+| Prop | 0 | 380 | 46 | 0.85 |
+| Prop | 14 | 82 | 150 | 1.15 |
+| Prop | 71 | 890 | 35 | 0.32 |
+| Prop | 138 | 161 | 137 | 0.32 |
+| Prop | 355 | 235 | 96 | 0.18 |
+
+The secondary sound uses 18 flecks, a 72/103 ms stereo delay and softer attacks
+of 12 and 16 ms on the last two layers. The effects update triggers it once.
 
 For the impact, use a deep, slightly saturated onset and a much quieter series of
 progressively darker low rolls, based on the first supplied video. Give the rolls after
@@ -82,13 +104,27 @@ visibility and volume changes independently of simulation ticks.
 ## 5. Assets
 Web Audio, generated noise and filtered stereo buffers only. No network calls or external samples.
 
+### Upper-throttle design
+Like [Tone.js noise](https://github.com/Tonejs/Tone.js/blob/dev/Tone/source/Noise.ts),
+the mixer caches generated audio for looping. [Native gain automation](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime)
+handles throttle changes. Using the existing mixer keeps the offline build and the
+current volume, pause and mute controls. Roll synthesis uses seeded noise, two 92 Hz
+low passes with a 28 Hz bass cut, a 1,050 Hz edge layer and irregular swells spaced
+75–395 ms apart. A quiet 17 ms reflection widens the sound. Use the shared soft
+ceiling while keeping the engine, master fader and one-shot buffers independent.
+
 ## 6. Out of scope
 Music, spatial audio and per-channel controls.
 
 ## 7. Acceptance criteria
+- [x] Confirm the same gain and filter targets at 30% and 50%, gradual entry above 50%,
+      silence on return to half, and one cached roll across repeated throttle changes.
+- [x] At 44.1, 48 and 96 kHz check the roll's energy, low-frequency weight, movement,
+      stereo balance and variation, safe peaks, seamless loop and clean stop on pause.
 - [x] No playback on the pad, in the sandbox, while muted or without an audio gesture.
 - [x] More power changes the existing engine voice. Engine sound fades on loss of power.
-- [x] One cue per protected crossing and one explosion per impact, even across paused frames.
+- [x] One cue per protected crossing, one primary explosion per impact and a single
+      additional burst on a course hit, even across paused frames.
 - [x] Hidden, paused and stopped sessions cannot leak sound. Retry and teardown are safe.
 - [x] At common sample rates, both crossing transients stand out from the gap and fade.
 - [x] Impact has a stronger late rumble and a separate stereo tail that dies before results.
@@ -97,6 +133,15 @@ Music, spatial audio and per-channel controls.
 - [x] Release a failed audio graph before a new attempt.
 
 ## Changelog
+- 2026-12-13 — Added the cached secondary sound. Verified all 16 audio tests,
+  including mute, pause, waveform shape and buffer reuse.
+- 2026-12-13 — Specified a separate prop sound synchronized with the second flash.
+- 2026-12-13 — Implemented the extra engine layer and verified all 15 audio tests.
+  At 48 kHz, its 2,035,200-byte buffer measured 0.203 left and 0.200 right RMS.
+  Auditioned a 50% → 100% → 50% offline mix using the generated buffer and a
+  reconstruction of the base filters. Full-power RMS increased by about 6.7 dB
+  in that comparison. Actual playback varies with the engine's random noise.
+- 2026-12-13 — Specified a rolling thunder layer above 50% throttle and preserved the existing lower-power engine.
 - 2026-12-12 — Heard the impact during a starter run. Auditioned the full-power engine, double boom and impact together in a separate Web Audio playback check.
 - 2026-12-12 — Implemented the two cached stereo effects, shared peak control and cleanup
   after graph failure in `src/game/run-audio.ts`. All 11 tests passed, including waveform

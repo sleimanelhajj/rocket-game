@@ -94,3 +94,28 @@ export const EFFECTS_CONFIG = Object.freeze({
 });
 
 export type EffectsConfig = typeof EFFECTS_CONFIG;
+
+/** Per-model timing (effect seconds) and relative size of the second flare. */
+interface CourseBurst {
+  readonly delay: number;
+  readonly spread: number;
+  readonly rise: number;
+  readonly heat: number;
+  readonly masonry?: boolean;
+}
+
+const COURSE_BURSTS: Readonly<Record<string, CourseBurst>> = {
+  Tank: { delay: 0.30, spread: 1.12, rise: 1.55, heat: 1.15 },
+  Truck: { delay: 0.23, spread: 0.8, rise: 0.93, heat: 1 },
+  Radar: { delay: 0.15, spread: 0.94, rise: 1.22, heat: 0.86 },
+  Barracks: { delay: 0.17, spread: 1.65, rise: 0.54, heat: 0.54, masonry: true },
+  Hangar: { delay: 0.18, spread: 2.1, rise: 0.7, heat: 0.62, masonry: true },
+  JetA: { delay: 0.25, spread: 1.38, rise: 0.98, heat: 1.1 },
+  JetB: { delay: 0.27, spread: 1.44, rise: 1.05, heat: 1.1 },
+  DefenceSystem: { delay: 0.21, spread: 1.03, rise: 1.2, heat: 1 },
+  DefenceBattery: { delay: 0.34, spread: 1.52, rise: 1.36, heat: 1.16 },
+};
+
+export function courseBurstFor(model: string): CourseBurst {
+  return COURSE_BURSTS[model] ?? COURSE_BURSTS.Truck!;
+}

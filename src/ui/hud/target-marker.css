@@ -1,0 +1,96 @@
+.course-picker {
+  position: absolute;
+  z-index: calc(var(--z-controls) + 1);
+  top: calc(var(--safe-top) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background: rgb(8 19 26 / 88%);
+  border-radius: 14px;
+  border: 1px solid var(--color-border-strong);
+  font: 600 13px/1.25 var(--font-ui);
+  color: var(--color-text);
+  text-shadow: none;
+  text-align: center;
+}
+.course-picker > span {
+  display: grid;
+  gap: 2px;
+  min-width: 128px;
+  padding: 4px;
+}
+.course-picker strong {
+  color: var(--color-accent);
+}
+.course-picker small {
+  font: 600 12px var(--font-mono);
+}
+.course-picker b {
+  color: var(--color-hud);
+}
+.course-picker button {
+  appearance: none;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  font: 24px var(--font-ui);
+  width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  cursor: pointer;
+  border-radius: 12px;
+}
+.course-picker button:hover {
+  background: var(--color-border);
+}
+.course-pin {
+  top: var(--marker-y);
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 2px #120d04);
+  fill: var(--color-accent);
+  stroke: #2a1b04;
+  stroke-width: 1;
+  pointer-events: none;
+}
+.course-pin--edge {
+  top: clamp(var(--course-top, 136px), var(--marker-y), 76%);
+}
+@media (max-width: 540px) {
+  .course-pin--edge {
+    --course-top: min(222px, 40%);
+  }
+}
+@media (max-height: 460px) {
+  .course-pin--edge {
+    --course-top: 124px;
+  }
+}
+.course-pin svg {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 540px) {
+  .course-picker {
+    top: calc(var(--safe-top) + 154px);
+    font-size: 12px;
+  }
+  .course-picker > span {
+    min-width: 128px;
+  }
+}
+@media (max-height: 460px) {
+  .course-picker {
+    top: calc(var(--safe-top) + 58px);
+    font-size: 12px;
+  }
+  .course-picker > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+}

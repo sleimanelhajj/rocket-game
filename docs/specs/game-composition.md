@@ -5,9 +5,19 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [flight-model](flight-model.md), [environment-sandbox](environment-sandbox.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{sandbox-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
+| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{sandbox-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `src/render/missile/flight-ghost.ts` |
 
 ## Optional Distance Run
+
+Forward the second burst event from the effects update to [run audio](run-audio.md)
+once at the presentation time of the flash. Do not schedule a second wall timer.
+Publish the first Distance Run HUD snapshot directly after constructing the new run.
+This keeps the next marker visible on retry regardless of reaction order.
+
+Wire the [course](target-course.md), [daily challenges](daily-challenges.md) and
+[flight history](flight-history.md) only into Distance Run. Track peaks on simulation steps,
+record replay poses for career runs, show the previous best and close history with the wallet
+on exit, and post any bonuses once on completion. Practice cannot change the saved record.
 Preserve the original Play session, assets, rendering, camera rig and world. Distance Run alone
 uses a [separate follow camera](camera.md), animated platform artwork and [upgrade layers](career-cosmetics.md).
 Keep garage projection separate from the follow camera. Start each run at camera age zero and freeze
@@ -15,7 +25,8 @@ the displayed frame on pause. Restore the original pad presentation on return to
 The new menu action opens a garage. In distance mode drive the existing view with the
 [arcade run](arc-run.md), the [career](career.md) and its own HUD. Only the active session advances.
 A distance run starts on Play from the garage or Retry. Snapshot the current [practice](career.md)
-options at that point. The garage uses the preview levels immediately, while results retain
+options at that point, including all five independently selected upgrade levels.
+The garage uses the preview levels immediately, while results retain
 their original flight's model and payout. Ignore option changes in flight, pause or settings.
 Keep practice distance in memory independently of the wallet. Clear both options on menu exit. Pause freezes the run and any delayed result.
 Return to main menu clears distance mode. Isolate all savings and purchases from the sandbox.
@@ -46,8 +57,9 @@ displayed limit. The second Structure purchase rules out this result. Ordinary t
 still reach the normal results panel. Keep the sandbox load display independent.
 Pass the run's damage age into the original artwork overlay with its control level and live
 steering. Freeze damage age on pause. A missing age clears the breakaway on retry or mode exit.
-Allow the garage to reset or restore the local cash and upgrades, guarded by the active
-mode and screen. Recreate the garage preview with the new levels immediately.
+Allow the garage to reset or restore local cash, upgrades and cleared targets, guarded by the
+active mode and screen. Recreate the garage preview and available course immediately.
+Clear the previous marker and hit. Select the tank on reset and the first open site on undo.
 Interpolate Distance Run velocity and display age alongside pose. Use this display age for
 pad artwork and the chase transition. Hold the last rendered sample while paused and use
 the exact terminal sample on impact. Simulation, scoring and charge use the tick clock.
@@ -143,6 +155,13 @@ The optional Distance Run benchmark switches the same environment and model orig
 The production entry always uses normal startup.
 
 ## Changelog
+- 2026-12-13 — Reset the garage selection and clear stale marker and contact state when the course changes on reset or undo.
+- 2026-12-13 — Triggered the secondary cue from the effect clock and moved
+  the initial HUD update into the new-run callback.
+- 2026-12-13 — Route the actual hit to both effects and course rendering, share
+  the presentation clock and filter future sessions by the active list of clears.
+- 2026-12-13 — Replaced the fixed practice preset with editable levels for the next attempt and reduced the report to peak values.
+- 2026-12-13 — Connected Distance Run scenery, report, ghost and bonuses. Verified that the wallet saves first and practice leaves career data unchanged.
 - 2026-12-13 — Parallelized boot, moved course generation into a worker, deferred ground maps
   on Low and grouped shared renderer modules. Tested live switching and startup fallback.
 - 2026-12-13 — Shared the course switch with the development benchmark. Verified a complete practice run and return to Play in the production preview.

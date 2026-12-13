@@ -35,6 +35,186 @@ function run(store: ReturnType<typeof createCareerStore>, metres: number) {
   store.finish();
 }
 
+describe('career completion bonuses', () => {
+  afterEach(() => vi.useRealTimers());
+  // Day 1 of the rotation has 200 m total, a 100 m flight and a target.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(1970, 0, 2, 12));
+  });
+
+  it('pays all sources once, saves once and clears the result on retry', () => {
+    const store = createCareerStore();
+    store.begin();
+    store.advance(200);
+    store.finish({ targetId: 1 });
+    store.finish({ targetId: 1 });
+    expect(store.earned.value).toBe(214);
+    expect(store.targetBonus.value).toBe(180);
+    expect(store.dailyBonus.value).toBe(14);
+    expect(store.career.value.cash).toBe(214);
+    expect(storage.setItem).toHaveBeenCalledOnce();
+    const next = createCareerStore();
+    next.begin();
+    next.advance(100);
+    next.finish({ targetId: 1 });
+    expect(next.dailyBonus.value).toBe(0);
+    expect(next.targetBonus.value).toBe(0);
+    expect(next.career.value.cash).toBe(224);
+    expect(next.completedIds.value).toEqual([1]);
+    next.begin();
+    expect([next.earned.value, next.targetBonus.value, next.dailyBonus.value]).toEqual([0, 0, 0]);
+  });
+
+  it('clears targets on reset and restores them on undo while keeping paid daily goals', () => {
+    const store = createCareerStore();
+    store.begin();
+    store.advance(250);
+    store.finish({ targetId: 1 });
+    const completed = store.daily.value;
+    expect(store.resetProgress()).toBe(true);
+    expect(store.dailyBonus.value).toBe(0);
+    expect(store.targetBonus.value).toBe(0);
+    vi.setSystemTime(new Date(1970, 0, 1));
+    const restored = createCareerStore();
+    expect(restored.completedIds.value).toEqual([]);
+    expect(restored.undoReset()).toBe(true);
+    expect(restored.completedIds.value).toEqual([1]);
+    expect(restored.daily.value).toEqual(completed);
+    restored.begin();
+    restored.advance(250);
+    restored.finish({});
+    expect(restored.dailyBonus.value).toBe(0);
+    vi.setSystemTime(new Date(1970, 0, 2));
+    restored.refreshDaily();
+    expect(restored.daily.value).toEqual(completed);
+    vi.setSystemTime(new Date(1970, 0, 3));
+    restored.refreshDaily();
+    expect(restored.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
+  });
+
+  it('pays the tank once in the new career without repeating daily rewards or retaining undo', () => {
+    const store = createCareerStore();
+    store.begin();
+    store.advance(250);
+    store.finish({ targetId: 1 });
+    expect(store.resetProgress()).toBe(true);
+    expect(store.completedIds.value).toEqual([]);
+    expect(store.career.value).toEqual({ ...DEFAULT_CAREER, best: 250 });
+    const fresh = createCareerStore();
+    fresh.begin();
+    fresh.finish({ targetId: 1 });
+    expect(fresh.undoReset()).toBe(false);
+    expect(fresh.targetBonus.value).toBe(180);
+    expect(fresh.dailyBonus.value).toBe(0);
+    fresh.begin();
+    fresh.finish({ targetId: 1 });
+    expect(fresh.targetBonus.value).toBe(0);
+    expect(createCareerStore().career.value.cash).toBe(180);
+  });
+
+  it('supports old backups and saves with only cleared targets', () => {
+    values.set(key, JSON.stringify({ version: 2, completedIds: [1], beforeReset: 'invalid' }));
+    expect(createCareerStore().canUndoReset.value).toBe(false);
+    values.set(key, JSON.stringify({ version: 2, completedIds: [1, 3], beforeReset: { cash: 80 } }));
+    const old = createCareerStore();
+    expect(old.undoReset()).toBe(true);
+    expect(old.completedIds.value).toEqual([1, 3]);
+    expect(old.career.value.cash).toBe(80);
+    values.set(key, JSON.stringify({ version: 2, completedIds: [1, 1, 20, '2'] }));
+    expect(createCareerStore().resetProgress()).toBe(true);
+    const reset = createCareerStore();
+    expect(reset.completedIds.value).toEqual([]);
+    expect(reset.undoReset()).toBe(true);
+    expect(createCareerStore().completedIds.value).toEqual([1]);
+  });
+
+  it('validates cleared IDs inside a reset backup before restoring', () => {
+    const beforeReset = { cash: 220, completedIds: [2, 1, 1, '4', 99, null] };
+    values.set(key, JSON.stringify({ version: 2, beforeReset }));
+    const store = createCareerStore();
+    expect(store.undoReset()).toBe(true);
+    expect(store.completedIds.value).toEqual([1, 2]);
+  });
+
+  it('keeps abandoned flights out of daily totals and assigns cross-midnight runs at completion', () => {
+    const store = createCareerStore();
+    run(store, 500);
+    expect(store.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
+    store.begin();
+    store.advance(100);
+    vi.setSystemTime(new Date(1970, 0, 3));
+    store.finish({});
+    expect(store.daily.value.day).toBe(2);
+    expect(store.daily.value.goals.map((g) => g.progress)).toEqual([1, 1, 100]);
+    expect(store.dailyBonus.value).toBe(4);
+    expect(store.career.value.cash).toBe(64);
+  });
+
+  it('retains the latest date after buying before the first flight of a new day', () => {
+    const first = createCareerStore();
+    first.begin();
+    first.advance(250);
+    first.finish({ targetId: 1 });
+    expect(first.dailyBonus.value).toBe(14);
+    vi.setSystemTime(new Date(1970, 0, 3));
+    const morning = createCareerStore();
+    expect(morning.buy('fuel')).toBe(true);
+    vi.setSystemTime(new Date(1970, 0, 2));
+    const rolledBack = createCareerStore();
+    expect(rolledBack.daily.value.day).toBe(2);
+    expect(rolledBack.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
+  });
+
+  it('accepts only distinct known course IDs in an existing v2 career', () => {
+    values.set(key, JSON.stringify({ version: 2, cash: 130, completedIds: [2, 1, 2, -4, '3', 0, 11] }));
+    const store = createCareerStore();
+    expect(store.completedIds.value).toEqual([1, 2]);
+    expect(store.career.value.cash).toBe(130);
+  });
+
+  it('keeps the last hit paid and future daily boards achievable after clearing the course', () => {
+    const store = createCareerStore();
+    let total = 0;
+    for (let id = 1; id <= 10; id++) {
+      store.begin();
+      store.finish({ targetId: id });
+      total += store.targetBonus.value;
+    }
+    expect(total).toBe(578_130);
+    expect(store.career.value.cash).toBe(total + 6);
+    expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'target', progress: 1 });
+    vi.setSystemTime(new Date(1970, 0, 4));
+    store.refreshDaily();
+    expect(store.daily.value.goals[2]).toMatchObject({ kind: 'flights', goal: 3, reward: 6 });
+    store.begin();
+    store.advance(1);
+    store.finish({});
+    expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'flights', progress: 1 });
+    expect(store.resetProgress()).toBe(true);
+    const reset = createCareerStore();
+    expect(reset.daily.value).toEqual(store.daily.value);
+    vi.setSystemTime(new Date(1970, 0, 7));
+    reset.refreshDaily();
+    expect(reset.daily.value.goals[2]?.kind).toBe('target');
+    expect(reset.undoReset()).toBe(true);
+    expect(reset.daily.value.goals[2]?.kind).toBe('flights');
+    expect(createCareerStore().daily.value).toEqual(reset.daily.value);
+  });
+
+  it('ignores unsafe awards without discarding legitimate earnings', () => {
+    const store = createCareerStore();
+    for (const targetId of [-1, 1.25, Number.MAX_SAFE_INTEGER, Infinity, NaN]) {
+      store.begin();
+      store.advance(20);
+      store.finish({ targetId });
+      expect(store.earned.value).toBe(2);
+      expect(store.targetBonus.value).toBe(0);
+      expect(store.dailyBonus.value).toBe(0);
+    }
+  });
+});
+
 describe('career', () => {
   it('banks money across runs and spends exactly the listed amounts', () => {
     const s = createCareerStore();

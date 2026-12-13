@@ -5,13 +5,16 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx`, `garage.css`, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits) |
+| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx`, `garage.css`, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts` |
 
 ## 1. Purpose
 The menus around a flight (main menu, pause, crash, settings) and the root overlay (`AppShell`) that shows the
 right one based on the `uiState` store. All screens are compositions of ui-kit components.
 
 ## 2. Behaviour
+The [course picker](target-course.md) uses the remaining list. Count it in the Targets tab,
+show “All targets cleared” when empty and keep the last hit in the flight summary.
+
 1. `uiState.screen` ∈ `menu` · `garage` · `flight` · `paused` · `crashed` · `settings`. Initial: `menu`.
 2. Transitions (pure function `transition(state, action)`; invalid actions are ignored → same state):
 
@@ -90,8 +93,10 @@ Display the nearest purchase and its remaining cost beside Upgrades with a progr
 When the balance covers at least one item, show how many upgrades are ready. Show
 completion when all tracks are full. Refresh immediately on purchases and reset.
 
-In the garage header offer Reset when cash or upgrades exist. Open an inline confirmation
-that explains what will change and offers Cancel (initial focus, also Escape) and Reset.
+In the garage header offer Reset when cash, upgrades or cleared targets exist. The inline
+confirmation names all three, explains that the next career starts at the tank, and offers
+Cancel (initial focus, also Escape) and Reset. Cancelling keeps the current selection.
+After confirmation refresh the target count and selection immediately.
 Remove play and purchase actions during confirmation. After reset, offer Undo reset in the
 same place until the next career Play. Never offer reset on the results screen.
 When career support is present, add Distance Run to the original main menu. Play continues to use the sandbox.
@@ -124,10 +129,15 @@ Display the complete price even at 319 CSS px.
 - [x] Verify 40-level prices and benefits, both Structure purchases and the pre-purchase shield warning in `app-shell.test.tsx`.
 
 ### 9.1. Distance Run practice (implemented)
-Offer independent **Max all upgrades** and **Unlimited fuel** switches in the garage and results
-using the shared accessible toggle. Both start off. Either enables practice for the next run.
+Offer independent **Test upgrades** and **Unlimited fuel** switches in the garage and results.
+Both start off. Either enables practice for the next run. Test upgrades starts with the owned
+levels. Replace purchase buttons with minus, a whole-level slider and plus for each of Fuel,
+Propulsion, Controls, Structure and Income. Show the level, cap and current benefit on each row.
+Disable steps at the limits. Show the test Income rate without crediting any earnings.
+Preview the fuel level even with Unlimited fuel enabled and show that fuel is unlimited.
+Remember edits on Retry. Turning Test upgrades off discards edits immediately.
 Show that practice leaves career cash and best distance unchanged. Show the active levels and
-benefits, hide the rate, purchase prompts, reset and undo, and keep Play, Retry and Main menu.
+benefits, hide the career rate, purchase prompts, reset and undo, and keep Play, Retry and Main menu.
 Turning both off restores career controls and the saved levels. Keep the finished run’s distance,
 loss and payout independent of these switches. For a practice result, replace the payout with
 “Practice” and “No payout”. Keep the same summary focus and selected distance units.
@@ -151,6 +161,13 @@ Keep the scene of the final impact behind the panel. Show
 “Structure limit” on overload, otherwise “Flight complete”. Pin a non-interactive summary at the
 top of the panel above the scrollable shop. Label the career values “Distance” and “Earned (USD)”.
 Practice uses the labels in §9.1.
+Below distance and earnings, display peak speed and peak altitude as plain text in the
+selected units (m/s and m, or mph and ft). Distance already shows the furthest whole metre
+reached. Remove the graphs, fuel history, chart heading and flight time slider. Preserve
+the bonus breakdown, the ghost switch and focus on the summary.
+After resizing or rotating the viewport, the heading and result values stay visible and
+the footer stays within the panel. Only the middle section may scroll to a focused level.
+Keep enough space for at least one editable row on a 640 × 360 landscape display.
 On overload, put “Tip lost”, “Fin lost” or “Wing lost” beside the heading per [HUD §8](hud.md).
 Keep the loss for the finished run unchanged as upgrades are purchased. Announce it with the result.
 Show a plus sign and dollar amount for a career run independently of the spendable cash balance.
@@ -163,6 +180,21 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Verify the recorded loss survives Controls purchases and clears for a fresh run.
 
 ## Changelog
+- 2026-12-13 — Included targets in the garage reset prompt, confirmation and undo. Tested cancellation,
+  selection and a fully cleared profile with no cash or upgrades.
+- 2026-12-13 — Verified the portrait results list shows nine remaining with
+  Radar selected after a Tank clear, and the practice result has no payout.
+- 2026-12-13 — The Targets tab must count and list remaining choices only and
+  show “All targets cleared” when empty. Preserve the last hit in the results.
+- 2026-12-13 — Limited scrolling to the centre of the results sheet. Verified the header
+  and footer after focusing the last upgrade and resizing from 640 × 360 to 1280 × 720.
+- 2026-12-13 — Replaced the charts with peak readings in the results header. Added a slider and two step buttons for each temporary upgrade.
+- 2026-12-13 — Specified plain-text peak results and independent practice level controls.
+- 2026-12-13 — Added the three garage tabs, cash breakdown, synchronized report and ghost setting. Verified selection, daily progress and chart scrubbing in the portrait preview.
+- 2026-12-13 — Specified Distance Run navigation for upgrades, a list of ten
+  [targets](target-course.md) and [daily challenges](daily-challenges.md). Show
+  [flight charts](flight-history.md) after the impact animation, a reward breakdown,
+  and a switch for the personal-best ghost. Keep Retry and Main menu available.
 - 2026-12-13 — Verified the Adaptive resolution switch, fixed cap and preset reset in Settings.
 - 2026-12-12 — Added practice switches, read-only equipment previews and practice results to
   `garage.tsx` and `garage.css`. Tested switching and restoring career controls in `app-shell.test.tsx`.

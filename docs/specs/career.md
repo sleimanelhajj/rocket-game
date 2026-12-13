@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Game composition](game-composition.md), [HUD](hud.md), [Screens](screens.md) |
-| Owner files | `src/config/career.ts`, `src/config/progression.ts`, `src/game/career.ts`, `src/game/career.test.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx` |
+| Owner files | `src/config/career.ts`, `src/config/target-course.ts`, `src/game/distance-goals.test.tsx`, `src/config/progression.ts`, `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/game/daily-challenges.test.ts`, `src/game/career.ts`, `src/game/career.test.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/ui/app-shell/types.ts`, `src/ui/course-view.fixture.ts`, `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/mode-navigation.test.tsx` |
 
 ## 1. Purpose
 Award game currency for exploring farther from the starting point. Let players spend the balance on upgrades between runs and keep progress in this browser.
@@ -30,17 +30,25 @@ Award game currency for exploring farther from the starting point. Let players s
    undo backup. Preserve cash, best, previously unlocked parts and completed tracks. An
    existing Structure purchase includes both new benefits. A missing track starts at zero.
    Write the converted records only on the next normal save. Never migrate a v2 level twice.
-6. Reset cash and upgrades only on explicit confirmation in this browser's Distance Run garage.
-   Preserve the best distance, preferences and sandbox. Clear the last run counters and refresh
-   the on-screen model. Allow undo before the next paid run, even after a reload, by saving the
-   previous balance and levels as one optional, validated `beforeReset` entry in the same save.
+6. On explicit garage confirmation, reset cash, upgrades and all completed targets together.
+   Keep the best distance, daily progress, preferences and sandbox. Clear the last run counters,
+   reopen the course at the tank and refresh the preview. Treat saved target clears alone as
+   progress. Save the previous balance, levels and validated target IDs in `beforeReset` so
+   undo restores all three together even after a reload. Older backups without target IDs
+   inherit the IDs the previous reset kept on the active profile.
    Never reset automatically. Block repeated resets of empty progress and any reset outside
    the garage. Discard the undo on the next paid run. Keep the existing memory-only fallback.
 
 ### 2.1 Optional practice runs
 
 Two independent switches in the Distance Run garage and results control the next run.
-**Max all upgrades** previews each track at its price table length, including both Structure tiers.
+**Test upgrades** starts with a temporary copy of the purchased levels. Players can raise
+or lower each track independently from zero through its cap, including levels below their
+own purchases. Use the price table length for each track. Edits in the garage update the
+preview immediately. Changes on the results screen apply on Retry and leave the completed
+flight intact. Turning off Test upgrades discards the copy and restores purchased levels
+even when Unlimited fuel stays on. Leave practice active when the test levels happen to
+match the purchased ones while the switch is on.
 **Unlimited fuel** keeps the gauge full without changing owned levels or throttle controls.
 Both default off, survive retries and clear on leaving Distance Run or reloading.
 While either is enabled, show the effective levels but never write them to the wallet.
@@ -52,6 +60,29 @@ consume a pending reset backup or save practice data on any exit. Practice statu
 for a completed run remain fixed when the player changes the next run's options. Switching
 both off restores the actual profile and normal purchases immediately. The next career
 launch records earnings as usual.
+
+### 2.2 Completion bonuses
+
+A completed career attempt can earn a course target reward and [daily challenge
+rewards](daily-challenges.md). Add both in whole dollars on top of normal distance
+earnings. The Income track applies only to distance. Save cash and challenge progress
+together in the existing v2 record. The optional `daily` entry is independent of the
+reset backup. Reset and undo must never replay earned daily bonuses.
+
+Use `finish({ targetId })` only after a completed flight. Omit the ID on a miss.
+The ordinary `finish()` still banks partial distance on exit. Look up the reward in
+the [course](target-course.md) table. Only an uncleared, known ID may earn it.
+The ten first-clear awards range from $180 to $180,000 and total $578,130.
+Store final amounts in the course table so
+the picker, HUD, results and wallet agree. Keep distance income, daily rewards
+and upgrade prices unchanged. Existing saves receive the new amounts only for
+targets still open.
+Persist optional `completedIds` alongside cash in v2. Ignore unknown, duplicate
+or malformed IDs. Each target pays once per career, including a new career after reset.
+Keep the total in `earned` and publish the two components as `targetBonus` and
+`dailyBonus` for the result breakdown. Clear them on the next paid run and reset.
+Ignore invalid or unsafe target values and never exceed safe integer currency.
+Practice keeps every payout and saved counter unchanged.
 
 ## 3. Parameters
 | Track | First price | Cap | Old levels 0, 1, 2, 3 become |
@@ -80,7 +111,7 @@ cash required, or zero if affordable. When all levels are owned, return null for
 and zero for every count. This calculation never spends cash or changes the profile.
 
 ### Pacing scenarios
-Compare both strategies on a deterministic series of distances, independent of flight
+Compare both strategies on a deterministic series of distances, excluding bonuses and independent of flight
 performance. For run n starting at 1, use 75 m × 1.05^(n − 1), rounded to the nearest
 metre and capped at 40,000 m. This regression fixture does not predict a player's range.
 After every run, buy repeatedly while the chosen next level is affordable. Carry leftover
@@ -108,9 +139,16 @@ They cannot establish how much people enjoy repeating runs. See the
 [playtest proposals](../research/distance-run-engagement.md) for the design implications.
 
 ## 4. Interfaces
-The garage uses `resetProgress()`, `canUndoReset` and `undoReset()` through the active session.
-`createCareerStore()` returns read-only signals for `career`, `distance`, `earned` and `persistent`.
-Use `begin()`, `advance(metres)`, `finish()` and `buy(track)` for changes. A purchase returns a success flag.
+The session exposes `testUpgrades`, `setTestUpgrades(enabled)` and
+`setPracticeLevel(track, level)`. Accept edits only while Test upgrades is on in
+the Distance Run garage or results. Reject invalid tracks and fractional, nonfinite
+or out-of-range levels. Return false for rejected changes and preserve the preview.
+Keep each run's levels immutable and reuse the current selection across retries.
+
+The garage uses `canReset`, `resetProgress()`, `canUndoReset` and `undoReset()` through the active session.
+`createCareerStore()` returns read-only signals for `career`, `distance`, `earned`, `persistent`,
+`targetBonus`, `dailyBonus` and `daily`. Use `begin()`, `advance(metres)`, `finish()`,
+`finish({ targetId })`, `refreshDaily()` and `buy(track)` for changes. A purchase returns a success flag.
 `nextCost(career, track)` returns null at maximum level. `rate(career)` returns the current per-metre income.
 `payout(metres, career)` returns whole dollars for the run. `structureLimit(level)` returns
 the game limit for that level and uses the default for an invalid level. `hasMachShield(level)`
@@ -123,6 +161,9 @@ The HUD and menus read the signals. No assets required.
 Cloud synchronization and multi-tab coordination.
 
 ## 7. Acceptance criteria
+- [x] Verify all ten first-clear bonuses and the total separately from daily and distance earnings.
+- [x] Set each track independently in either direction, reject invalid edits, preserve the completed flight and restore purchased levels.
+- [x] Combine distance, target and daily rewards once per completed career flight.
 - [x] Verify each practice option separately and combined, including the preview, reset backup, storage isolation, restart, results, exit and return to paid flight.
 - [x] Reset and undo survive reload, respect the garage boundary and retain best distance.
 - [x] Check both purchasing strategies, all prices and the combined total.
@@ -136,6 +177,23 @@ Cloud synchronization and multi-tab coordination.
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+- 2026-12-13 — Reset and undo now include validated course progress. Verified older saves,
+  target-only progress, reload, first-clear awards and protection against repeated daily pay.
+- 2026-12-13 — Halved bonuses for targets 6–10, bringing the course total to $578,130.
+- 2026-12-13 — Tripled all ten course payouts. Checked the picker and results,
+  the $1,101,630 course total, daily bonuses, practice and repeat clears.
+  All 31 career and distance goals tests passed.
+- 2026-12-13 — Specified triple first-clear awards without changing other earnings or prior clears.
+- 2026-12-13 — Saved validated clears and the matching award together. Tested reload,
+  repeat contacts, switching practice, reset, undo and the last remaining goal.
+- 2026-12-13 — Specified persistent course clears with one canonical reward per ID.
+- 2026-12-13 — Implemented separate test levels, validated each track against the shop cap
+  and checked retries, results, purchased levels and save isolation. All 44 session,
+  daily challenge and career tests passed.
+- 2026-12-13 — Specified independent practice levels for the five upgrade tracks.
+- 2026-12-13 — Implemented automatic settlement of target and daily bonuses. Rechecked
+  repeated completion, reload, exit, reset, clock changes and distance-only purchase pacing.
+- 2026-12-13 — Specified completion and daily bonuses, preserving the 162 upgrade prices.
 - 2026-12-13 — Verified temporary upgrades and fuel, saved progress and reset undo, and the return to paid runs after practice.
 - 2026-12-12 — Specified optional, unsaved practice using temporary equipment and unlimited fuel.
 - 2026-12-12 — Replayed both Island 01 series after the change to long descents. Prices and saves are unchanged.

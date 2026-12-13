@@ -1,0 +1,30 @@
+import type { CareerView } from '@/ui/app-shell/types';
+import type { UnitSystem } from '@/config/settings-defaults';
+import { cash, formatDistance } from '@/ui/hud/format';
+import './target-list.css';
+
+export function TargetList({ view, units }: { view: CareerView; units: UnitSystem }) {
+  const current = view.selected.value;
+  return (
+    <section class="target-list" aria-label="Course targets">
+      {view.targets.length ? (
+        <p>Pick a marker to follow. Any hit counts.{view.practice.value && ' Practice pays no cash.'}</p>
+      ) : (
+        <p role="status">All targets cleared</p>
+      )}
+      {view.targets.map((t, i) => (
+        <button type="button" key={t.id} aria-pressed={i === current} onClick={() => view.selectTarget(i)}>
+          <span class="target-list__number">{String(t.id).padStart(2, '0')}</span>
+          <span>
+            <strong>{t.name}</strong>
+            <small>
+              {t.road ? 'Moving · ' : ''}
+              {formatDistance(Math.round(t.range), units)} · {t.east < 0 ? 'West' : 'East'}
+            </small>
+          </span>
+          <b>{cash(t.reward)}</b>
+        </button>
+      ))}
+    </section>
+  );
+}

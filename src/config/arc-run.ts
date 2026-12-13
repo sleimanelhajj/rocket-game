@@ -18,6 +18,8 @@ export const ARC = {
   slowFallSeconds: 6,
   slowFallFadeS: 2,
   glideResponse: 1.9,
+  starterResponse: 1.1,
+  starterPitch: 0.155,
   starterRoll: 0.15,
   starterYaw: 0.12 / 0.65,
   damage: { tipSteering: 0.8, surfaceSteering: 0.2, tipPace: 0.4, tipSlowdown: 0.85 },

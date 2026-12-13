@@ -3,6 +3,7 @@ import { generateHeightfield, sampleHeightBilinear, type Heightfield } from './h
 import type { WorldQuery } from './types';
 import type { HeightmapMeta } from './heightmap-asset';
 import type { TerrainMasks } from './terrain-masks';
+import type { CourseTarget } from '@/config/target-course';
 
 /** Flat launch area (world meters). */
 export interface LaunchPad {
@@ -16,6 +17,7 @@ export interface LaunchPad {
 
 /** WorldQuery plus the data the renderer needs to build the same terrain. */
 export interface SandboxWorld extends WorldQuery {
+  readonly targets?: readonly CourseTarget[];
   readonly heightfield: Heightfield;
   readonly launchPad: LaunchPad;
   /** Seed of the procedural generator; 0 for authored terrain. */

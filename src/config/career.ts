@@ -26,14 +26,6 @@ export const PRICES: Readonly<Record<Track, readonly number[]>> = {
   structure: [600, 25_000],
   income: prices(25),
 };
-/** Temporary equipment. Never store these levels in place of the player's purchases. */
-export const PRACTICE_LEVELS: Career['levels'] = Object.freeze({
-  fuel: PRICES.fuel.length,
-  propulsion: PRICES.propulsion.length,
-  controls: PRICES.controls.length,
-  structure: PRICES.structure.length,
-  income: PRICES.income.length,
-});
 export const MAX_GAME_LOAD = 9;
 
 export function hasMachShield(level: number): boolean {

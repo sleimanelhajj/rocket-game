@@ -25,7 +25,13 @@ import {
 import { clamp, createRng, lerp, type Rng } from '@/core';
 import { EFFECTS_CONFIG } from '@/config/effects';
 import { setEmissiveNode } from './emissive';
-import { createBillows, dustHeight, IMPACT_COUNT, sampleBillows } from './impact-billows';
+import {
+  createBillows,
+  dustHeight,
+  IMPACT_COUNT,
+  sampleBillows,
+  type secondaryPulse,
+} from './impact-billows';
 import type { Point3 } from './emitters';
 
 /** Bake periodic turbulence and its light-facing gradient once. No per-pixel noise loops. */
@@ -71,7 +77,10 @@ export function createGroundImpact() {
   const tile = cloudTile();
   const time = uniform(0);
   const upY = uniform(1);
-  const heights = new InstancedBufferAttribute(new Float32Array(IMPACT_COUNT), 1).setUsage(DynamicDrawUsage);
+  const floor = uniform(0);
+  const transforms = new InstancedBufferAttribute(new Float32Array(IMPACT_COUNT * 2), 2).setUsage(
+    DynamicDrawUsage,
+  );
   const bounds = new InstancedBufferAttribute(new Float32Array(4 * IMPACT_COUNT), 4).setUsage(
     DynamicDrawUsage,
   );
@@ -79,10 +88,13 @@ export function createGroundImpact() {
   const shape = instancedBufferAttribute(bounds, 'vec4' as const);
   const data = instancedBufferAttribute(tint, 'vec4' as const);
   const [heat, alpha, seed, dust] = [data.x, data.y, data.z, data.w];
-  const material = new SpriteNodeMaterial({ transparent: true, depthWrite: false });
+  // Fully transparent corners must not overwrite the normal buffer used by GTAO.
+  const material = new SpriteNodeMaterial({ transparent: true, depthWrite: false, alphaTest: 1 / 255 });
   material.positionNode = shape.xyz;
-  const height = instancedBufferAttribute(heights, 'float' as const);
+  const transform = instancedBufferAttribute(transforms, 'vec2' as const);
+  const height = transform.x;
   material.scaleNode = vec2(shape.w, height);
+  material.rotationNode = transform.y;
 
   // The coarse layer rolls upwards. Fine detail follows a different swirl inside each lobe.
   const p = uv().sub(0.5).mul(2);
@@ -95,7 +107,7 @@ export function createGroundImpact() {
   const folds = coarse.r.sub(0.5).add(fine.b.sub(0.5).mul(0.45));
   const radius = p.length();
   const edge = radius.sub(folds.mul(0.72));
-  const clearance = shape.y.add(p.y.mul(0.5).mul(height).mul(upY));
+  const clearance = shape.y.sub(floor).add(p.y.mul(0.5).mul(height).mul(upY));
   const base = smoothstep(0, height.mul(0.18).add(0.025), clearance);
   const opacity = float(1)
     .sub(smoothstep(0.43, 0.94, edge))
@@ -105,8 +117,11 @@ export function createGroundImpact() {
   const light = coarse.g.mul(0.45).add(fine.g.mul(0.24)).add(p.y.sub(p.x).mul(0.28)).add(folds);
   const soot = mix(vec3(0.018, 0.016, 0.018), vec3(0.29, 0.275, 0.26), light.clamp().pow(2));
   const earth = vec3(0.44, 0.32, 0.21).mul(light.add(0.65));
-  const ember = heat.mul(folds.mul(1.4).add(1.28).sub(radius.mul(0.61))).clamp();
-  const flame = vec3(ember.pow(2).mul(3.4), ember.pow(4).mul(1.48), ember.pow(9).mul(0.49));
+  const core = heat.mul(folds.mul(1.4).add(1.28).sub(radius.mul(0.78)));
+  const ember = core.clamp();
+  const flame = vec3(ember.pow(2).mul(3.4), ember.pow(4).mul(1.24), ember.pow(9).mul(0.24)).add(
+    vec3(1.4, 2.6, 2.4).mul(smoothstep(1.12, 1.82, core)),
+  );
   material.colorNode = mix(soot, earth, dust);
   material.opacityNode = opacity;
   setEmissiveNode(material, flame.mul(opacity));
@@ -119,6 +134,7 @@ export function createGroundImpact() {
   mesh.count = 0;
 
   let group: ReturnType<typeof createBillows> | undefined;
+  let lowDetail = false;
   const localEye = new Vector3();
   function reset() {
     mesh.visible = false;
@@ -128,13 +144,15 @@ export function createGroundImpact() {
   }
   return {
     mesh,
-    start(at: Point3, rng: Rng) {
+    start(at: Point3, rng: Rng, pulse?: ReturnType<typeof secondaryPulse>) {
       reset();
       mesh.position.set(at.x, at.y, at.z);
-      group = createBillows(rng);
+      floor.value = pulse?.floor ?? 0;
+      group = createBillows(rng, pulse);
     },
-    update(dt: number, eye?: Point3) {
-      if (!group || (mesh.visible && dt <= 0)) return;
+    update(dt: number, eye?: Point3, low = false) {
+      if (!group || (mesh.visible && dt <= 0 && low === lowDetail)) return;
+      lowDetail = low;
       time.value += Math.max(0, dt);
       if (eye) localEye.set(eye.x, eye.y, eye.z).sub(mesh.position);
       else localEye.set(0, 1, 0);
@@ -142,19 +160,22 @@ export function createGroundImpact() {
       sampleBillows(group, time.value, localEye);
       let i = 0;
       for (const b of group) {
-        if (b.alpha <= 0) continue;
-        heights.setX(i, b.kind === 'dust' ? dustHeight(b.size, b.y, upY.value) : b.size);
-        bounds.setXYZW(i, b.x, b.y, b.z, b.size);
-        tint.setXYZW(i, b.heat, clamp(b.alpha, 0, 1), b.seed, b.kind === 'dust' ? 1 : 0);
+        if (b.alpha <= 0 || (low && b.detail)) continue;
+        const dust = b.kind === 'dust';
+        const stone = b.secondary?.style.masonry && b.kind === 'cloud';
+        transforms.setXY(i, dust ? dustHeight(b.size, b.y - b.floor, upY.value) : b.size, b.rotation);
+        bounds.setXYZW(i, b.x, b.y, b.z, b.size * b.streak);
+        tint.setXYZW(i, b.heat, clamp(b.alpha, 0, 1), b.seed, dust ? 1 : stone ? 0.58 : 0);
         i++;
       }
       if (i === 0) return reset();
       mesh.count = i;
       mesh.visible = true;
-      bounds.needsUpdate = tint.needsUpdate = heights.needsUpdate = true;
+      bounds.needsUpdate = tint.needsUpdate = transforms.needsUpdate = true;
     },
     reset,
     dispose() {
+      reset();
       mesh.geometry.dispose();
       material.dispose();
       tile.dispose();

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { emptyCourseView } from '../course-view.fixture';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { computed, signal } from '@preact/signals';
@@ -39,16 +40,18 @@ function setup(start: ScreenId, withCareer = false) {
     update: vi.fn(),
     reset: vi.fn(),
   } satisfies SettingsView;
-  const maxUpgrades = signal(false);
+  const testUpgrades = signal(false);
   const unlimitedFuel = signal(false);
   const view = {
+    ...emptyCourseView(),
     active: signal(start !== 'menu'),
-    maxUpgrades,
+    testUpgrades,
     unlimitedFuel,
-    practice: computed(() => maxUpgrades.value || unlimitedFuel.value),
+    practice: computed(() => testUpgrades.value || unlimitedFuel.value),
     runPractice: signal(false),
-    setMaxUpgrades(enabled: boolean) {
-      maxUpgrades.value = enabled;
+    setPracticeLevel: vi.fn(() => true),
+    setTestUpgrades(enabled: boolean) {
+      testUpgrades.value = enabled;
       return true;
     },
     setUnlimitedFuel(enabled: boolean) {
@@ -92,14 +95,14 @@ describe('Distance Run', () => {
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 17, best: 90 };
     });
-    const max = toggle('Max all upgrades');
+    const edit = toggle('Test upgrades');
     const fuel = toggle('Unlimited fuel');
-    expect(max.getAttribute('aria-checked')).toBe('false');
+    expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(fuel.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('2 ready')).toBeTruthy();
     fireEvent.click(fuel);
     expect(fuel.getAttribute('aria-checked')).toBe('true');
-    expect(max.getAttribute('aria-checked')).toBe('false');
+    expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('Unlimited')).toBeTruthy();
     expect(screen.getByText('90 m')).toBeTruthy();
     expect(screen.getByText('$17')).toBeTruthy();
@@ -108,21 +111,21 @@ describe('Distance Run', () => {
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^upgrade/i })).toBeNull();
 
-    fireEvent.click(max);
-    expect(max.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(edit);
+    expect(edit.getAttribute('aria-checked')).toBe('true');
     expect(fuel.getAttribute('aria-checked')).toBe('true');
     act(() => {
       view.canUndoReset.value = true;
     });
     fireEvent.click(fuel);
-    expect(view.maxUpgrades.value).toBe(true);
+    expect(view.testUpgrades.value).toBe(true);
     expect(view.unlimitedFuel.value).toBe(false);
     expect(screen.queryByText('Unlimited')).toBeNull();
     expect(screen.queryByRole('button', { name: /reset|^upgrade/i })).toBeNull();
     fireEvent.click(button(start === 'garage' ? /^play$/i : /retry/i));
     expect(start === 'garage' ? actions.play : actions.restart).toHaveBeenCalledOnce();
 
-    fireEvent.click(max);
+    fireEvent.click(edit);
     expect(screen.getByText('2 ready')).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(false);
     if (start === 'garage') expect(button(/undo reset/i)).toBeTruthy();
@@ -132,7 +135,7 @@ describe('Distance Run', () => {
 
   it('shows the effective practice equipment without claiming ownership or income', () => {
     const { view } = setup('garage', true);
-    fireEvent.click(toggle('Max all upgrades'));
+    fireEvent.click(toggle('Test upgrades'));
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -145,11 +148,34 @@ describe('Distance Run', () => {
     expect(screen.getByText('36 s')).toBeTruthy();
     expect(screen.getByText('Wing and four fins')).toBeTruthy();
     expect(screen.getByText('Mach 1 shield · 9 G')).toBeTruthy();
-    expect(screen.getByText('No earnings')).toBeTruthy();
+    expect(screen.getByText('$0.50/m')).toBeTruthy();
     fireEvent.click(toggle('Unlimited fuel'));
-    expect(screen.getByText('Unlimited')).toBeTruthy();
-    expect(screen.queryByText('36 s')).toBeNull();
+    expect(screen.getByText('36 s · Unlimited')).toBeTruthy();
   });
+
+  it.each([
+    ['metric', '50 m/s', '11 m', '8 m'],
+    ['imperial', '112 mph', '36 ft', '26 ft'],
+  ] as const)(
+    'reports only text peaks in %s alongside the single paid distance',
+    (units, speed, altitude, distance) => {
+      const { view, settings } = setup('crashed', true);
+      act(() => {
+        settings.settings.value = { ...DEFAULT_SETTINGS, units };
+        view.report.value = { peakSpeedMps: 50, peakAltitudeM: 11, peakDistanceM: 8.85 };
+        view.distance.value = 8;
+      });
+      const result = screen.getByRole('region', { name: 'Flight complete' });
+      expect(result.textContent).toContain(speed);
+      expect(result.textContent).toContain(altitude);
+      expect(result.textContent).toContain(distance);
+      expect(screen.getAllByText(distance)).toHaveLength(1);
+      expect(screen.queryByText('Flight history')).toBeNull();
+      expect(screen.queryByRole('figure')).toBeNull();
+      expect(screen.queryByRole('slider', { name: 'Flight time' })).toBeNull();
+      expect(result.textContent).not.toMatch(/Fuel|Launch|Finish|%/);
+    },
+  );
 
   it('keeps the completed result separate from the next practice selection', () => {
     const { view } = setup('crashed', true);
@@ -158,13 +184,13 @@ describe('Distance Run', () => {
       view.earned.value = 17;
     });
     const result = screen.getByRole('region', { name: 'Flight complete' });
-    fireEvent.click(toggle('Max all upgrades'));
+    fireEvent.click(toggle('Test upgrades'));
     expect(result.textContent).toContain('+$17');
     act(() => {
       view.runPractice.value = true;
       view.earned.value = 0;
     });
-    fireEvent.click(toggle('Max all upgrades'));
+    fireEvent.click(toggle('Test upgrades'));
     expect(result.textContent).toContain('175 m');
     expect(result.textContent).toContain('Practice');
     expect(result.textContent).toContain('No payout');
@@ -197,6 +223,7 @@ describe('Distance Run', () => {
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 180, best: 72 };
+      view.canReset.value = true;
     });
     fireEvent.click(button(/^reset$/i));
     expect(screen.queryByRole('button', { name: /play/i })).toBeNull();
@@ -211,6 +238,7 @@ describe('Distance Run', () => {
     expect(view.resetProgress).toHaveBeenCalledOnce();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, best: 72 };
+      view.canReset.value = false;
       view.canUndoReset.value = true;
     });
     fireEvent.click(button(/undo reset/i));

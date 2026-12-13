@@ -13,6 +13,7 @@ import { formatAltitude, formatGLoad, formatSpeed, fuelTone, gLoadTone, phaseLab
 import type { HudView } from './types';
 import type { CareerView } from '@/ui/app-shell/types';
 import { LaunchPanel, RunReadout } from './career-hud';
+import { TargetMarker } from './target-marker';
 import './hud.css';
 
 export interface HudProps {
@@ -138,6 +139,9 @@ export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, ca
   return (
     <div class={career ? (onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance') : 'hud'}>
       {controlsSlot !== undefined && <div class="hud__controls">{controlsSlot}</div>}
+      {career && launchKey && hud.phase.value !== 'crashed' && (
+        <TargetMarker view={career} units={units.value} />
+      )}
       <div class="hud__top">
         <div class="hud__navigation">
           {onMainMenu && hud.phase.value === 'prelaunch' && (

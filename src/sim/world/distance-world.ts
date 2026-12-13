@@ -2,6 +2,7 @@
 import { sampleHeight, type Heightfield } from './heightfield';
 import { distanceRelief } from './distance-relief';
 import type { SandboxWorld } from './sandbox-world';
+import { prepareTargets } from './target-course';
 
 export const HORIZONTAL_SCALE = 20;
 
@@ -19,11 +20,12 @@ export function createDistanceWorld(
     halfExtentM: halfExtent,
     cellSizeM: world.heightfield.cellSizeM * HORIZONTAL_SCALE,
   };
-  return {
+  const course: SandboxWorld = {
     ...world,
     halfExtent,
     heightfield,
     launchPad: { ...pad, x: pad.x * HORIZONTAL_SCALE, z: pad.z * HORIZONTAL_SCALE },
     groundHeightAt: (x, z) => sampleHeight(heightfield, x, z),
   };
+  return { ...course, targets: prepareTargets(course) };
 }

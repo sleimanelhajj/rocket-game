@@ -7,6 +7,8 @@ import { ARC, holdsSpeed } from '@/config/arc-run';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
 import { turnRateCapRadPerS, rollRateCapRadPerS, massKg, smoothstep } from './flight';
 import type { WorldQuery } from './world/types';
+import type { CourseTarget } from '@/config/target-course';
+import { courseHit } from './world/target-course';
 
 type Pad = { x: number; z: number; heightM: number };
 type Phase = 'prelaunch' | 'cruise' | 'coast' | 'crashed';
@@ -64,9 +66,10 @@ export class ArcRun {
   angle: number = ARC.startAngle;
   throttle = 1;
   cause: Result = 'ground';
+  hit: CourseTarget | null = null;
 
   constructor(
-    private readonly world: WorldQuery,
+    private readonly world: WorldQuery & { readonly targets?: readonly CourseTarget[] },
     private readonly pad: Pad,
     readonly levels: Career['levels'],
     angle: number,
@@ -83,7 +86,7 @@ export class ArcRun {
     const stage = controlStage(levels.controls);
     this.wing = stage === 3;
     const progress = levels.controls / MAX_LEVEL;
-    this.pitchShare = stage === 0 ? 0.15 : lerp(0.64, 1, progress);
+    this.pitchShare = stage === 0 ? ARC.starterPitch : lerp(0.64, 1, progress);
     this.yawShare = stage < 2 ? ARC.starterYaw : lerp(0.58, 1, progress);
     this.rollShare = stage < 2 ? ARC.starterRoll : lerp(0.58, 1, progress);
     this.aim(Number.isFinite(angle) ? angle : ARC.startAngle);
@@ -100,11 +103,18 @@ export class ArcRun {
   get ageS() {
     return this.elapsed;
   }
+  /** Read-only replay source without mutating the interpolated frame. */
+  get visualOrientation() {
+    return this.modelRotation;
+  }
   get fuelFraction() {
     return Math.max(0, 1 - this.spent / this.capacity);
   }
   get distance() {
     return Math.hypot(this.position.x - this.pad.x, this.position.z - this.pad.z);
+  }
+  get altitudeM() {
+    return Math.max(0, this.position.y - this.ground);
   }
   get engineOn() {
     return this.phase === 'cruise' && this.throttle > 0;
@@ -157,7 +167,7 @@ export class ArcRun {
       throttle: this.throttle,
       fuelFraction: this.fuelFraction,
       speedMps: this.velocity.length(),
-      altitudeM: Math.max(0, this.position.y - this.ground),
+      altitudeM: this.altitudeM,
       gLoad: this.gLoad,
     };
   }
@@ -172,7 +182,8 @@ export class ArcRun {
     const speed = this.velocity.length();
     const cap = turnRateCapRadPerS(sandbox, speed, massKg(sandbox, sandbox.fuelMaxKg * this.fuelFraction));
     const rollCap = rollRateCapRadPerS(sandbox, speed);
-    const blend = ease(1 / sandbox.rateResponseS, dt);
+    const responseScale = this.levels.controls === 0 ? ARC.starterResponse : 1;
+    const blend = ease(responseScale / sandbox.rateResponseS, dt);
     this.pitchCommand = command(this.pitchCommand, c.pitch, cap * this.pitchShare * retained, blend);
     this.yawCommand = command(this.yawCommand, c.yaw, cap * this.yawShare * retained, blend);
     this.rollCommand = command(this.rollCommand, c.roll, rollCap * this.rollShare * retained, blend);
@@ -371,6 +382,16 @@ export class ArcRun {
     const power = this.useCharge(dt);
     const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
     this.updateModelRotation(dt);
+    if (this.world.targets?.length) {
+      const hit = courseHit(this.world.targets, this.prior, this.position, this.priorAge, this.elapsed);
+      if (hit) {
+        this.position.lerp(this.prior, 1 - hit.at);
+        this.ground = this.world.groundHeightAt(this.position.x, this.position.z);
+        // A moving prop can be on a different hillside from its initial position.
+        this.hit = hit.target.route ? { ...hit.target, y: this.ground } : hit.target;
+        return this.finish('ground');
+      }
+    }
     const { x, y, z } = this.position;
     const terrain = this.world.groundHeightAt(x, z);
     this.ground = Math.max(terrain, this.world.seaLevel);

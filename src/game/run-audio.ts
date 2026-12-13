@@ -5,6 +5,7 @@ import type { ArcRun } from '@/sim/arc-run';
 import type { UiStore } from './stores';
 
 const ENGINE = { noiseS: 2, rumbleHz: 110, bass: 1.35, hiss: 0.35, lowHz: 350, highHz: 1850, smoothS: 0.04 };
+const ROLL = { seconds: 5.3, seamS: 0.09, attackS: 0.035, releaseS: 0.012 };
 const GESTURES = ['pointerdown', 'pointerup', 'keydown'] as const;
 type SoundFrame = Pick<ArcRun, 'engineOn' | 'throttle' | 'phase' | 'cause' | 'crossedMach'>;
 
@@ -30,6 +31,19 @@ const CROSSING: Cue = {
   ],
   flecks: 0,
 };
+const PROP_BURST: Cue = {
+  durationS: 1.15,
+  delaysMs: [72, 103],
+  layers: [
+    [0, 4200, 14, 0.7],
+    [0, 380, 46, 0.85],
+    [14, 82, 150, 1.15],
+    [71, 890, 35, 0.32],
+    [138, 161, 137, 0.32, 12],
+    [355, 235, 96, 0.18, 16],
+  ],
+  flecks: 18,
+};
 const IMPACT: Cue = {
   durationS: 2.35,
   delaysMs: [113, 151],
@@ -47,6 +61,13 @@ const IMPACT: Cue = {
   flecks: 12,
 };
 
+function noiseSequence(seed: number) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
 /** Render once on activation. Playback only needs a single buffer source per event. */
 function renderCue(ctx: AudioContext, cue: Cue) {
   const rate = ctx.sampleRate;
@@ -54,11 +75,7 @@ function renderCue(ctx: AudioContext, cue: Cue) {
   const dry = buffer.getChannelData(0);
   const frames = (ms: number) => Math.round((rate * ms) / 1000);
   const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
-  let seed = 0x813f3d;
-  function random() {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  }
+  const random = noiseSequence(0x813f3d);
 
   function burst([onsetMs, cutoffHz, decayMs, gain, attackMs = 0.7]: Burst) {
     const cutoff = pole(cutoffHz);
@@ -126,12 +143,62 @@ function makeNoise(ctx: AudioContext) {
   return buffer;
 }
 
+/** An uneven bass roll with a shorter crackle on each swell. No per-frame synthesis. */
+function renderRoll(ctx: AudioContext) {
+  const rate = ctx.sampleRate;
+  const n = Math.round(rate * ROLL.seconds);
+  const seam = Math.round(rate * ROLL.seamS);
+  const buffer = ctx.createBuffer(2, n, rate);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
+  const random = noiseSequence(0x4f393);
+  const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
+  const bass = pole(92);
+  const sub = pole(28);
+  const grit = pole(1050);
+  const attack = pole(16);
+  const decay = pole(1.7);
+  const scale = Math.sqrt(rate / 48000);
+  let low = 0,
+    body = 0,
+    floor = 0,
+    edge = 0;
+  let swell = 0,
+    target = 0,
+    next = 0;
+  for (let i = 0; i < n + seam; i++) {
+    if (i === next) {
+      target = 0.3 + random() * 0.7;
+      next += Math.round(rate * (0.075 + 0.32 * random()));
+    }
+    swell += attack * (target - swell);
+    target -= decay * target;
+    const noise = 2 * random() - 1;
+    low += bass * (noise - low);
+    body += bass * (low - body);
+    floor += sub * (body - floor);
+    edge += grit * (noise - edge);
+    const roll = (body - floor) * (8 + 21 * swell);
+    const crackle = (edge - low) * (0.25 + 1.8 * swell * swell);
+    const sample = 0.68 * Math.tanh(scale * (roll + crackle));
+    if (i < n) left[i] = sample;
+    else {
+      // Continue past the loop point and fade back into the start of the recording.
+      const j = i - n;
+      const t = j / seam;
+      left[j] = sample + (left[j]! - sample) * t * t * (3 - 2 * t);
+    }
+  }
+  const delay = Math.round(rate * 0.017);
+  for (let i = 0; i < n; i++) right[i] = 0.99 * left[i]! + 0.12 * left[(n + i - delay) % n]!;
+  return buffer;
+}
+
 /** Split one loop into a low rumble and brighter air noise, with one shared power envelope. */
 function engineVoice(ctx: AudioContext, source: AudioBufferSourceNode, output: GainNode) {
   const power = ctx.createGain();
   power.gain.value = 0;
   power.connect(output);
-  source.loop = true;
   function layer(cutoffHz: number, level: number) {
     const filter = ctx.createBiquadFilter();
     filter.frequency.value = cutoffHz;
@@ -159,16 +226,21 @@ function createMixer(ctx: AudioContext) {
   output.connect(ctx.destination);
   const mix = mixBus(ctx, output);
   const noise = makeNoise(ctx);
+  const roll = renderRoll(ctx);
   const crossing = renderCue(ctx, CROSSING);
   const impact = renderCue(ctx, IMPACT);
+  const propBurst = renderCue(ctx, PROP_BURST);
   const playing = new Set<AudioBufferSourceNode>();
   let voice: ReturnType<typeof engineVoice> | undefined;
+  let rollGain: GainNode | undefined;
+  let rollLevel = 0;
 
-  function start(buffer: AudioBuffer, loop = false) {
+  function start(buffer: AudioBuffer, destination = mix) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    if (loop) voice = engineVoice(ctx, source, mix);
-    else source.connect(mix);
+    source.loop = buffer === noise || buffer === roll;
+    if (buffer === noise) voice = engineVoice(ctx, source, mix);
+    else source.connect(destination);
     playing.add(source);
     source.onended = () => playing.delete(source);
     source.start();
@@ -178,15 +250,30 @@ function createMixer(ctx: AudioContext) {
     ctx,
     output,
     engine(throttle: number) {
-      if (!voice && throttle > 0) start(noise, true);
+      if (!voice && throttle > 0) start(noise);
       voice?.(throttle);
+      const level = Math.max(0, 2 * throttle - 1) ** 2;
+      if (level === rollLevel) return;
+      if (!rollGain) {
+        rollGain = ctx.createGain();
+        rollGain.gain.value = 0;
+        rollGain.connect(mix);
+        start(roll, rollGain);
+      }
+      const time = level > rollLevel ? ROLL.attackS : ROLL.releaseS;
+      rollGain.gain.setTargetAtTime(level, ctx.currentTime, time);
+      rollLevel = level;
     },
     impact: () => start(impact),
+    propBurst: () => start(propBurst),
     crossing: () => start(crossing),
     silence() {
       for (const node of playing) node.stop();
       playing.clear();
       voice = undefined;
+      rollGain?.disconnect();
+      rollGain = undefined;
+      rollLevel = 0;
     },
   };
 }
@@ -233,6 +320,9 @@ export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) 
   for (const gesture of GESTURES) window.addEventListener(gesture, activate, true);
   document.addEventListener('visibilitychange', sync);
   return {
+    propBurst() {
+      if (audible && mixer?.ctx.state === 'running') mixer.propBurst();
+    },
     update(run: SoundFrame) {
       const output = audible && mixer?.ctx.state === 'running' ? mixer : undefined;
       output?.engine(run.engineOn ? run.throttle : 0);

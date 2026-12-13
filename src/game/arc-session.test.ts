@@ -2,7 +2,7 @@
 import { createArcSession } from './arc-session';
 import { createUiStateStore } from './stores';
 import { NEUTRAL_CONTROLS } from '@/core';
-import { DEFAULT_CAREER } from '@/config/career';
+import { DEFAULT_CAREER, PRICES, TRACKS, type Track } from '@/config/career';
 const world = {
   groundHeightAt: () => 0,
   seaLevel: -1,
@@ -75,23 +75,114 @@ describe('temporary practice options', () => {
   const key = 'missile-launcher:career:v1';
   const profile = { cash: 137, best: 23, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
   const saved = JSON.stringify({ version: 2, ...profile });
-  const max = { fuel: 40, propulsion: 40, controls: 40, income: 40, structure: 2 };
+  const custom = { fuel: 13, propulsion: 9, controls: 0, income: 40, structure: 2 };
+
+  it('restores purchased levels when editing ends and keeps unlimited fuel independent', () => {
+    localStorage.setItem(key, saved);
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    const { view } = s;
+    ui.openGarage();
+    expect(view.setPracticeLevel('controls', 0)).toBe(false);
+    view.setUnlimitedFuel(true);
+    expect(view.setPracticeLevel('controls', 0)).toBe(false);
+    view.setTestUpgrades(true);
+    expect(view.testUpgrades.value).toBe(true);
+    expect(view.career.value).toEqual(profile);
+    const purchased = s.run.levels;
+    for (const track of TRACKS) {
+      const cap = PRICES[track].length;
+      const before = view.career.value.levels;
+      expect(view.setPracticeLevel(track, cap)).toBe(true);
+      expect(s.run.levels).toEqual({ ...before, [track]: cap });
+      expect(view.setPracticeLevel(track, 0)).toBe(true);
+      expect(s.run.levels).toEqual({ ...before, [track]: 0 });
+    }
+    expect(purchased).toEqual(profile.levels);
+    expect(view.setTestUpgrades(true)).toBe(true);
+    expect(view.career.value.levels.controls).toBe(0);
+    view.setTestUpgrades(false);
+    expect(view.testUpgrades.value).toBe(false);
+    expect(view.career.value).toEqual(profile);
+    expect(s.run.levels).toEqual(profile.levels);
+    expect(s.run.unlimitedFuel).toBe(true);
+    expect(view.practice.value).toBe(true);
+    view.setUnlimitedFuel(false);
+    expect(view.practice.value).toBe(false);
+    expect(view.buy('fuel')).toBe(true);
+    view.setTestUpgrades(true);
+    expect(view.career.value.levels).toEqual({ ...profile.levels, fuel: 1 });
+    s.dispose();
+  });
+
+  it('rejects unknown tracks, out-of-bounds values and edits during a flight', () => {
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    const { view } = s;
+    ui.openGarage();
+    view.setTestUpgrades(true);
+    expect(view.practice.value).toBe(true);
+    const preview = s.run;
+    for (const track of TRACKS) {
+      for (const value of [-1, 1.1, Infinity, NaN, PRICES[track].length + 1]) {
+        expect(view.setPracticeLevel(track, value)).toBe(false);
+      }
+    }
+    expect(view.setPracticeLevel('constructor' as Track, 1)).toBe(false);
+    expect(s.run).toBe(preview);
+    ui.play();
+    expect(view.setPracticeLevel('income', 30)).toBe(false);
+    ui.pause();
+    expect(view.setPracticeLevel('fuel', 7)).toBe(false);
+    expect(view.career.value).toEqual(DEFAULT_CAREER);
+    s.dispose();
+  });
+
+  it('edits the next practice attempt without rewriting the completed flight', () => {
+    localStorage.setItem(key, saved);
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    const { view } = s;
+    ui.openGarage();
+    view.setTestUpgrades(true);
+    view.setPracticeLevel('controls', 2);
+    ui.play();
+    view.launch();
+    for (let i = 0; i < 900 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+    for (let i = 0; i < 60; i++) s.presentationDelta(0.05, true);
+    expect(ui.screen.value).toBe('crashed');
+    const previous = s.run;
+    const distance = view.distance.value;
+    expect(view.setPracticeLevel('controls', 26)).toBe(true);
+    expect(view.career.value.levels.controls).toBe(26);
+    expect(s.run).toBe(previous);
+    expect(previous.levels.controls).toBe(2);
+    expect(view.distance.value).toBe(distance);
+    ui.restart();
+    expect(s.run.levels.controls).toBe(26);
+    expect(view.runPractice.value).toBe(true);
+    expect(localStorage.getItem(key)).toBe(saved);
+    s.dispose();
+  });
 
   it.each([
     [true, false],
     [false, true],
     [true, true],
-  ])('isolates an attempt, pause, retry and exit for max=%s and unlimited=%s', (upgrades, fuel) => {
+  ])('isolates an attempt, pause, retry and exit for custom=%s and unlimited=%s', (upgrades, fuel) => {
     localStorage.setItem(key, saved);
     const ui = createUiStateStore();
     const s = createArcSession(world, ui);
     const { view } = s;
-    expect(view.setMaxUpgrades(true)).toBe(false);
+    expect(view.setTestUpgrades(true)).toBe(false);
     ui.openGarage();
     expect(view.practice.value).toBe(false);
-    if (upgrades) expect(view.setMaxUpgrades(true)).toBe(true);
+    if (upgrades) {
+      expect(view.setTestUpgrades(true)).toBe(true);
+      for (const track of TRACKS) expect(view.setPracticeLevel(track, custom[track])).toBe(true);
+    }
     if (fuel) expect(view.setUnlimitedFuel(true)).toBe(true);
-    const levels = upgrades ? max : profile.levels;
+    const levels = upgrades ? custom : profile.levels;
     expect(view.career.value).toEqual({ ...profile, levels });
     expect(s.run.levels).toEqual(levels);
     expect(s.run.unlimitedFuel).toBe(fuel);
@@ -107,7 +198,7 @@ describe('temporary practice options', () => {
     expect(view.career.value.best).toBe(profile.best);
     expect(s.run.fuelFraction === 1).toBe(fuel);
     ui.pause();
-    expect(view.setMaxUpgrades(!upgrades)).toBe(false);
+    expect(view.setTestUpgrades(!upgrades)).toBe(false);
     ui.openSettings();
     expect(view.setUnlimitedFuel(!fuel)).toBe(false);
     ui.closeSettings();
@@ -133,7 +224,8 @@ describe('temporary practice options', () => {
     ui.openGarage();
     expect(s.view.resetProgress()).toBe(true);
     const afterReset = localStorage.getItem(key);
-    s.view.setMaxUpgrades(true);
+    s.view.setTestUpgrades(true);
+    s.view.setPracticeLevel('fuel', 10);
     expect(s.view.undoReset()).toBe(false);
     ui.play();
     s.view.launch();

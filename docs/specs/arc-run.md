@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/config/arc-run.ts` (terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts` |
+| Owner files | `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -26,8 +26,15 @@ distance and USD earned over the impact scene. Results and purchases preserve th
 run id and totals. Only a deliberate retry returns to the pad. Preserve paid upgrades across reloads.
 Freeze simulation and pending results while paused or in settings. Show the original launch view in the garage.
 On pagehide, bank only a partial career run. From flight, return via pause to the menu so a cached page cannot resume a closed run.
+Expose the existing nonnegative height above the current surface as `ArcRun.altitudeM`.
+Share this value between the HUD and [peak summary](flight-history.md) so collecting
+statistics requires no extra HUD snapshots during simulation.
 
 ## 3. Distance Run movement
+
+The 350 m course revision replaces the former four-run pacing requirement.
+Keep the wallet, flight settings and steering unchanged. Test that the nearer
+first site is reachable and that a clear can happen before the previous benchmark.
 
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
 game with a fixed score threshold of 340 m/s per Mach. Keep the sandbox simulation untouched.
@@ -84,7 +91,10 @@ purchase has no effect on the pace. Limit any increase in downward speed in this
 movement orientation to the blended motion and keep the HUD speed and actual motion in sync.
 Reapplying power must use the current speed. Releasing it again starts a new coast.
 
-The starting pitch and roll shares are 15% each and yaw is 0.12/0.65. From the first
+At Controls 0, increase game input response by 10% on all three axes and raise
+the pitch share from 15% to 15.5%. Keep the roll share at 15% and yaw at 0.12/0.65
+so buying the first unlock never lowers either ceiling. Leave every purchased
+level and Play unchanged. From the first
 unlock pitch interpolates from 64% to full over the 40 levels. From the second unlock
 yaw and roll use the same rule starting at 58%. For the turn meter, 0.14 radians of
 player-caused heading change per second fills the turning component. Multiply by the
@@ -245,6 +255,15 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+- 2026-12-13 — Verified the closer first site and updated the elevation for contacts along the roads.
+- 2026-12-13 — Implemented a 10% faster starter response and a 15.5% pitch share.
+  Verified the first unlock retains its fourfold gain in the existing input test.
+- 2026-12-13 — Specified a modest increase in starter controls only.
+- 2026-12-13 — Shared the existing altitude reading between the HUD and peak statistics.
+  Tested a full run over an elevated surface and checked the final reading.
+- 2026-12-13 — Implemented [course contacts](target-course.md) and exposed the visible orientation for [replay](flight-history.md). Verified high-speed crossings, missed props and separate hangar bays.
+- 2026-12-13 — Specified optional [course](target-course.md) contacts in the fixed step.
+  They end the run once and reuse the existing ground impact. Flight controls are unchanged.
 - 2026-12-13 — Implemented and checked the display pose independently of motion, including banking, a damaged wing, pause, contact, retry and a manual restart.
 - 2026-12-13 — Specified a gentler display pose during long empty-tank falls, with increasing offsets for the two fin stages and wing.
 - 2026-12-12 — Implemented and tested roll-relative steering and optional unlimited fuel for practice.

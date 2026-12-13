@@ -225,10 +225,12 @@ it('switches practice options independently and returns to earning on the next r
       for (let i = 0; i < 55; i++) session.presentationDelta(0.05, true);
     });
   click('Distance Run');
-  flip('Max all upgrades');
+  flip('Test upgrades');
+  expect(session.run.levels.controls).toBe(0);
+  fireEvent.input(screen.getByRole('slider', { name: 'Controls level' }), { target: { value: '40' } });
   expect(session.run.levels.controls).toBe(40);
   flip('Unlimited fuel');
-  flip('Max all upgrades');
+  flip('Test upgrades');
   expect(session.run.levels.controls).toBe(0);
   expect(session.run.unlimitedFuel).toBe(true);
   click('Play');
@@ -249,7 +251,10 @@ it('switches practice options independently and returns to earning on the next r
   const paid = session.view.earned.value;
   expect(paid).toBeGreaterThan(0);
   const real = localStorage.getItem('missile-launcher:career:v1');
-  flip('Max all upgrades');
+  flip('Test upgrades');
+  click('Increase Structure');
+  click('Increase Structure');
+  expect(button('Increase Structure').hasAttribute('disabled')).toBe(true);
   expect(session.view.earned.value).toBe(paid);
   expect(screen.queryByText('No payout')).toBeNull();
   click('Retry');
@@ -262,4 +267,46 @@ it('switches practice options independently and returns to earning on the next r
   expect(session.view.practice.value).toBe(false);
   expect(session.run.levels.structure).toBe(0);
   expect(session.view.career.value.cash).toBe(paid);
+});
+
+it('allows exact independent test levels without buying or overwriting any upgrades', ({
+  onTestFinished,
+}) => {
+  const levels = { fuel: 8, propulsion: 20, controls: 14, structure: 1, income: 10 };
+  const saved = JSON.stringify({ version: 2, cash: 92, best: 211, levels });
+  const key = 'missile-launcher:career:v1';
+  localStorage.setItem(key, saved);
+  const { session } = setup();
+  onTestFinished(session.dispose);
+  click('Distance Run');
+  const edit = screen.getByRole('switch', { name: 'Test upgrades' });
+  expect(screen.queryByText('Max all upgrades')).toBeNull();
+  expect(screen.queryByRole('slider')).toBeNull();
+  fireEvent.click(edit);
+  expect(screen.getAllByRole('slider')).toHaveLength(5);
+  for (const [track, level] of Object.entries(levels)) {
+    const name = track[0]!.toUpperCase() + track.slice(1);
+    const range = screen.getByRole('slider', { name: name + ' level' }) as HTMLInputElement;
+    expect([range.min, range.max, range.step, range.value]).toEqual([
+      '0',
+      track === 'structure' ? '2' : '40',
+      '1',
+      String(level),
+    ]);
+    click('Decrease ' + name);
+    expect(range.value).toBe(String(level - 1));
+    click('Increase ' + name);
+    expect(range.value).toBe(String(level));
+    fireEvent.input(range, { target: { value: '0' } });
+    expect(button('Decrease ' + name).hasAttribute('disabled')).toBe(true);
+    fireEvent.input(range, { target: { value: String(level - 1) } });
+  }
+  expect(session.run.levels).toEqual({ fuel: 7, propulsion: 19, controls: 13, structure: 0, income: 9 });
+  expect(screen.getByText('Horizontal fins')).toBeTruthy();
+  expect(screen.getByText('$0.19/m')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Upgrade / })).toBeNull();
+  fireEvent.click(edit);
+  expect(screen.queryByRole('slider')).toBeNull();
+  expect(session.run.levels).toEqual(levels);
+  expect(localStorage.getItem(key)).toBe(saved);
 });

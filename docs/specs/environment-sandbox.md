@@ -5,7 +5,7 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`. |
+| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`, `src/sim/world/{distance-world,target-course,target-course.test}.ts`, `src/sim/world/course-roads.ts` |
 
 ## 1. Purpose
 
@@ -64,6 +64,14 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
 8. All materials come from `src/render/materials` (shared palette + factory). `dispose()` frees every geometry/material.
 
 ### 2.3 Distance Run extent
+
+For [the course](target-course.md), soften the slopes under the open roads on
+the derived grid only. Keep the base and its entrance level at their existing
+elevation. Preserve the other sites, shoreline, original hills outside the
+roads and the protected pad. At the closer first site use the pad elevation to
+match the flat vertices shared with the apron. Follow the broad changes in
+elevation along the ridge road, smoothing short bumps between the starting
+site and the climb to the gate. Blend both shoulders back into the hills.
 
 Use the same Island 01 data at 20 times the horizontal span in Distance Run. The authored
 10 km square becomes a 200 km square with 200 m cells. The launch point moves from (0, 2,600)
@@ -253,6 +261,12 @@ call took 33.46 ms. Generation overlaps resource loading and never runs in the f
 Both relief builds produced the same height array checksum.
 
 ## Changelog
+- 2026-12-13 — Blended the two roads into the island hills and matched the 350 m site to the apron. Verified the gate and original Play elevations.
+- 2026-12-13 — Levelled the new first prop site and verified the adjacent grade
+  leaves it flat while preserving the launch apron and Play terrain.
+- 2026-12-13 — Graded the [course](target-course.md) after the relief worker returns. Tested both traffic loops, the runway, site heights and untouched Play data against Island 01.
+- 2026-12-13 — Specified local grading, two road circuits and scenery clearances
+  in the [Distance Run course](target-course.md). Preserve the original Play grid.
 - 2026-12-13 — Added a terrain worker for the wider course. Play retains its original grid and both worlds reuse the erosion masks.
 - 2026-12-13 — Suspended sun map refresh outside receiver range and verified the boundary
   against Three's shadow camera projection, live settings, mode changes and descent.

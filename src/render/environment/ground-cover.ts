@@ -12,6 +12,7 @@ import {
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import { onCourseSite } from '@/sim/world/target-course';
 import {
   groundCoverCellsAround,
   groundCoverPlacements,
@@ -125,6 +126,8 @@ export function createGroundCoverLayer(
         layers: TERRAIN_MATERIAL_CONFIG,
         masks: world.masks,
       }).map(preparePlant);
+      const sites = world.targets;
+      if (sites?.length) c = c.filter((p) => !onCourseSite(sites, p.x, p.z));
       cells.set(key, c);
     }
     return c;

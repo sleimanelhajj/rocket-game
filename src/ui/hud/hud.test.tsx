@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import { DEFAULT_CAREER } from '@/config/career';
 import type { UnitSystem } from '@/config/settings-defaults';
 import type { CareerView } from '@/ui/app-shell/types';
+import { emptyCourseView } from '../course-view.fixture';
 import { Hud } from './hud';
 import type { HudView } from './types';
 
@@ -24,11 +25,12 @@ function makeHud() {
 
 const readout = (name: string) => screen.getByRole('group', { name }).textContent ?? '';
 
-function showPractice(maxUpgrades: boolean, unlimitedFuel: boolean) {
+function showPractice(testUpgrades: boolean, unlimitedFuel: boolean) {
   const hud = makeHud();
   hud.phase.value = 'prelaunch';
   const units = signal<UnitSystem>('metric');
   const career = {
+    ...emptyCourseView(),
     active: signal(true),
     openGarage: vi.fn(),
     career: signal(DEFAULT_CAREER),
@@ -42,11 +44,12 @@ function showPractice(maxUpgrades: boolean, unlimitedFuel: boolean) {
     setAngle: vi.fn(),
     launch: vi.fn(),
     buy: vi.fn(),
-    maxUpgrades: signal(maxUpgrades),
+    testUpgrades: signal(testUpgrades),
     unlimitedFuel: signal(unlimitedFuel),
     practice: signal(true),
     runPractice: signal(true),
-    setMaxUpgrades: vi.fn(),
+    setTestUpgrades: vi.fn(),
+    setPracticeLevel: vi.fn(),
     setUnlimitedFuel: vi.fn(),
   } satisfies CareerView;
   render(
@@ -63,7 +66,7 @@ function showPractice(maxUpgrades: boolean, unlimitedFuel: boolean) {
 }
 
 describe('Distance Run practice HUD', () => {
-  it('retains live distance and normal fuel warnings with max upgrades alone', () => {
+  it('retains live distance and normal fuel warnings with custom upgrades alone', () => {
     const { hud, career, units } = showPractice(true, false);
     expect(readout('This flight')).toContain('Practice');
     act(() => {
@@ -78,8 +81,8 @@ describe('Distance Run practice HUD', () => {
     expect(screen.getByText('LOW FUEL')).toBeTruthy();
   });
 
-  it.each([false, true])('indicates unlimited fuel with max upgrades set to %s', (max) => {
-    const { hud, career } = showPractice(max, true);
+  it.each([false, true])('indicates unlimited fuel with custom upgrades set to %s', (custom) => {
+    const { hud, career } = showPractice(custom, true);
     act(() => {
       hud.phase.value = 'cruise';
       hud.fuelFraction.value = 0;
@@ -97,7 +100,7 @@ describe('Distance Run practice HUD', () => {
     });
     expect(readout('This flight')).toContain('Practice');
     act(() => {
-      career.maxUpgrades.value = false;
+      career.testUpgrades.value = false;
       career.unlimitedFuel.value = false;
       career.practice.value = false;
       career.runPractice.value = false;

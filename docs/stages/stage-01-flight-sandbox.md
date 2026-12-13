@@ -7,7 +7,7 @@
 ## Goal
 Prove the core feel: **one missile** launched from a launcher, piloted by the player over **one environment**,
 on desktop and mobile. Play remains a free sandbox. Distance Run adds an optional local career
-on the same pad and island, using the same models. Neither mode includes targets or enemies.
+on the same pad and island, using the same vehicle. Distance Run adds a marked course with inert scenery.
 
 ## Scope
 - 1 baseline missile, designed in Blender (see `asset-pipeline.md`), with thrust, fuel, steering.
@@ -29,6 +29,9 @@ on the same pad and island, using the same models. Neither mode includes targets
 | Environment | `specs/environment-sandbox.md` |
 | Camera | `specs/camera.md` |
 | Optional Distance Run | [arc-run.md](../specs/arc-run.md) |
+| Course and Blender scenery | [target-course.md](../specs/target-course.md), [course-art.md](../specs/course-art.md) |
+| Daily objectives and bonuses | [daily-challenges.md](../specs/daily-challenges.md) |
+| Post-flight peaks and personal-best ghost | [flight-history.md](../specs/flight-history.md) |
 | Local earnings, Structure limits and upgrades | [career.md](../specs/career.md) |
 | Speed effects and camera shake | [speed-effects.md](../specs/speed-effects.md) |
 | Engine, crossing and impact sound | [run-audio.md](../specs/run-audio.md) |
@@ -38,7 +41,7 @@ on the same pad and island, using the same models. Neither mode includes targets
 | Asset pipeline | `specs/asset-pipeline.md` |
 
 ## Out of scope
-Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra vehicles and music.
+Active opponents, cloud saves, extra playable vehicles and music.
 
 ## Acceptance criteria (draft)
 - [ ] Runs at ≥ 60 fps desktop, ≥ 30 fps on a mid-range phone at "low".
@@ -48,11 +51,16 @@ Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra 
 - [x] All tunable values come from config mirroring the specs.
 
 ## Optional Distance Run
+- [x] Distribute ten marked props across the island out to 60 km. Grade roads, base and airfield sites.
+- [x] Place the first site at 350 m, triple every target bonus and drive both trucks to the original barracks gate.
+- [x] Rebuild scenery in Blender with subdued colours, panel detail and two open hangar bays.
+- [x] Pay one bonus per hit and one per completed daily goal. Keep all shop prices unchanged.
+- [x] Show the furthest distance, top speed and peak altitude as text after impact. Replay a saved best and keep practice separate.
 - [x] Restore the original launch valley and ridge profile on the 200 km course. Match visible
       slopes to ground contact, stream terrain and compare fixed and moving performance.
 - [x] Ease the displayed nose angle on long empty-tank descents according to the unlocked surfaces.
 - [x] Rotate pitch and yaw with the player’s roll in Distance Run. Compare both banks and inverted flight against Play.
-- [x] Offer Max all upgrades and Unlimited fuel independently in the garage and results. Preserve career progress and reset undo during practice.
+- [x] Offer Test upgrades and Unlimited fuel independently in the garage and results. Start from owned levels and let players adjust all five tracks in either direction without changing the saved career.
 - [x] Original Play route, models, pad, island and sandbox simulation preserved.
 - [x] Garage, launch angle, short arcade flights, throttle, fuel, pause, retry and local saves.
 - [x] Award $0.10–$0.50 per new whole metre, round down to dollars per attempt and keep cash between runs.
@@ -78,9 +86,48 @@ Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra 
 - [x] Verify F/R with A held after damage, part loss in results and intact artwork on retry.
 - [x] Keep the new heading after steering and match all three Play input responses at Controls 40.
 - [x] Verify the two fin animations from the right and above. Match chase framing under A/D reversal.
-- [x] Slow late purchases, show the next goal and offer a reversible local cash and upgrades reset.
+- [x] Slow late purchases, show the next goal and offer a reversible reset of cash, upgrades and targets.
 
 ## Progress log
+- 2026-12-13 — [Garage reset](../specs/screens.md) now reopens all ten targets at the tank.
+  [Undo](../specs/career.md) restores previous clears, cash and upgrades even after reload.
+  Kept best distance and [daily awards](../specs/daily-challenges.md). Halved only
+  [target bonuses 6–10](../specs/target-course.md), bringing the full course to $578,130.
+  Checked reset, the selected tank, all payouts and undo after reload in the browser.
+  All 876 tests, TypeScript, ESLint and the production build passed.
+- 2026-12-13 — Moved the [tank](../specs/target-course.md) 100 m closer. Tripled the ten
+  [first-clear rewards](../specs/career.md) to $180–$360,000. Checked that existing saves retain clears.
+  Replaced both loops with [marked roads](../specs/course-art.md) that join at the barracks driveway.
+  Verified the trucks on the slopes and parked outside the gate in WebGPU. Verified the picker with
+  fresh and existing saves. All 871 tests, TypeScript, ESLint and the production build passed.
+- 2026-12-13 — Moved [all ten sites](../specs/target-course.md) outwards and
+  increased each target award tenfold. Saved career clears separately from practice.
+  The distance-only reference career first cleared the 450 m site on attempt four.
+  Added a small [starter response increase](../specs/arc-run.md), a stronger
+  [upper-throttle sound](../specs/run-audio.md), two timed [bursts](../specs/rocket-effects.md)
+  and [building breakup](../specs/course-art.md) using the existing Blender meshes.
+  A portrait practice run showed the two impacts, 451 m, no payout and Radar selected
+  with nine left. Restart showed Ready and 0 m/s with the selected marker. Reviewed
+  both buildings in WebGPU and dust edges in High WebGPU and Low WebGL2. All 864
+  tests in 106 files passed along with TypeScript, ESLint and the production build.
+  Physical phone testing and manual runs to every site remain open.
+
+- 2026-12-13 — Replaced the results graphs with [text peaks](../specs/flight-history.md).
+  Added [individual test levels](../specs/career.md) in the garage and results. A portrait
+  preview showed 80 m, 39 m/s and 7 m in practice with no payout. Disabling both options
+  restored the regular shop and a 73 m career flight earned $7. A later 80 m practice run
+  preserved both values. Verified the pinned summary in landscape and on desktop after
+  resizing with the Income button focused. All 836 tests in 105 files
+  passed, along with TypeScript, ESLint and the production build.
+
+- 2026-12-13 — Added [ten course targets](../specs/target-course.md), [Blender scenery](../specs/course-art.md),
+  [daily rewards](../specs/daily-challenges.md) and [flight history](../specs/flight-history.md).
+  Verified the exported models in Blender. A portrait browser run returned 73 m and $7,
+  updated the daily counters and showed four synchronized charts. Retry showed the cyan
+  ghost. The desktop preview retained the record and displayed the 60 km selection.
+  All 832 tests in 106 files passed along with TypeScript, ESLint and the Vite build.
+  Physical phone testing and manual completion of every site remain open.
+
 - 2026-12-13 — Verified [adaptive resolution](../specs/graphics-settings.md#9-adaptive-resolution),
   [renderer sizing](../specs/renderer.md), [parallel startup](../specs/game-composition.md),
   the [course worker](../specs/terrain-authoring.md) and [deferred maps](../specs/terrain-material.md).

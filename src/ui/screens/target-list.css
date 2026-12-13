@@ -1,0 +1,51 @@
+.target-list p {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin: var(--space-2) 0;
+}
+.target-list button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--color-border);
+  width: 100%;
+  color: inherit;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  cursor: pointer;
+  font: 500 var(--font-size-sm)/1.25 var(--font-ui);
+  text-align: left;
+}
+.target-list button:hover {
+  background: #ffffff0c;
+}
+.target-list button[aria-pressed='true'] {
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: rgb(255 176 0 / 9%);
+}
+.target-list small {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+.target-list__number {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  font: bold 14px var(--font-mono);
+  border-radius: 50%;
+  color: var(--color-accent);
+  background: rgb(255 176 0 / 10%);
+}
+.target-list button[aria-pressed='true'] .target-list__number {
+  color: var(--color-text-inverse);
+  background: var(--color-accent);
+}
+.target-list b {
+  color: var(--color-hud);
+  font-family: var(--font-mono);
+}

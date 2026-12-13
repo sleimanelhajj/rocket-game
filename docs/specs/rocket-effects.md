@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented, including the separate Distance Run ground effect |
+| Status | Implemented |
 | Stage | 1 |
 | Depends on | [missile-view](missile-view.md), [renderer](renderer.md), [flight-model](flight-model.md), [game-composition](game-composition.md) |
-| Owner files | `src/config/effects.ts`, `src/render/effects/*` (`ground-impact.ts`, `impact-billows.ts` and `ground-impact.test.ts` own the Distance Run ground burst, `particle-pool.ts` and `rocket-effects.ts` own tier changes, with `particle-pool.test.ts` and `rocket-effects.test.ts`, plus `emitters`, `particle-layer`, `emissive`, `heat-shimmer`, `post-processing` and their tests), `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts` (wiring), `src/game/session/crash-delay.ts`, `src/game/arc-session.ts`, `src/config/game.ts` |
+| Owner files | `src/config/effects.ts`, `src/render/effects/*` (`ground-impact.ts`, `impact-billows.ts`, `ground-impact.test.ts` and `course-impact.test.ts` own the Distance Run bursts, `particle-pool.ts` and `rocket-effects.ts` own tier changes, with `particle-pool.test.ts` and `rocket-effects.test.ts`, plus `emitters`, `particle-layer`, `emissive`, `heat-shimmer`, `post-processing` and their tests), `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts` (wiring), `src/game/session/crash-delay.ts`, `src/game/arc-session.ts`, `src/config/game.ts`, `src/sim/arc-run.ts`, `src/sim/world/target-course.test.ts` |
 
 ## 1. Purpose
 Make the rocket feel powerful: a bright, flickering, layered exhaust flame that lights its surroundings and glows (bloom),
@@ -37,7 +37,8 @@ water splash) on impact. All built in code (shaders + particles); no textures to
 5. **Launch blast** (on `launched`): burst of ground-hugging dust/smoke puffs spreading radially from the launcher,
    plus a short flash of fire particles and a light flash.
 6. **Crash explosion** (on `crashed`):
-   - Distance Run ground contact uses the single layered burst described in §2.13.
+   - Distance Run ground contact uses the layered burst in §2.13. A [course prop](target-course.md)
+     can also trigger a delayed secondary burst in the same layer (§2.14).
    - Play ground contact and an unprotected midair crossing use bright fireball particles (additive, fast expanding, short-lived), then dark smoke rising as a column,
      plus a strong light flash that decays.
    - water: white spray column + mist, no fireball.
@@ -67,11 +68,11 @@ water splash) on impact. All built in code (shaders + particles); no textures to
 
 ### 2.13 Distance Run ground impact
 
-Use one event at the interpolated contact point. The two provided video references inform the
+Use one primary event at the interpolated contact point. The two provided video references inform the
 sequence. Take the low outward sweep and rising dark smoke from the first impact in the aerial
 view. Bring the second clip's irregular white-hot and orange fireball down to the ground. Keep the
 game's existing viewer position, timing and [synthesized sound](run-audio.md). Use original
-procedural graphics, without embedding footage, scene geometry, text, music or multiple impacts.
+procedural graphics, without embedding footage, scene geometry, text or music.
 
 At the first visible frame show a hot centre and a brief local light on supported tiers. Expand
 uneven fiery lobes, reveal cooler orange pockets and let them roll into shadowed smoke. A pale
@@ -84,6 +85,44 @@ and vary the density of the dust sectors. Cap this extra layer at
 one instanced draw and hide it during flight. Keep a visible cloud at the end of the 2.5 s
 playback. Hold the frame through pause, quality switches and results. Clear everything on retry.
 Leave the existing splash, midair and sandbox bursts distinct. No scenery or vehicle edits.
+
+### 2.14 Ground impact detail and course props
+
+Open each flare with a broad hot centre, especially at buildings. Give the first flare
+at least a 4-unit diameter on one lobe, or 6 on a building. Let the lobes peel away at different
+times and roll outward as they rise. Use a bright interior, a cooling rim, occluded
+smoke and short ember streaks. Orient each streak along its projected path. Break up
+the dust ring with low swirls. On elevated contacts, start fire and flecks at the
+contact and keep the dust on the ground at the site's elevation.
+
+For [course scenery](course-art.md), add a separate delayed pulse with its own
+origin, flash, smoke and embers. Anchor moving objects at the actual contact.
+On a sloping road use the ground at the current contact for the dust floor,
+even when the truck has moved far from its original elevation.
+Share `courseBurstFor(model).delay` with the scenery renderer to coordinate prop removal.
+Return a single `true` from `RocketEffects.update` on the frame the second pulse
+starts so [game audio](run-audio.md) can play its cue. This also applies on Low.
+Discard fully transparent fragments before writing any post-processing attachments.
+An overhead view of fading dust must have soft edges without rectangular marks on
+the terrain, including when ambient occlusion is enabled.
+Let the first fireball cool and thin out as the second opens so its smoke cannot
+hide the second flare from the chase camera. Keep the full smoke column on misses.
+The tank gets a tall second fireball with dark smoke. Trucks have a shorter,
+more compact flare, parked aircraft a broader one. The dish gets a quick hot
+shower. Vary the timing and spread for the two other static installations.
+For the hangar and barracks, use a lower, dust-heavy secondary burst that exposes
+the separately animated rubble by the time results appear.
+
+Use the shared visible effects clock, including pause, retry and settings changes.
+Keep one sorted draw for all impact sprites. Reuse the existing light for both
+flashes, keeping it off on Low. A normal ground miss triggers only the first event.
+No new combat logic, assets, dependencies or network calls.
+
+Reviewed the [three.quarks batch renderer](https://github.com/Alchemist0823/three.quarks)
+and [ShaderParticleEngine](https://github.com/squarefeet/ShaderParticleEngine).
+The existing WebGPU and WebGL2 layer already batches transparent sprites and shares
+a noise tile. Extending that layer keeps both events in one depth order and uses
+the game's existing pause and resource lifecycle.
 
 ## 3. Parameters (`src/config/effects.ts`)
 | Name | Value | Unit | Notes |
@@ -114,7 +153,10 @@ Leave the existing splash, midair and sandbox bursts distinct. No scenery or veh
 | dust life / diameter / opacity | 1.1–1.8 / 0.45→2.6 / 0.55 | s, m, fraction | RGB (0.48,0.31,0.15) → (0.72,0.61,0.46) |
 | shimmer centre offset / radius | 3.8 / 1.35 | m | × flame scale, cruise ×0.55, radius capped at 12% of screen height |
 | shimmer ripple | 2.5 | pixels | peak at full power, 12 and 17 rad/s, 23 and 17 rad per disc radius |
-| Distance ground lobe / dust / fleck count | 24 / 32 / 40 | sprites | One reusable layer across presets |
+| Distance ground lobe / dust / fleck count | 24 / 32 / 40 | sprites | One reusable layer |
+| Combined impact cap | 96 Low, 144 other tiers | sprites | Low redistributes the original 96 between both events |
+| Prop delay | 0.15–0.34 | effect s | Radar 0.15, barracks 0.17, hangar 0.18, system 0.21, truck 0.23, aircraft A/B 0.25/0.27, tank 0.30, battery 0.34 |
+| First cloud fade on prop contact | 0.14 | effect s | Centred on the second flare |
 | Distance ground flash | 850 / 0.13 | intensity / s | Peak and exponential decay, off on Low |
 | Distance ground heat | 0.5–0.95 | effect s | Stagger cooling, then keep smoke through results |
 | Distance ground dust spread | 6–9 | scene units | Staggered sectors around contact |
@@ -126,8 +168,9 @@ Leave the existing splash, midair and sandbox bursts distinct. No scenery or veh
 | tier features | low: no bloom, no light, no shock diamonds | | |
 
 ## 4. Interfaces
-- `createRocketEffects(scene, tier)` → `{ heat, update(state, dtS, eye?), launched(pose), crashed(cause, at, mode?), reset(), setTier(tier), dispose() }`
-  - `mode` defaults to Play. For Distance Run, pass the original cause including shockwave. Update with the camera eye for sorting.
+- `createRocketEffects(scene, tier)` → `{ heat, update(state, dtS, eye?), launched(pose), crashed(cause, at, mode?, hit?), reset(), setTier(tier), dispose() }`
+  - `mode` defaults to Play. For Distance Run, pass the original cause including shockwave
+    and the optional course hit. Update with the camera eye for sorting.
   - `state`: nozzle world position, exhaust direction, missile velocity, throttle, engineOn.
 - `createScenePresenter(renderer, scene, camera, { tier, heat, bloom, ambientOcclusion })` → `{ render(), setOptions(o), dispose() }`. The presenter samples the scene at displaced UVs only where the depth is behind the heat centre. Set `heat` from `fx.heat` at startup and after changing tiers.
 - `MissileView.exhaust(outPos, outDir)` and `MissileView.setEffectsTier(tier)`; `MissileVisualState.timeS` drives flicker.
@@ -140,7 +183,9 @@ No new files. Sprites use `SpriteNodeMaterial` with instanced attributes (works 
 Sound, debris meshes, scorch decals, wind from settings.
 
 ## 7. Acceptance criteria
-- [x] Single Distance Run flash, outward dust and staggered cooling give way to a lingering, shaded smoke cloud.
+- [x] Verify varied stagger, streak direction, contact height, model-specific responses,
+      visibility through the first cloud, bounded combined draws, pause, tier changes, retry and disposal.
+- [x] A ground miss gives one flash, outward dust and staggered cooling, followed by a lingering, shaded smoke cloud.
 - [x] Verify sorting, pause, quality changes, reset and isolation from water, Play and airborne effects.
 - [x] Paused impacts survive settings changes, including a switch to Low and back. Smaller pools drop older particles first.
 - [x] Tier changes update grit and shimmer, reset clears shimmer, and projection shrinks with distance (`heat-shimmer.test.ts`).
@@ -154,6 +199,14 @@ Sound, debris meshes, scorch decals, wind from settings.
 
 ## Verification of Distance Run impacts
 
+The eight course impact tests check both flare peaks, transparency, sound timing, raised contacts, the ten sites,
+moving vehicles, streak direction, pausing, quality changes, cleanup and other modes.
+WebGPU preview exposed early prop removal while the first flash was still small.
+Both flares now start with a broader hot centre, with a larger diameter at buildings.
+The production preview showed faint square edges around dust from overhead. Discarding
+fragments at or below 1/255 opacity before writing the scene attachments removed the
+rectangles in the High WebGPU and Low WebGL2 comparisons.
+
 On 2026-12-12 the starter career hit land at 73 m and paid $7. The first browser pass showed
 flat cuts at the foot of the dust sprites. After limiting projected height, the second pass showed
 a low, irregular rim and continuous rising smoke through results. A repeat run paid once again.
@@ -161,6 +214,14 @@ The same production preview showed the impact from a higher-speed run at 40,991 
 The separate Ground Impact suite checks sorting, fading, eye height, pause, resets and mode isolation.
 
 ## Changelog
+- 2026-12-13 — Checked that the dust floor follows the terrain under moving scenery.
+- 2026-12-13 — Verified the tank's two bursts on Island 01, then checked transparent
+  edges with each backend using the same isolated scene.
+- 2026-12-13 — Synchronized the second sound with the flash even on Low with lighting disabled.
+- 2026-12-13 — Added rolling lobes, projected ember streaks and a delayed, prop-specific
+  flare in the existing impact draw. Exposed shared timing for the scenery renderer.
+  All 54 effects tests passed including five new course impact tests.
+- 2026-12-13 — Specified an irregular rolling ground burst and a delayed pulse for each course prop.
 - 2026-12-12 — Implemented one shaded burst with the cloud tile, sorting and the corrected dust front.
   Six tests passed. Rechecked the contact edge and smoke through results in the production preview.
 - 2026-12-12 — Specified softer terrain contact after the first playback showed flat cuts across the dust front.

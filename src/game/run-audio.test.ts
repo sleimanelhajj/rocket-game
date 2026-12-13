@@ -101,7 +101,7 @@ it('waits for a gesture, respects mute and leaves the sandbox and pad silent', (
   expect(ctx.createBufferSource).not.toHaveBeenCalled();
 });
 
-it('adjusts one looping voice with throttle, fades to zero on coast and reuses the buffer', () => {
+it('adjusts the original engine with throttle, fades to zero on coast and reuses the buffer', () => {
   const { audio, ctx, play, settings } = setup();
   play();
   audio.update(flight);
@@ -116,12 +116,54 @@ it('adjusts one looping voice with throttle, fades to zero on coast and reuses t
   audio.update(flight);
   expect(gains()[louder]).toBeGreaterThan(0);
   expect(ctx.createBuffer.mock.calls.filter(([channels]) => channels === 1)).toHaveLength(1);
-  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
   expect(ctx.createBufferSource.mock.results[0]?.value.loop).toBe(true);
   settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0.15 };
   expect(gains()).toContain(0.15);
   settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0 };
   expect(ctx.createBufferSource.mock.results[0]?.value.stop).toHaveBeenCalled();
+});
+
+it('keeps the original sound through half power, then blends in a reusable roll and cuts it on coast', () => {
+  const { ctx, audio, play, ui } = setup();
+  play();
+  const cached = ctx.createBuffer.mock.calls.length;
+  const drive = (throttle: number) => audio.update({ ...flight, throttle });
+  for (const throttle of [0.3, 0.5]) {
+    drive(throttle);
+    expect(ctx.createBiquadFilter.mock.results.map((f) => f.value.frequency.value)).toEqual([
+      110,
+      350 + 1500 * throttle,
+    ]);
+    const gains = ctx.createGain.mock.results.map((g) => g.value.gain.value);
+    expect(gains).toEqual([DEFAULT_SETTINGS.masterVolume, 0.25, Math.sqrt(throttle), 1.35, 0.35]);
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+    expect(ctx.createBuffer).toHaveBeenCalledTimes(cached);
+  }
+  drive(0.51);
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
+  const source = ctx.createBufferSource.mock.results[1]!.value;
+  const roll = source.connect.mock.calls[0][0].gain;
+  expect(source.loop).toBe(true);
+  expect(roll.value).toBeCloseTo(0.0004, 6);
+  drive(0.75);
+  expect(roll.value).toBeCloseTo(0.25);
+  drive(1);
+  expect(roll.setTargetAtTime).toHaveBeenLastCalledWith(1, ctx.currentTime, 0.035);
+  drive(0.5);
+  expect(roll.setTargetAtTime).toHaveBeenLastCalledWith(0, ctx.currentTime, 0.012);
+  drive(1);
+  audio.update({ ...flight, phase: 'coast', engineOn: false, throttle: 1 });
+  expect(roll.value).toBe(0);
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
+  ui.pause();
+  expect(source.stop).toHaveBeenCalledOnce();
+  ui.resume();
+  drive(0.45);
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(3);
+  drive(1);
+  expect(ctx.createBufferSource.mock.results.at(-1)!.value.buffer).toBe(source.buffer);
+  expect(ctx.createBuffer).toHaveBeenCalledTimes(cached);
 });
 
 function bursts(ctx: Context) {
@@ -138,6 +180,44 @@ function rms(sound: AudioBuffer, from: number, to: number, channel = 0) {
   for (let i = start; i < end; i++) energy += samples[i]! ** 2;
   return Math.sqrt(energy / (end - start));
 }
+
+it.each([44_100, 48_000, 96_000])('adds an uneven stereo bass roll with a smooth join at %i Hz', (rate) => {
+  const { ctx, audio, play } = setup();
+  ctx.sampleRate = rate;
+  play();
+  audio.update({ ...flight, throttle: 1 });
+  const loop = ctx.createBufferSource.mock.results.find(
+    (s) => s.value.loop && s.value.buffer.numberOfChannels === 2,
+  );
+  expect(loop).toBeDefined();
+  const sound = loop!.value.buffer as AudioBuffer;
+  expect(sound.duration).toBeCloseTo(5.3);
+  const levels = Array.from({ length: 50 }, (_, i) => rms(sound, i * 0.1, (i + 1) * 0.1));
+  expect(Math.max(...levels)).toBeGreaterThan(1.55 * Math.min(...levels));
+  const level = rms(sound, 0, sound.duration);
+  const balance = rms(sound, 0, sound.duration, 1) / level;
+  expect(balance).toBeGreaterThan(0.95);
+  expect(balance).toBeLessThan(1.05);
+  expect(level).toBeGreaterThan(0.15);
+  expect(level).toBeLessThan(0.29);
+  const left = sound.getChannelData(0);
+  const right = sound.getChannelData(1);
+  expect(left.some((s, i) => Math.abs(s - right[i]!) > 0.02)).toBe(true);
+  for (const samples of [left, right]) {
+    expect(samples.every((s) => Math.abs(s) < 0.8)).toBe(true);
+    expect(Math.abs(samples[0]! - samples.at(-1)!)).toBeLessThan(0.06);
+    let bass = 0;
+    let energy = 0;
+    const pole = 1 - Math.exp((-2 * Math.PI * 180) / rate);
+    for (const sample of samples) {
+      bass += pole * (sample - bass);
+      energy += bass * bass;
+    }
+    const share = energy / (samples.length * level ** 2);
+    expect(share).toBeGreaterThan(0.55);
+    expect(share).toBeLessThan(0.95);
+  }
+});
 
 it.each([44_100, 48_000, 96_000])(
   'renders two cracks and a distinct, heavier stereo impact at %i Hz',
@@ -176,6 +256,27 @@ it.each([44_100, 48_000, 96_000])(
     expect(lateRoll).toBeLessThan(0.12 * rms(hit, 0, 0.05));
   },
 );
+
+it('uses a distinct cached prop cue on the secondary flash and respects mute and pause', () => {
+  const { audio, ctx, play, settings, ui } = setup();
+  play();
+  const allocated = ctx.createBuffer.mock.calls.length;
+  audio.update(crash);
+  expect(bursts(ctx)).toHaveLength(1);
+  audio.propBurst();
+  const [impact, prop] = bursts(ctx);
+  expect(prop).not.toBe(impact);
+  expect(prop!.duration).toBeCloseTo(1.15);
+  expect(rms(prop!, 0, 0.025)).toBeGreaterThan(0.25);
+  expect(rms(prop!, 1.12, 1.15)).toBeLessThan(0.004);
+  ui.pause();
+  audio.propBurst();
+  ui.resume();
+  settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0 };
+  audio.propBurst();
+  expect(bursts(ctx)).toHaveLength(2);
+  expect(ctx.createBuffer.mock.calls.length).toBe(allocated);
+});
 
 it('protects the combined mix before the master fader with a soft peak ceiling', () => {
   const { ctx, settings, play } = setup();

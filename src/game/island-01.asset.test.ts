@@ -6,7 +6,7 @@ import { NEUTRAL_CONTROLS } from '@/core';
 import { TOMAHAWK } from '@/config/missiles';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { ArcRun } from '@/sim/arc-run';
-import { DEFAULT_CAREER } from '@/config/career';
+import { DEFAULT_CAREER, PRICES, payout, upgradeProgress } from '@/config/career';
 import { computeLauncherPose, createFlightSession } from '@/game/session';
 
 const dir = 'public/assets/terrain/';
@@ -174,7 +174,7 @@ describe('Distance Run relief on Island 01', () => {
   });
 });
 
-function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
+function runOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
   const racer = new ArcRun(
     course,
     course.launchPad,
@@ -185,8 +185,37 @@ function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.l
   const input = { ...NEUTRAL_CONTROLS, launch: true };
   for (let i = 0; i < 12000 && racer.phase !== 'crashed'; i++) racer.step(input, 1 / 60);
   expect(racer.phase).toBe('crashed');
-  return racer.distance;
+  return racer;
 }
+
+function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
+  return runOnIsland(angle, levels).distance;
+}
+
+function referenceCareer(angle: number) {
+  const player = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels } };
+  const hits = [];
+  for (let i = 0; i < 4; i++) {
+    const run = runOnIsland(angle, player.levels);
+    hits.push(run.hit?.id ?? null);
+    if (run.hit) break;
+    player.cash += payout(run.distance, player);
+    for (;;) {
+      const { ready, next } = upgradeProgress(player);
+      if (!ready || !next) break;
+      player.cash -= PRICES[next][player.levels[next]]!;
+      player.levels[next]++;
+    }
+  }
+  return hits;
+}
+
+it('allows the nearer tank to clear before the old fourth-attempt benchmark', () => {
+  expect(Math.round(course.targets![0]!.range)).toBe(350);
+  const runs = [44, 45, 46, 53, 54, 55].map(referenceCareer);
+  expect(runs.some(hits => hits.slice(0, 3).includes(1))).toBe(true);
+  expect(runs.every(hits => hits[0] === null)).toBe(true);
+});
 
 it('offers the starter and upgraded distance bands on the actual island', () => {
   const starter = distanceOnIsland(20, {});
