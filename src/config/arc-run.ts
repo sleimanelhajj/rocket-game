@@ -10,9 +10,18 @@ export const ARC = {
   departResponse: 0.18,
   coastResponse: 0.125,
   descentFraction: 0.45,
-  terminal: { base: 120, perLevel: 7.5, coastS: 2, blendS: 2, response: 0.25 },
-  // Visual pitch offset by control stage. The movement direction stays independent.
-  emptyPose: { easeS: 3, offsetDeg: [12, 20, 28, 40] },
+  terminal: { base: 120, perLevel: 7.5, response: 0.25 },
+  coast: {
+    // Game feel for early slowdown, sustained carry and a rising coast.
+    initialSlowdown: 0.065,
+    carrySlowdown: 0.026,
+    wingSlowdown: 0.019,
+    climbSlowdown: 0.11,
+    inputFadeSpeed: 2,
+    // Animation catch-up rates by Controls stage. No fixed pitch correction.
+    follow: [3, 6, 8, 10],
+    maxRotation: 1.15,
+  },
   fall: 10,
   slowFallSpeed: 6,
   slowFallSeconds: 6,

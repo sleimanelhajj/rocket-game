@@ -212,7 +212,7 @@ function referenceCareer(angle: number) {
 
 it('allows the nearer tank to clear before the old fourth-attempt benchmark', () => {
   expect(Math.round(course.targets![0]!.range)).toBe(350);
-  const runs = [44, 45, 46, 53, 54, 55].map(referenceCareer);
+  const runs = Array.from({ length: 36 }, (_, i) => referenceCareer(30 + i));
   expect(runs.some(hits => hits.slice(0, 3).includes(1))).toBe(true);
   expect(runs.every(hits => hits[0] === null)).toBe(true);
 });
@@ -230,12 +230,17 @@ it('keeps the initial climb after unlocking glide on the uphill course', () => {
   expect(travel(28)).toBeGreaterThan(travel(27));
 });
 
-it('finishes even the longest held-input wing climbs on the island without cutting to results in the air', () => {
+it.each([true, false])('finishes long climbs on terrain with pitch held after depletion = %s', (keepPitch) => {
   const levels = { ...DEFAULT_CAREER.levels, controls: 40, propulsion: 40, fuel: 40, structure: 2 };
   const held = { ...NEUTRAL_CONTROLS, launch: true, pitch: 1 };
   for (const angle of [0, 20, 45, 85]) {
     const run = new ArcRun(course, course.launchPad, levels, angle, computeLauncherPose(course.launchPad, LAUNCHER_CONFIG));
-    for (let frame = 0; frame < 60 * 210 && run.phase !== 'crashed'; frame++) run.step(held, 1 / 60);
+    // The old engine-off behaviour ignored held input. Preserve that time budget
+    // for a released stick and separately exercise continued input through landing.
+    const budgetS = keepPitch ? 750 : 210;
+    for (let frame = 0; frame < 60 * budgetS && run.phase !== 'crashed'; frame++) {
+      run.step(keepPitch || run.fuelFraction > 0 ? held : NEUTRAL_CONTROLS, 1 / 60);
+    }
     expect(run.phase, 'start ' + angle).toBe('crashed');
     expect(run.hud().altitudeM).toBe(0);
     expect(run.damaged).toBe(false);

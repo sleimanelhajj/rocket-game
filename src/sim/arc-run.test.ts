@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { NEUTRAL_CONTROLS as quiet, RAD2DEG, type ControlState } from '@/core';
+import { NEUTRAL_CONTROLS as quiet, type ControlState } from '@/core';
 import { DEFAULT_CAREER } from '@/config/career';
 import { TOMAHAWK } from '@/config/missiles';
 import { createFlyingMissileState, stepMissile } from './missile';
@@ -170,7 +170,7 @@ describe('roll-relative steering', () => {
     const run = banked(input.roll, input.inverted);
     const free = createFlyingMissileState(TOMAHAWK, run, run.velocity.length());
     free.bodyRates.roll = run.rollRate;
-    free.fuelKg = run.fuelFraction * TOMAHAWK.fuelMaxKg;
+    free.fuelKg = TOMAHAWK.refMassKg - TOMAHAWK.dryMassKg;
     const command = { ...quiet, pitch: input.pitch, yaw: input.yaw, roll: -input.roll };
     stepMissile(free, command, TOMAHAWK, world, dt);
     run.step(command, dt);
@@ -206,6 +206,126 @@ describe('roll-relative steering', () => {
   });
 });
 
+describe('steering through a throttle cut', () => {
+  const idle = { ...quiet, throttle: 0 };
+  function moving(fuel: number, speed: number, controls = 40) {
+    const run = play(20, { ...fast, controls, fuel, structure: 2 }, {}, 241);
+    expect(run.phase).not.toBe('crashed');
+    run.position.y = 36000;
+    run.velocity.set(0, 0, speed);
+    run.orientation.identity();
+    return run;
+  }
+
+  it.each([0, 0.25, 0.5, 1])('responds to the same local input at throttle %f and on empty', (throttle) => {
+    const turnAt = (fuel: number, amount: number) => {
+      const r = moving(fuel, 185);
+      const baseline = moving(fuel, 185);
+      r.step({ ...quiet, throttle: amount, pitch: 1, yaw: -1, roll: 1 }, dt);
+      baseline.step({ ...quiet, throttle: amount }, dt);
+      return baseline.orientation.clone().invert().multiply(r.orientation);
+    };
+    const reference = turnAt(40, 1);
+    expect(reference.angleTo(new Quaternion())).toBeGreaterThan(0.0005);
+    expect(turnAt(40, throttle).angleTo(reference)).toBeLessThan(1e-7);
+    expect(turnAt(0, throttle).angleTo(reference)).toBeLessThan(1e-7);
+  });
+
+  it('softens inputs near rest and keeps them effective at speed even after depletion', () => {
+    const turn = (speed: number) => {
+      const run = moving(0, speed);
+      run.step({ ...idle, yaw: 1 }, dt);
+      return Math.abs(run.yawRate);
+    };
+    expect(turn(0)).toBe(0);
+    expect(turn(1)).toBeLessThan(turn(30));
+    expect(turn(30)).toBeLessThan(turn(185));
+  });
+
+  it.each([0, 40])('retains diagonal motion through a long drop (fuel level %i)', (fuel) => {
+    const r = moving(fuel, 250);
+    r.velocity.set(150, -40, 200);
+    const before = r.fuelFraction;
+    for (let i = 0; i < 60 * 25; i++) r.step(idle, dt);
+    expect(r.velocity.x).toBeGreaterThan(25);
+    expect(r.velocity.z).toBeGreaterThan(30);
+    expect(r.velocity.x / r.velocity.z).toBeCloseTo(0.75, 7);
+    expect(r.velocity.y).toBeLessThan(-40);
+    expect(r.fuelFraction).toBe(before);
+    expect(r.engineOn).toBe(false);
+  });
+
+  it.each([-1, 1])('leaves an unpowered vertical fall on either pitch input (%i)', (pitch) => {
+    const r = moving(0, 200);
+    r.velocity.set(0, -200, 0);
+    r.orientation.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+    for (let i = 0; i < 120; i++) r.step(idle, dt);
+    expect(Math.hypot(r.velocity.x, r.velocity.z)).toBeLessThan(1e-6);
+    expect(new Vector3(0, 0, 1).applyQuaternion(r.visualOrientation).y).toBeCloseTo(-1, 5);
+    for (let i = 0; i < 30; i++) r.step({ ...idle, pitch }, dt);
+    expect(r.velocity.z * pitch).toBeGreaterThan(5);
+    expect(r.velocity.y).toBeLessThan(0);
+    expect(r.fuelFraction).toBe(0);
+  });
+
+  it('keeps pitch relative to the bank when coasting', () => {
+    const r = moving(0, 210);
+    r.orientation.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+    for (let i = 0; i < 15; i++) r.step({ ...idle, pitch: 1 }, dt);
+    expect(r.velocity.x).toBeLessThan(-2);
+    expect(r.velocity.y).toBeLessThan(0);
+  });
+
+  it('keeps a tiny nonzero throttle close to idle during a long drop', () => {
+    const drop = (throttle: number) => {
+      const run = moving(40, 200);
+      run.velocity.set(90, -180, 30);
+      for (let i = 0; i < 900; i++) run.step({ ...idle, throttle }, dt);
+      return run.velocity.clone();
+    };
+    expect(drop(0.001).distanceTo(drop(0))).toBeLessThan(1);
+  });
+
+  it('follows a turning path faster with fins, without a lasting tilt', () => {
+    const lag = (controls: number) => {
+      const run = moving(40, 170, controls);
+      run.velocity.set(0, 0, 170);
+      for (let i = 0; i < 60; i++) run.step(quiet, dt);
+      run.velocity.set(0, -30, 170);
+      for (let i = 0; i < 30; i++) run.step(idle, dt);
+      return run.orientation.angleTo(run.visualOrientation);
+    };
+    expect(lag(1)).toBeLessThan(lag(0));
+    expect(lag(14)).toBeLessThan(lag(1));
+  });
+
+  it('does not snap the view when power returns during a turnover', () => {
+    const run = moving(40, 100);
+    run.velocity.set(0, -100, 0);
+    for (let i = 0; i < 12; i++) run.step(idle, dt);
+    const prior = run.visualOrientation.clone();
+    run.step(quiet, dt);
+    expect(run.visualOrientation.angleTo(prior)).toBeLessThan(0.04);
+  });
+
+  it('turns over smoothly in a straight vertical coast and preserves the bank axis', () => {
+    const r = moving(0, 20);
+    r.orientation.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+    r.velocity.set(0, 20, 0);
+    const before = r.visualOrientation.clone();
+    let largest = 0;
+    for (let i = 0; i < 390; i++) {
+      r.step(idle, dt);
+      largest = Math.max(largest, r.visualOrientation.angleTo(before));
+      before.copy(r.visualOrientation);
+    }
+    expect(largest).toBeLessThan(0.02);
+    expect(new Vector3(1, 0, 0).applyQuaternion(r.visualOrientation).x).toBeCloseTo(1, 5);
+    expect(new Vector3(0, 0, 1).applyQuaternion(r.visualOrientation).y).toBeCloseTo(-1, 5);
+    expect(Math.hypot(r.velocity.x, r.velocity.z)).toBeLessThan(1e-6);
+  });
+});
+
 describe('long unpowered descents', () => {
   const idle = { ...quiet, throttle: 0 };
 
@@ -237,9 +357,9 @@ describe('long unpowered descents', () => {
     expect(run.fuelFraction).toBe(fuel);
     expect(maxAngle).toBeLessThan(0.02);
     expect(largestChange).toBeLessThan(3);
-    expect(run.hud().speedMps).toBeCloseTo(target, 1);
+    expect(run.hud().speedMps).toBeCloseTo(run.velocity.length(), 8);
     expect(run.velocity.y).toBeCloseTo(-target, 1);
-    expect(Math.hypot(run.velocity.x, run.velocity.z)).toBeLessThan(0.05);
+    expect(Math.hypot(run.velocity.x, run.velocity.z)).toBeGreaterThan(0.1);
     const before = run.position.y;
     for (let i = 0; i < 60; i++) run.step(command, dt);
     expect(before - run.position.y).toBeCloseTo(target, 1);
@@ -253,7 +373,8 @@ describe('long unpowered descents', () => {
     expect(run.velocity.y).toBeCloseTo(-6, 0);
     expect(run.velocity.z).toBeGreaterThan(600);
     for (let i = 0; i < 80 * 60; i++) run.step(quiet, dt);
-    expect(run.hud().speedMps).toBeCloseTo(420, 1);
+    expect(run.hud().speedMps).toBeGreaterThan(420);
+    expect(run.velocity.z).toBeGreaterThan(10);
     expect(run.velocity.y).toBeCloseTo(-420, 1);
   });
 
@@ -262,26 +383,22 @@ describe('long unpowered descents', () => {
     run.position.y = 36000;
     for (let i = 0; i < 80 * 60; i++) run.step(idle, dt);
     const settled = run.velocity.length();
-    expect(settled).toBeCloseTo(420, 1);
-    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(1e-7);
+    expect(run.velocity.y).toBeCloseTo(-420, 1);
+    expect(settled).toBeGreaterThan(420);
+    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(0.005);
     const fuel = run.fuelFraction;
     for (let i = 0; i < 60; i++) run.step({ ...quiet, throttle: 0.5 }, dt);
     expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(1e-7);
     expect(run.fuelFraction).toBeLessThan(fuel);
     expect(run.velocity.length()).toBeCloseTo(settled, 6);
     for (let i = 0; i < 60; i++) run.step(idle, dt);
-    expect(run.velocity.length()).toBeLessThan(settled - 5);
+    expect(run.velocity.z).toBeGreaterThan(1);
+    expect(run.velocity.length()).toBeLessThan(settled);
   });
 });
 
-describe('empty-tank display pose', () => {
-  it.each([
-    [0, 78],
-    [1, 70],
-    [14, 62],
-    [28, 50],
-    [40, 50],
-  ])('softens the displayed descent at Controls %i without changing the fall', (controls, pitch) => {
+describe('coasting display pose', () => {
+  it.each([0, 1, 14, 28, 40])('tracks the actual descent at Controls %i', (controls) => {
     const run = play(45, { controls }, {}, 240);
     run.position.y = 36000;
     const previous = run.snapshot(1).orientation.clone();
@@ -295,11 +412,11 @@ describe('empty-tank display pose', () => {
     expect(biggestStep).toBeLessThan(0.02);
     expect(run.fuelFraction).toBe(0);
     expect(run.velocity.y).toBeCloseTo(-120, 1);
-    expect(new Vector3(0, 0, 1).applyQuaternion(run.orientation).y).toBeCloseTo(-1, 6);
+    expect(run.velocity.z).toBeGreaterThan(1);
     const frame = run.snapshot(1);
     expect(frame.velocity).toEqual(run.velocity);
     const nose = new Vector3(0, 0, 1).applyQuaternion(frame.orientation);
-    expect(Math.atan2(-nose.y, nose.z) * RAD2DEG).toBeCloseTo(pitch, 2);
+    expect(nose.angleTo(run.velocity)).toBeLessThan(0.005);
   });
 
   it('preserves the last heading and bank through interpolation, pause, impact and retry', () => {
@@ -319,7 +436,7 @@ describe('empty-tank display pose', () => {
     run.step({ ...quiet, roll: 1 }, dt);
     const after = run.snapshot(1).orientation.clone();
     expect(after.angleTo(before)).toBeGreaterThan(0);
-    expect(new Vector3(0, 0, 1).applyQuaternion(after).distanceTo(nose)).toBeLessThan(1e-6);
+    expect(new Vector3(0, 0, 1).applyQuaternion(after).distanceTo(nose)).toBeLessThan(0.001);
     const midpoint = run.snapshot(0.5).orientation.clone();
     expect(midpoint.angleTo(before.slerp(after, 0.5))).toBeLessThan(1e-7);
     expect(run.snapshot().orientation).toEqual(midpoint);
@@ -327,18 +444,18 @@ describe('empty-tank display pose', () => {
     expect(run.step(quiet, dt)).toBe('finished');
     const final = run.snapshot(0).orientation.clone();
     expect(run.snapshot(1).orientation).toEqual(final);
-    expect(final.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(40, 2);
+    expect(final.angleTo(run.orientation)).toBeLessThan(0.005);
     const retry = new ArcRun(world, pad, levels, 45, rotated);
     expect(retry.snapshot(0).orientation.angleTo(retry.orientation)).toBeLessThan(1e-7);
   });
 
-  it('uses the starter pose after losing the wing benefit', () => {
+  it('still settles onto the direction of travel after losing the wing benefit', () => {
     const run = play(10, fast, { yaw: 1 }, 335);
     expect(run.damaged).toBe(true);
     run.position.y = 100000;
     for (let i = 0; i < 120 * 60; i++) run.step(quiet, dt);
     expect(run.phase).toBe('coast');
-    expect(run.snapshot(1).orientation.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(12, 2);
+    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeLessThan(0.005);
   });
 });
 
@@ -474,7 +591,7 @@ it('matches all three sandbox commands through presses, reversal and release wit
   for (const pitch of [1, -1, 0.6, 0]) {
     for (let i = 0; i < 30; i++) {
       free.velocity.copy(run.velocity);
-      free.fuelKg = run.fuelFraction * TOMAHAWK.fuelMaxKg;
+      free.fuelKg = TOMAHAWK.refMassKg - TOMAHAWK.dryMassKg;
       const command = { ...quiet, pitch, yaw: -pitch, roll: pitch };
       stepMissile(free, command, TOMAHAWK, world, dt);
       run.step(command, dt);
@@ -495,7 +612,7 @@ it.each([-1, 1])('keeps unrolled yaw and roll-only responses at the Play input r
   for (let i = 0; i < 300; i++) {
     const command = i < 60 ? { ...quiet, yaw, roll: yaw } : quiet;
     free.velocity.copy(run.velocity);
-    free.fuelKg = run.fuelFraction * TOMAHAWK.fuelMaxKg;
+    free.fuelKg = TOMAHAWK.refMassKg - TOMAHAWK.dryMassKg;
     stepMissile(free, command, TOMAHAWK, world, dt);
     heading -= free.bodyRates.yaw * dt;
     roll += free.bodyRates.roll * dt;
@@ -558,7 +675,8 @@ it('keeps horizontal momentum through depletion and traces an even arc after the
   let previous = v.y;
   for (let i = 1; i <= 60; i++) {
     r.step(quiet, dt);
-    expect(r.velocity.x / r.velocity.z).toBeCloseTo(v.x / v.z, 8);
+    // A released turn now eases out even with an empty tank.
+    expect(Math.abs(r.velocity.x / r.velocity.z - v.x / v.z)).toBeLessThan(0.025);
     expect(r.velocity.y).toBeLessThan(previous);
     expect(r.velocity.y).toBeGreaterThan(previous - 1);
     previous = r.velocity.y;

@@ -125,6 +125,10 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   fireEvent.keyUp(window, { code: 'Space' });
   fireEvent.keyDown(window, { code: 'KeyS' });
   act(() => {
+    // The first tick starts at rest. A held input takes effect as soon as speed builds.
+    expect(tick()).toBeUndefined();
+    expect(run.steering.pitch).toBe(0);
+    expect(run.velocity.length()).toBeGreaterThan(0);
     expect(tick()).toBeUndefined();
     expect(run.steering.pitch).toBeLessThan(0);
     for (let i = 0; i < 600; i++) {

@@ -58,7 +58,7 @@ Active opponents, cloud saves, extra playable vehicles and music.
 - [x] Show the furthest distance, top speed and peak altitude as text after impact. Replay a saved best and keep practice separate.
 - [x] Restore the original launch valley and ridge profile on the 200 km course. Match visible
       slopes to ground contact, stream terrain and compare fixed and moving performance.
-- [x] Ease the displayed nose angle on long empty-tank descents according to the unlocked surfaces.
+- [x] Follow the changing path on idle and empty descents, with quicker visual alignment after control upgrades.
 - [x] Rotate pitch and yaw with the player’s roll in Distance Run. Compare both banks and inverted flight against Play.
 - [x] Offer Test upgrades and Unlimited fuel independently in the garage and results. Start from owned levels and let players adjust all five tracks in either direction without changing the saved career.
 - [x] Original Play route, models, pad, island and sandbox simulation preserved.
@@ -76,7 +76,7 @@ Active opponents, cloud saves, extra playable vehicles and music.
 - [x] Pull the camera back subtly with speed. Play a short shake and a double boom at the first crossing.
 - [x] Fade out the veil and wake. Keep light vibration above Mach 1 and honor reduced motion.
 - [x] Show one ground fireball with dust and lingering smoke. Keep the splash and midair burst separate.
-- [x] Preserve the opening coast and wing glide before long descents settle to a bounded falling pace.
+- [x] Keep horizontal carry and speed-based steering during coasting. Settle the downward pace independently.
 - [x] End an unprotected crossing in the air, show the cause and settle once. Allow protected runs to continue.
 - [x] Measure both island scales with stationary and moving views. Bound the cost of new grass cells on descent.
 - [x] Retain momentum on empty, slow the winged descent and return to the original chase view.
@@ -89,6 +89,10 @@ Active opponents, cloud saves, extra playable vehicles and music.
 - [x] Slow late purchases, show the next goal and offer a reversible reset of cash, upgrades and targets.
 
 ## Progress log
+- 2026-12-13 — Verified [coasting in Distance Run](../specs/arc-run.md#coasting-checks-on-2026-12-13).
+  The empty and idle runs retained horizontal movement, roll-relative input and a changing
+  visual pose. Compared delayed and ongoing input on the island. All 891 tests, TypeScript,
+  lint and production build passed. Checked the model and a complete browser practice run.
 - 2026-12-13 — [Garage reset](../specs/screens.md) now reopens all ten targets at the tank.
   [Undo](../specs/career.md) restores previous clears, cash and upgrades even after reload.
   Kept best distance and [daily awards](../specs/daily-challenges.md). Halved only
