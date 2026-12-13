@@ -208,7 +208,7 @@
 }
 
 @media (max-width: 540px) {
-  .hud--distance {
+  .hud {
     --gauge-length: 39vw;
   }
   .hud__run {
@@ -266,6 +266,46 @@
     font-size: var(--font-size-xs);
   }
   .hud--distance .hud__launch {
-    bottom: calc(var(--safe-bottom) + 62px);
+    bottom: calc(var(--safe-bottom) + 72px);
+  }
+}
+
+@media (max-width: 540px) and (min-height: 461px) {
+  .hud--distance:has(.instrument) .course-picker {
+    top: calc(var(--safe-top) + 86px);
+    max-width: 78%;
+  }
+  .hud--distance:has(.instrument) .course-picker > span {
+    min-width: min(128px, 40vw);
+  }
+  .hud--distance:has(.instrument) .course-picker button {
+    flex-shrink: 0;
+  }
+  .hud--distance:has(.instrument) :is(.hud__right, .hud__left) {
+    top: calc(var(--safe-top) + 148px);
+  }
+  .hud--distance:has(.instrument) .course-pin--edge {
+    --course-top: min(286px, 50%);
+  }
+  .hud--distance:has(.instrument) .instrument {
+    width: clamp(76px, 21vw, 95px);
+  }
+  .hud:has(.touch) .hud__bottom-right {
+    right: calc(8px + var(--safe-right));
+  }
+  .hud:has(.touch) .hud__bottom-left {
+    left: calc(8px + var(--safe-left));
+  }
+}
+@media (max-height: 460px) {
+  .hud:has(.instrument) .instrument {
+    width: 76px;
+  }
+  .hud:has(.touch) :is(.hud__bottom-left, .hud__bottom-right) {
+    --gauge-length: min(130px, 23vw);
+  }
+  .hud:not(.hud--distance):has(.touch__launch) .hud__bottom-right {
+    --gauge-length: 13vw;
+    right: 4px;
   }
 }

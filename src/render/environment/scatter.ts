@@ -10,6 +10,7 @@ import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { onCourseSite } from '@/sim/world/target-course';
+import { onCivilianSite } from './civilian-plots';
 import {
   scatterPlacements,
   scatterTileRect,
@@ -139,7 +140,7 @@ export function createScatterLayer(
         rect: scatterTileRect(ti, tj, cfg.tileM, hf.halfExtentM),
       });
       const sites = world.targets;
-      if (sites?.length) tile = tile.filter((p) => !onCourseSite(sites, p.x, p.z));
+      if (sites?.length) tile = tile.filter((p) => !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z));
       tiles.set(key, tile);
     }
     return tile;

@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [environment-sandbox](environment-sandbox.md), [renderer](renderer.md) |
-| Owner files | `src/config/atmosphere.ts`, `src/render/environment/atmosphere-math.ts`, `src/render/environment/atmosphere-math.test.ts`, `src/render/environment/atmosphere.ts`, `src/render/environment/lighting.ts` (sun colour), `src/render/environment/sandbox-environment.ts` (`applyFog`, `applySky`), `src/config/clouds.ts`, `src/config/clouds.test.ts`, `src/render/environment/sky-water-pad.ts` (`applyClouds`) |
+| Owner files | `src/config/atmosphere.ts`, `src/render/environment/atmosphere-math.ts`, `src/render/environment/atmosphere-math.test.ts`, `src/render/environment/atmosphere.ts`, `src/render/environment/lighting.ts` (sun colour), `src/render/environment/sandbox-environment.ts` (`applyFog`, `applySky`), `src/config/clouds.ts`, `src/config/clouds.test.ts`, `src/render/environment/sky-water-pad.ts` (`applyClouds`), `src/render/environment/{sky-weather,weather-effects}.ts` |
 
 ## 1. Purpose
 Distant terrain should fade into the sky the way real air does (aerial perspective): bluer and lighter with
@@ -43,11 +43,11 @@ Mirrored in `src/config/atmosphere.ts`.
 
 ## 4. Interfaces
 - `sunColorForElevation(deg) → [r,g,b]` sRGB 0…1; `hazeFactor(distanceM, cameraHeightM, pointHeightM, viewDistanceM, cfg)` (pure, `src/render/environment/atmosphere-math.ts`).
-- `createAtmosphereFog(cfg, sunDir, sunColorSrgb, viewDistanceM) → { node, setViewDistance }` (TSL, `src/render/environment/atmosphere.ts`); view distance is a uniform, so tier changes don't rebuild shaders.
+- `createAtmosphereFog(cfg, sunDir, sunColorSrgb, viewDistanceM) → { node, setViewDistance, setDetail, setDensityScale, setLight }` (TSL, `src/render/environment/atmosphere.ts`). View distance, sun direction and the colour and strength of the glow use uniforms so weather changes reuse the shader.
 - Which settings get the haze: `graphics.fog && graphics.skyQuality === 'physical'`; no new graphics setting.
 
 ## 6. Out of scope
-Volumetric 3D clouds and cloud shadows on the ground, light shafts, time of day.
+Volumetric 3D clouds and cloud shadows on the ground, light shafts. [Sky and weather](sky-weather.md) governs daylight, the second cloud layer and precipitation. The values in §3 are baselines that change with weather and time.
 
 ## 7. Acceptance criteria
 - [x] Sun colour is warmer at low elevation, whiter at high (tests)
@@ -65,6 +65,8 @@ and use Mie g = 0.88 in the sky (base 0.8). Keep sky visible when fog is disable
 Verify diminishing valley haze with elevation, peak glare toward sun only, and live toggle.
 
 ## Changelog
+- 2026-12-13 — Linked the high cloud layer, fog response and moving light to the shared [weather clock](sky-weather.md).
+- 2026-12-13 — implemented live sun and horizon uniforms for changing daylight and weather.
 - 2026-12-12 — implemented fog and glare controls keyed by view distance, tested height falloff and inspected the island.
 - 2026-12-12 — specified valley haze, ridge separation and directional sun glare.
 - 2026-12-11 — draft (terrain-authoring §9 step 4)

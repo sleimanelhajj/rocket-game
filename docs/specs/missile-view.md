@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [asset-pipeline](asset-pipeline.md), [flight-model](flight-model.md) |
-| Owner files | `src/render/missile/**` including `pad-art.ts`, `pad-art.test.ts` and `career-cosmetics.ts`, `src/config/missile-visuals.ts`, models `public/assets/models/{mk1-dart,launcher-01}.glb`, sources `assets-src/` |
+| Owner files | `src/render/missile/**` including `pad-art.ts`, `pad-art.test.ts` and `career-cosmetics.ts`, `src/config/missile-visuals.ts`, models `public/assets/models/{mk1-dart,launcher-01}.glb`, sources `assets-src/`, `src/render/missile/{missile-view,vehicle-models.test}.ts` |
 
 ## 1. Purpose
 Draws the missile (with engine flame) and the launcher from sim state.
@@ -44,7 +44,12 @@ artwork is offset from the scene marker by (0, −1.24, −0.75) in model space.
 Show the purchased cosmetic layers per [career cosmetics](career-cosmetics.md).
 The authoring files and original GLBs remain untouched.
 
+## Recorded presentation
+
+When [replaying a flight](flight-presentation.md), show the stored animation pose without spawning new detached objects, advancing live debris, or changing the live clock on seek. Reuse the existing model.
+
 ## Changelog
+- 2026-12-13 — Kept the shared model and separated playback from debris creation and live timing.
 - 2026-12-12 — Implemented slider-driven platform animation, return to Play and transform reset tests.
 - 2026-12-09 — placeholder implemented
 - 2026-12-09 — Blender GLB models (Mk1 Dart, Launcher 01) + loader/factory; placeholder kept as load-failure fallback

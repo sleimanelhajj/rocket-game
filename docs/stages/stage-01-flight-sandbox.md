@@ -89,6 +89,16 @@ Active opponents, cloud saves, extra playable vehicles and music.
 - [x] Slow late purchases, show the next goal and offer a reversible reset of cash, upgrades and targets.
 
 ## Progress log
+- 2026-12-13 — Added 24 [civilian districts](../specs/civilian-scenery.md) with winding roads and
+  Blender landmarks. Both modes offer [daylight and weather](../specs/sky-weather.md), four camera
+  angles, optional cockpit instruments, wind and rain, and [flight replay](../specs/flight-presentation.md).
+  Updated the [workshop](../specs/screens.md) with animated previews and centered results with Retry.
+  Improved loading, screen transitions and [touch controls](../specs/controls.md). Halved
+  [first-clear rewards 5–10](../specs/target-course.md) to a new course total of $298,380.
+  Left prices, other income and progression milestones unchanged. All 917 tests, TypeScript,
+  ESLint and the production build passed. Browser checks covered the workshop, both modes,
+  rain at sunset, a clear morning, portrait and landscape layouts, impact, replay and Retry.
+  The 73 m test flight still showed $7 after replay. Touch input was tested with synthetic events.
 - 2026-12-13 — Verified [coasting in Distance Run](../specs/arc-run.md#coasting-checks-on-2026-12-13).
   The empty and idle runs retained horizontal movement, roll-relative input and a changing
   visual pose. Compared delayed and ongoing input on the island. All 891 tests, TypeScript,

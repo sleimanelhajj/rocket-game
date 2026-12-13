@@ -1,6 +1,11 @@
 import { CONTROLS_CONFIG, type ControlsConfig } from '@/config/controls';
 import { PressLatch } from '../mapping/edge';
-import { hitTestTouchZone, stickFromDrag, throttleFromSlider, type TouchZone } from '../mapping/touch-mapping';
+import {
+  hitTestTouchZone,
+  stickFromDrag,
+  throttleFromSlider,
+  type TouchZone,
+} from '../mapping/touch-mapping';
 import type { DeviceFrame, InputSource } from '../types';
 
 export interface ViewportRect {
@@ -22,7 +27,7 @@ export interface TouchSourceOptions {
 
 /** What the UI needs to draw the on-screen controls (client px). */
 export interface TouchVisualState {
-  readonly stick: { originX: number; originY: number; knobX: number; knobY: number } | null;
+  readonly stick: { originX: number; originY: number; knobX: number; knobY: number; radius: number } | null;
   readonly throttleActive: boolean;
   readonly launchPressed: boolean;
 }
@@ -36,6 +41,7 @@ interface PointerLike {
 }
 
 interface TrackedPointer {
+  readonly radius: number;
   readonly zone: TouchZone;
   readonly originX: number;
   readonly originY: number;
@@ -43,7 +49,13 @@ interface TrackedPointer {
   y: number;
 }
 
-const POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+const POINTER_EVENTS = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'lostpointercapture',
+] as const;
 
 /** Custom multi-touch controls: floating stick, absolute throttle slider, launch button. */
 export class TouchSource implements InputSource {
@@ -71,17 +83,29 @@ export class TouchSource implements InputSource {
     let yaw = 0;
     let throttleSet: number | null = null;
     for (const p of this.pointers.values()) {
-      if (p.zone === 'stick') ({ pitch, yaw } = stickFromDrag(p.x - p.originX, p.y - p.originY, this.config));
-      if (p.zone === 'throttle') throttleSet = throttleFromSlider(this.normY(p.y), this.config.zones.throttle);
+      if (p.zone === 'stick') {
+        const scale = this.config.stickRadiusPx / p.radius;
+        ({ pitch, yaw } = stickFromDrag((p.x - p.originX) * scale, (p.y - p.originY) * scale, this.config));
+      }
+      if (p.zone === 'throttle')
+        throttleSet = throttleFromSlider(this.normY(p.y), this.config.zones.throttle);
     }
-    return { pitch, yaw, roll: 0, throttleRate: 0, throttleSet, launch: this.launchLatch.consume(), boost: false };
+    return {
+      pitch,
+      yaw,
+      roll: 0,
+      throttleRate: 0,
+      throttleSet,
+      launch: this.launchLatch.consume(),
+      boost: false,
+    };
   }
 
   getVisual(): TouchVisualState {
     const all = [...this.pointers.values()];
     const s = all.find((p) => p.zone === 'stick');
     return {
-      stick: s ? { originX: s.originX, originY: s.originY, knobX: s.x, knobY: s.y } : null,
+      stick: s ? { originX: s.originX, originY: s.originY, knobX: s.x, knobY: s.y, radius: s.radius } : null,
       throttleActive: all.some((p) => p.zone === 'throttle'),
       launchPressed: all.some((p) => p.zone === 'launch'),
     };
@@ -108,12 +132,35 @@ export class TouchSource implements InputSource {
 
   private down(p: PointerLike): void {
     const v = this.getViewport();
-    const zone = hitTestTouchZone((p.clientX - v.left) / v.width, (p.clientY - v.top) / v.height, this.config.zones);
+    const zone = hitTestTouchZone(
+      (p.clientX - v.left) / v.width,
+      (p.clientY - v.top) / v.height,
+      this.config.zones,
+    );
     if (!zone || (zone === 'launch' && !this.launchEnabled)) return;
     p.preventDefault();
     // One stick at a time: a second finger in the stick zone is ignored.
     if (zone === 'stick' && [...this.pointers.values()].some((t) => t.zone === 'stick')) return;
-    this.pointers.set(p.pointerId, { zone, originX: p.clientX, originY: p.clientY, x: p.clientX, y: p.clientY });
+    const radius = Math.min(this.config.stickRadiusPx, Math.max(36, Math.min(v.width, v.height) / 8));
+    this.pointers.set(p.pointerId, {
+      zone,
+      radius,
+      originX: p.clientX,
+      originY: p.clientY,
+      x: p.clientX,
+      y: p.clientY,
+    });
+    if (
+      typeof Element !== 'undefined' &&
+      this.target instanceof Element &&
+      this.target.hasPointerCapture?.(p.pointerId) === false
+    ) {
+      try {
+        this.target.setPointerCapture(p.pointerId);
+      } catch {
+        /* Contact already ended. */
+      }
+    }
     if (zone === 'launch') this.launchLatch.press();
   }
 
@@ -122,13 +169,23 @@ export class TouchSource implements InputSource {
     if (!t) return;
     t.x = p.clientX;
     t.y = p.clientY;
+    if (t.zone === 'stick') {
+      const dx = t.x - t.originX;
+      const dy = t.y - t.originY;
+      const length = Math.hypot(dx, dy);
+      if (length > t.radius) {
+        t.x = t.originX + (dx * t.radius) / length;
+        t.y = t.originY + (dy * t.radius) / length;
+      }
+    }
   }
 
   private up(p: PointerLike): void {
     const t = this.pointers.get(p.pointerId);
     if (!t) return;
     this.pointers.delete(p.pointerId);
-    if (t.zone === 'launch' && ![...this.pointers.values()].some((o) => o.zone === 'launch')) this.launchLatch.release();
+    if (t.zone === 'launch' && ![...this.pointers.values()].some((o) => o.zone === 'launch'))
+      this.launchLatch.release();
   }
 }
 

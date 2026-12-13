@@ -5,9 +5,11 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx`, `garage.css`, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts` |
+| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/crash-screen.tsx`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
+[Flight options and replay](flight-presentation.md) are available in both modes. Replay keeps the game in `crashed` and temporarily hides the result and live HUD.
+
 The menus around a flight (main menu, pause, crash, settings) and the root overlay (`AppShell`) that shows the
 right one based on the `uiState` store. All screens are compositions of ui-kit components.
 
@@ -38,7 +40,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), optional switch to the other mode (§10), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
    Esc / close → resume.
 7. **CrashScreen**: title by cause (`terrain` → GROUND IMPACT, `water` → WATER IMPACT, `fuel` → OUT OF FUEL,
-   `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), `MAIN MENU`.
+   `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), optional `REPLAY`, `MAIN MENU`.
 8. **SettingsScreen** has sections for *Graphics* (presets, [Adaptive resolution](graphics-settings.md#9-adaptive-resolution) and individual overrides), *Controls* (see §8), *Display* (units and FPS) and *Audio* (master volume). It also provides
    `BACK` and `RESET DEFAULTS` buttons. Each change calls `onChange(patch)` immediately (live apply).
 9. All screens: landscape-first, scrollable if taller than viewport, safe-area padded.
@@ -89,6 +91,20 @@ secondary alias requires confirmation (Move). Its owner retains the primary, whi
 - [ ] Verify physical controller and phone tilt input on hardware.
 
 ## 9. Distance Run garage and results (implemented)
+### Workshop
+Keep the Garage, Targets and Daily navigation. Give the workshop a clear title, a balance
+strip, a row per upgrade with its level, benefit and price, then the ghost and practice
+controls. Keep Play or Retry accessible while scrolling the workshop.
+
+The name of each career upgrade opens a comparison without spending cash. Show the
+current and next level with their benefits, including changes to equipment. Only one
+comparison opens at a time. Keep it current after buying and close it on entering
+practice. A completed track shows only the installed benefit. Animate the change
+in the comparison and level fill without continuous motion or timers, respecting
+reduced motion. The price button stays separate and is the only way to purchase.
+
+- [x] Test previews before purchase, across a level change, at maximum and in practice.
+
 Display the nearest purchase and its remaining cost beside Upgrades with a progress bar.
 When the balance covers at least one item, show how many upgrades are ready. Show
 completion when all tracks are full. Refresh immediately on purchases and reset.
@@ -109,7 +125,7 @@ With the normal save active on a 319 × 780 portrait viewport, keep all five ini
 fully visible above the footer. Compact the row padding on phones, retaining 44 px tap targets.
 Allow scroll for smaller screens, warnings or results.
 The garage shows Distance Run, Main menu and Play. Results show last distance and earnings, Retry (restart)
-and Main menu. Hide the flight HUD on results. Both versions show cash, best distance, income per metre,
+and Main menu. Hide the flight HUD on results. Both workshop views show cash, best distance, income per metre,
 and a visible warning if progress cannot persist. Display distances in the selected units, retaining
 the per-metre rate used by the economy.
 
@@ -156,8 +172,13 @@ Keep Restart, Settings and Main menu. Hide the shortcut when Distance Run is una
 
 ## 11. Post-animation Distance Run results (implemented)
 Show the results only when the game transitions to `crashed` after the end animation.
-Keep the scene of the final impact behind the panel. Show
-“Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
+Centre a compact panel with the flight summary and primary Retry action both horizontally
+and vertically on every viewport. Keep the scene of the final impact behind the panel. Show
+the bonus breakdown up front. Show Main menu and Workshop as secondary actions, and
+Watch replay only for a recorded flight. Opening Workshop reveals the existing garage,
+target and daily sections without restarting. Press Workshop again to restore the compact results.
+Keep Retry available in the expanded view and preserve the original result and earnings.
+Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
 “Structure limit” on overload, otherwise “Flight complete”. Pin a non-interactive summary at the
 top of the panel above the scrollable shop. Label the career values “Distance” and “Earned (USD)”.
 Practice uses the labels in §9.1.
@@ -165,8 +186,8 @@ Below distance and earnings, display peak speed and peak altitude as plain text 
 selected units (m/s and m, or mph and ft). Distance already shows the furthest whole metre
 reached. Remove the graphs, fuel history, chart heading and flight time slider. Preserve
 the bonus breakdown, the ghost switch and focus on the summary.
-After resizing or rotating the viewport, the heading and result values stay visible and
-the footer stays within the panel. Only the middle section may scroll to a focused level.
+After resizing or rotating the viewport, keep Retry reachable. Scroll exceptionally tall
+summaries within the available safe area. The expanded workshop scrolls independently.
 Keep enough space for at least one editable row on a 640 × 360 landscape display.
 On overload, put “Tip lost”, “Fin lost” or “Wing lost” beside the heading per [HUD §8](hud.md).
 Keep the loss for the finished run unchanged as upgrades are purchased. Announce it with the result.
@@ -178,8 +199,14 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 
 - [x] Test the arrival transition, units, balances after a purchase, focus and repeated keys.
 - [x] Verify the recorded loss survives Controls purchases and clears for a fresh run.
+- [x] Test the compact results, optional replay, workshop disclosure and return to results.
 
 ## Changelog
+- 2026-12-13 — Verified the centered impact report and Retry. Preserved result state through replay and added sandbox playback.
+- 2026-12-13 — Implemented the upgrade workshop and centred results. Covered all five
+  previews, optional replay, practice and target navigation from the new result panel.
+- 2026-12-13 — Specified the Distance Run workshop, animated upgrade comparisons and
+  centred impact summary with opt-in replay.
 - 2026-12-13 — Included targets in the garage reset prompt, confirmation and undo. Tested cancellation,
   selection and a fully cleared profile with no cash or upgrades.
 - 2026-12-13 — Verified the portrait results list shows nine remaining with

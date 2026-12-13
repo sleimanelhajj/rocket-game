@@ -68,7 +68,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'DefenceSystem',
     east: -3800,
     north: 10600,
-    reward: 36000,
+    reward: 18000,
     size: [16, 10, 16],
   },
   {
@@ -77,7 +77,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'Truck',
     east: 7900,
     north: 18300,
-    reward: 51000,
+    reward: 25500,
     size: [5, 4.5, 12],
     road: 'ridge',
   },
@@ -87,7 +87,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'Hangar',
     east: -11200,
     north: 34600,
-    reward: 67500,
+    reward: 33750,
     size: [78, 26, 48],
   },
   {
@@ -96,7 +96,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'JetA',
     east: -11218,
     north: 34595,
-    reward: 112500,
+    reward: 56250,
     size: [16, 6, 22],
   },
   {
@@ -105,7 +105,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'JetB',
     east: -11182,
     north: 34595,
-    reward: 112500,
+    reward: 56250,
     size: [16, 6, 22],
   },
   {
@@ -114,7 +114,7 @@ export const TARGETS: readonly TargetSpec[] = [
     model: 'DefenceBattery',
     east: 16800,
     north: 58000,
-    reward: 180000,
+    reward: 90000,
     size: [30, 9, 26],
   },
 ];

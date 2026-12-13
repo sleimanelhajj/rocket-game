@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md) |
-| Owner files | `src/game/run-audio.ts` (engine, roll and cues), `src/game/run-audio.test.ts` (mix and waveform checks), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing) |
+| Owner files | `src/game/run-audio.ts` (engine, roll and cues), `src/game/run-audio.test.ts` (mix and waveform checks), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
 Make thrust, a successful crossing and an impact distinguishable by ear. Use original synthesized
@@ -30,7 +30,7 @@ sounds so Distance Run stays playable offline without a sound pack.
    An unprotected crossing gets the explosion alone. Leaving the course stays silent.
 4. Respect the live master volume. Silence all sources on pause, tab hide, restart, results,
    mode exit or mute. Never replay a finished burst when resuming. Dispose listeners and context
-   on game teardown. Keep the free sandbox and benchmark silent.
+   on game teardown. Keep the benchmark silent. The sandbox plays only optional ambient sound.
 5. Render the one-shots into short stereo buffers at the context sample rate when the
    mixer is first created. Reuse them for the entire session. A common soft ceiling
    before the master fader keeps overlapping engine, crossing and impact within range.
@@ -121,7 +121,7 @@ Music, spatial audio and per-channel controls.
       silence on return to half, and one cached roll across repeated throttle changes.
 - [x] At 44.1, 48 and 96 kHz check the roll's energy, low-frequency weight, movement,
       stereo balance and variation, safe peaks, seamless loop and clean stop on pause.
-- [x] No playback on the pad, in the sandbox, while muted or without an audio gesture.
+- [x] With ambience off, keep the pad and sandbox silent. Respect mute and require a gesture for all sound.
 - [x] More power changes the existing engine voice. Engine sound fades on loss of power.
 - [x] One cue per protected crossing, one primary explosion per impact and a single
       additional burst on a course hit, even across paused frames.
@@ -132,7 +132,12 @@ Music, spatial audio and per-channel controls.
 - [x] Reuse cached buffers across retries. Protect the combined mix before applying master volume.
 - [x] Release a failed audio graph before a new attempt.
 
+## Environmental sound
+
+Add optional filtered wind and rain in both modes with smoothed gain from speed and weather. Enable only after a gesture, obey volume, pause, visibility and results. The environmental toggle must leave existing Distance Run sounds alone. Use native [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Advanced_techniques).
+
 ## Changelog
+- 2026-12-13 — Added independent wind and rain layers and tested activation, pause and mute in both modes.
 - 2026-12-13 — Added the cached secondary sound. Verified all 16 audio tests,
   including mute, pause, waveform shape and buffer reuse.
 - 2026-12-13 — Specified a separate prop sound synchronized with the second flash.

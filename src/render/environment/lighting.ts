@@ -47,10 +47,10 @@ export function createLighting(
   );
   hemi.name = 'hemisphere';
 
-  const horizontal = Math.hypot(sunDir.x, sunDir.z);
   let surfaceCeilingM = Infinity;
   const updateShadows = (): void => {
     // Lowest corner of the sun's orthographic frustum (world Y up, focus at mid-depth).
+    const horizontal = Math.hypot(sunDir.x, sunDir.z);
     const bottom = sun.target.position.y - l.sunDistanceM * sunDir.y - cam.top * horizontal;
     const active = sun.castShadow && bottom <= surfaceCeilingM + l.shadowReceiverMarginM;
     const shadow = sun.shadow;

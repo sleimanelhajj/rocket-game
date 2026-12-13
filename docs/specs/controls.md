@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md) (`ControlState` contract), [camera](camera.md) |
-| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters) |
+| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters), `src/input/devices/{touch-source,dom-sources.test}.ts`, `src/ui/hud/touch-controls.tsx` |
 
 ## 1. Purpose
 Turn every supported device (keyboard, optional pointer-lock mouse, gamepad, touch, optional gyro) into **one
@@ -158,7 +158,12 @@ In both modes, a focused navigation button keeps native Tab, Space, Enter and Nu
 These keys must not launch the game or toggle pause while the player is selecting a menu option.
 Keep existing bindings outside the buttons.
 
+## Mobile control feedback
+
+Touch keeps distinct simultaneous drag and throttle pointers. Use one eighth of the shorter viewport side for the stick radius, bounded between 36 px and the configured 60 px, match the visual travel, and release stale touches on lost capture. Overlay buttons must never steer.
+
 ## Changelog
+- 2026-12-13 — Scaled stick travel to the shorter screen dimension, bounded the displayed knob and tested lost capture during simultaneous drags.
 - 2026-12-12 — Verified that ordinary A steering stays within budget and both throttle modes work after a separate sustained overload.
 - 2026-12-12 — Fixed residual throttle at zero and full power. Tested hold and steps with A held through damage, pause and resumption.
 - 2026-12-12 — Reserved button navigation keys for the mode controls and pause dialog.

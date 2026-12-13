@@ -4,9 +4,11 @@ import { batch, useComputed } from '@preact/signals';
 import '@/ui/theme';
 import { Hud, type HudView } from '@/ui/hud';
 import { bindingLabel, CrashScreen, Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
-import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView } from './types';
+import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView, PresentationView } from './types';
+import { ReplayBar } from '@/ui/hud/flight-options';
 
 export interface AppShellProps {
+  readonly presentation?: PresentationView;
   readonly ui: UiStateView;
   readonly actions: UiActions;
   readonly hud: HudView;
@@ -18,7 +20,7 @@ export interface AppShellProps {
 
 const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused', 'crashed']);
 
-export function AppShell({ ui, actions, hud, settings, controlsSlot, career }: AppShellProps) {
+export function AppShell({ ui, actions, hud, settings, controlsSlot, career, presentation }: AppShellProps) {
   const screen = ui.screen.value;
   const units = useComputed(() => settings.settings.value.units);
   const showFps = useComputed(() => settings.settings.value.showFps);
@@ -40,23 +42,32 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career }: A
       else career.openGarage();
     });
   }
+  const replay =
+    screen === 'crashed' && presentation?.replaying.value ? <ReplayBar view={presentation} /> : null;
   if (active && (screen === 'garage' || screen === 'crashed')) {
     return (
-      <Garage
-        view={active}
-        units={units.value}
-        actions={actions}
-        results={screen === 'crashed'}
-        overloaded={ui.crashCause.value === 'structure'}
-        shockwave={ui.crashCause.value === 'shockwave'}
-      />
+      <>
+        <div hidden={!!replay}>
+          <Garage
+            view={active}
+            units={units.value}
+            actions={actions}
+            results={screen === 'crashed'}
+            overloaded={ui.crashCause.value === 'structure'}
+            shockwave={ui.crashCause.value === 'shockwave'}
+          />
+        </div>
+        {replay}
+      </>
     );
   }
+  if (replay) return replay;
 
   return (
     <div class="app-shell">
       {showHud && (
         <Hud
+          presentation={screen === 'flight' ? presentation : undefined}
           hud={hud}
           units={units}
           showFps={showFps}
@@ -87,7 +98,12 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career }: A
         />
       )}
       {screen === 'crashed' && (
-        <CrashScreen cause={ui.crashCause.value} onRestart={actions.restart} onMenu={actions.toMenu} />
+        <CrashScreen
+          cause={ui.crashCause.value}
+          onRestart={actions.restart}
+          onMenu={actions.toMenu}
+          onReplay={presentation?.replayAvailable.value ? presentation.startReplay : undefined}
+        />
       )}
       {screen === 'settings' && (
         <SettingsScreen

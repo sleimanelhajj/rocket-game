@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [settings](settings.md), [architecture](architecture.md) |
-| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit), `src/ui/hud/target-marker.{tsx,css,test.tsx}`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/sim/world/{course-roads,target-course}.ts` |
+| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit), `src/ui/hud/target-marker.{tsx,css,test.tsx}`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/sim/world/{course-roads,target-course}.ts`, `src/ui/hud/{flight-options.tsx,flight-options.css,flight-options.test.tsx,touch-controls.tsx,touch-controls.test.tsx,touch-controls.css}` |
 
 ## 1. Purpose
 Shows the pilot the minimum flight information — speed, altitude, fuel, throttle, g-load, flight phase/status —
@@ -124,7 +124,12 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 - [x] Verify practice distance, units and fuel indicators separately and together.
 - [x] Verify the normal HUD returns when both options are off.
 
+## 11. Flight options and touch feedback
+
+Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the available drag area at rest, the actual bounded travel while held, and an easy-to-read throttle percentage and midpoint.
+
 ## Changelog
+- 2026-12-13 — Added View, cockpit gauges, a mobile stick hint, bounded travel and numeric throttle feedback. Checked narrow-screen clearance.
 - 2026-12-13 — Tested marker position and range as traffic changes elevation on the way to the gate.
 - 2026-12-13 — Fixed a stale Impact reading on Retry. Checked the new run's
   speed, phase and selected marker before the next automatic HUD refresh.

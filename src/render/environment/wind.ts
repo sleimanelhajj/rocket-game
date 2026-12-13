@@ -2,7 +2,7 @@
  * Wind sway + leaf translucency for vegetation materials. Spec: docs/specs/vegetation.md §3.3–3.4.
  * Vertex colour `sway` (glTF COLOR_0): R = bend weight, G = leaf flutter weight (baked in Blender).
  */
-import { MeshStandardNodeMaterial, type Material, type MeshStandardMaterial, type Texture } from 'three/webgpu';
+import { MeshStandardNodeMaterial, type Material, type MeshStandardMaterial, type Texture, type Vector3 } from 'three/webgpu';
 import {
   attribute,
   cameraPosition,
@@ -16,11 +16,11 @@ import {
   sin,
   texture,
   time,
+  uniform,
   uv,
   vec3,
 } from 'three/tsl';
 import type { WindConfig } from '@/config/vegetation';
-import type { Direction3 } from './sun-direction';
 
 /** CPU mirror of the shader's wind offset (tests + docs). Returns [x, 0, z] metres. */
 export function windOffset(
@@ -49,7 +49,7 @@ export interface VegetationMaterialOptions {
   readonly swayItemSize: 3 | 4 | null;
   /** 0 = no translucency. */
   readonly translucency: number;
-  readonly sunDir: Direction3;
+  readonly sunDir: Vector3;
 }
 
 /** Copies the glTF material into a node material with wind, translucency and outward foliage normals. */
@@ -81,7 +81,7 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
   if (foliage && o.translucency > 0 && m.map) {
     const albedo = texture(m.map as Texture, uv()).rgb.mul(vec3(m.color.r, m.color.g, m.color.b));
     const view = positionWorld.sub(cameraPosition).normalize();
-    const back = pow(max(float(0), dot(view, vec3(o.sunDir.x, o.sunDir.y, o.sunDir.z))), 4);
+    const back = pow(max(float(0), dot(view, uniform(o.sunDir))), 4);
     m.emissiveNode = albedo.mul(back.mul(o.translucency));
   }
   return m;

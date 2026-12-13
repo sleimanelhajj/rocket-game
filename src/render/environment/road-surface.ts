@@ -55,7 +55,10 @@ interface Vertex {
 
 const axes = [(p: Vertex) => p.x, (p: Vertex) => p.z, (p: Vertex) => p.x - p.z];
 
-export function roadGeometry(origin: CourseTarget, route: RoadRoute) {
+export function roadGeometry(
+  origin: Pick<CourseTarget, 'x' | 'y' | 'z' | 'road'>,
+  route: Pick<RoadRoute, 'rows' | 'length' | 'terrain'>,
+) {
   const { terrain, rows } = route;
   const positions: number[] = [],
     uv: number[] = [],
@@ -114,7 +117,7 @@ export function roadGeometry(origin: CourseTarget, route: RoadRoute) {
     const dz = -row.halfWidth * Math.sin(row.yaw);
     // Both approaches face -Z at the entrance. Each takes its own half of
     // the same texture at the gate, matching the phase of the centre dashes.
-    const taper = (8 - row.halfWidth) / 5;
+    const taper = origin.road ? (8 - row.halfWidth) / 5 : 0;
     const u0 = (valley ? 0.5 : 0.085) * taper;
     const u1 = 1 - (valley ? 0.085 : 0.5) * taper;
     const v = (row.distance - route.length) / 12;
@@ -124,7 +127,7 @@ export function roadGeometry(origin: CourseTarget, route: RoadRoute) {
     function shoulder(side: number, y: number, u: number) {
       let x = row.x + side * dx;
       const z = row.z + side * dz;
-      if (side === (valley ? -1 : 1) && dx < 0 && Math.abs(row.x - joinX) <= row.halfWidth + 1e-7) {
+      if (origin.road && side === (valley ? -1 : 1) && dx < 0 && Math.abs(row.x - joinX) <= row.halfWidth + 1e-7) {
         y = terrain?.groundHeightAt(joinX, z) ?? lerp(row.y, y, (joinX - row.x) / (x - row.x));
         x = joinX;
       }

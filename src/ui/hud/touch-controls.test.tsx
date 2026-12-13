@@ -16,6 +16,8 @@ describe('TouchControls', () => {
     expect(container.querySelector('.touch__throttle')).not.toBeNull();
     expect(container.querySelector('.touch__launch')).not.toBeNull();
     expect(container.querySelector('.touch__stick')).toBeNull();
+    expect(container.textContent).toContain('Drag');
+    expect(container.textContent).toContain('50%');
   });
 
   it('shows stick base and knob at pointer positions', () => {

@@ -23,6 +23,8 @@ export interface MissileVisualState {
   readonly propulsion?: 'booster' | 'cruise' | 'off';
   /** Booster still on the airframe; when it turns false in flight a copy separates and falls. Default true. */
   readonly boosterAttached?: boolean;
+  /** Seeking a presentation must not advance the live debris clock. */
+  readonly replay?: boolean;
 }
 
 export interface MissileView {
@@ -56,22 +58,24 @@ function wrapView(object: Group, flame: ExhaustFlame, staging: Staging, disposeM
   return {
     object,
     debris: spent.root,
-    update({ snapshot, throttle, engineOn, visible, timeS, propulsion, boosterAttached = true }) {
+    update({ snapshot, throttle, engineOn, visible, timeS, propulsion, boosterAttached = true, replay = false }) {
       object.visible = visible;
       object.position.copy(snapshot.position);
       object.quaternion.copy(snapshot.orientation);
       object.updateMatrixWorld();
       if (staging.booster) {
-        if (attached && !boosterAttached && visible) spent.separate(staging.booster, snapshot.velocity);
+        if (!replay && attached && !boosterAttached && visible) spent.separate(staging.booster, snapshot.velocity);
         staging.booster.visible = boosterAttached;
       }
-      attached = boosterAttached;
+      if (!replay) attached = boosterAttached;
       const mode = propulsion ?? (engineOn ? 'booster' : 'off');
       flame.object.position.copy(mode === 'cruise' || !staging.booster ? staging.cruiseNozzle : staging.boosterNozzle);
       flame.update(throttle, engineOn && mode !== 'off', timeS, mode === 'cruise' ? 'turbofan' : 'rocket');
       object.updateMatrixWorld();
-      spent.update(Math.max(0, timeS - lastT));
-      lastT = timeS;
+      if (!replay) {
+        spent.update(Math.max(0, timeS - lastT));
+        lastT = timeS;
+      }
     },
     reset() {
       spent.clear();

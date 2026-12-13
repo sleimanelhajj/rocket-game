@@ -43,34 +43,37 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
 | [Missile baseline](specs/missile-baseline.md) | implemented | 1 | `src/config/missiles.ts` |
 | [Flight model](specs/flight-model.md) | implemented | 1 | `src/sim/flight`, `src/sim/missile` |
-| [Environment (both islands, graded roads to the barracks and altitude-aware shadows)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
+| [Environment (two islands, weather, roads and altitude-aware shadows)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer (adaptive drawing buffer)](specs/renderer.md) | implemented | 1 | `src/render/core` |
 | [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | implemented | 1 | `src/render/missile/career-cosmetics.ts` |
 | [Distance Run (speed-based steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
-| [Distance Run course, truck routes, first-clear bonuses and restart at the tank](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
+| [Distance Run course, truck routes, first clears and lower awards for 5–10](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks and personal-best ghost](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx`, `src/render/missile/flight-ghost.ts` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
-| [Distance Run audio (thunder at high power, double boom and impact cues)](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
+| [Sound (Distance Run cues and optional wind and rain in both modes)](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run speed cues (timed fade and vibration)](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
-| [Career (162 upgrades, course bonuses and reversible target reset, individual practice levels and save migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
-| [Controls / input (bindings, steering and throttle recovery)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
+| [Career (162 upgrades, $298,380 in course bonuses, reset, practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
+| [Controls (bindings, steering, throttle recovery and adaptive touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and live view distance)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
-| [HUD (moving markers with elevation, custom practice, fuel, m/s, Mach, throttle hold, G limits and impact)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
-| [Screens (garage reset, test levels, remaining targets, daily goals, text results and graphics settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
+| [HUD (View menu, cockpit gauges, touch feedback, markers and flight warnings)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
+| [Screens (upgrade workshop, previews, centered results, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v3 migration and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
-| [Game composition (parallel startup, course reset and effects, ghost playback and practice levels)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Game composition (loading, session switching, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Flight presentation, camera options and cinematic replay](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
+| [Civilian scenery, winding roads and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |
+| [Daylight, clouds and changing weather](specs/sky-weather.md) | implemented | 1 | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,weather-effects}.ts` |
 | [Terrain authoring (Blender height maps and Distance Run worker)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightfield.ts`, `src/game/load-terrain.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts` |
 | [Terrain erosion (valleys + surface masks)](specs/terrain-erosion.md) | implemented | 1 | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-masks.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts` |
 | [Terrain LOD (chunk streaming and height bounds)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
 | [Terrain material (deferred textures, cliffs, wet sand and site clearances and stone culling)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
 | [Ocean (waves, depth colour, shore foam & outer surf)](specs/ocean.md) | implemented | 1 | `src/render/environment/ocean-waves.ts`, `src/render/environment/water-depth.ts`, `src/render/materials/material-factory.ts`, `src/config/ocean.ts` |
-| [Atmosphere (valley haze, glare & clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
+| [Atmosphere (valley haze, moving sun and layered clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
 | [Scatter (altitude culling, descent, course clearances and tile budgets)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
-| [Vegetation (trees, wind, ground cover culling and site and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
+| [Vegetation (wind, culling, site, village and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
 | [Rocket effects (heat shimmer, dust, ground impact and road-level secondary bursts)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
-| [Vehicle views and pad angle preview](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
+| [Vehicle views, pad angle preview and replay animation](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
 | [Missile — Tomahawk (first real missile)](specs/missile-tomahawk.md) | implemented | 1 | `src/config/missiles.ts`, `src/game/session/propulsion.ts`, `src/render/missile/spent-booster.ts`, `assets-src/blender/build_tomahawk.py` |
 | [Graphics settings (adaptive resolution, presets and benchmarks)](specs/graphics-settings.md) | implemented | 1 | `src/render/core/adaptive-resolution.ts`, `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
 

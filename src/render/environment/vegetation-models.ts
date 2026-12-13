@@ -2,12 +2,11 @@
  * Loads the Blender vegetation GLB once and turns every node into drawable parts with vegetation materials
  * (wind, translucency, foliage normals). Shared by the tree scatter and the ground cover. Spec: docs/specs/vegetation.md.
  */
-import { Matrix4, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three/webgpu';
+import { Matrix4, type BufferGeometry, type Material, type Mesh, type Object3D, type Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VEGETATION_CONFIG, type VegetationConfig } from '@/config/vegetation';
 import { createVegetationMaterial } from './wind';
 import { visibleTree } from './tree-clearance';
-import type { Direction3 } from './sun-direction';
 
 /** One drawable part of a model (a glTF primitive), geometry in the model's root space. */
 export interface ModelPart {
@@ -23,7 +22,7 @@ const STATIC_NODES = new Set(['Rock_A']);
 const ampFor = (node: string, cfg: VegetationConfig): number =>
   node === 'Grass_A' ? cfg.wind.grassAmpM : node === 'Bush_A' ? cfg.wind.grassAmpM : cfg.wind.treeAmpM;
 
-function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Direction3): ModelPart[] {
+function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Vector3): ModelPart[] {
   root.updateMatrixWorld(true);
   const toRoot = new Matrix4().copy(root.matrixWorld).invert();
   const parts: ModelPart[] = [];
@@ -47,7 +46,7 @@ function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Di
 }
 
 export async function loadVegetationModels(
-  sunDir: Direction3,
+  sunDir: Vector3,
   cfg: VegetationConfig = VEGETATION_CONFIG,
 ): Promise<VegetationModels> {
   const scene = (await new GLTFLoader().loadAsync(cfg.modelUrl)).scene;
@@ -60,7 +59,7 @@ export async function loadVegetationModels(
 }
 
 /** Lazily loads once; every caller gets the same promise. */
-export function lazyVegetationModels(sunDir: Direction3, cfg: VegetationConfig = VEGETATION_CONFIG): () => Promise<VegetationModels> {
+export function lazyVegetationModels(sunDir: Vector3, cfg: VegetationConfig = VEGETATION_CONFIG): () => Promise<VegetationModels> {
   let p: Promise<VegetationModels> | null = null;
   return () => (p ??= loadVegetationModels(sunDir, cfg));
 }

@@ -20,14 +20,14 @@ pay larger one-time bonuses per career. Practice shows the result with no payout
 | 02 | Radar | 1.06 km | 1,350 |
 | 03 | Army truck on the valley road | 2.1 km | 6,600 |
 | 04 | Barracks in a fenced base | 4.5 km | 10,500 |
-| 05 | Missile defence system | 11.3 km | 36,000 |
-| 06 | Army truck on the ridge road | 19.9 km | 51,000 |
-| 07 | Airfield hangar | 36.4 km | 67,500 |
-| 08–09 | Two independently parked fighter jets in the same hangar | 36.4 km | 112,500 each |
-| 10 | Missile defence battery | 60.4 km | 180,000 |
+| 05 | Missile defence system | 11.3 km | 18,000 |
+| 06 | Army truck on the ridge road | 19.9 km | 25,500 |
+| 07 | Airfield hangar | 36.4 km | 33,750 |
+| 08–09 | Two independently parked fighter jets in the same hangar | 36.4 km | 56,250 each |
+| 10 | Missile defence battery | 60.4 km | 90,000 |
 
 Move only the tank start 100 m closer. This supersedes the previous four-attempt
-benchmark. Keep awards 1–5 and halve awards 6–10. Retain daily rewards, upgrade
+benchmark. Keep awards 1–4 and halve the current awards for 5–10. The total is $298,380. Retain daily rewards, upgrade
 prices, income, the island scale and the relative layout of the airfield.
 
 Use a shared layout for the rendered scenery, indicators and game collisions. Locally
@@ -51,6 +51,8 @@ rear wheels. Narrow the final 180 m to two adjacent 6 m lanes at the base's
 12 m entrance. End the road at the edge of the apron and stop each truck 12 m
 short of that edge. Keep live range, location and collision checks in sync even
 after a truck moves outside its old loop. Use a spatial index for plant clearance.
+
+Results and replay never reactivate an impact. Render only the completed list once the impact sequence has finished. Show the original course state during playback.
 
 ## Play and rewards
 
@@ -102,6 +104,7 @@ with full upgrades and finite fuel reached a maximum distance of 62.3 km. This c
 the distance scale only. Individual results depend on player input.
 
 ## Changelog
+- 2026-12-13 — Halved first-clear payouts for 5–10 and tested the full $298,380 total. Completed scenery stays cleared when returning from replay.
 - 2026-12-13 — Confirmed that reset reopens all ten sites with the tank selected.
   Checked the live rewards and the previous remaining list after reload and undo.
 - 2026-12-13 — Halved the five rewards from the ridge truck through the final site.

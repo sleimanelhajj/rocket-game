@@ -5,7 +5,6 @@
 import { Color, SRGBColorSpace, type Node, type Vector3 } from 'three/webgpu';
 import {
   cameraPosition,
-  color,
   dot,
   exp,
   float,
@@ -14,7 +13,6 @@ import {
   positionWorld,
   smoothstep,
   uniform,
-  vec3,
 } from 'three/tsl';
 import type { AtmosphereConfig } from '@/config/atmosphere';
 import type { Rgb } from './atmosphere-math';
@@ -25,6 +23,7 @@ export interface AtmosphereFog {
   setViewDistance(m: number): void;
   /** Multiplier on densityPerM (atmosphere.md §2.2). */
   setDensityScale(s: number): void;
+  setLight(horizon: Color, sunlight: Color, strength: number): void;
   setDetail(valley: boolean, glare: boolean): void;
 }
 
@@ -52,14 +51,22 @@ export function createAtmosphereFog(
   const scatter = float(1).sub(exp(optical.negate())).min(cfg.maxHaze);
   const factor = scatter.max(smoothstep(viewDistance.mul(cfg.fadeStartFraction), viewDistance, d));
   const sunColor = new Color().setRGB(sunColorSrgb[0], sunColorSrgb[1], sunColorSrgb[2], SRGBColorSpace);
-  const facing = dot(toCam.normalize(), vec3(sunDir.x, sunDir.y, sunDir.z)).max(0);
+  const horizon = uniform(new Color(cfg.hazeColor));
+  const sunlight = uniform(sunColor);
+  const strength = uniform(1);
+  const facing = dot(toCam.normalize(), uniform(sunDir)).max(0);
   const glow = facing
     .pow(cfg.sunGlowExponent)
     .mul(cfg.sunGlow)
     .add(facing.pow(cfg.glare.exponent).mul(glareStrength));
-  const hazeColor = mix(color(cfg.hazeColor), color(sunColor), glow);
+  const hazeColor = mix(horizon, sunlight, glow.mul(strength));
   return {
     node: fog(hazeColor, factor),
+    setLight(haze, sun, amount) {
+      horizon.value.copy(haze);
+      sunlight.value.copy(sun);
+      strength.value = amount;
+    },
     setDetail(valley, glare) {
       valleyDensity.value = valley ? cfg.valley.densityPerM : 0;
       glareStrength.value = glare ? cfg.glare.strength : 0;

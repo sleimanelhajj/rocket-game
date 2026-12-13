@@ -72,7 +72,7 @@ reset backup. Reset and undo must never replay earned daily bonuses.
 Use `finish({ targetId })` only after a completed flight. Omit the ID on a miss.
 The ordinary `finish()` still banks partial distance on exit. Look up the reward in
 the [course](target-course.md) table. Only an uncleared, known ID may earn it.
-The ten first-clear awards range from $180 to $180,000 and total $578,130.
+The ten first-clear awards range from $180 to $90,000 and total $298,380. This revision halves awards 5–10 only.
 Store final amounts in the course table so
 the picker, HUD, results and wallet agree. Keep distance income, daily rewards
 and upgrade prices unchanged. Existing saves receive the new amounts only for
@@ -177,6 +177,7 @@ Cloud synchronization and multi-tab coordination.
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+- 2026-12-13 — Halved awards 5–10. Kept awards 1–4, all upgrade costs, daily challenges, income and existing balances intact.
 - 2026-12-13 — Reset and undo now include validated course progress. Verified older saves,
   target-only progress, reload, first-clear awards and protection against repeated daily pay.
 - 2026-12-13 — Halved bonuses for targets 6–10, bringing the course total to $578,130.

@@ -15,6 +15,8 @@ export function emptyCourseView() {
     daily: signal({ day: 0, tier: 0, goals: [] }),
     refreshDaily: vi.fn(),
     report: signal<FlightReport | null>(null),
+    replayAvailable: signal(false),
+    startReplay: vi.fn(),
     ghostEnabled: signal(true),
     hasGhost: signal(false),
     setGhostEnabled: vi.fn(),

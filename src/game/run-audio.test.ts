@@ -53,7 +53,7 @@ const flight = {
 const crash = { ...flight, engineOn: false, phase: 'crashed' } as const;
 const gesture = () => window.dispatchEvent(new Event('pointerdown'));
 const cleanup: Array<() => void> = [];
-function setup() {
+function setup(ambient?: () => boolean) {
   const ctx = new Context();
   const ctor = vi.fn(
     class {
@@ -65,7 +65,7 @@ function setup() {
   vi.stubGlobal('AudioContext', ctor);
   const ui = createUiStateStore();
   const settings = signal(DEFAULT_SETTINGS);
-  const audio = createRunAudio(ui, settings);
+  const audio = createRunAudio(ui, settings, ambient);
   cleanup.push(audio.dispose);
   function play() {
     ui.openGarage();
@@ -79,6 +79,42 @@ afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('unlocks sandbox ambience on the toggle click itself', () => {
+  const enabled = signal(false);
+  const { ui, audio, ctx } = setup(() => enabled.value);
+  ui.play();
+  gesture();
+  enabled.value = true;
+  window.dispatchEvent(new Event('click'));
+  audio.environment(0, 0);
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+});
+
+it.each([true, false])('mixes optional wind and rain and respects pause, distance=%s', (distance) => {
+  const enabled = signal(true);
+  const { ui, audio, ctx, play } = setup(() => enabled.value);
+  if (distance) play();
+  else {
+    ui.play();
+    gesture();
+  }
+  audio.environment(50, 0);
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  const wind = ctx.createBufferSource.mock.results[0]!.value;
+  expect(wind.loop).toBe(true);
+  audio.environment(250, 1);
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
+  if (distance) audio.update(flight);
+  enabled.value = false;
+  audio.environment(50, 1);
+  expect(wind.stop).toHaveBeenCalledOnce();
+  if (distance) expect(ctx.createBufferSource.mock.results[2]!.value.stop).not.toHaveBeenCalled();
+  enabled.value = true;
+  audio.environment(30, 0);
+  ui.pause();
+  expect(ctx.createBufferSource.mock.results.at(-1)!.value.stop).toHaveBeenCalled();
 });
 
 it('waits for a gesture, respects mute and leaves the sandbox and pad silent', () => {

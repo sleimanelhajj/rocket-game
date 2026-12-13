@@ -11,12 +11,14 @@ import type { UnitSystem } from '@/config/settings-defaults';
 import { Button, Gauge, IconBack, IconButton, IconPause, StatReadout } from '@/ui/components';
 import { formatAltitude, formatGLoad, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
 import type { HudView } from './types';
-import type { CareerView } from '@/ui/app-shell/types';
+import type { CareerView, PresentationView } from '@/ui/app-shell/types';
+import { FlightOptions, Instrument } from './flight-options';
 import { LaunchPanel, RunReadout } from './career-hud';
 import { TargetMarker } from './target-marker';
 import './hud.css';
 
 export interface HudProps {
+  readonly presentation?: PresentationView;
   readonly career?: CareerView;
   readonly launchKey?: string;
   readonly hud: HudView;
@@ -30,7 +32,12 @@ export interface HudProps {
 
 type Units = { readonly units: ReadonlySignal<UnitSystem> };
 
-function SpeedReadout({ hud, units, career }: { hud: HudView; career?: CareerView } & Units) {
+function SpeedReadout({
+  hud,
+  units,
+  career,
+  cockpit,
+}: { hud: HudView; career?: CareerView; cockpit?: boolean } & Units) {
   const speed = hud.speedMps.value;
   const f = formatSpeed(speed, units.value);
   const mach = speed / MACH_ONE;
@@ -38,7 +45,11 @@ function SpeedReadout({ hud, units, career }: { hud: HudView; career?: CareerVie
   const warn = career && mach >= 0.85 && mach < 1 && !hasMachShield(career.career.value.levels.structure);
   return (
     <>
-      <StatReadout label="Speed" value={f.value} unit={f.unit} size="lg" />
+      {cockpit ? (
+        <Instrument label="Speed" reading={f} fraction={speed / (3 * MACH_ONE)} />
+      ) : (
+        <StatReadout label="Speed" value={f.value} unit={f.unit} size="lg" />
+      )}
       <div class="hud__pace">
         <span>{Number.isFinite(speed) ? Math.round(speed) : '—'} m/s</span>
         {career && <strong class={warn ? 'hud__warning--warning' : ''}>Mach {displayMach.toFixed(2)}</strong>}
@@ -52,9 +63,13 @@ function SpeedReadout({ hud, units, career }: { hud: HudView; career?: CareerVie
   );
 }
 
-function AltitudeReadout({ hud, units }: { hud: HudView } & Units) {
+function AltitudeReadout({ hud, units, cockpit }: { hud: HudView; cockpit?: boolean } & Units) {
   const f = formatAltitude(hud.altitudeM.value, units.value);
-  return <StatReadout label="Altitude" value={f.value} unit={f.unit} size="lg" align="end" />;
+  return cockpit ? (
+    <Instrument label="Altitude" reading={f} fraction={hud.altitudeM.value / 10000} />
+  ) : (
+    <StatReadout label="Altitude" value={f.value} unit={f.unit} size="lg" align="end" />
+  );
 }
 
 function GLoadReadout({ hud, limit }: { hud: HudView; limit?: number }) {
@@ -134,7 +149,18 @@ function FpsReadout({ hud, showFps }: { hud: HudView; showFps: ReadonlySignal<bo
   return <StatReadout label="FPS" value={String(Math.round(hud.fps.value))} size="sm" />;
 }
 
-export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, career, launchKey }: HudProps) {
+export function Hud({
+  hud,
+  units,
+  showFps,
+  onPause,
+  onMainMenu,
+  controlsSlot,
+  career,
+  launchKey,
+  presentation,
+}: HudProps) {
+  const cockpit = presentation?.options.value.cockpit;
   const onPad = career && launchKey && hud.phase.value === 'prelaunch';
   return (
     <div class={career ? (onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance') : 'hud'}>
@@ -161,6 +187,7 @@ export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, ca
         {career && <RunReadout view={career} units={units.value} />}
         <div class="hud__top-right" onPointerDown={(e) => e.stopPropagation()}>
           <FpsReadout hud={hud} showFps={showFps} />
+          {presentation && hud.phase.value !== 'crashed' && <FlightOptions view={presentation} />}
           <IconButton
             class="hud__interactive"
             label="Pause"
@@ -171,10 +198,10 @@ export function Hud({ hud, units, showFps, onPause, onMainMenu, controlsSlot, ca
         </div>
       </div>
       <div class="hud__left">
-        <SpeedReadout hud={hud} units={units} career={career} />
+        <SpeedReadout hud={hud} units={units} career={career} cockpit={cockpit} />
       </div>
       <div class="hud__right">
-        <AltitudeReadout hud={hud} units={units} />
+        <AltitudeReadout hud={hud} units={units} cockpit={cockpit} />
         <GLoadReadout
           hud={hud}
           limit={career ? structureLimit(career.career.value.levels.structure) : undefined}

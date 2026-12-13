@@ -21,12 +21,13 @@ export function crashText(cause: CrashCause | null): CrashText {
 }
 
 export interface CrashScreenProps {
+  readonly onReplay?: () => void;
   readonly cause: CrashCause | null;
   readonly onRestart: () => void;
   readonly onMenu: () => void;
 }
 
-export function CrashScreen({ cause, onRestart, onMenu }: CrashScreenProps) {
+export function CrashScreen({ cause, onRestart, onMenu, onReplay }: CrashScreenProps) {
   const text = crashText(cause);
   return (
     <Screen title="Flight ended" backdrop="dim">
@@ -37,6 +38,11 @@ export function CrashScreen({ cause, onRestart, onMenu }: CrashScreenProps) {
             <Button size="lg" icon={<IconRestart />} onClick={onRestart} autoFocus fullWidth>
               Restart
             </Button>
+            {onReplay && (
+              <Button variant="secondary" onClick={onReplay} fullWidth>
+                Replay
+              </Button>
+            )}
             <Button variant="ghost" onClick={onMenu} fullWidth>
               Main menu
             </Button>

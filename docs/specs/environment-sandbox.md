@@ -5,7 +5,7 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`, `src/sim/world/{distance-world,target-course,target-course.test}.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`, `src/sim/world/{distance-world,target-course,target-course.test}.ts`, `src/sim/world/course-roads.ts`, `src/render/environment/{civilian-scenery,civilian-plots,sky-weather,weather-effects}.ts` |
 
 ## 1. Purpose
 
@@ -55,8 +55,8 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
    A deterministic per-face brightness jitter (± `colorJitter`) breaks up large flat areas.
 3. **Water**: a horizontal plane at `seaLevelM` that follows the focus point (camera/missile) in XZ so it always
    reaches the fog distance. `animated` quality: waves, depth colour and shore foam — see [ocean](ocean.md); `flat`: plain colour.
-4. **Sky**: `physical` → three `SkyMesh` (Preetham) with sun position from config; `gradient` → `scene.background` = fog colour.
-5. **Lights**: one `DirectionalLight` (sun) whose direction is from `sunElevationDeg/sunAzimuthDeg`, plus one
+4. **Sky**: `physical` → Three `SkyMesh` (Preetham) with a moving sun, using the config for noon. `gradient` → `scene.background` = fog colour. [Daylight and weather](sky-weather.md) govern live changes.
+5. **Lights**: one `DirectionalLight` (sun) whose daylight baseline is `sunElevationDeg/sunAzimuthDeg`, plus one
    `HemisphereLight`. When shadows are enabled the sun's shadow camera (orthographic, range per §8.1) follows the focus point.
 6. **Fog**: linear `Fog(hazeColor, viewDistance·fogNearFraction, viewDistance)` on low; aerial haze on medium/high — see [atmosphere](atmosphere.md). View distance comes from the graphics tier. Sun colour also comes from [atmosphere](atmosphere.md). Trees/rocks: [scatter](scatter.md); grass and bushes: [vegetation](vegetation.md) (one shared vegetation GLB, loaded once,
    disposed with the environment).
@@ -162,7 +162,7 @@ Triangle budgets (terrain only): 200 render cells = 80 000, 100 = 20 000, 50 = 5
 - `generateHeightfield(config, seed): Heightfield`, `sampleHeightBilinear(hf, x, z): number`, `createNoise2D(seed)`.
 - `Heightfield { cellsPerSide, verticesPerSide, cellSizeM, halfExtentM, heights: Float32Array, interpolation?: 'bilinear' | 'triangles' }`.
 - Render: `createSandboxEnvironment(scene, world, graphics): SandboxEnvironment`
-  - `{ root: Group, sun: DirectionalLight, update(focus: {x,y,z}): void, setWorld(world): void, setQuality(graphics): void, dispose(): void }`
+  - `{ root: Group, sun: DirectionalLight, updateSky(timeOfDay, weather, deltaSeconds), update(focus: {x,y,z}): void, setWorld(world): void, setQuality(graphics): void, dispose(): void }`
   - `setWorld` accepts alternate horizontal scales of the same height and mask data.
 - Render pure helper: `buildTerrainGeometryData(hf, { stride, seaLevelM, style, palette })`.
 
@@ -175,7 +175,7 @@ reflection pass — too expensive for mobile low).
 ## 6. Out of scope (this stage)
 
 Chunked/CDLOD terrain, props/trees/buildings, real reflections/refraction, Gerstner/FFT ocean, underwater rendering,
-clouds, day/night cycle, terrain textures.
+volumetric clouds, night, terrain textures.
 
 ## 7. Acceptance criteria
 
@@ -261,6 +261,8 @@ call took 33.46 ms. Generation overlaps resource loading and never runs in the f
 Both relief builds produced the same height array checksum.
 
 ## Changelog
+- 2026-12-13 — Added [civilian settlements](civilian-scenery.md) to Distance Run and [sky options](sky-weather.md) to both modes.
+- 2026-12-13 — implemented weather and time of day shared by both islands. Shadow bounds use current elevation.
 - 2026-12-13 — Blended the two roads into the island hills and matched the 350 m site to the apron. Verified the gate and original Play elevations.
 - 2026-12-13 — Levelled the new first prop site and verified the adjacent grade
   leaves it flat while preserving the launch apron and Play terrain.

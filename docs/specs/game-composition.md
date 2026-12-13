@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [flight-model](flight-model.md), [environment-sandbox](environment-sandbox.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{sandbox-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `src/render/missile/flight-ghost.ts` |
+| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{sandbox-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `src/render/missile/flight-ghost.ts`, `index.html`, `src/game/{flight-presentation,flight-presentation.test}.ts`, `src/render/environment/{sky-weather,civilian-scenery}.ts` |
 
 ## Optional Distance Run
 
@@ -154,7 +154,12 @@ loop, apply the initial model pose, await the environment and dispose scene reso
 The optional Distance Run benchmark switches the same environment and model origins as the game.
 The production entry always uses normal startup.
 
+## Startup and optional presentation
+
+Display a static accessible loading panel immediately, update the real startup phase and fade to the first rendered scene. Respect reduced motion and expose startup failures. Wire [flight options and replay](flight-presentation.md), [sky](sky-weather.md) and Distance Run [civilian scenery](civilian-scenery.md) with cleanup.
+
 ## Changelog
+- 2026-12-13 — Added startup progress, separate live and replay rendering, and the shared weather clock with optional course landmarks.
 - 2026-12-13 — Reset the garage selection and clear stale marker and contact state when the course changes on reset or undo.
 - 2026-12-13 — Triggered the secondary cue from the effect clock and moved
   the initial HUD update into the new-run callback.

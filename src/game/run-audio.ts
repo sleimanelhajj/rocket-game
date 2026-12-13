@@ -221,6 +221,54 @@ function engineVoice(ctx: AudioContext, source: AudioBufferSourceNode, output: G
   };
 }
 
+/** Two independently filtered beds share the existing noise buffer and master bus. */
+function outdoorMix(ctx: AudioContext, noise: AudioBuffer, output: AudioNode) {
+  function layer(type: BiquadFilterType, hz: number) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = hz;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    filter.connect(gain);
+    gain.connect(output);
+    let voice: AudioBufferSourceNode | undefined;
+    let previous = 0;
+    return {
+      level(amount: number) {
+        if (!voice && amount > 0) {
+          voice = ctx.createBufferSource();
+          voice.buffer = noise;
+          voice.loop = true;
+          voice.connect(filter);
+          voice.start();
+        }
+        if (amount === previous) return;
+        previous = amount;
+        gain.gain.setTargetAtTime(amount, ctx.currentTime, 0.24);
+      },
+      stop() {
+        voice?.stop();
+        voice = undefined;
+        previous = 0;
+        gain.gain.cancelScheduledValues?.(ctx.currentTime);
+        gain.gain.value = 0;
+      },
+    };
+  }
+  const wind = layer('lowpass', 460);
+  const rain = layer('bandpass', 3400);
+  return {
+    update(speed: number, wet: number) {
+      wind.level(0.08 + 0.36 * Math.min(1, speed / 340));
+      rain.level(wet * 0.13);
+    },
+    stop() {
+      wind.stop();
+      rain.stop();
+    },
+  };
+}
+
 function createMixer(ctx: AudioContext) {
   const output = ctx.createGain();
   output.connect(ctx.destination);
@@ -234,6 +282,7 @@ function createMixer(ctx: AudioContext) {
   let voice: ReturnType<typeof engineVoice> | undefined;
   let rollGain: GainNode | undefined;
   let rollLevel = 0;
+  let outdoors: ReturnType<typeof outdoorMix> | undefined;
 
   function start(buffer: AudioBuffer, destination = mix) {
     const source = ctx.createBufferSource();
@@ -249,6 +298,13 @@ function createMixer(ctx: AudioContext) {
   return {
     ctx,
     output,
+    environment(speed: number, wet: number) {
+      outdoors ??= outdoorMix(ctx, noise, mix);
+      outdoors.update(speed, wet);
+    },
+    stopEnvironment() {
+      outdoors?.stop();
+    },
     engine(throttle: number) {
       if (!voice && throttle > 0) start(noise);
       voice?.(throttle);
@@ -268,6 +324,7 @@ function createMixer(ctx: AudioContext) {
     propBurst: () => start(propBurst),
     crossing: () => start(crossing),
     silence() {
+      outdoors?.stop();
       for (const node of playing) node.stop();
       playing.clear();
       voice = undefined;
@@ -278,7 +335,11 @@ function createMixer(ctx: AudioContext) {
   };
 }
 
-export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) {
+export function createRunAudio(
+  ui: UiStore,
+  settings: ReadonlySignal<Settings>,
+  ambient: () => boolean = () => false,
+) {
   let mixer: ReturnType<typeof createMixer> | undefined;
   let runId = ui.runId.peek();
   let crossed = false;
@@ -288,7 +349,10 @@ export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) 
   function sync() {
     const next = ui.runId.value;
     const volume = settings.value.masterVolume;
-    audible = ui.distanceMode.value && ui.screen.value === 'flight' && !document.hidden && volume > 0;
+    const enabled = ambient();
+    audible =
+      (ui.distanceMode.value || enabled) && ui.screen.value === 'flight' && !document.hidden && volume > 0;
+    if (!enabled) mixer?.stopEnvironment();
     if (!audible || next !== runId) mixer?.silence();
     if (next !== runId) {
       runId = next;
@@ -299,7 +363,12 @@ export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) 
   }
 
   function activate() {
-    if (!ui.distanceMode.peek() || document.hidden || !settings.peek().masterVolume) return;
+    if (
+      (!ui.distanceMode.peek() && !(ambient() && ui.screen.peek() === 'flight')) ||
+      document.hidden ||
+      !settings.peek().masterVolume
+    )
+      return;
     if (!mixer) {
       if (typeof AudioContext === 'undefined') return;
       let ctx: AudioContext | undefined;
@@ -317,11 +386,16 @@ export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) 
   }
 
   const stop = effect(sync);
+  // On a first sandbox toggle the preference takes effect after pointerup.
+  window.addEventListener('click', activate);
   for (const gesture of GESTURES) window.addEventListener(gesture, activate, true);
   document.addEventListener('visibilitychange', sync);
   return {
+    environment(speed: number, wet: number) {
+      if (audible && ambient() && mixer?.ctx.state === 'running') mixer.environment(speed, wet);
+    },
     propBurst() {
-      if (audible && mixer?.ctx.state === 'running') mixer.propBurst();
+      if (ui.distanceMode.peek() && audible && mixer?.ctx.state === 'running') mixer.propBurst();
     },
     update(run: SoundFrame) {
       const output = audible && mixer?.ctx.state === 'running' ? mixer : undefined;
@@ -337,6 +411,7 @@ export function createRunAudio(ui: UiStore, settings: ReadonlySignal<Settings>) 
     },
     dispose() {
       stop();
+      window.removeEventListener('click', activate);
       for (const gesture of GESTURES) window.removeEventListener(gesture, activate, true);
       document.removeEventListener('visibilitychange', sync);
       mixer?.silence();

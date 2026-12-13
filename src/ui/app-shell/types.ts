@@ -8,8 +8,25 @@ import type { Career, Track } from '@/config/career';
 import type { DailyBoard } from '@/config/daily-challenges';
 import type { CourseTarget, TargetMarker } from '@/config/target-course';
 import type { FlightReport } from '@/core/flight-history';
+import type { FlightOptionsState, CameraChoice } from '@/config/flight-options';
 
-export interface CareerView {
+export interface PresentationView {
+  readonly options: ReadonlySignal<FlightOptionsState>;
+  update(patch: Partial<FlightOptionsState>): void;
+  readonly replayAvailable: ReadonlySignal<boolean>;
+  readonly replaying: ReadonlySignal<boolean>;
+  readonly replayCamera: ReadonlySignal<CameraChoice>;
+  readonly paused: ReadonlySignal<boolean>;
+  readonly cursor: ReadonlySignal<number>;
+  readonly duration: ReadonlySignal<number>;
+  changeAngle(camera: CameraChoice): void;
+  startReplay(): void;
+  stopReplay(): void;
+  togglePause(): void;
+  seek(seconds: number): void;
+}
+
+export interface CareerView extends Pick<PresentationView, 'replayAvailable' | 'startReplay'> {
   readonly targets: readonly CourseTarget[];
   readonly selected: ReadonlySignal<number>;
   selectTarget(index: number): void;

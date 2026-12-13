@@ -72,9 +72,34 @@ function setup(start: ScreenId, withCareer = false) {
     canUndoReset: signal(false),
   };
   const rootPress = vi.fn();
+  const replaying = signal(false);
+  const presentation = {
+    replaying,
+    options: signal({
+      camera: 'chase',
+      time: 'auto',
+      weather: 'auto',
+      ambient: false,
+      cockpit: false,
+    } as const),
+    replayAvailable: view.replayAvailable,
+    paused: signal(false),
+    cursor: signal(0),
+    duration: signal(4),
+    replayCamera: signal('orbit' as const),
+    changeAngle: vi.fn(),
+    update: vi.fn(),
+    seek: vi.fn(),
+    startReplay: view.startReplay,
+    stopReplay: () => {
+      replaying.value = false;
+    },
+    togglePause: vi.fn(),
+  };
   render(
     <div onPointerDown={rootPress}>
       <AppShell
+        presentation={presentation}
         ui={ui}
         actions={actions}
         hud={hud}
@@ -84,14 +109,85 @@ function setup(start: ScreenId, withCareer = false) {
       />
     </div>,
   );
-  return { ui, actions, settings, hud, view, rootPress };
+  return { ui, actions, settings, hud, view, rootPress, replaying };
 }
 
 describe('Distance Run', () => {
   const button = (name: RegExp) => screen.getByRole('button', { name });
   const toggle = (name: string) => screen.getByRole('switch', { name });
+  const workshop = () => fireEvent.click(button(/^Workshop$/));
+
+  it('compares equipment without buying and updates a single preview through the final purchase', () => {
+    const { view } = setup('garage', true);
+    expect(screen.getByRole('heading', { name: 'Upgrade workshop' })).toBeTruthy();
+    const fuel = button(/^Preview Fuel$/);
+    expect(fuel.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(fuel);
+    expect(fuel.getAttribute('aria-expanded')).toBe('true');
+    const preview = (name: string) => screen.getByRole('region', { name: name + ' preview' });
+    expect(preview('Fuel').textContent).toMatch(/4 s.*4.8 s/);
+    fireEvent.click(fuel);
+    expect(screen.queryByRole('region', { name: 'Fuel preview' })).toBeNull();
+    fireEvent.click(button(/^Preview Propulsion$/));
+    expect(preview('Propulsion').textContent).toMatch(/42 m\/s.*45 m\/s/);
+    fireEvent.click(button(/^Preview Income$/));
+    expect(preview('Income').textContent).toContain('$0.11/m');
+    fireEvent.click(button(/^Preview Controls$/));
+    expect(screen.queryByRole('region', { name: 'Income preview' })).toBeNull();
+    expect(fuel.getAttribute('aria-expanded')).toBe('false');
+    expect(preview('Controls').textContent).toMatch(/Basic steering.*Horizontal fins/);
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
+    });
+    expect(preview('Controls').textContent).toMatch(/Sharper steering/);
+    fireEvent.click(button(/^Preview Structure$/));
+    expect(preview('Structure').textContent).toMatch(/7 G.*Mach 1 shield/);
+    expect(view.buy).not.toHaveBeenCalled();
+    act(() => {
+      view.career.value = {
+        ...DEFAULT_CAREER,
+        cash: 25000,
+        levels: { ...DEFAULT_CAREER.levels, structure: 1 },
+      };
+    });
+    expect(preview('Structure').textContent).toMatch(/7 G.*9 G/);
+    fireEvent.click(button(/^Upgrade Structure/));
+    expect(view.buy).toHaveBeenCalledExactlyOnceWith('structure');
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, structure: 2 } };
+    });
+    expect(preview('Structure').textContent).toContain('9 G');
+    expect(preview('Structure').textContent).not.toMatch(/next|level 3/i);
+    fireEvent.click(toggle('Test upgrades'));
+    expect(screen.queryByRole('region', { name: /preview/i })).toBeNull();
+    fireEvent.click(toggle('Test upgrades'));
+    expect(button(/^Preview Structure$/).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('starts with a compact result and keeps Retry available across workshop and replay choices', () => {
+    const { view, actions } = setup('crashed', true);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Watch replay' })).toBeNull();
+    expect(button(/^Workshop$/).getAttribute('aria-expanded')).toBe('false');
+    expect(button(/^Retry$/)).toBeTruthy();
+    workshop();
+    expect(button(/^Workshop$/).getAttribute('aria-expanded')).toBe('true');
+    expect(button(/^Retry$/)).toBeTruthy();
+    fireEvent.click(button(/^Daily/));
+    workshop();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(button(/^Retry$/)).toBeTruthy();
+    act(() => {
+      view.replayAvailable.value = true;
+    });
+    fireEvent.click(button(/^Watch replay$/));
+    expect(view.startReplay).toHaveBeenCalledOnce();
+    expect(actions.restart).not.toHaveBeenCalled();
+  });
+
   it.each(['garage', 'crashed'] as const)('offers reversible practice options on %s', (start) => {
     const { view, actions } = setup(start, true);
+    if (start === 'crashed') workshop();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 17, best: 90 };
     });
@@ -184,6 +280,7 @@ describe('Distance Run', () => {
       view.earned.value = 17;
     });
     const result = screen.getByRole('region', { name: 'Flight complete' });
+    workshop();
     fireEvent.click(toggle('Test upgrades'));
     expect(result.textContent).toContain('+$17');
     act(() => {
@@ -298,6 +395,7 @@ describe('Distance Run', () => {
 
   it.each(['garage', 'crashed'] as const)('shows the ordered Structure purchases in %s', (screenId) => {
     const { view } = setup(screenId, true);
+    if (screenId === 'crashed') workshop();
     expect(screen.getByText('Mach 1 shield')).toBeTruthy();
     expect(screen.getByLabelText('Level 0 of 2')).toBeTruthy();
     const purchase = () => button(/^Upgrade Structure \$600$/);
@@ -362,6 +460,7 @@ describe('Distance Run', () => {
     const summary = screen.getByRole('region', { name: 'Mach 1 shockwave' });
     expect(summary.textContent).toContain('Structure');
     expect(summary.textContent).toContain('shield');
+    workshop();
     fireEvent.click(button(/^Upgrade Structure \$600$/));
     act(() => {
       view.career.value = {
@@ -504,7 +603,7 @@ describe('Distance Run', () => {
   });
 
   it('preserves the finished loss when purchasing the next level and clears it on retry', () => {
-    const { view, ui } = setup('flight', true);
+    const { view, ui, replaying } = setup('flight', true);
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -515,11 +614,16 @@ describe('Distance Run', () => {
       ui.screen.value = 'crashed';
     });
     expect(screen.getByText('Fin lost')).toBeTruthy();
+    workshop();
     fireEvent.click(button(/upgrade controls/i));
     expect(view.buy).toHaveBeenCalledWith('controls');
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 28 } };
+      replaying.value = true;
     });
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(button(/^Results$/));
+    expect(button(/^Workshop$/).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Fin lost')).toBeTruthy();
     expect(screen.queryByText('Wing lost')).toBeNull();
     act(() => {
@@ -572,6 +676,7 @@ describe('Distance Run', () => {
     expect(summary.textContent).toContain('Distance');
     expect(summary.textContent).toContain('3,281 ft');
     expect(summary.textContent).toContain('Earned (USD)');
+    workshop();
     expect(screen.getByText('3,937 ft')).toBeTruthy();
     expect(screen.getByText('$2,500')).toBeTruthy();
     fireEvent.click(button(/upgrade fuel/i));
@@ -617,6 +722,7 @@ describe('Distance Run', () => {
     expect(screen.queryByRole('group', { name: 'Speed' })).toBeNull();
     expect(screen.getByText('345 m')).toBeTruthy();
     expect(screen.getByText('+$690')).toBeTruthy();
+    workshop();
     expect(button(/upgrade income/i)).toBeTruthy();
     fireEvent.click(button(/retry/i));
     fireEvent.click(button(/main menu/i));
@@ -626,6 +732,22 @@ describe('Distance Run', () => {
 });
 
 describe('AppShell', () => {
+  it('offers an optional sandbox replay without restarting or leaving the result', () => {
+    const { view, actions, replaying } = setup('crashed');
+    act(() => {
+      view.replayAvailable.value = true;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Replay' }));
+    expect(view.startReplay).toHaveBeenCalledOnce();
+    act(() => {
+      replaying.value = true;
+    });
+    expect(screen.queryByRole('region', { name: 'Flight ended' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+    expect(screen.getByRole('region', { name: 'Flight ended' })).toBeTruthy();
+    expect(actions.restart).not.toHaveBeenCalled();
+  });
+
   it('updates pause hints from live keyboard and gamepad settings', () => {
     const { settings } = setup('paused');
     const table = screen.getByRole('table', { name: /controls/i });

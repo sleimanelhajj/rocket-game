@@ -4,6 +4,7 @@ import { SURFACE_DETAIL, TERRAIN_MATERIAL_CONFIG as terrain } from '@/config/ter
 import type { GraphicsQualitySettings } from '@/config/graphics';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { onCourseSite } from '@/sim/world/target-course';
+import { onCivilianSite } from './civilian-plots';
 import { triangleSample } from '@/sim/world/heightfield';
 import { hash01, surfaceNormalY } from './scatter-placement';
 import type { FocusPoint } from './types';
@@ -88,7 +89,9 @@ export function createPebbleLayer(world: SandboxWorld) {
     }
     const candidates = pebblePlacements(world, focus, radiusM);
     const sites = world.targets;
-    const stones = sites?.length ? candidates.filter((p) => !onCourseSite(sites, p.x, p.z)) : candidates;
+    const stones = sites?.length
+      ? candidates.filter((p) => !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z))
+      : candidates;
     for (const mesh of meshes) {
       mesh.count = stones.length;
       stones.forEach((p, i) => {

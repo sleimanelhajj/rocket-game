@@ -47,6 +47,7 @@ it.each([true, false])(
       s.step(NEUTRAL_CONTROLS, 1 / 60);
     }
     expect(s.view.hit.value?.id).toBe(site.id);
+    expect(s.impactHit?.id).toBe(site.id);
     expect(s.view.targetBonus.value).toBe(practice ? 0 : site.reward);
     expect(s.view.report.value).toBeTruthy();
     expect(s.view.hasGhost.value).toBe(!practice);
@@ -59,6 +60,8 @@ it.each([true, false])(
       s.presentationDelta(1 / 30, true);
     }
     expect(ui.screen.value).toBe('crashed');
+    expect(s.impactHit).toBeNull();
+    expect(s.view.hit.value?.id).toBe(site.id);
     expect(s.view.earned.value).toBe(total);
     const props = {
       view: s.view,
@@ -169,6 +172,7 @@ it('keeps practice clears temporary and displays a finished course instead of st
   for (let i = 0; i < 500; i++) s.presentationDelta(1 / 30, true);
   expect(s.view.targets).toHaveLength(0);
   render(<Garage view={s.view} units="metric" actions={ui} results overloaded={false} shockwave={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Workshop' }));
   fireEvent.click(screen.getByRole('button', { name: /^Targets/i }));
   expect(screen.getByText(/All targets cleared/i)).toBeTruthy();
   expect(s.view.setTestUpgrades(false)).toBe(true);

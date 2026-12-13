@@ -168,6 +168,18 @@ describe('createVehicleViews', () => {
     expect(booster.visible).toBe(true);
   });
 
+  it('allows repeated replay seeks through staging without spawning live debris', () => {
+    const { missile } = createVehicleViews(fakeModels(), launchPose(0), 5);
+    const snapshot = { position: new Vector3(), orientation: new Quaternion(), velocity: new Vector3() };
+    const base = { snapshot, throttle: 0, engineOn: false, visible: true, replay:true };
+    for(const timeS of [0,4,0,4]) {
+      missile.update({...base,timeS,boosterAttached:timeS===0});
+      expect(missile.object.getObjectByName('booster')?.visible).toBe(timeS===0);
+      expect(missile.debris.children).toHaveLength(0);
+    }
+    missile.dispose();
+  });
+
   it('falls back to the placeholder views when no models are available', () => {
     const views = createVehicleViews(null, launchPose(0), 5);
     expect(views.source).toBe('placeholder');

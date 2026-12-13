@@ -11,6 +11,7 @@ import type { WorldQuery } from '@/sim/world/types';
 import type { CareerView } from '@/ui/app-shell/types';
 import { createCareerStore } from './career';
 import { createFlightHistory } from './flight-history';
+import { createFlightPresentation } from './flight-presentation';
 import type { CourseTarget, TargetMarker } from '@/config/target-course';
 import type { HudStore, UiStore } from './stores';
 
@@ -22,7 +23,12 @@ type Course = WorldQuery & {
   targets?: readonly CourseTarget[];
 };
 
-export function createArcSession(world: Course, ui: UiStore, publishHud?: HudStore['publish']) {
+export function createArcSession(
+  world: Course,
+  ui: UiStore,
+  publishHud?: HudStore['publish'],
+  presentation = createFlightPresentation(),
+) {
   const wallet = createCareerStore();
   const history = createFlightHistory(wallet.career.peek().best);
   const targets = world.targets ?? [];
@@ -100,6 +106,8 @@ export function createArcSession(world: Course, ui: UiStore, publishHud?: HudSto
   const view: CareerView = {
     ...wallet,
     ...history.view,
+    replayAvailable: presentation.replayAvailable,
+    startReplay: presentation.startReplay,
     get targets() {
       return remaining.value;
     },
@@ -231,6 +239,10 @@ export function createArcSession(world: Course, ui: UiStore, publishHud?: HudSto
     },
     get run() {
       return run;
+    },
+    // Once results open, only the settled completion list should affect the scenery.
+    get impactHit() {
+      return ui.screen.peek() === 'crashed' ? null : run.hit;
     },
     step(controls: ControlState, dt: number) {
       if (!ui.distanceMode.value || ui.screen.value !== 'flight' || run.phase === 'crashed') return;

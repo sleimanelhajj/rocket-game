@@ -181,7 +181,7 @@ describe('career completion bonuses', () => {
       store.finish({ targetId: id });
       total += store.targetBonus.value;
     }
-    expect(total).toBe(578_130);
+    expect(total).toBe(298_380);
     expect(store.career.value.cash).toBe(total + 6);
     expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'target', progress: 1 });
     vi.setSystemTime(new Date(1970, 0, 4));

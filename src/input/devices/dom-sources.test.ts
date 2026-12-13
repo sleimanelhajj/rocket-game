@@ -66,6 +66,21 @@ describe('TouchSource', () => {
     fire(t, type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch' });
   const R = CONTROLS_CONFIG.touch.stickRadiusPx;
 
+  it('bounds visible travel on compact screens and drops lost touches independently', () => {
+    const t = new EventTarget();
+    const src = new TouchSource(t, { getViewport: () => ({ left: 0, top: 0, width: 320, height: 740 }) });
+    ptr(t, 'pointerdown', 1, 80, 400);
+    ptr(t, 'pointerdown', 2, 302, 195);
+    ptr(t, 'pointermove', 1, 240, 400);
+    expect(src.getVisual().stick).toMatchObject({ knobX: 120, radius: 40 });
+    ptr(t, 'pointermove', 1, 120, 400);
+    expect(src.read().yaw).toBeCloseTo(1);
+    ptr(t, 'lostpointercapture', 1, 120, 400);
+    expect(src.read().yaw).toBe(0);
+    expect(src.getVisual().throttleActive).toBe(true);
+    src.dispose();
+  });
+
   it('creates a floating stick where the finger lands and steers by drag', () => {
     const { t, src } = make();
     ptr(t, 'pointerdown', 1, 200, 400);

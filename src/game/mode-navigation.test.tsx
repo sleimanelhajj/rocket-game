@@ -244,6 +244,7 @@ it('switches practice options independently and returns to earning on the next r
   const result = session.run;
   expect(screen.getByText('No payout')).toBeTruthy();
   expect(session.view.distance.value).toBeGreaterThan(0);
+  click('Workshop');
   flip('Unlimited fuel');
   expect(session.run).toBe(result);
   expect(screen.getByText('No payout')).toBeTruthy();
@@ -255,6 +256,7 @@ it('switches practice options independently and returns to earning on the next r
   const paid = session.view.earned.value;
   expect(paid).toBeGreaterThan(0);
   const real = localStorage.getItem('missile-launcher:career:v1');
+  click('Workshop');
   flip('Test upgrades');
   click('Increase Structure');
   click('Increase Structure');

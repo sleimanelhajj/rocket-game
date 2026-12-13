@@ -32,7 +32,7 @@ it('places 10 distinct rewards on dry land on both sides up to 60 km, preserving
     350, 1059, 2071, 4538, 11261, 19932, 36368, 36368, 36357, 60384,
   ]);
   expect(sites.map((t) => t.reward)).toEqual([
-    180, 1350, 6600, 10500, 36000, 51000, 67500, 112500, 112500, 180000,
+    180, 1350, 6600, 10500, 18000, 25500, 33750, 56250, 56250, 90000,
   ]);
   expect(Math.min(...sites.map((t) => t.x))).toBeLessThan(-8000);
   expect(Math.max(...sites.map((t) => t.x))).toBeGreaterThan(8000);
