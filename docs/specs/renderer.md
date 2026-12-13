@@ -20,7 +20,11 @@ quality tiers (low / medium / high) every render module reads. One codebase for 
 3. `createRenderContext` is **async**: it awaits `renderer.init()` so the chosen backend (`'webgpu' | 'webgl2'`) is known.
 4. The canvas fills its parent element. A `ResizeObserver` on the parent (plus `window` `resize`) updates the renderer
    size and notifies `onResize(width, height)` listeners (the camera module updates its aspect there).
-5. Pixel ratio = `min(devicePixelRatio, tier.pixelRatioCap)`.
+5. The maximum pixel ratio is `min(devicePixelRatio, tier.pixelRatioCap)`. The optional
+   [adaptive controller](graphics-settings.md#9-adaptive-resolution) may reduce it
+   during flight. Resize the drawing buffer only when its size or ratio changes, keeping CSS sizing intact.
+   Duplicate resize notifications must preserve a running benchmark's fixed pixel ratio and
+   any active scaling. Real layout, device scale or graphics changes reset adaptive history.
 6. Tone mapping ACES Filmic, output colour space sRGB.
 7. `setQuality(settings)` applies pixel ratio and shadow-map on/off at runtime (marks scene materials `needsUpdate`).
    `antialias` is creation-time only — it applies on next page load / context re-creation.
@@ -37,7 +41,7 @@ Mirrored in `src/config/graphics.ts` (`GRAPHICS_TIERS`).
 
 | Name             | low      | medium   | high     | Unit          | Notes                                |
 | ---------------- | -------- | -------- | -------- | ------------- | ------------------------------------ |
-| pixelRatioCap    | 1.5      | 1.5      | 2        | ×             | tech-stack budget: 1.5 on mobile     |
+| pixelRatioCap    | 1        | 1.5      | 2        | ×             | Ultra also caps at 2                 |
 | antialias        | false    | true     | true     | —             | creation-time                        |
 | shadows          | false    | true     | true     | —             | sun shadow map                       |
 | shadowMapSize    | 512      | 1024     | 2048     | px            | unused when shadows off              |
@@ -49,10 +53,10 @@ Mirrored in `src/config/graphics.ts` (`GRAPHICS_TIERS`).
 ## 4. Interfaces
 
 - `createRenderContext(canvasParent: HTMLElement, graphics: GraphicsQualitySettings, options?: { forceWebGL?: boolean }): Promise<RenderContext>`
-- `RenderContext { renderer, scene, backend, setQuality(graphics), onResize(cb): unsubscribe, size(): {width,height}, dispose() }`
+- `RenderContext { renderer, scene, backend, setQuality(graphics), updateResolution(frameS, flying), onResize(cb): unsubscribe, size(): {width,height}, dispose() }`
 - Pure helpers: `shouldForceWebGL(search: string)`, `resolvePixelRatio(dpr, graphics)`,
   `getGraphicsSettings(tier)`, `parseQualityTier(value)`, `suggestQualityTier(hints)`.
-- The integrator drives frames with `renderer.setAnimationLoop(cb)` and `renderer.render(scene, camera)`.
+- The animation frame driver passes elapsed seconds to the resolution controller before scene presentation.
 
 ## 5. Rendering / Assets
 
@@ -60,7 +64,7 @@ None.
 
 ## 6. Out of scope (this stage)
 
-Post-processing pipeline (bloom), dynamic resolution, shader precompile (`compileAsync`) during loading — Stage 2+.
+Shader precompile (`compileAsync`) during loading.
 
 ## 7. Acceptance criteria
 
@@ -75,6 +79,8 @@ Post-processing pipeline (bloom), dynamic resolution, shader precompile (`compil
 - Auto-downgrade tier on sustained low FPS (later stage).
 
 ## Changelog
+- 2026-12-13 — Added adaptive rendering and ignored duplicate resize notifications.
+  Verified fixed benchmark dimensions, logical camera size and the override in renderer tests.
 - 2026-12-12 — default tier: every desktop starts on high (rule 9 is now wired into first-run settings); core-count threshold removed
 
 - 2026-12-09 — created; implemented.

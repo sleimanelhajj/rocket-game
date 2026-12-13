@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [flight-model](flight-model.md), [environment-sandbox](environment-sandbox.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
+| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{sandbox-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css` |
 
 ## Optional Distance Run
 Preserve the original Play session, assets, rendering, camera rig and world. Distance Run alone
@@ -55,6 +55,32 @@ Pass the interpolated position and active camera directly to the environment. Ke
 far plane in sync with live changes in view distance so the chunk budget covers the whole view.
 Layers retaining a movement
 reference for future frames must snapshot it only at a refill, never alias a moving vector.
+
+## Startup performance
+
+Start loading the base world and vehicle models alongside saved settings. Start the course
+worker as soon as the world is available. Initialize the renderer and requested ground textures
+as soon as graphics preferences resolve. Await the resources together before building the scene.
+Skip the eight terrain layers entirely for Low terrain detail. On the first live switch to textured
+terrain, load once, keep vertex colours until ready and apply only the latest detail level.
+Release pending results after disposal. Missing files keep vertex colours while still
+honouring the selected geometry detail, including after switching from Low.
+Split the production runtime into cacheable chunks with one Three instance, targeting the
+default 500 kB warning threshold. Preserve both WebGPU and WebGL2.
+
+### Checked 2026-12-13
+
+On a local production reload with Low terrain detail, the asset inventory contained no
+terrain maps. Switching to Ultra loaded all eight, saving 2,245,972 bytes for users who stay
+on Low. From the same local preview port, three automated reloads to a visible main menu took
+1,507 / 656 / 565 ms on `957e5cc` and 909 / 564 / 561 ms after the changes. This includes
+browser automation and cache effects. It is a small local sample, not a network load estimate.
+
+The previous 1,131.57 kB JavaScript entry (327.80 kB gzip) became 201.35 kB for the app,
+457.38 kB for Three core and TSL and 483.38 kB for the renderer and addons. Together they
+use 333.19 kB gzip, plus a 2.48 kB worker before compression. The split lets browsers
+reuse renderer files across app changes and clears the default warning. Initial compressed
+JavaScript grew slightly.
 
 ## 1. Purpose
 The composition root. Connects settings → world → renderer → input → flight session → views → UI. Contains wiring only; logic lives in modules.
@@ -117,6 +143,8 @@ The optional Distance Run benchmark switches the same environment and model orig
 The production entry always uses normal startup.
 
 ## Changelog
+- 2026-12-13 — Parallelized boot, moved course generation into a worker, deferred ground maps
+  on Low and grouped shared renderer modules. Tested live switching and startup fallback.
 - 2026-12-13 — Shared the course switch with the development benchmark. Verified a complete practice run and return to Play in the production preview.
 - 2026-12-13 — Specified shared course switching and camera-aware terrain updates for the game and development views.
 - 2026-12-13 — Implemented and tested independent practice switches. Retry takes the new settings and leaving Distance Run clears them.

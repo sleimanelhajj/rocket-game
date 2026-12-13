@@ -18,6 +18,32 @@ import { createSandboxEnvironment } from './sandbox-environment';
 
 afterEach(() => vi.restoreAllMocks());
 
+it('uses the active island maximum to restore shadows even at a fixed high focus', () => {
+  const base = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
+  base.heightfield.heights.fill(26);
+  const course = createDistanceWorld(base);
+  const heights = base.heightfield.heights.slice();
+  heights[1] = 800;
+  const wide = { ...course, heightfield: { ...course.heightfield, heights } };
+  const env = createSandboxEnvironment(new Scene(), base, getGraphicsSettings('medium', { vegetation: 'off' }));
+  const focus = { x: 0, y: 1450, z: 0 };
+  try {
+    env.update(focus);
+    expect(env.sun.shadow.autoUpdate).toBe(false);
+    env.setWorld(wide);
+    expect(env.sun.shadow.autoUpdate).toBe(true);
+    env.update(focus);
+    expect(env.sun.shadow.intensity).toBe(1);
+    env.setWorld(base);
+    expect(env.sun.shadow.autoUpdate).toBe(false);
+    env.update({ ...focus, y: 30 });
+    expect(env.sun.shadow.autoUpdate).toBe(true);
+    expect(env.sun.shadow.intensity).toBe(1);
+  } finally {
+    env.dispose();
+  }
+});
+
 it('switches native terrain fields in place, retaining material, water and vegetation resources', async () => {
   const scene = new Scene();
   const world = createSandboxWorld({

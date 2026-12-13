@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [settings](settings.md), [renderer](renderer.md), [screens](screens.md), [rocket-effects](rocket-effects.md), [ocean](ocean.md), [atmosphere](atmosphere.md), [scatter](scatter.md), [vegetation](vegetation.md), [terrain-material](terrain-material.md) |
-| Owner files | `src/render/core/render-context.ts`, `src/game/perf.ts`, `src/game/perf.test.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
+| Owner files | `src/render/core/{render-context,adaptive-resolution}.ts` and their tests, `src/config/graphics.test.ts`, `src/ui/screens/screens.test.tsx`, `src/game/perf.ts`, `src/game/perf.test.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
 
 ## 1. Purpose
 Four presets (**Low · Medium · High · Ultra**; Ultra looks best) plus per-option overrides, so players can, for
@@ -30,6 +30,7 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 | Option | Values | Low | Medium | High | Ultra |
 |---|---|---|---|---|---|
 | `renderScale` (pixel-ratio cap) | 0.75 · 1 · 1.5 · 2 | 1 | 1.5 | 2 | 2 |
+| `adaptiveResolution` | bool | on | on | on | on |
 | `antialias` | bool | off | on | on | on |
 | `terrainDetail` | low · medium · high · ultra | low | medium | high | ultra |
 | `shadowQuality` | off · low · high · ultra | off | low | high | ultra |
@@ -43,8 +44,8 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 | `ambientOcclusion` (GTAO) | bool | off | off | on | on |
 
 ### 3.2 UI (`GraphicsSettings`)
-Preset segmented control; toggles: Clouds, Fog & haze, Glow (bloom), Ambient occlusion, Anti-aliasing (after restart);
-segmented rows: Terrain detail, Water, Trees & grass, Shadows, Effects detail, View distance, Resolution.
+The preset selector accompanies toggles for Adaptive resolution, Clouds, Fog & haze, Glow (bloom), Ambient occlusion and Anti-aliasing (after restart).
+Segmented controls set Terrain detail, Water, Trees & grass, Shadows, Effects detail, View distance and Resolution.
 
 ### 3.3 Derived values
 | Derived | From | Values |
@@ -71,7 +72,7 @@ and ground cover (`vegetation`), atmosphere (`fog`, `clouds`, `viewDistanceM`), 
 scene presenter (`bloom`, `ambientOcclusion`).
 
 ## 6. Out of scope
-Automatic quality from measured FPS; per-option restart prompts.
+Automatic changes to the selected preset and per-option restart prompts.
 
 ## 7. Acceptance criteria
 - [x] Every tier resolves; Ultra ≥ High on every option (tests: `graphics.test.ts`)
@@ -218,7 +219,70 @@ pass. Earlier relief builds measured 6.00 ms moving on High and 6.95–7.10 on U
 queue wall times include CPU submission and scheduling noise. They exclude game simulation,
 startup, switching modes and the HUD. Do not infer FPS or performance on other devices.
 
+### 8.5 Runtime optimizations, 2026-12-13
+
+Repeated §8.4 in the in-app Chromium preview, WebGPU on NVIDIA Blackwell, before
+(`957e5cc`) and after. All twelve views rendered at 1280×720 with adaptive scaling
+excluded. Fixed view cells show the pad / foothill / ridge medians in ms.
+
+| Preset | Before A | Before B | After A | After B |
+|---|---|---|---|---|
+| Low | 5.45 / 5.15 / 5.05 | 5.15 / 4.10 / 4.35 | 3.10 / 3.00 / 3.10 | 3.10 / 3.10 / 3.05 |
+| Medium | 6.30 / 6.70 / 5.95 | 6.25 / 6.80 / 6.40 | 2.85 / 2.80 / 2.70 | 2.85 / 2.85 / 2.90 |
+| High | 8.45 / 6.45 / 6.20 | 11.55 / 10.10 / 11.65 | 3.10 / 2.85 / 2.95 | 3.15 / 3.05 / 2.90 |
+| Ultra | 9.45 / 9.95 / 6.40 | 20.70 / 18.10 / 12.65 | 2.95 / 3.00 / 2.85 | 3.00 / 2.90 / 2.85 |
+
+Moving route at 550 m, median / p95 queue wall time in ms.
+
+| Preset | Before A | Before B | After A | After B |
+|---|---|---|---|---|
+| Low | 4.85 / 6.70 | 3.90 / 7.00 | 3.10 / 4.10 | 3.00 / 4.10 |
+| Medium | 6.65 / 11.60 | 6.70 / 12.90 | 3.25 / 4.90 | 3.20 / 6.20 |
+| High | 7.75 / 11.80 | 10.85 / 19.60 | 3.70 / 5.10 | 3.70 / 5.10 |
+| Ultra | 10.50 / 16.80 | 12.55 / 22.20 | 5.75 / 8.40 | 5.80 / 8.00 |
+
+Host load varied substantially, including on Low where vegetation and shadows were
+already off. These measurements include CPU submission, GPU work and scheduling noise.
+At 550 m shadows are still updating. Do not attribute the whole difference to culling
+or extrapolate it to gameplay FPS, phones or integrated graphics. See the isolated
+[5 km CPU replay](scatter.md#81-high-flight-and-descent) and [shadow update
+counts](environment-sandbox.md#81-long-range-sun--skylight).
+
+#### Controlled comparison at 5 km
+
+For this check, build two temporary in-memory versions with the same Vite configuration
+and benchmark enabled. Use the sources at `957e5cc` and the updated sources. In both,
+change only the moving camera's Y from 550 to 5,000 m and label its output accordingly.
+Keep the same starting Z, look target, steps, models, full-size buffer and 120 samples.
+Run before A, after A, after B, before B. No changes to the shipped benchmark.
+
+| Preset | Before A median / p95 (ms) | Before B | After A | After B |
+|---|---|---|---|---|
+| Low | 3.00 / 4.10 | 3.00 / 5.40 | 3.00 / 5.90 | 3.10 / 5.00 |
+| Medium | 3.20 / 5.20 | 3.15 / 4.80 | 2.80 / 4.10 | 2.80 / 4.80 |
+| High | 3.70 / 5.80 | 3.90 / 5.60 | 2.90 / 5.30 | 2.90 / 5.70 |
+| Ultra | 5.70 / 7.40 | 5.60 / 7.40 | 2.80 / 4.70 | 2.80 / 5.70 |
+
+At this height the game skips the ground shadow pass and vegetation processing. Ultra's
+median fell by about half. Low's second median rose 0.10 ms and its p95 varied both ways.
+High p95 changed little. This paired comparison is more representative of the altitude
+optimizations than the separate 550 m runs.
+
+## 9. Adaptive resolution
+
+During visible flight, aim for 60 fps by changing only the 3D buffer in 10% steps between
+70% and 100% of the selected, device-capped ratio. Use consecutive half-second windows.
+Require two overloaded windows before reducing and eight smooth windows before increasing.
+An overloaded window has at least two frames over 20 ms and at least 20% over that limit.
+A smooth window averages under 18 ms with at most one frame over 20 ms.
+Ignore isolated hitches and long gaps. Reset on resize, graphics change and outside flight.
+Keep DOM text, controls, camera aspect, simulation and saved preferences independent.
+The Graphics switch uses existing v3 overrides. Turning it off and the developer benchmark
+both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
+
 ## Changelog
+- 2026-12-13 — Added adaptive resolution, a saved opt-out, a fixed-size benchmark regression
+  test and the repeated Distance Run comparisons in §8.5.
 - 2026-12-13 — Implemented and ran the Distance Run benchmark on both surfaces and inspected all twelve views.
 - 2026-12-13 — Specified repeatable 200 km terrain views and a moving test for Distance Run.
 - 2026-12-12 — Measured 10 km and 200 km courses with stationary and moving cameras and recorded descent CPU costs.

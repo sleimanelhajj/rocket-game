@@ -124,6 +124,15 @@ describe('camera-centred selection (scatter.md §2.3)', () => {
     expect(scatterFade(600, 300, 2000)).toBeCloseTo(0.25);
     expect(scatterFade(2000, 300, 2000)).toBe(0);
   });
+  it('thins progressively above the placement ceiling and excludes the spherical far boundary', () => {
+    const point = { kind: 'rock' as const, x: 0, y: 20, z: 0, keep: 0.2, scale: 1, shade: 0, yawRad: 0 };
+    const other = { ...point, x: 300, keep: 0 };
+    const pick = (h: number) => selectScatterAround([[point, other]], 0, 0, 100, 500, 2, h);
+    expect(pick(0)).toEqual([point, other]);
+    expect(pick(200)).toEqual([point, other]);
+    expect(pick(300)).toEqual([other]);
+    expect(pick(400)).toEqual([]);
+  });
   it('keeps full density near the focus and stays within every level budget', () => {
     for (const lv of ['medium', 'ultra'] as const) {
       const L = SCATTER_LEVELS[lv];

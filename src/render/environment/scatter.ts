@@ -107,6 +107,9 @@ export function createScatterLayer(
   let filledAt: FocusPoint | null = null;
   let coveredAt: FocusPoint | null = null;
   let drawn = 0;
+  // All species share a ceiling, even when the layer only draws a subset of the models.
+  const maxPlacementM = Math.max(...SCATTER_CONFIG.kinds.map((k) => k.maxHeightM), ...cfg.kinds.map((k) => k.maxHeightM));
+  let recovering = false;
   const tiles = new Map<string, ScatterInstance[]>();
   /** Per kind: full-detail meshes and stand-in meshes (empty when the kind has no stand-in). */
   const meshes = new Map<ScatterKind, ScatterDesign[]>();
@@ -138,26 +141,39 @@ export function createScatterLayer(
     }
     return tile;
   };
-  /** Places missing tiles (all within nearM + one tile at once, the rest a few per frame) and refills. */
+  /** Initial and near tiles normally fill immediately. A return from altitude always streams. */
   const refresh = (firstFill: boolean): void => {
     const lv = SCATTER_LEVELS[level];
     if (!models || lv.density <= 0) return;
+    const excess = Math.max(0, focus.y - world.seaLevel - maxPlacementM);
+    if (excess >= lv.farM) {
+      if (group.visible) {
+        group.visible = false;
+        filledAt = coveredAt = null;
+        drawn = 0;
+        recovering = true;
+      }
+      return;
+    }
+    group.visible = true;
     const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
     if (coveredAt && focus.x === coveredAt.x && focus.z === coveredAt.z && moved < cfg.refreshMoveM) return;
-    const around = scatterTilesAround(focus.x, focus.z, lv.farM, cfg.tileM, world.halfExtent);
+    const radius = Math.sqrt(lv.farM * lv.farM - excess * excess);
+    const around = scatterTilesAround(focus.x, focus.z, radius, cfg.tileM, world.halfExtent);
     const wanted: ScatterInstance[][] = [];
     let placed = 0;
     for (const t of around) {
       const key = `${t.ti},${t.tj}`;
       const have = tiles.get(key);
       if (have) wanted.push(have);
-      else if (firstFill || t.d <= lv.nearM + cfg.tileM || placed < cfg.tilesPerFrame) {
+      else if (placed < cfg.tilesPerFrame || (!recovering && (firstFill || t.d <= lv.nearM + cfg.tileM))) {
         wanted.push(placeTile(t.ti, t.tj));
         placed++;
       }
     }
     // A partially streamed area must be visited again, even after the focus stops moving.
     coveredAt = wanted.length === around.length ? { ...focus } : null;
+    if (coveredAt && excess === 0) recovering = false;
     if (tiles.size > around.length * 1.5) {
       const keep = new Set(around.map((t) => `${t.ti},${t.tj}`));
       for (const key of tiles.keys()) {
@@ -166,7 +182,7 @@ export function createScatterLayer(
       }
     }
     if (moved < cfg.refreshMoveM && placed === 0) return;
-    const picked = selectScatterAround(wanted, focus.x, focus.z, lv.nearM, lv.farM, lv.maxInstances);
+    const picked = selectScatterAround(wanted, focus.x, focus.z, lv.nearM, lv.farM, lv.maxInstances, excess);
     const lod = VEGETATION_LEVELS[level].lodDistanceM;
     for (const k of cfg.kinds) {
       const designs = meshes.get(k.kind);

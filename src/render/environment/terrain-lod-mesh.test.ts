@@ -29,6 +29,22 @@ function setup() {
   return { lod, build, material, geometries };
 }
 
+it('retains the field maximum across mesh eviction and respects sea level and world switches', () => {
+  const { lod } = setup();
+  const heights = course.heights.slice();
+  heights[1] = 813;
+  lod.setField({ ...course, heights });
+  expect(lod.maxHeightM).toBe(813);
+  lod.update({ ...origin, y: 20000 }, 3600);
+  expect(lod.group.children).toHaveLength(0);
+  expect(lod.maxHeightM).toBe(813);
+  lod.setField(play);
+  expect(lod.maxHeightM).toBe(0);
+  lod.setField({ ...course, heights: heights.slice().fill(-50) });
+  expect(lod.maxHeightM).toBe(0);
+  lod.dispose();
+});
+
 it('keeps the full contact mesh on Low, using the original Low strides again in Play', () => {
   const { lod, build, geometries } = setup();
   const original = geometries();

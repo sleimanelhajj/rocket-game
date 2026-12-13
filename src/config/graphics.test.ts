@@ -17,6 +17,14 @@ import {
 } from './graphics';
 
 describe('graphics quality tiers', () => {
+  it('keeps adaptive resolution optional on each preset and validates the saved override', () => {
+    for (const tier of QUALITY_TIERS) {
+      expect(GRAPHICS_TIERS[tier].adaptiveResolution).toBe(true);
+      expect(sanitizeGraphicsOverrides(tier, { adaptiveResolution: false })).toEqual({ adaptiveResolution: false });
+      expect(sanitizeGraphicsOverrides(tier, { adaptiveResolution: 'false' })).toEqual({});
+    }
+  });
+
   it('defines every tier with a matching id', () => {
     for (const tier of QUALITY_TIERS) expect(GRAPHICS_TIERS[tier].tier).toBe(tier);
     expect(getGraphicsSettings('low')).toBe(GRAPHICS_TIERS.low);

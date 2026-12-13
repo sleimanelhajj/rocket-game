@@ -19,6 +19,7 @@ export type ViewDistance = 'near' | 'medium' | 'far' | 'max';
 export interface GraphicsOptions {
   /** Max device-pixel ratio used for rendering. */
   readonly renderScale: RenderScale;
+  readonly adaptiveResolution: boolean;
   readonly antialias: boolean;
   readonly terrainDetail: TerrainDetail;
   readonly shadowQuality: ShadowQuality;
@@ -39,6 +40,7 @@ export type GraphicsOverrides = Partial<GraphicsOptions>;
 /** Allowed values per option (settings validation + settings screen). */
 export const GRAPHICS_OPTION_VALUES: { readonly [K in GraphicsOptionKey]: readonly GraphicsOptions[K][] } = {
   renderScale: [0.75, 1, 1.5, 2],
+  adaptiveResolution: [false, true],
   antialias: [false, true],
   terrainDetail: ['low', 'medium', 'high', 'ultra'],
   shadowQuality: ['off', 'low', 'high', 'ultra'],
@@ -54,21 +56,25 @@ export const GRAPHICS_OPTION_VALUES: { readonly [K in GraphicsOptionKey]: readon
 
 export const GRAPHICS_PRESETS: Readonly<Record<QualityTier, GraphicsOptions>> = Object.freeze({
   low: {
+    adaptiveResolution: true,
     renderScale: 1, antialias: false, terrainDetail: 'low', shadowQuality: 'off', water: 'simple',
     vegetation: 'off', effects: 'low', viewDistance: 'near', clouds: false, fog: true, bloom: false,
     ambientOcclusion: false,
   },
   medium: {
+    adaptiveResolution: true,
     renderScale: 1.5, antialias: true, terrainDetail: 'medium', shadowQuality: 'low', water: 'medium',
     vegetation: 'medium', effects: 'medium', viewDistance: 'medium', clouds: true, fog: true, bloom: true,
     ambientOcclusion: false,
   },
   high: {
+    adaptiveResolution: true,
     renderScale: 2, antialias: true, terrainDetail: 'high', shadowQuality: 'high', water: 'high',
     vegetation: 'high', effects: 'high', viewDistance: 'far', clouds: true, fog: true, bloom: true,
     ambientOcclusion: true,
   },
   ultra: {
+    adaptiveResolution: true,
     renderScale: 2, antialias: true, terrainDetail: 'ultra', shadowQuality: 'ultra', water: 'ultra',
     vegetation: 'ultra', effects: 'ultra', viewDistance: 'max', clouds: true, fog: true, bloom: true,
     ambientOcclusion: true,

@@ -2,10 +2,80 @@ import { BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMateria
 import { vi } from 'vitest';
 import * as placement from './scatter-placement';
 import { getGraphicsSettings } from '@/config/graphics';
-import { SCATTER_CONFIG } from '@/config/scatter';
+import { SCATTER_CONFIG, SCATTER_LEVELS } from '@/config/scatter';
 import { createSandboxWorld } from '@/sim/world/sandbox-world';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createScatterLayer } from './scatter';
+
+it('shrinks the tile footprint, sleeps during high travel and budgets every tile on a distant return', async () => {
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 10000, cellsPerSide: 50, seaLevelM: 30 });
+  const focus = { x: -6000, z: 0, y: 60 };
+  const scan = vi.spyOn(placement, 'scatterTilesAround');
+  const generate = vi.spyOn(placement, 'scatterPlacements').mockImplementation((_, { rect }) => [
+    { kind: 'rock', x: rect!.x0 + 125, y: 35, z: rect!.z0 + 125, scale: 1, yawRad: 0, shade: 0, keep: 0 },
+  ]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
+  const material = new MeshBasicMaterial();
+  const models = Promise.resolve(new Map([['Rock_A', [{ geometry, material }]]]));
+  const cfg = { ...SCATTER_CONFIG, kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'rock') };
+  const layer = createScatterLayer(world, focus, () => models, cfg);
+  const ceiling = world.seaLevel + cfg.kinds[0]!.maxHeightM;
+  const far = SCATTER_LEVELS.high.farM;
+  try {
+    layer.setQuality(getGraphicsSettings('high'));
+    await models;
+    const rock = layer.group.children[0] as InstancedMesh;
+    const initial = layer.instanceCount();
+    expect(initial).toBeGreaterThan(0);
+    expect(rock.count).toBe(initial);
+    focus.y = ceiling + far * 0.8;
+    layer.update(focus);
+    expect(scan.mock.lastCall?.[2]).toBeCloseTo(far * 0.6);
+    expect(layer.instanceCount()).toBeLessThan(initial);
+    const version = rock.instanceMatrix.version;
+    scan.mockClear();
+    generate.mockClear();
+    focus.y = ceiling + far;
+    layer.update(focus);
+    expect(layer.group.visible).toBe(false);
+    expect(layer.instanceCount()).toBe(0);
+    for (let i = 0; i < 600; i++) {
+      focus.x += 20;
+      layer.update(focus);
+    }
+    expect(rock.instanceMatrix.version).toBe(version);
+    layer.setQuality(getGraphicsSettings('medium'));
+    layer.setWorld(world, focus);
+    layer.update(focus);
+    layer.setQuality(getGraphicsSettings('high'));
+    expect(scan).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
+    // All four tiles in the first small slice fit in a single frame.
+    focus.y = ceiling + far - 1;
+    layer.update(focus);
+    expect(generate).toHaveBeenCalledTimes(cfg.tilesPerFrame);
+    focus.y = 60;
+    for (let i = 0; i < 80; i++) {
+      generate.mockClear();
+      layer.update(focus);
+      expect(generate.mock.calls.length).toBeLessThanOrEqual(cfg.tilesPerFrame);
+      if (i === 0) expect(generate).toHaveBeenCalledTimes(cfg.tilesPerFrame);
+    }
+    expect(layer.group.visible).toBe(true);
+    expect(layer.instanceCount()).toBe(initial);
+    expect((layer.group.children[0] as InstancedMesh).count).toBe(initial);
+    scan.mockClear();
+    layer.update(focus);
+    expect(scan).not.toHaveBeenCalled();
+  } finally {
+    layer.dispose();
+    geometry.dispose();
+    material.dispose();
+    generate.mockRestore();
+    scan.mockRestore();
+  }
+});
 
 it('refills cullable near batches with wind margin after vertical movement without losing trees', async () => {
   const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 250, cellsPerSide: 50 });

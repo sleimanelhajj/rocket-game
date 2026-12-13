@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [terrain-authoring](terrain-authoring.md), [environment-sandbox](environment-sandbox.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/sandbox-environment.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
+| Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/terrain-pebbles.test.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/environment/deferred-terrain.test.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/` |
 
 ## 1. Purpose
 Replace the flat-colour ground with **real photo textures** (sand, grass, rock, snow) blended by height and slope,
@@ -48,6 +48,8 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
   Test slopes on the active grid surface. Require flow ≥0.6,
   slope ≤0.08, dry land below snow and outside pad. Scale 0.04–0.16, random yaw.
   Cap at 1,200 pebbles. Refill at 8 m of travel, skip above 150 m from ground and when masks are absent.
+  Since stones spawn below the snow line, skip even the ground query when the focus exceeds
+  sea level + `snowStartM` + 150 m. Resume the local height check below this limit.
   Dispose only instance buffers, leaving shared assets to the vegetation owner.
 
 ## 3. Parameters
@@ -101,6 +103,7 @@ Credits in `assets/CREDITS.md`.
 Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), texture arrays/KTX2.
 
 ## 7. Acceptance criteria
+- [x] Verify that high flight performs no riverbed terrain reads and descent restores the stones.
 - [x] Weights sum to 1 and are each in [0,1] (tests)
 - [x] Beach → sand, meadow → grass, cliff → rock, peak → snow, steep peak → rock (tests)
 - [x] Smooth normals point up on flat ground and tilt correctly on slopes (tests)
@@ -118,6 +121,11 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+- 2026-12-13 — Defer all eight map requests on Low terrain detail. Verified the first upgrade
+  in the browser and covered late disposal, fallback geometry and rapid changes with tests.
+- 2026-12-13 — Implemented the snow-line height bound and read the configured radius directly
+  to avoid per-frame allocations. Verified the cutoff and return in `terrain-pebbles.test.ts`.
+- 2026-12-13 — Specified a height bound for skipping riverbed queries during high flight.
 - 2026-12-13 — Shared the triangle interpolation used for pebble placement, flow masks and Distance Run ground queries.
 - 2026-12-12 — specified wet shoreline, cliff relief and riverbed stones in §2.12.
 - 2026-12-09 — draft

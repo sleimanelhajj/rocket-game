@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [screens](screens.md), [tech-stack](tech-stack.md) |
-| Owner files | `src/config/bindings.ts`, `src/config/bindings.test.ts`, `src/config/settings-defaults.ts`, `src/game/settings/**`, `src/ui/screens/settings-screen.tsx` |
+| Owner files | `src/config/graphics.ts`, `src/config/graphics.test.ts`, `src/config/bindings.ts`, `src/config/bindings.test.ts`, `src/config/settings-defaults.ts`, `src/game/settings/**`, `src/ui/screens/settings-screen.tsx` |
 
 ## 1. Purpose
 Player preferences (graphics, controls, units, audio, debug) held in one signal store, persisted locally in
@@ -36,7 +36,7 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 | Name | Default | Unit | Range | Notes |
 |---|---|---|---|---|
 | `graphicsQuality` | `medium` | — | `low` · `medium` · `high` · `ultra` | preset, see [graphics-settings](graphics-settings.md) |
-| `graphicsOverrides` | `{}` | — | partial `GraphicsOptions` | per-option overrides, sanitized against the preset |
+| `graphicsOverrides` | `{}` | — | partial `GraphicsOptions` | includes the optional `adaptiveResolution` boolean, sanitized against the preset |
 | `invertY` | `false` | — | bool | pitch axis inversion |
 | `pitchSensitivity`, `yawSensitivity`, `rollSensitivity` | 1.0 | × | 0.25–3.0, step 0.05 | steering multiplier |
 | `units` | `metric` | — | `metric` · `imperial` | HUD units |
@@ -82,6 +82,7 @@ Home, End, PageUp, PageDown, Insert, Delete, Backspace and Tab. Physical letter 
 - [x] Validate default and custom aliases, code and button ranges, and immutable conflict swaps.
 
 ## Changelog
+- 2026-12-13 — The saved Adaptive resolution switch uses v3 graphics overrides. Existing saves inherit the preset default.
 - 2026-12-12 — specified v3 controls migration and sanitization.
 - 2026-12-09 — created and implemented (Stage 1)
 - 2026-12-11 — schema v2: `ultra` tier + `graphicsOverrides` (migration v1→v2); see [graphics-settings](graphics-settings.md)

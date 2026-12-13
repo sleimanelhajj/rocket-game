@@ -15,6 +15,8 @@ export type ChunkGeometryBuilder = (
 
 export interface TerrainLod {
   readonly group: Group;
+  /** Whole field including unloaded chunks, never below sea level. */
+  readonly maxHeightM: number;
   /** Select the active field. The next update attaches only its meshes. */
   setField(field: Heightfield): void;
   update(focus: FocusPoint, clipRadiusM: number): void;
@@ -51,15 +53,17 @@ export function createTerrainLod(
 ): TerrainLod {
   const group = new Group();
   group.name = 'terrain';
-  const prepare = (field: Heightfield) => ({
-    field,
-    chunks: buildTerrainChunks(field, cfg, seaLevelM).map((chunk): ChunkState => ({
+  const prepare = (field: Heightfield) => {
+    const bounds = buildTerrainChunks(field, cfg, seaLevelM);
+    const maxHeightM = bounds.reduce((y, chunk) => Math.max(y, chunk.maxY), seaLevelM);
+    const chunks = bounds.map((chunk): ChunkState => ({
       chunk,
       mesh: null,
       stride: 0,
       cache: new Map(),
-    })),
-  });
+    }));
+    return { field, chunks, maxHeightM };
+  };
   const play = prepare(hf);
   let course: typeof play | undefined;
   let active = play;
@@ -152,6 +156,9 @@ export function createTerrainLod(
   update(initialFocus, Infinity);
   return {
     group,
+    get maxHeightM() {
+      return active.maxHeightM;
+    },
     update,
     setField(next) {
       if (next === active.field) return;

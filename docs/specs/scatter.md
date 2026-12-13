@@ -36,6 +36,17 @@ no collision in Stage 1 (the missile flies through trees).
    Compare squared XZ distances for thinning and sorting. Preserve the fade threshold, excluded
    far boundary, nearest-first selection when capped, stable ties and source order below budget.
    Rebuilds invalidate both positions. Never retain caller-owned positions for distance comparisons.
+8. **Altitude.** Keep the original horizontal selection up to the highest possible placement
+   (sea level plus the maximum kind height, currently 640 m). Keep this shared ceiling
+   even for a subset of the standard models so species stay aligned. Above it, add the
+   squared excess height to squared horizontal distance for thinning and the far cutoff.
+   Limit the tile search to the horizontal slice of that sphere. At or above the top of the
+   sphere hide the group and report zero instances. Do no tile searches, placement, sorting,
+   mesh refills or terrain sampling in this state, even while travelling or changing quality.
+   Keep reusable tiles and buffers. On descent, restore the group at the current focus with
+   at most four new tiles per update, including the inner radius until the full horizontal
+   footprint recovers. A small completed slice just inside the cutoff does not lift this cap.
+   Preserve that budget across a sudden jump to an uncached meadow.
 
 ## 3. Parameters
 Mirrored in `src/config/scatter.ts`.
@@ -65,12 +76,13 @@ clumpWavelengthM: pine 260 · broadleaf 170 · rock 0 (uniform).
 - `createScatterLayer(world, focus, loadModels) → { group, setQuality(g), update(focus), dispose() }` (`src/render/environment/scatter.ts`); `loadModels` is the shared vegetation loader (`vegetation-models.ts`), disposed by the environment.
 
 ## 5. Rendering / Assets
-See [vegetation](vegetation.md) §2 for models. Density falls by (nearM / d)² between the near and far horizontal radii. Within that selection, tree detail uses 3D distance to the focus. The far cards cost 12 triangles per tree.
+See [vegetation](vegetation.md) §2 for models. Density falls by (nearM / d)² between the near and far radii using §2.8. Within that selection, tree detail uses 3D distance to the focus. The far cards cost 12 triangles per tree.
 
 ## 6. Out of scope
 Collision with trees, octahedral impostors, buildings. (Wind, stand-ins and ground cover moved into [vegetation](vegetation.md).)
 
 ## 7. Acceptance criteria
+- [x] Verify progressive thinning, idle high flight, world and quality changes, and budgeted descent.
 - [x] Check stationary reuse, vertical changes, mutable focus and continuing work after a teleport.
 - [x] Both designs share one placement budget and switch to their own cards. High scatter casts shadows, Medium does not (`scatter.test.ts`).
 - [x] Near-tree batches have conservative updated bounds, at most 16 batches per primitive, no lost instances on climb/descent (`scatter.test.ts`).
@@ -96,7 +108,31 @@ Pad uses 2,000 updates at (0, 17, 2600). Moving uses 300 updates at
 In a separate replay, the SHA-256 digest of each tier's mesh counts, active transforms and tints
 matched the original implementation. Timing varies with CPU load and cache state.
 
+### 8.1 High flight and descent
+
+The Distance Run replay used Island 01 with its erosion masks, relief and 20× scale,
+Node 24.22.3 on Windows, and the vegetation GLB’s primitive counts and position bounds.
+After 100 pad updates, move from (0, 5000, 52000) by −20 m in Z per update for 420 frames.
+The table reports median CPU time for updating scatter, ground cover, pebbles and counting
+active plants and rocks over three passes after one warm-up. Graphics submission and GPU
+time are excluded. The small post-change values are close to loop overhead.
+
+| Preset | Before (µs/update) | After (µs/update) | Summed scatter instances over 420 frames, before → after |
+|---|---|---|---|
+| High | 744.563 | 0.129 | 1,831,646 → 0 |
+| Ultra | 2,097.532 | 0.103 | 3,190,445 → 0 |
+
+Descend linearly over 300 steps to 5 m above ground at (0, 43600), then wait 100 frames.
+Before and after, the pad had identical transforms and tints. On return, High settled at
+4,478 scatter and 11,081 cover instances, Ultra at 8,000 and 22,608. Unique transforms
+and tints matched in both replays. On Ultra, the 40 m refresh interval fell on a different
+frame during descent, leaving 27 additional trees in their stand-in levels at the detail
+boundary. No placements were lost.
+
 ## Changelog
+- 2026-12-13 — Implemented altitude thinning, idle high flight and a four-tile descent budget.
+  Tested recovery after a short first slice and a sudden drop. Measured §8.1.
+- 2026-12-13 — Specified altitude culling and bounded recovery above the island.
 - 2026-12-13 — Matched tree and rock heights to Distance Run triangles. Compute slope directly from the three face vertices, avoiding four height samples and keeping a sharp change of slope at the crest.
 - 2026-12-12 — Implemented squared XZ thinning and stable nearest selection in
   `scatter-placement.ts`. The reference test checks both capped and uncapped results on Island 01.

@@ -9,6 +9,7 @@ import {
 } from 'three/webgpu';
 import { resolvePixelRatio, type GraphicsQualitySettings } from '@/config/graphics';
 import { shouldForceWebGL } from './backend-flags';
+import { AdaptiveResolution } from './adaptive-resolution';
 
 /** Renderer bootstrap. Spec: docs/specs/renderer.md */
 
@@ -27,6 +28,7 @@ export interface RenderContext {
   readonly backend: RenderBackend;
   /** Applies pixel ratio and shadow-map toggle. `antialias` needs a new context. */
   setQuality(settings: GraphicsQualitySettings): void;
+  updateResolution(frameS: number, flying: boolean): void;
   /** Called immediately with the current size, then on every resize. Returns an unsubscribe function. */
   onResize(listener: ResizeListener): () => void;
   size(): { readonly width: number; readonly height: number };
@@ -61,7 +63,8 @@ export async function createRenderContext(
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.enabled = graphics.shadows;
-  renderer.setPixelRatio(resolvePixelRatio(window.devicePixelRatio, graphics));
+  const adaptive = new AdaptiveResolution();
+  let maxRatio = 1;
   const canvas = renderer.domElement;
   canvas.style.display = 'block';
   canvas.style.width = '100%';
@@ -72,13 +75,20 @@ export async function createRenderContext(
   const scene = new Scene();
   const listeners = new Set<ResizeListener>();
   let current = graphics;
-  let width = 1;
-  let height = 1;
+  let width = 0;
+  let height = 0;
 
   const applySize = (): void => {
-    width = Math.max(1, canvasParent.clientWidth);
-    height = Math.max(1, canvasParent.clientHeight);
-    renderer.setSize(width, height, false);
+    const w = Math.max(1, canvasParent.clientWidth);
+    const h = Math.max(1, canvasParent.clientHeight);
+    const cap = resolvePixelRatio(window.devicePixelRatio, current);
+    // The observer also reports the initial size after the first render.
+    if (width === w && height === h && maxRatio === cap) return;
+    width = w;
+    height = h;
+    maxRatio = cap;
+    adaptive.reset();
+    renderer.setDrawingBufferSize(width, height, maxRatio);
     for (const l of listeners) l(width, height);
   };
   const observer = new ResizeObserver(applySize);
@@ -91,13 +101,18 @@ export async function createRenderContext(
     scene,
     backend: detectBackend(renderer),
     setQuality(settings) {
-      renderer.setPixelRatio(resolvePixelRatio(window.devicePixelRatio, settings));
       if (settings.shadows !== current.shadows) {
         renderer.shadowMap.enabled = settings.shadows;
         invalidateMaterials(scene);
       }
       current = settings;
+      adaptive.reset();
       applySize();
+      if (renderer.getPixelRatio() !== maxRatio) renderer.setDrawingBufferSize(width, height, maxRatio);
+    },
+    updateResolution(frameS, flying) {
+      const ratio = maxRatio * adaptive.update(frameS, flying && current.adaptiveResolution);
+      if (ratio !== renderer.getPixelRatio()) renderer.setDrawingBufferSize(width, height, ratio);
     },
     onResize(listener) {
       listeners.add(listener);

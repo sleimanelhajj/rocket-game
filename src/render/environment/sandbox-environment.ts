@@ -41,8 +41,8 @@ import {
 } from './terrain-material';
 
 export interface SandboxEnvironmentOptions {
-  /** Loaded CC0 ground textures; null/undefined → vertex-colour terrain on every tier. */
-  readonly terrainTextures?: TerrainTextures | null;
+  /** Low can defer its first texture request. Missing assets keep the vertex-colour fallback. */
+  readonly terrainTextures?: TerrainTextures | null | (() => Promise<TerrainTextures | null>);
 }
 
 /** Sandbox island scene content. Spec: docs/specs/environment-sandbox.md §2.2 */
@@ -90,15 +90,19 @@ export function createSandboxEnvironment(
 
   const lighting = createLighting(cfg, graphics);
   const hf = world.heightfield;
+  const source = opts.terrainTextures;
+  // undefined while deferred, null if unavailable, otherwise owned by this scene.
+  let textures = typeof source === 'function' ? undefined : source ?? null;
+  let pending: Promise<void> | undefined;
+  let disposed = false;
   // Chunked LOD terrain (terrain-lod.md): textured builder on medium+, vertex colours on low.
   const terrainLook = (g: GraphicsQualitySettings): { build: ChunkGeometryBuilder; material: Material } => {
-    const tex = opts.terrainTextures;
-    if (g.terrainTextures && tex) {
+    if (g.terrainTextures && textures) {
       return {
         build: (region, stride, skirtM, field) =>
           createSmoothTerrainGeometry(field, stride, world.seaLevel, TERRAIN_MATERIAL_CONFIG, region, skirtM, world.masks),
         material: createTexturedTerrainMaterial(
-          tex,
+          textures,
           TERRAIN_MATERIAL_CONFIG,
           world.seaLevel,
           cfg.seaFloorM,
@@ -124,6 +128,9 @@ export function createSandboxEnvironment(
     TERRAIN_LOD_CONFIG.levels[graphics.terrainDetail],
     padFocus,
   );
+  const updateShadowBounds = () =>
+    lighting.setSurfaceCeiling(Math.max(terrain.maxHeightM, activeWorld.launchPad.heightM));
+  updateShadowBounds();
   const depthTexture = createWaterDepthTexture(world.heightfield, world.seaLevel, OCEAN_CONFIG.deepAtM);
   const mapHalfExtentM = uniform(hf.halfExtentM);
   const oceanFor = (g: GraphicsQualitySettings): OceanMaterialOptions => ({
@@ -180,11 +187,27 @@ export function createSandboxEnvironment(
     if (sky) applyClouds(sky, cloudLookFor(g.clouds, g.viewDistance));
   };
 
+  const refreshTerrain = (g: GraphicsQualitySettings): void => {
+    const look = terrainLook(g);
+    terrain.setLook(look.build, look.material, TERRAIN_LOD_CONFIG.levels[g.terrainDetail]);
+  };
   const applyQuality = (g: GraphicsQualitySettings, prev: GraphicsQualitySettings | null): void => {
-    if (prev && (prev.terrainTextures !== g.terrainTextures || prev.terrainDetail !== g.terrainDetail)) {
-      const look = terrainLook(g);
-      terrain.setLook(look.build, look.material, TERRAIN_LOD_CONFIG.levels[g.terrainDetail]);
+    if (g.terrainTextures && typeof source === 'function' && !pending) {
+      pending = source()
+        .catch((error: unknown) => {
+          console.warn('Terrain textures unavailable, keeping vertex colours:', error);
+          return null;
+        })
+        .then((loaded) => {
+          if (disposed) {
+            if (loaded) disposeTerrainTextures(loaded);
+            return;
+          }
+          textures = loaded;
+          if (current.terrainTextures) refreshTerrain(current);
+        });
     }
+    if (prev && prev.terrainDetail !== g.terrainDetail && textures !== undefined) refreshTerrain(g);
     if (prev && (prev.waterQuality !== g.waterQuality || prev.waterDetail !== g.waterDetail)) {
       (water.material as Material).dispose();
       water.material = createWaterMaterial(g.waterQuality, oceanFor(g));
@@ -208,6 +231,7 @@ export function createSandboxEnvironment(
     root,
     sun: lighting.sun,
     async ready() {
+      await pending;
       if (current.vegetation !== 'off') await loadVegOnce();
     },
     update(focus, camera) {
@@ -234,6 +258,7 @@ export function createSandboxEnvironment(
       }
       terrain.setField(next.heightfield);
       activeWorld = next;
+      updateShadowBounds();
       mapHalfExtentM.value = next.halfExtent;
       pad.position.set(next.launchPad.x - world.launchPad.x, 0, next.launchPad.z - world.launchPad.z);
       sky?.position.set(0, 0, 0);
@@ -247,7 +272,8 @@ export function createSandboxEnvironment(
     },
     dispose() {
       scene.remove(root);
-      if (opts.terrainTextures) disposeTerrainTextures(opts.terrainTextures);
+      disposed = true;
+      if (textures) disposeTerrainTextures(textures);
       scene.fog = null;
       scene.fogNode = null;
       scene.background = null;

@@ -31,7 +31,8 @@ const CHOICE_ROWS: ReadonlyArray<{ key: GraphicsOptionKey; label: string; names:
   { key: 'renderScale', label: 'Resolution', names: { '0.75': '75%', '1': '100%', '1.5': '150%', '2': '200%' } },
 ];
 
-const TOGGLE_ROWS: ReadonlyArray<{ key: 'clouds' | 'fog' | 'bloom' | 'ambientOcclusion' | 'antialias'; label: string }> = [
+const TOGGLE_ROWS: ReadonlyArray<{ key: 'adaptiveResolution' | 'clouds' | 'fog' | 'bloom' | 'ambientOcclusion' | 'antialias'; label: string }> = [
+  { key: 'adaptiveResolution', label: 'Adaptive resolution' },
   { key: 'clouds', label: 'Clouds' },
   { key: 'fog', label: 'Fog & haze' },
   { key: 'bloom', label: 'Glow (bloom)' },

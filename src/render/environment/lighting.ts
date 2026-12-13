@@ -14,6 +14,7 @@ export interface EnvironmentLighting {
   /** Unit vector towards the sun. */
   readonly sunDir: Vector3;
   readonly objects: readonly Object3D[];
+  setSurfaceCeiling(heightM: number): void;
   follow(focus: FocusPoint): void;
   applyQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
@@ -46,10 +47,25 @@ export function createLighting(
   );
   hemi.name = 'hemisphere';
 
+  const horizontal = Math.hypot(sunDir.x, sunDir.z);
+  let surfaceCeilingM = Infinity;
+  const updateShadows = (): void => {
+    // Lowest corner of the sun's orthographic frustum (world Y up, focus at mid-depth).
+    const bottom = sun.target.position.y - l.sunDistanceM * sunDir.y - cam.top * horizontal;
+    const active = sun.castShadow && bottom <= surfaceCeilingM + l.shadowReceiverMarginM;
+    const shadow = sun.shadow;
+    // Keep live updates for all moving casters in range. Mask stale depth while paused
+    // without changing the light count, reallocating the map or recompiling materials.
+    shadow.autoUpdate = active;
+    shadow.intensity = active ? 1 : 0;
+    if (!active) shadow.needsUpdate = false;
+  };
+
   const follow = (focus: FocusPoint): void => {
     sun.target.position.set(focus.x, focus.y, focus.z);
     sun.position.copy(sun.target.position).addScaledVector(sunDir, l.sunDistanceM);
     sun.target.updateMatrixWorld();
+    updateShadows();
   };
 
   const applyQuality = (g: GraphicsQualitySettings): void => {
@@ -64,6 +80,7 @@ export function createLighting(
     hemi.groundColor.setHex(PALETTE.hemiGround).multiplyScalar(skylight ? 1.25 : 1);
     hemi.intensity = l.hemiIntensity * (skylight ? 1.5 : 1);
     sun.castShadow = g.shadows;
+    updateShadows();
     if (sun.shadow.mapSize.x !== g.shadowMapSize) {
       sun.shadow.mapSize.set(g.shadowMapSize, g.shadowMapSize);
       sun.shadow.map?.dispose();
@@ -79,6 +96,10 @@ export function createLighting(
     hemi,
     sunDir,
     objects: [sun, sun.target, hemi],
+    setSurfaceCeiling(heightM) {
+      surfaceCeilingM = heightM;
+      updateShadows();
+    },
     follow,
     applyQuality,
     dispose() {

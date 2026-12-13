@@ -130,6 +130,7 @@ export function createGroundCoverLayer(
     return c;
   };
   const hide = (): void => {
+    group.visible = false;
     for (const list of meshes.values()) for (const m of list) m.count = 0;
     drawn = 0;
     filledAt = null;
@@ -138,12 +139,17 @@ export function createGroundCoverLayer(
   const refresh = (): void => {
     if (!models || !focus || meshes.size === 0) return;
     const f = focus;
-    if (f.y - world.groundHeightAt(f.x, f.z) > gc.maxFocusHeightM) {
+    // Placement uses zero jitter. Above rockHeightM no ground can have a positive grass weight.
+    if (
+      f.y > world.seaLevel + TERRAIN_MATERIAL_CONFIG.rockHeightM + gc.maxFocusHeightM ||
+      f.y - world.groundHeightAt(f.x, f.z) > gc.maxFocusHeightM
+    ) {
       // Returning at a distant location is a streaming refill, even if hide clears filledAt.
       firstFill = false;
-      if (drawn > 0) hide();
+      if (group.visible) hide();
       return;
     }
+    group.visible = true;
     if (coveredAt && f.x === coveredAt.x && f.z === coveredAt.z) return;
     const R = maxRadius();
     const around = groundCoverCellsAround(f.x, f.z, R, gc.cellM);

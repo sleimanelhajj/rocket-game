@@ -10,7 +10,7 @@ import { setTreeClearance } from '@/render/environment/tree-clearance';
 import { createCareerCosmetics } from '@/render/missile/career-cosmetics';
 import { createPadArt } from '@/render/missile/pad-art';
 import { controlStage } from '@/config/progression';
-import { createDistanceWorld } from '@/sim/world';
+import { loadDistanceWorld } from './load-distance-world';
 import { createSpeedEffects } from '@/render/effects/speed-effects';
 import { createRunAudio } from './run-audio';
 import { createArcSession } from './arc-session';
@@ -87,25 +87,26 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const settingsStore = createSettingsStore(createIdbSettingsStorage(), {
     defaults: { ...DEFAULT_SETTINGS, graphicsQuality: suggested },
   });
+  const worlds = loadTerrainWorld().then(async (world) => ({ world, course: await loadDistanceWorld(world) }));
+  const models = tryLoadVehicleModels();
   await settingsStore.load();
   const ui = createUiStateStore();
   const hud = createHudStore();
   const hudPublisher = createHudPublisher(hud);
 
   // --- world + rendering
-  const world = await loadTerrainWorld();
-  let site = world;
   const initialSettings = settingsStore.settings.value;
   let graphics =
     benchmark?.graphics ??
     getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
-  const resources = Promise.all([
+  const loadTextures = () => loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
+  const [ctx, vehicleModels, { world, course }, terrainTextures] = await Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
-    tryLoadVehicleModels(),
+    models,
+    worlds,
+    graphics.terrainTextures ? loadTextures() : loadTextures,
   ]);
-  const course = createDistanceWorld(world);
-  const [ctx, vehicleModels] = await resources;
-  const terrainTextures = await loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
+  let site = world;
   const env = createSandboxEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
   const groundForCamera = (x: number, z: number): number =>
     Math.max(site.groundHeightAt(x, z), site.seaLevel);
@@ -321,6 +322,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         ? run.engineOn
         : (m.phase === 'boost' || m.phase === 'flight') && session.missile.fuelKg > 0;
       const onPad = m.phase === 'prelaunch' || m.phase === 'onLauncher';
+      ctx.updateResolution(frameS, !document.hidden && ui.screen.value === 'flight' && !onPad && m.phase !== 'crashed');
       const { propulsion, boosterAttached } = run
         ? toPropulsionVisual(onPad ? 'onLauncher' : 'flight', engineOn ? 1 : 0)
         : toPropulsionVisual(session.missile.phase, session.missile.fuelKg);

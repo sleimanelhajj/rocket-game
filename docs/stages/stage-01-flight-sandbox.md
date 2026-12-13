@@ -81,6 +81,15 @@ Targets, explosions (beyond a simple crash effect), enemies, cloud saves, extra 
 - [x] Slow late purchases, show the next goal and offer a reversible local cash and upgrades reset.
 
 ## Progress log
+- 2026-12-13 — Verified [adaptive resolution](../specs/graphics-settings.md#9-adaptive-resolution),
+  [renderer sizing](../specs/renderer.md), [parallel startup](../specs/game-composition.md),
+  the [course worker](../specs/terrain-authoring.md) and [deferred maps](../specs/terrain-material.md).
+  Tested Low → Ultra live, practice flight and WebGL2 in production previews.
+  [Vegetation](../specs/vegetation.md) and [scatter](../specs/scatter.md) go idle at altitude.
+  [Terrain bounds](../specs/terrain-lod.md) gate [shadow updates](../specs/environment-sandbox.md).
+  In the [paired 5 km comparison](../specs/graphics-settings.md#controlled-comparison-at-5-km),
+  Ultra median queue time fell from 5.60–5.70 to 2.80 ms. The 773 tests, TypeScript, ESLint
+  and Vite build passed. All JavaScript chunks were below 500 kB. Phone testing remains open.
 - 2026-12-13 — Verified [terrain relief](../specs/environment-sandbox.md), [streaming](../specs/terrain-lod.md)
   and [empty-tank poses](../specs/arc-run.md). Two final [WebGPU measurements](../specs/graphics-settings.md#84-distance-run-relief-comparison)
   gave moving medians of 5.70 ms on High and 6.70–7.15 ms on Ultra. The production browser preview

@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md), [renderer](renderer.md), [terrain-erosion](terrain-erosion.md) |
-| Owner files | `src/sim/world/heightfield.ts`, `src/sim/world/heightfield.test.ts`, `src/sim/world/index.ts`, `assets-src/blender/build_terrain_island_01.py`, `assets-src/blender/export_heightmap.py`, `assets-src/island-01.blend`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.json`, `public/assets/terrain/island-01.u16`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightmap-asset.test.ts`, `src/game/load-terrain.ts`, `src/game/island-01.asset.test.ts` |
+| Owner files | `src/sim/world/heightfield.ts`, `src/sim/world/heightfield.test.ts`, `src/sim/world/index.ts`, `assets-src/blender/build_terrain_island_01.py`, `assets-src/blender/export_heightmap.py`, `assets-src/island-01.blend`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.json`, `public/assets/terrain/island-01.u16`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightmap-asset.test.ts`, `src/game/load-terrain.ts`, `src/game/island-01.asset.test.ts`, `src/game/load-distance-world.ts`, `src/game/load-distance-world.test.ts`, `src/game/distance-relief.worker.ts`, `src/sim/world/distance-relief.ts`, `src/sim/world/distance-world.ts` |
 
 ## 1. Purpose
 The island's **shape is designed in Blender** (user decision 2026-12-09) and exported as a **height map**.
@@ -31,8 +31,19 @@ Blender (island-01.blend)  ──export_heightmap.py──►  assets-src/terrai
    The user may then **sculpt by hand** in Blender (Sculpt Mode) — the exporter doesn't care how the mesh was made.
 2. **Export** — `export_heightmap.py` ray-casts straight down onto the terrain object at every grid point and writes the un-eroded **base** files to `assets-src/terrain/`.
 2b. **Erode** — `npm run terrain:erode` runs the erosion simulation on the base and writes the shipped height map + surface masks ([terrain-erosion](terrain-erosion.md)).
-3. **Load** — at game start `loadTerrainAsset(url)` fetches both files; `parseHeightmapAsset(meta, buffer)` (pure, tested) returns a `Heightfield`.
+3. **Load** — at game start `loadTerrainWorld()` fetches the metadata, heights and optional erosion masks. `parseHeightmapAsset(meta, buffer)` returns a `Heightfield`.
 4. **Fallback** — if loading fails, the procedural generator (`generateHeightfield`) is used so the game still starts.
+
+### 2.1 Background Distance Run relief
+During startup, `loadDistanceWorld` runs the same pure relief generator in a one-shot module
+worker while other resources load. Send a structured clone of the source grid, flow mask
+when present, seed, sea level and pad. Keep Play's buffers usable throughout startup.
+Transfer the resulting height buffer back once and reuse it directly for the Distance Run
+grid. Keep both erosion masks shared between the two worlds on the main thread.
+
+Terminate the worker and clear its timeout on completion or failure. Generate the same heights
+locally if workers are unavailable, creation or messaging fails, the response is invalid,
+or five seconds pass without a response. Build the world once and reuse it across mode changes.
 
 ## 3. Coordinate mapping
 | | Blender | Game (three.js) |
@@ -119,6 +130,12 @@ graphics tier ([terrain-lod](terrain-lod.md)).
 - [x] Game loads the asset; procedural fallback on failure
 - [x] Collision and render use the same heightfield
 - [x] Verify both triangle interiors, diagonal, edges and clamping. Check the original Play blend and ensure Distance Run placements and slope tests use the selected surface.
+- [x] Verify identical worker heights, transferred output, intact Play buffers, worker cleanup and fallback paths.
+
+On 2026-12-13 the production worker bundle ran against Island 01 in a Node worker thread
+with a Web Worker messaging adapter. Its 1,002,001 heights matched the synchronous output
+byte for byte. Play's height and flow buffers kept their original checksums. The derived
+grid's SHA-256 was `237d97d6e3ef46651f5de3c9c5ccfc5f5e4587419dc7d1a68f11aa17e03af6e9`.
 
 ## 9. Code refinement roadmap (next)
 1. Terrain material: texture splatting (grass/rock/sand/snow by height + slope, CC0 textures), triplanar on cliffs.
@@ -128,6 +145,7 @@ graphics tier ([terrain-lod](terrain-lod.md)).
 5. Scatter: instanced trees/rocks from Blender, placed from slope/height masks. **Done** → [scatter](scatter.md)
 
 ## Changelog
+- 2026-12-13 — Moved Distance Run relief to a startup worker. Verified transferred heights and synchronous recovery from worker failures.
 - 2026-12-13 — Added a shared triangle sampler for Distance Run. Verified diagonal, face, edge, clamping and original Play results.
 - 2026-12-09 — created: Blender-authored island + u16 height map + loader with procedural fallback
 - 2026-12-09 — Island 01 built in Blender and exported (160 801 samples, −40…312 m, 314 KB). Fixed first-build bugs: inverted coast band in the north (cliff formula made r_in > r_out) and gorge carving below sea level (floor now clamped to 6 m). Verified loading in the game (no fallback).

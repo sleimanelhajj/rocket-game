@@ -6,6 +6,39 @@ import { createSandboxWorld } from '@/sim/world/sandbox-world';
 import * as placement from './ground-cover-placement';
 import { createGroundCoverLayer, groundCoverFade } from './ground-cover';
 
+it('avoids height and cell queries in high flight and resumes over an elevated meadow', async () => {
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 50, seaLevelM: 100 });
+  world.heightfield.heights.fill(530);
+  const ground = vi.spyOn(world, 'groundHeightAt');
+  const scan = vi.spyOn(placement, 'groundCoverCellsAround');
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const parts = [{ geometry, material }];
+  const models = Promise.resolve(new Map([['Grass_A', parts], ['Bush_A', parts]]));
+  const layer = createGroundCoverLayer(world, () => models);
+  try {
+    layer.setQuality(getGraphicsSettings('medium'));
+    await models;
+    for (let i = 0; i < 100; i++) layer.update({ x: i, y: 900, z: 0 });
+    expect(ground).not.toHaveBeenCalled();
+    expect(scan).not.toHaveBeenCalled();
+    expect(layer.group.visible).toBe(false);
+    layer.update({ x: 200, y: 800, z: 0 });
+    expect(ground).toHaveBeenCalledOnce();
+    expect(scan).not.toHaveBeenCalled();
+    layer.update({ x: 200, y: 760, z: 0 });
+    expect(layer.group.visible).toBe(true);
+    expect(layer.instanceCount()).toBeGreaterThan(0);
+    expect((layer.group.children[0] as InstancedMesh).count).toBeGreaterThan(0);
+  } finally {
+    ground.mockRestore();
+    scan.mockRestore();
+    layer.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+});
+
 // Spec: docs/specs/vegetation.md §3.5 (fade over the last part of the radius)
 describe('groundCoverFade', () => {
   it('is 1 inside, 0 at and beyond the radius, smooth in between', () => {

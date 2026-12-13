@@ -6,6 +6,19 @@ export default defineConfig({
   resolve: {
     alias: { '@': '/src' },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // First match wins. The renderer and addons share one copy of core and TSL.
+          groups: [
+            { name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.(core|tsl)\.js$/ },
+            { name: 'three-renderer', test: /[\\/]node_modules[\\/]three[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'node',

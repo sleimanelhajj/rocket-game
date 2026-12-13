@@ -5,7 +5,7 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, their tests, `src/game/island-01.asset.test.ts` and `src/game/app.ts`. |
+| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `sandbox-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`. |
 
 ## 1. Purpose
 
@@ -71,7 +71,8 @@ to (0, 52,000) in XZ. Preserve sea level, the coastline, water depths, the 12 m 
 80 m pad clearance, marker and model dimensions. Apply the same horizontal multiplier to the
 procedural fallback. Keep Play's original elevations unchanged.
 
-Build one derived array of 1,001² heights for the authored Distance Run island. Reuse the source
+Build one derived array of 1,001² heights for the authored Distance Run island in a
+[startup worker](terrain-authoring.md#21-background-distance-run-relief). Reuse the source
 erosion masks. Sample the original Blender hills at their old distances relative to the pad,
 preserving the western shoulder, the saddle and the northern ridge in the first 5 km.
 Feather this local relief into the wider island. Preserve a level pad plus a cell diagonal.
@@ -132,7 +133,8 @@ Mirrored in `src/config/environment.ts` (`ENVIRONMENT_CONFIG`).
 | lighting.sunIntensity                | 3.0         | —     | —              |                                                       |
 | lighting.hemiIntensity               | 1.2         | —     | —              |                                                       |
 | lighting.shadowHalfSizeM             | 250         | m     | —              | shadow frustum half-size around focus                 |
-| lighting.sunDistanceM                | 600         | m     | —              | light placed this far from focus along sun dir        |
+| lighting.sunDistanceM                | 1500        | m     | —              | light placed this far from focus along sun dir        |
+| lighting.shadowReceiverMarginM       | 100         | m     | —              | allowance above ground for objects receiving shadows |
 | lighting.shadowBias                  | −0.0004     | —     | —              |                                                       |
 | lighting.shadowNormalBiasM           | 0.5         | m     | —              |                                                       |
 | fog.color                            | 0xa9c4dc    | rgb   | —              | also gradient sky colour                              |
@@ -195,7 +197,34 @@ Keep one orthographic sun map following the focus. Half width by shadow option o
 0.16 m on high/ultra to keep tree shadows grounded (0.5 otherwise). Medium+ hemisphere sky blends
 65% toward the atmospheric horizon in linear RGB, with 1.5× intensity and 1.25× ground bounce to
 reveal detail under tree crowns. Low retains the base light. Verify extents and reversible switching.
-Owner: `src/render/environment/lighting.ts`, `lighting.test.ts`. Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
+Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
+
+**High-altitude shadow updates (implemented).** Keep the full shadow update rate while any
+receiver could be in the sun camera. The lowest corner of its box sits below the focus by
+`sunDistanceM × sin(elevation) + halfWidth × cos(elevation)` metres. Pause map updates only
+when that corner clears the highest terrain sample, sea or pad in the active world by over
+100 m. This covers trees, the launcher, waves and bias. The airborne model only casts
+shadows. Revisit the bound if airborne models begin receiving shadows.
+
+Keep the light direction and map allocation stable. While paused, suppress existing shadow
+contributions so a frozen map cannot mark the ground. Recheck immediately on descent, world
+switch and shadow preset changes. Moving casters, wind and streamed geometry must keep their
+normal per-frame updates anywhere in range, including with a stationary camera.
+
+Owners include `src/config/environment.ts`, `src/render/environment/lighting.ts`,
+`sandbox-environment.ts`, their tests and the active [terrain bound](terrain-lod.md).
+
+On the shipped grids, the first whole metre of focus height where updates pause is
+
+| Mode | Highest terrain (m) | Medium (m) | High (m) | Ultra (m) |
+|---|---:|---:|---:|---:|
+| Play | 769.57 | 1,991 | 2,093 | 2,219 |
+| Distance Run | 1,057.49 | 2,278 | 2,381 | 2,507 |
+
+The Node check loaded both grids and counted frames with `autoUpdate || needsUpdate`
+after calling `follow` 100 times at each height. Both modes on all three shadow presets
+requested 100 updates at 550 m, zero at 3,000 m and 100 on return to 550 m. These counts
+describe the renderer flags. Actual GPU time depends on the scene and device.
 
 ### Distance Run relief checks, 2026-12-13
 
@@ -224,6 +253,10 @@ call took 33.46 ms. Generation overlaps resource loading and never runs in the f
 Both relief builds produced the same height array checksum.
 
 ## Changelog
+- 2026-12-13 — Added a terrain worker for the wider course. Play retains its original grid and both worlds reuse the erosion masks.
+- 2026-12-13 — Suspended sun map refresh outside receiver range and verified the boundary
+  against Three's shadow camera projection, live settings, mode changes and descent.
+- 2026-12-13 — Specified high-altitude sun map suspension and immediate restoration.
 - 2026-12-13 — Restored nearby hills and ridges, verified the remaining island, protected shorelines and measured warm setup time.
 - 2026-12-13 — Specified Distance Run ridge restoration with one derived height grid and shared water and erosion data.
 - 2026-12-12 — Implemented `createDistanceWorld` and `setWorld`. Tests check both data sources,

@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx`, `garage.css`, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits) |
+| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx`, `garage.css`, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits) |
 
 ## 1. Purpose
 The menus around a flight (main menu, pause, crash, settings) and the root overlay (`AppShell`) that shows the
@@ -36,7 +36,7 @@ right one based on the `uiState` store. All screens are compositions of ui-kit c
    Esc / close → resume.
 7. **CrashScreen**: title by cause (`terrain` → GROUND IMPACT, `water` → WATER IMPACT, `fuel` → OUT OF FUEL,
    `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), `MAIN MENU`.
-8. **SettingsScreen**: Panel with sections *Graphics* (quality segmented), *Controls* (see §8), *Display* (units segmented, show FPS toggle), *Audio* (master volume slider `%`);
+8. **SettingsScreen** has sections for *Graphics* (presets, [Adaptive resolution](graphics-settings.md#9-adaptive-resolution) and individual overrides), *Controls* (see §8), *Display* (units and FPS) and *Audio* (master volume). It also provides
    `BACK` and `RESET DEFAULTS` buttons. Each change calls `onChange(patch)` immediately (live apply).
 9. All screens: landscape-first, scrollable if taller than viewport, safe-area padded.
 
@@ -163,6 +163,7 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Verify the recorded loss survives Controls purchases and clears for a fresh run.
 
 ## Changelog
+- 2026-12-13 — Verified the Adaptive resolution switch, fixed cap and preset reset in Settings.
 - 2026-12-12 — Added practice switches, read-only equipment previews and practice results to
   `garage.tsx` and `garage.css`. Tested switching and restoring career controls in `app-shell.test.tsx`.
 - 2026-12-12 — Specified reversible practice options and the separate practice result in §9.1.

@@ -5,7 +5,6 @@ import type { GraphicsQualitySettings } from '@/config/graphics';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { triangleSample } from '@/sim/world/heightfield';
 import { hash01, surfaceNormalY } from './scatter-placement';
-import { terrainDetail } from './terrain-detail';
 import type { FocusPoint } from './types';
 import type { VegetationModels } from './vegetation-models';
 
@@ -62,12 +61,13 @@ export function createPebbleLayer(world: SandboxWorld) {
   let radiusM = 0;
   function update(focus: FocusPoint, graphics: GraphicsQualitySettings, models: VegetationModels | null) {
     const mode = terrain.detailNormals[graphics.terrainDetail];
-    const radius = terrainDetail(mode).pebbleRadiusM;
+    const radius = cfg.radiusM[mode];
     if (
       !radius ||
       !world.masks ||
       !models ||
       graphics.vegetation === 'off' ||
+      focus.y > world.seaLevel + terrain.snowStartM + cfg.maxHeightM ||
       focus.y - world.groundHeightAt(focus.x, focus.z) > cfg.maxHeightM
     ) {
       group.visible = false;

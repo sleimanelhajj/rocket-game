@@ -67,6 +67,15 @@ describe('SettingsScreen', () => {
     return { settings, onChange, onReset, onBack };
   }
 
+  it('can lock resolution without changing the selected cap', () => {
+    const { settings } = setup({ graphicsQuality: 'high', graphicsOverrides: { renderScale: 1 } });
+    const toggle = screen.getByRole('switch', { name: /adaptive resolution/i });
+    fireEvent.click(toggle);
+    expect(settings.value.graphicsOverrides).toEqual({ renderScale: 1, adaptiveResolution: false });
+    fireEvent.click(toggle);
+    expect(settings.value.graphicsOverrides).toEqual({ renderScale: 1 });
+  });
+
   it('changes graphics quality', () => {
     const { onChange, settings } = setup();
     const preset = screen.getByRole('radiogroup', { name: /graphics preset/i });

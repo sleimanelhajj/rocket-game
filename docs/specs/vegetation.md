@@ -69,6 +69,9 @@ motion and reset.
    incl. erosion masks — none in riverbeds or on rock), not inside the pad clearance, under the slope limit.
    Instances fade (scale → 0) over the last 30 % of the radius. Hidden when the focus is more than
    `maxFocusHeightM` above the ground.
+   Above sea level + `rockHeightM` + `maxFocusHeightM`, hide the entire group without
+   querying the ground. The zero-jitter grass weight vanishes by `rockHeightM`.
+   Below that bound keep the local height check, including at elevated meadows.
    Once all cells are ready, repeat calls at the same horizontal position reuse the previous selection.
    Continue vertical visibility checks. A first fill, descent after hiding or quality change recomputes
    coverage. While streaming, process up to six new cells each frame even when stopped.
@@ -131,6 +134,7 @@ spacing and scale ranges there are retuned (pine 0.85 – 1.25 of 16 m, broadlea
 Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-leaf animation, downloaded scans.
 
 ## 7. Acceptance criteria
+- [x] Skip terrain reads and cell work at altitude and resume cover on descent.
 - [x] Check stationary reuse, mutable focus motion, height cutoff and deferred streaming while stationary.
 - [x] Both variant meshes are distinct from the originals, with matching alpha-tested stand-ins. Variant selection and dry patches are deterministic, with no new draws for grass.
 - [x] A climb past the tree-detail radius selects only stand-ins even at the same X/Z. Every near tree belongs to exactly one batch including grid boundaries (`vegetation-lod.test.ts`, `scatter.test.ts`).
@@ -144,6 +148,10 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
 ## Changelog
+- 2026-12-13 — Hid the whole ground-cover group above its local cutoff and skipped terrain
+  reads above the highest grass plus 250 m. Verified recovery on an elevated meadow in
+  `ground-cover.test.ts` and measured the [flight replay](scatter.md#81-high-flight-and-descent).
+- 2026-12-13 — Specified a height bound for skipping ground-cover work during high flight.
 - 2026-12-13 — Ground cover follows each terrain triangle on Distance Run slopes. Verified placement on both sides of a ridge.
 - 2026-12-12 — Limited Ultra re-entry at an uncached location to six new cells per frame
   (previously 124 in the regression case), preserving the initial fill and cached return.

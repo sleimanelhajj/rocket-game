@@ -172,8 +172,8 @@ export function scatterFade(d: number, nearM: number, farM: number): number {
 }
 
 /**
- * Instances drawn around (x, z): full density within nearM, thinned to none at farM,
- * nearest `cap` kept when over budget. Deterministic for a given focus.
+ * The height above the highest possible placement is a lower bound on vertical distance.
+ * It preserves horizontal density on the ground and tapers the footprint at altitude.
  */
 export function selectScatterAround(
   tiles: readonly (readonly ScatterInstance[])[],
@@ -182,15 +182,17 @@ export function selectScatterAround(
   nearM: number,
   farM: number,
   cap: number,
+  excessHeightM = 0,
 ): ScatterInstance[] {
   const nearSq = nearM * nearM;
   const farSq = farM * farM;
+  const heightSq = excessHeightM * excessHeightM;
   const picked: { p: ScatterInstance; dSq: number }[] = [];
   for (const tile of tiles) {
     for (const p of tile) {
       const dx = p.x - x;
       const dz = p.z - z;
-      const dSq = dx * dx + dz * dz;
+      const dSq = dx * dx + dz * dz + heightSq;
       // Same strict acceptance as scatterFade, without a square root or division per candidate.
       if (dSq <= nearSq ? p.keep < 1 : dSq < farSq && p.keep * dSq < nearSq) picked.push({ p, dSq });
     }

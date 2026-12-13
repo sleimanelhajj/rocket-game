@@ -43,6 +43,8 @@ export interface LightingConfig {
   readonly shadowHalfSizeM: number;
   /** Distance of the directional light from the focus point (shadow camera placement). */
   readonly sunDistanceM: number;
+  /** Clearance above terrain, pad and sea for objects that receive sun shadows. */
+  readonly shadowReceiverMarginM: number;
   readonly shadowBias: number;
   readonly shadowNormalBiasM: number;
 }
@@ -106,6 +108,7 @@ export const ENVIRONMENT_CONFIG: EnvironmentConfig = {
     hemiIntensity: 1.2,
     shadowHalfSizeM: 250,
     sunDistanceM: 1500,
+    shadowReceiverMarginM: 100,
     shadowBias: -0.0004,
     shadowNormalBiasM: 0.5,
   },

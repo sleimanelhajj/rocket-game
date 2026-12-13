@@ -3,6 +3,11 @@ import { lerp } from '@/core/math';
 import { sampleHeightBilinear, smoothstep } from './heightfield';
 import { createGridNoise } from './noise';
 import type { SandboxWorld } from './sandbox-world';
+import type { TerrainMasks } from './terrain-masks';
+
+export type DistanceReliefSource = Pick<SandboxWorld, 'heightfield' | 'launchPad' | 'seaLevel' | 'seed'> & {
+  readonly masks: Pick<TerrainMasks, 'flow'> | null;
+};
 
 // Keep the original skyline at its original distance, fading out before the old coast.
 const SKYLINE_M = 5300;
@@ -24,7 +29,7 @@ function touchesSea(h: Float32Array, k: number, n: number, sea: number) {
   );
 }
 
-export function distanceRelief(world: SandboxWorld, scale: number): Float32Array {
+export function distanceRelief(world: DistanceReliefSource, scale: number): Float32Array {
   const { heightfield: source, launchPad: pad, seaLevel: sea } = world;
   const { verticesPerSide: n, heights } = source;
   const result = heights.slice();

@@ -77,6 +77,10 @@ player keeps its native detail without drawing every distant triangle.
 - `createTerrainLod(hf, seaLevelM, build, material, level, initialFocus)` owns the group,
   `setField(hf)`, `update(focus, clipRadiusM)`, `setLook(build, material, level)`,
   `triangleCount()` and `dispose()` in `terrain-lod-mesh.ts`.
+- `maxHeightM` reports the higher of sea level and the active grid's highest vertex for
+  [sun shadows](environment-sandbox.md#81-long-range-sun--skylight). Cache this maximum
+  from chunk bounds when preparing each field. It must include unloaded and coarse chunks
+  and switch with the field before meshes are attached.
 - `graphics.terrainRenderCells` / `terrainStrideFor` were removed (2026-12-12); the LOD level comes from `terrainDetail`.
 
 ## 5. Out of scope
@@ -91,8 +95,12 @@ and haze.
 - GPU budgets per tier (graphics-settings.md) still hold: see Changelog.
 - [x] Test native relief and contact detail on Low, camera coverage, bounded streaming,
   cache eviction, quality changes, mode changes and final disposal.
+- [x] Test maximum height across world switches and after mesh eviction.
 
 ## Changelog
+- 2026-12-13 — Cached the maximum of the existing chunk bounds. The height test retained
+  an 813 m peak after evicting every mesh and restored sea level on an underwater grid.
+- 2026-12-13 — Specified a cached terrain and sea ceiling for high-altitude shadow updates.
 - 2026-12-13 — Implemented and tested native terrain meshes, near-field detail and streaming.
   All 14 tests across terrain LOD, terrain mesh and sandbox environment passed. A synthetic
   100-chunk course needed four chunks at the origin at 3,600 m range and zero beyond the
