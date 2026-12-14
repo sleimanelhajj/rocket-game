@@ -36,6 +36,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | Spec | Status | Stage | Built by |
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
+| [Highland Drive, sky rings and scenery](specs/highland-drive.md) | implemented | 1 | `src/game/highland.ts`, `src/game/drive.tsx`, `src/game/sky-rings.ts` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
 | [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
 | [Architecture](specs/architecture.md) | approved | 1 | — |

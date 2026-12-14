@@ -177,6 +177,14 @@ export function suggestQualityTier(hints: DeviceHints): QualityTier {
   return hints.coarsePointer ? 'low' : 'high';
 }
 
+/** Bound the backing buffer of large screens. Fixed-resolution overrides stay exact. */
+export function bufferRatio(dpr: number, g: GraphicsQualitySettings, width: number, height: number) {
+  const cap = resolvePixelRatio(dpr, g);
+  if (!g.adaptiveResolution || g.renderScale !== GRAPHICS_PRESETS[g.tier].renderScale) return cap;
+  const pixels = { low: 1000000, medium: 1800000, high: 3200000, ultra: 8300000 }[g.tier];
+  return Math.min(cap, Math.sqrt(pixels / Math.max(1, width * height)));
+}
+
 /** Effective renderer pixel ratio: device ratio capped by the tier. */
 export function resolvePixelRatio(devicePixelRatio: number, settings: GraphicsQualitySettings): number {
   const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;

@@ -340,13 +340,20 @@ function FlightRewards({ view }: { view: CareerView }) {
   const hit = view.hit.value;
   const target = view.targetBonus.value;
   const daily = view.dailyBonus.value;
-  if (!hit && !daily) return null;
+  const rings = view.rings?.value;
+  const ringCash = view.runPractice.value ? 0 : (rings?.bonus ?? 0);
+  if (!hit && !daily && !rings?.count) return null;
   return (
     <div class="garage__rewards">
       {hit && <strong>Hit · {hit.name}</strong>}
+      {!!rings?.count && (
+        <strong>
+          ◎ {rings.count} / {rings.total} rings{ringCash > 0 ? ' +' + cash(ringCash) : ''}
+        </strong>
+      )}
       {!view.runPractice.value && (
         <div>
-          <span>Distance {cash(view.earned.value - daily - target)}</span>
+          <span>Distance {cash(view.earned.value - daily - target - ringCash)}</span>
           {target > 0 && <span>Target +{cash(target)}</span>}
           {daily > 0 && <span>Daily +{cash(daily)}</span>}
         </div>

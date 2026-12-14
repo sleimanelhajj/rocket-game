@@ -121,6 +121,8 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Kept pebbles off the roads, runway and [course sites](target-course.md).
 - 2026-12-13 — Defer all eight map requests on Low terrain detail. Verified the first upgrade
   in the browser and covered late disposal, fallback geometry and rapid changes with tests.

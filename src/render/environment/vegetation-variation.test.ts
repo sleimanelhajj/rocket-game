@@ -1,4 +1,4 @@
-import { alternateTree, dryGrass, treeTint } from './vegetation-variation';
+import { crownWidth, alternateTree, dryGrass, treeTint } from './vegetation-variation';
 
 it('selects both tree designs repeatably regardless of placement order', () => {
   const points = Array.from({ length: 100 }, (_, i) => ({ x: 10 * i, z: 20 - i }));
@@ -8,6 +8,13 @@ it('selects both tree designs repeatably regardless of placement order', () => {
   expect(points.reverse().map(alternateTree).reverse()).toEqual(picks);
 });
 
+it('varies tree proportions without changing them at the LOD boundary', () => {
+  const widths = Array.from({ length: 40 }, (_, i) => crownWidth(i, 16));
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(0.82);
+  expect(Math.max(...widths)).toBeLessThanOrEqual(1.18);
+  expect(new Set(widths).size).toBeGreaterThan(35);
+  expect(crownWidth(3.2, 16.3)).toBe(widths[3]);
+});
 it('shifts tree colours between cool, neutral and warm', () => {
   expect(treeTint(0)).toEqual([1, 1, 1]);
   expect(treeTint(-1)).toEqual([0.84, 0.96, 1.12]);

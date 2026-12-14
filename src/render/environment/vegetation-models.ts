@@ -3,7 +3,7 @@
  * (wind, translucency, foliage normals). Shared by the tree scatter and the ground cover. Spec: docs/specs/vegetation.md.
  */
 import { Matrix4, type BufferGeometry, type Material, type Mesh, type Object3D, type Vector3 } from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './packed-model';
 import { VEGETATION_CONFIG, type VegetationConfig } from '@/config/vegetation';
 import { createVegetationMaterial } from './wind';
 import { visibleTree } from './tree-clearance';
@@ -30,9 +30,11 @@ function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Ve
     const m = o as Mesh;
     if (!m.isMesh) return;
     const g = m.geometry.clone().applyMatrix4(new Matrix4().multiplyMatrices(toRoot, m.matrixWorld));
+    g.computeBoundingBox();
     const color = g.getAttribute('color');
     const sway = !STATIC_NODES.has(node) && color ? (color.itemSize === 4 ? 4 : 3) : null;
     const material = createVegetationMaterial(m.material as Material, {
+      crownHeight: node.startsWith('Tree_') ? g.boundingBox?.max.y : undefined,
       wind: cfg.wind,
       ampM: ampFor(node, cfg),
       swayItemSize: sway,
@@ -49,7 +51,7 @@ export async function loadVegetationModels(
   sunDir: Vector3,
   cfg: VegetationConfig = VEGETATION_CONFIG,
 ): Promise<VegetationModels> {
-  const scene = (await new GLTFLoader().loadAsync(cfg.modelUrl)).scene;
+  const scene = (await loadModel(cfg.modelUrl)).scene;
   const out = new Map<string, ModelPart[]>();
   for (const child of [...scene.children]) {
     child.position.set(0, 0, 0); // objects are laid out side by side in Blender
@@ -65,10 +67,14 @@ export function lazyVegetationModels(sunDir: Vector3, cfg: VegetationConfig = VE
 }
 
 export function disposeVegetationModels(models: VegetationModels): void {
+  const maps = new Set<import('three/webgpu').Texture>();
   for (const parts of models.values()) {
     for (const p of parts) {
       p.geometry.dispose();
+      const map = (p.material as import('three/webgpu').MeshStandardNodeMaterial).map;
+      if (map) maps.add(map);
       p.material.dispose();
     }
   }
+  maps.forEach((m) => m.dispose());
 }

@@ -17,6 +17,7 @@ export interface LaunchPad {
 
 /** WorldQuery plus the data the renderer needs to build the same terrain. */
 export interface SandboxWorld extends WorldQuery {
+  readonly roadClearance?: (x: number, z: number) => boolean;
   readonly targets?: readonly CourseTarget[];
   readonly heightfield: Heightfield;
   readonly launchPad: LaunchPad;

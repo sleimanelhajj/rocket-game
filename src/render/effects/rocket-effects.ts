@@ -8,6 +8,7 @@ import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/
 import type { CourseTarget } from '@/config/target-course';
 import type { CrashCause } from '@/sim/missile/types';
 import { blastParticles, explosionParticles, padDust, separationParticles, trailSpawnCount, type Burst, type Point3 } from './emitters';
+import { createImpactDetail } from './impact-detail';
 import { createGroundImpact } from './ground-impact';
 import { secondaryPulse } from './impact-billows';
 import { createHeat, updateHeat, type HeatState } from './heat-shimmer';
@@ -71,6 +72,9 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
   const heat = createHeat();
   let shimmer = tier.shimmer;
   const groundImpact = createGroundImpact();
+  const detail = createImpactDetail();
+  let level = tier.level ?? 'medium';
+  root.add(detail.group);
   root.add(layers.smoke.mesh, layers.fire.mesh, groundImpact.mesh);
 
   const flash = new PointLight(cfg.light.color, 0, 0, 2);
@@ -159,6 +163,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     get heat() { return shimmer ? heat : undefined; },
     update(s, dt, eye) {
       groundImpact.update(dt, eye, !flashOn);
+      detail.update(dt, level);
       if (shimmer) updateHeat(heat, s, dt, cfg);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
@@ -188,6 +193,10 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     },
     crashed(cause, at, mode = 'play', hit) {
       hasPrev = false;
+      if (cause === 'ground') {
+        detail.start(at);
+        if (mode === 'play' && level !== 'low') groundImpact.start(at, createRng(seed + 749));
+      }
       if (mode === 'distance' && cause === 'ground') {
         startFlash(at, true, cfg.groundImpact);
         pulse = hit ? secondaryPulse(at, hit) : undefined;
@@ -203,6 +212,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     },
     reset() {
       groundImpact.reset();
+      detail.reset();
       heat.strength = 0;
       heat.timeS = 0;
       clearParticles(layers.smokePool);
@@ -216,6 +226,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
       flash.intensity = 0;
     },
     setTier(t) {
+      level = t.level ?? 'medium';
       flashOn = t.engineLight;
       dustCount = t.dustPuffs;
       shimmer = t.shimmer;
@@ -234,6 +245,7 @@ export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg
     dispose() {
       scene.remove(root);
       groundImpact.dispose();
+      detail.dispose();
       layers.smoke.dispose();
       layers.fire.dispose();
       flash.dispose();

@@ -139,6 +139,7 @@
   font-size: clamp(14px, 2vw, 20px);
 }
 
+.hud-rings{font:700 clamp(11px,1.1vw,14px) var(--font-mono);color:#ffcb57;white-space:nowrap}
 .hud__run strong {
   color: var(--color-hud);
 }

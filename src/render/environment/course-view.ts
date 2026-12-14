@@ -10,7 +10,7 @@ import {
   type Scene,
   type Texture,
 } from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './packed-model';
 import type { CourseTarget } from '@/config/target-course';
 import { nearRoad } from '@/sim/world/course-roads';
 import { targetPose } from '@/sim/world/target-course';
@@ -85,8 +85,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   async function loadModels(sign: BufferGeometry) {
     let models: Group;
     try {
-      models = (await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'assets/models/course-01.glb'))
-        .scene;
+      models = (await loadModel(import.meta.env.BASE_URL + 'assets/models/course-01.glb')).scene;
     } catch (error) {
       if (!disposed) console.warn('Course models unavailable, using painted markers', error);
       return;

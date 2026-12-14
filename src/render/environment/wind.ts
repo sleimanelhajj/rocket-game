@@ -10,7 +10,11 @@ import {
   float,
   max,
   normalViewGeometry,
+  positionGeometry,
   positionLocal,
+  smoothstep,
+  vec4,
+  mix,
   positionWorld,
   pow,
   sin,
@@ -42,6 +46,7 @@ export function windOffset(
 }
 
 export interface VegetationMaterialOptions {
+  readonly crownHeight?: number;
   readonly wind: WindConfig;
   /** Main sway amplitude for this model (trees vs grass). */
   readonly ampM: number;
@@ -79,10 +84,19 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(main.add(flutter)));
   }
   if (foliage && o.translucency > 0 && m.map) {
-    const albedo = texture(m.map as Texture, uv()).rgb.mul(vec3(m.color.r, m.color.g, m.color.b));
+    const texel = texture(m.map as Texture, uv());
+    const tint = vec3(m.color.r, m.color.g, m.color.b);
+    const albedo = texel.rgb.mul(tint);
+    if (o.crownHeight) {
+      // A cool interior and sunlit tips without adding shadow casters or a second texture.
+      const height = smoothstep(0, o.crownHeight, positionGeometry.y);
+      const colour = mix(vec3(0.62, 0.76, 0.81), vec3(1.41, 1.36, 1.06), height);
+      m.colorNode = vec4(albedo.mul(colour), texel.a);
+    }
     const view = positionWorld.sub(cameraPosition).normalize();
     const back = pow(max(float(0), dot(view, uniform(o.sunDir))), 4);
-    m.emissiveNode = albedo.mul(back.mul(o.translucency));
+    // Soft sky fill keeps densely packed cards legible in shade.
+    m.emissiveNode = albedo.mul(back.mul(o.translucency).add(o.crownHeight ? 0.14 : 0));
   }
   return m;
 }

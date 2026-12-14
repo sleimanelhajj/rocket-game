@@ -1,7 +1,7 @@
 /** Visual-only settlements. See docs/specs/civilian-scenery.md. */
 import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Scene } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './packed-model';
 import type { SandboxWorld } from '@/sim/world';
 import { civilianPlots, plotBuildings, plotSurfaces } from './civilian-plots';
 import { roadTexture } from './road-surface';
@@ -29,9 +29,7 @@ export function createCivilianScenery(scene: Scene, world: SandboxWorld) {
   resources.add(gravel);
   async function load() {
     try {
-      const models = await new GLTFLoader().loadAsync(
-        import.meta.env.BASE_URL + 'assets/models/civilian-01.glb',
-      );
+      const models = await loadModel(import.meta.env.BASE_URL + 'assets/models/civilian-01.glb');
       source = models.scene;
       source.traverse((node) => {
         if (!(node instanceof Mesh)) return;

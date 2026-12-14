@@ -82,7 +82,7 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
   underwaterDarken: 0.5,
   tint: {
     sand: [1.05, 1.0, 0.95] as const,
-    grass: [0.55, 0.9, 0.5] as const,
+    grass: [0.54, 1.03, 0.64] as const,
     rock: [1.3, 1.25, 1.2] as const,
     snow: [1.1, 1.1, 1.12] as const,
   },
@@ -115,7 +115,14 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
     blendLow: 0.3,
     blendHigh: 0.7,
   },
-  erosion: { gullyRock: 0.6, gullySlopeMin: 0.08, riverbedSand: 0.7, riverbedFlowMin: 0.6, screeRock: 0.5, screeSlopeMin: 0.12 },
+  erosion: {
+    gullyRock: 0.6,
+    gullySlopeMin: 0.08,
+    riverbedSand: 0.7,
+    riverbedFlowMin: 0.6,
+    screeRock: 0.5,
+    screeSlopeMin: 0.12,
+  },
 });
 
 /** Terrain-material §2.12. Secondary texture is generated once on High and Ultra. */

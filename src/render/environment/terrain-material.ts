@@ -203,6 +203,7 @@ export function createTexturedTerrainMaterial(
   normalMode: DetailNormalMode = 'full',
   grassVariation = 0,
   antiTiling = false,
+  weather?: V3,
 ): MeshStandardNodeMaterial {
   const tex = textures.color;
   const mat = new MeshStandardNodeMaterial();
@@ -222,8 +223,12 @@ export function createTexturedTerrainMaterial(
     antiTiledSample(tex[l], xz.div(layers.tileSizeM[l]), at).mul(macro(l, layers.tileSizeM[l])).mul(tint(l));
   // Ultra: large drier/greener patches in the grass (one noise evaluation).
   const [vr, vg, vb] = layers.grassVariationTint;
-  const grassPatch = mx_noise_float(xz.div(layers.grassVariationScaleM)).mul(0.5).add(0.5).mul(grassVariation);
-  const grass = grassVariation > 0 ? planar('grass').mul(mix(vec3(1), vec3(vr, vg, vb), grassPatch)) : planar('grass');
+  const grassPatch = mx_noise_float(xz.div(layers.grassVariationScaleM))
+    .mul(0.5)
+    .add(0.5)
+    .mul(grassVariation);
+  const grass =
+    grassVariation > 0 ? planar('grass').mul(mix(vec3(1), vec3(vr, vg, vb), grassPatch)) : planar('grass');
   // Rock: triplanar so cliffs don't smear
   const rt = layers.tileSizeM.rock;
   const { bw, sum: bsum } = triplanarWeights();
@@ -237,10 +242,30 @@ export function createTexturedTerrainMaterial(
   const wetness = float(1).sub(smoothstep(0, wet.dryAtM, positionWorld.y.sub(seaLevelM)));
   const sand = planar('sand').mul(mix(float(1), float(wet.diffuse), wetness));
   const albedo = sand.mul(w.x).add(grass.mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
-  const depth = clamp(positionWorld.y.sub(seaLevelM).negate().div(seaLevelM - seaFloorM), 0, 1);
-  mat.colorNode = albedo.mul(mix(float(1), float(1 - layers.underwaterDarken), depth));
-  if (textures.normal && normalMode !== 'off') mat.normalNode = detailNormalNode(textures.normal, layers, normalMode);
-  mat.roughnessNode = mix(float(TERRAIN_ROUGHNESS), float(wet.roughness), wetness.mul(w.x));
+  const depth = clamp(
+    positionWorld.y
+      .sub(seaLevelM)
+      .negate()
+      .div(seaLevelM - seaFloorM),
+    0,
+    1,
+  );
+  const rain = weather ? weather.x.mul(float(1).sub(w.w)) : float(0);
+  // Broad moving pockets of shade across the hills. The medium path skips the extra noise.
+  let shade: Node<'float'> = float(1);
+  if (weather && (normalMode === 'full' || normalMode === 'ultra')) {
+    const shadowUV = xz.div(310).add(vec2(0.019, 0.007).mul(weather.z));
+    const coverage = smoothstep(-0.21, 0.28, mx_noise_float(shadowUV));
+    shade = shade.sub(coverage.mul(weather.y).mul(0.36));
+  }
+  mat.colorNode = albedo
+    .mul(mix(float(1), float(1 - layers.underwaterDarken), depth))
+    .mul(shade)
+    .mul(mix(float(1), float(0.61), rain));
+  if (textures.normal && normalMode !== 'off')
+    mat.normalNode = detailNormalNode(textures.normal, layers, normalMode);
+  const shore = mix(float(TERRAIN_ROUGHNESS), float(wet.roughness), wetness.mul(w.x));
+  mat.roughnessNode = mix(shore, float(0.36), rain.mul(float(1).sub(w.y.mul(0.58))));
   mat.metalness = 0;
   return mat;
 }

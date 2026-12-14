@@ -128,7 +128,11 @@ export function createGroundCoverLayer(
         masks: world.masks,
       }).map(preparePlant);
       const sites = world.targets;
-      if (sites?.length) c = c.filter((p) => !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z));
+      if (sites?.length)
+        c = c.filter(
+          (p) =>
+            !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z) && !world.roadClearance?.(p.x, p.z),
+        );
       cells.set(key, c);
     }
     return c;

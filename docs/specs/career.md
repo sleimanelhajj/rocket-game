@@ -177,6 +177,8 @@ Cloud synchronization and multi-tab coordination.
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Halved awards 5–10. Kept awards 1–4, all upgrade costs, daily challenges, income and existing balances intact.
 - 2026-12-13 — Reset and undo now include validated course progress. Verified older saves,
   target-only progress, reload, first-clear awards and protection against repeated daily pay.

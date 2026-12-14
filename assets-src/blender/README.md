@@ -4,6 +4,7 @@ Original models, built by script in Blender 5.3 (via the Blender MCP) so they ca
 
 | File | What |
 |---|---|
+| `build_ridge_4x4.py` | Original Ridge wagon for Highland Drive with independent wheel pivots and vertex colours |
 | `lowpoly_kit.py` | Shared helpers: 16-colour palette swatch material, lathe/loft/box/cylinder builders, flat shading |
 | `build_mk1_dart.py` | Mk1 Dart missile → `public/assets/models/mk1-dart.glb` |
 | `build_launcher_01.py` | Towed rail launcher → `public/assets/models/launcher-01.glb` |
@@ -19,6 +20,21 @@ Rebuild everything from Blender's Python console (or the MCP `execute_blender_co
 P = "<repo>/assets-src/blender/"
 exec(open(P + "export_glb.py").read())
 ```
+
+## Highland Drive
+
+Run `blender --background --factory-startup --python assets-src/blender/build_ridge_4x4.py` from the project root. This writes `public/assets/models/ridge-4x4.glb`. Use a fresh background process since the script resets the scene.
+
+After rebuilding vegetation from `build_vegetation_01.py`, use a separate temporary output file for the WebP pass. Run this once on the original Blender export to avoid repeated lossy encodes.
+
+```powershell
+$vegetation = 'public/assets/models/vegetation-01.glb'
+$tempModel = Join-Path $env:TEMP ("vegetation-" + [guid]::NewGuid() + ".glb")
+npx.cmd --yes @gltf-transform/cli@4.5.1 webp $vegetation $tempModel --quality 88
+if ($LASTEXITCODE -eq 0) { Copy-Item -LiteralPath $tempModel -Destination $vegetation }
+```
+
+Run `npm run build` to generate the gzip companions for production. Keep the ordinary GLBs for development and fallback.
 
 Conventions (see `docs/specs/asset-pipeline.md`): meters, Blender +Z up with the nose toward −Y,
 exported as glTF +Y up / forward +Z. Missile origin = centre of mass; launcher origin = ground contact.

@@ -281,6 +281,8 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added adaptive resolution, a saved opt-out, a fixed-size benchmark regression
   test and the repeated Distance Run comparisons in §8.5.
 - 2026-12-13 — Implemented and ran the Distance Run benchmark on both surfaces and inspected all twelve views.

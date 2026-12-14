@@ -72,7 +72,7 @@ describe('vegetation-01.glb', () => {
     }
   });
 
-  it('is at most 3 MB', () => {
-    expect(statSync(path).size).toBeLessThanOrEqual(3 * 1024 * 1024);
+  it('keeps the nine embedded foliage maps and geometry under 800 KB', () => {
+    expect(statSync(path).size).toBeLessThanOrEqual(800000);
   });
 });

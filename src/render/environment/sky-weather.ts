@@ -38,6 +38,11 @@ export function createWeather(
     sun.color.setRGB(...sunColorForElevation(elevationDeg, ATMOSPHERE_CONFIG), SRGBColorSpace);
     sun.intensity = config.lighting.sunIntensity * (0.55 + 0.45 * daylight) * strength;
     const fill = graphics.viewDistance === 'near' ? 1 : 1.5;
+    hemi.color
+      .setHex(0xcbe2ff)
+      .lerp(sunset, (1 - daylight) * 0.43)
+      .lerp(overcast, 0.35 * storm);
+    hemi.groundColor.setHex(0xb1a283).lerp(overcast, 0.38 * storm);
     hemi.intensity = config.lighting.hemiIntensity * fill * (0.65 + 0.35 * daylight + 0.2 * storm);
     horizon
       .setHex(ATMOSPHERE_CONFIG.hazeColor)

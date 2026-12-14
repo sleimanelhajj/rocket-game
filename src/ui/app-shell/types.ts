@@ -32,6 +32,10 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   selectTarget(index: number): void;
   readonly marker: ReadonlySignal<TargetMarker | null>;
   readonly hit: ReadonlySignal<CourseTarget | null>;
+  readonly ringTarget?: ReadonlySignal<CourseTarget | undefined>;
+  readonly followRings?: ReadonlySignal<boolean>;
+  trackRings?(): void;
+  readonly rings?: ReadonlySignal<{ count: number; combo: number; bonus: number; total: number }>;
   readonly targetBonus: ReadonlySignal<number>;
   readonly dailyBonus: ReadonlySignal<number>;
   readonly daily: ReadonlySignal<DailyBoard>;
@@ -65,7 +69,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   buy(track: Track): boolean;
 }
 
-export type ScreenId = 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
+export type ScreenId = 'drive' | 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
 
 /** Known causes get dedicated text; any other string shows a generic message. */
 export type CrashCause = 'terrain' | 'water' | 'fuel' | 'bounds' | (string & {});
@@ -78,6 +82,7 @@ export interface UiStateView {
 }
 
 export interface UiActions {
+  drive?(): void;
   play(): void;
   pause(): void;
   resume(): void;

@@ -9,6 +9,7 @@ import type { ControlState } from '@/core';
 import { ArcRun } from '@/sim/arc-run';
 import type { WorldQuery } from '@/sim/world/types';
 import type { CareerView } from '@/ui/app-shell/types';
+import { SkyRings } from './sky-rings';
 import { createCareerStore } from './career';
 import { createFlightHistory } from './flight-history';
 import { createFlightPresentation } from './flight-presentation';
@@ -30,11 +31,34 @@ export function createArcSession(
   presentation = createFlightPresentation(),
 ) {
   const wallet = createCareerStore();
+  const rings = new SkyRings(world.launchPad, world.groundHeightAt);
   const history = createFlightHistory(wallet.career.peek().best);
   const targets = world.targets ?? [];
   const hit = signal<CourseTarget | null>(null);
   const marker = signal<TargetMarker | null>(null);
   const selected = signal(0);
+  const followRings = signal(false);
+  const ringTarget = computed<CourseTarget | undefined>(() => {
+    const index = rings.cursor.value;
+    const g = rings.gates[index];
+    if (!g) return undefined;
+    const multiplier = Math.min(rings.score.value.combo + 1, 3);
+    const north = world.launchPad.z - g.z,
+      east = g.x - world.launchPad.x;
+    return {
+      id: index + 1,
+      name: 'Sky ring',
+      model: 'Ring',
+      x: g.x,
+      y: g.y,
+      z: g.z,
+      north,
+      east,
+      range: Math.hypot(north, east),
+      reward: g.reward * multiplier,
+      size: [g.radius * 2, 0, 1],
+    };
+  });
   function closeAttempt() {
     wallet.finish();
     history.close();
@@ -73,6 +97,7 @@ export function createArcSession(
       unlimitedFuel.peek(),
     );
   let run = fresh();
+  const previous = run.position.clone();
   let queued = false;
   let runId = 0;
   let impactTime: number | null = null;
@@ -99,12 +124,20 @@ export function createArcSession(
       selected.value = 0;
       marker.value = null;
       hit.value = null;
+      rings.reset();
       run = fresh();
       return true;
     });
   }
   const view: CareerView = {
     ...wallet,
+    rings: rings.score,
+    ringTarget,
+    followRings,
+    trackRings() {
+      followRings.value = true;
+      marker.value = null;
+    },
     ...history.view,
     replayAvailable: presentation.replayAvailable,
     startReplay: presentation.startReplay,
@@ -116,6 +149,7 @@ export function createArcSession(
     hit,
     selectTarget(index) {
       if (!remaining.peek()[index]) return;
+      followRings.value = false;
       selected.value = index;
       marker.value = null;
     },
@@ -177,6 +211,7 @@ export function createArcSession(
       impactTime = null;
       closeAttempt();
       hit.value = null;
+      rings.reset();
       // Practice never opens the wallet, even briefly. This also preserves reset undo.
       runPractice.value = practice.peek();
       if (runPractice.peek()) practiceDistance.value = 0;
@@ -203,6 +238,7 @@ export function createArcSession(
   window.addEventListener('pagehide', leave);
   return {
     view,
+    rings,
     start,
     marker,
     completedIds,
@@ -246,8 +282,10 @@ export function createArcSession(
     },
     step(controls: ControlState, dt: number) {
       if (!ui.distanceMode.value || ui.screen.value !== 'flight' || run.phase === 'crashed') return;
+      previous.copy(run.position);
       const event = run.step(queued ? { ...controls, launch: true } : controls, dt);
       queued = false;
+      rings.advance(previous, run.position);
       if (runPractice.peek()) {
         practiceDistance.value = Math.max(practiceDistance.peek(), Math.floor(run.distance));
       } else {
@@ -257,7 +295,8 @@ export function createArcSession(
         const target = run.hit;
         batch(() => {
           hit.value = target;
-          if (!runPractice.peek()) wallet.finish({ targetId: target?.id });
+          if (!runPractice.peek())
+            wallet.finish({ targetId: target?.id, ringBonus: rings.score.peek().bonus });
           else if (target) practiceClears.value = [...practiceClears.peek(), target.id];
           if (target) {
             selected.value = Math.max(

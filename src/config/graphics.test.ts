@@ -13,6 +13,7 @@ import {
   isQualityTier,
   parseQualityTier,
   resolvePixelRatio,
+  bufferRatio,
   suggestQualityTier,
 } from './graphics';
 
@@ -49,6 +50,18 @@ describe('graphics quality tiers', () => {
     expect(resolvePixelRatio(-2, GRAPHICS_TIERS.low)).toBe(1);
   });
 
+  it('limits oversized drawing buffers without clamping manual resolution', () => {
+    for (const tier of ['low', 'medium', 'high', 'ultra'] as const) {
+      const g = resolveGraphics(tier);
+      const d = bufferRatio(2, g, 3840, 2160);
+      expect(d * d * 3840 * 2160).toBeLessThanOrEqual(
+        { low: 1, medium: 1.8, high: 3.2, ultra: 8.3 }[tier] * 1e6 + 1,
+      );
+      expect(bufferRatio(2, resolveGraphics(tier, { adaptiveResolution: false }), 3840, 2160)).toBe(
+        g.pixelRatioCap,
+      );
+    }
+  });
   it('scales cost monotonically from low to ultra', () => {
     const { low, medium, high, ultra } = GRAPHICS_TIERS;
     expect(high.shadowMapSize).toBeLessThanOrEqual(ultra.shadowMapSize);

@@ -21,7 +21,7 @@ import {
 import type { FocusPoint } from './types';
 import { nearTreeBatches, splitByDistance, TREE_GRID_SIDE } from './vegetation-lod';
 import type { ModelPart, VegetationModels } from './vegetation-models';
-import { alternateTree, treeTint } from './vegetation-variation';
+import { alternateTree, crownWidth, treeTint } from './vegetation-variation';
 
 // Wind moves vertices after instancing. Include both sway harmonics and flutter in world space.
 const WIND_MARGIN_M = 1.35 * VEGETATION_CONFIG.wind.treeAmpM + VEGETATION_CONFIG.wind.flutterAmpM;
@@ -50,7 +50,8 @@ function fillMeshes(meshes: readonly InstancedMesh[], instances: readonly Scatte
     mesh.visible = mesh.count > 0;
     if (!mesh.visible) continue;
     instances.forEach((p, i) => {
-      m.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.setScalar(p.scale));
+      const width = p.scale * (p.kind === 'rock' ? 1 : crownWidth(p.x, p.z));
+      m.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yawRad), scl.set(width, p.scale, width));
       mesh.setMatrixAt(i, m);
       if (p.kind === 'rock') tint.setScalar(1);
       else tint.setRGB(...treeTint(p.shade));
@@ -140,7 +141,11 @@ export function createScatterLayer(
         rect: scatterTileRect(ti, tj, cfg.tileM, hf.halfExtentM),
       });
       const sites = world.targets;
-      if (sites?.length) tile = tile.filter((p) => !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z));
+      if (sites?.length)
+        tile = tile.filter(
+          (p) =>
+            !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z) && !world.roadClearance?.(p.x, p.z),
+        );
       tiles.set(key, tile);
     }
     return tile;

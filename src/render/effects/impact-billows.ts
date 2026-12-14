@@ -120,8 +120,8 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
       const cloudGrow = 1 - Math.exp(-4.6 * t);
       const spread = 0.1 + 0.9 * cloudGrow;
       const swirl = 0.26 * cloudGrow * Math.sin(b.seed * 6 + t * 3.1);
-      b.x = b.dx * spread + b.dz * swirl + 0.46 * t;
-      b.y = 0.46 + b.lift * (0.52 * cloudGrow + 0.42 * t);
+      b.x = b.dx * spread + b.dz * swirl + 0.46 * t + t * t * (0.58 + 0.21 * b.seed);
+      b.y = 0.46 + b.lift * (0.52 * cloudGrow + 0.42 * t) + (b.lift > 1 ? 0.78 * t * t * b.seed : 0);
       b.z = b.dz * spread - b.dx * swirl;
       const opening = b.core ? 0.68 : 0.19;
       b.size = b.diameter * (opening + (0.87 - opening) * cloudGrow + 0.125 * t);

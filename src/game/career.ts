@@ -21,7 +21,7 @@ export interface CareerStore {
   begin(): void;
   advance(metres: number): void;
   refreshDaily(): void;
-  finish(completed?: { targetId?: number }): void;
+  finish(completed?: { targetId?: number; ringBonus?: number }): void;
   buy(t: Track): boolean;
 }
 
@@ -157,13 +157,13 @@ export function createCareerStore(): CareerStore {
     });
   }
 
-  function awardCompletion(targetId?: number) {
+  function awardCompletion(targetId?: number, ringBonus = 0) {
     refreshDaily();
     const current = career.peek();
     const target = TARGETS.find((t) => t.id === targetId && !completedIds.peek().includes(t.id));
     const bonus = target?.reward ?? 0;
     const result = completeDaily(daily.peek(), distance.peek(), bonus > 0);
-    const total = bonus + result.bonus;
+    const total = bonus + result.bonus + whole(ringBonus);
     if (!Number.isSafeInteger(current.cash + total)) return;
     hasDailyHistory = true;
     batch(() => {
@@ -178,10 +178,10 @@ export function createCareerStore(): CareerStore {
     });
   }
 
-  function finish(completed?: { targetId?: number }) {
+  function finish(completed?: { targetId?: number; ringBonus?: number }) {
     if (!running) return;
     running = false;
-    if (completed) awardCompletion(completed.targetId);
+    if (completed) awardCompletion(completed.targetId, completed.ringBonus);
     save();
   }
 

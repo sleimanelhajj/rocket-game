@@ -32,3 +32,37 @@ it('shows live range and wraps manual selection without passing input to the gam
   fireEvent.click(screen.getByRole('button', { name: 'Next target' }));
   expect(screen.getByText(/Tank/)).toBeTruthy();
 });
+
+it('cycles through the sky ring and back to the first ground target in either direction', () => {
+  const selected = signal(0);
+  const followRings = signal(false);
+  const targets = TARGETS.map((t) => ({ ...t, x: 0, y: 0, z: 0, range: 80 }));
+  const view = {
+    selected,
+    targets,
+    followRings,
+    marker: signal(null),
+    runPractice: signal(false),
+    ringTarget: signal({ ...targets[0]!, name: 'Sky ring' }),
+    trackRings: () => {
+      followRings.value = true;
+    },
+    selectTarget(index: number) {
+      selected.value = index;
+      followRings.value = false;
+    },
+  };
+  render(<TargetMarker units="imperial" view={view} />);
+  const prev = screen.getByRole('button', { name: 'Previous target' });
+  const next = screen.getByRole('button', { name: 'Next target' });
+  fireEvent.click(prev);
+  expect(screen.getByText(/Sky ring/)).toBeTruthy();
+  fireEvent.click(next);
+  expect(selected.value).toBe(0);
+  expect(followRings.value).toBe(false);
+  fireEvent.click(prev);
+  fireEvent.click(prev);
+  expect(selected.value).toBe(targets.length - 1);
+  fireEvent.click(next);
+  expect(screen.getByText(/Sky ring/)).toBeTruthy();
+});

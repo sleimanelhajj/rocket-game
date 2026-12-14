@@ -90,7 +90,10 @@ export function createPebbleLayer(world: SandboxWorld) {
     const candidates = pebblePlacements(world, focus, radiusM);
     const sites = world.targets;
     const stones = sites?.length
-      ? candidates.filter((p) => !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z))
+      ? candidates.filter(
+          (p) =>
+            !onCourseSite(sites, p.x, p.z) && !onCivilianSite(p.x, p.z) && !world.roadClearance?.(p.x, p.z),
+        )
       : candidates;
     for (const mesh of meshes) {
       mesh.count = stones.length;

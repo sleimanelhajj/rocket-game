@@ -1,6 +1,7 @@
 /**
  * Loads the Blender-authored island (terrain-authoring.md); falls back to the procedural island on any failure.
  */
+import { packedResponse } from '@/core/packed-asset';
 import {
   createSandboxWorld,
   createWorldFromHeightmap,
@@ -32,14 +33,23 @@ async function get(fetchFn: FetchFn, url: string): Promise<FetchResponse> {
 }
 
 export async function loadTerrainWorld(
-  fetchFn: FetchFn = (url) => fetch(url),
+  fetchFn: FetchFn = async (url) => {
+    if (import.meta.env.PROD && (url.endsWith('.u16') || url.endsWith('.u8'))) {
+      const response = await packedResponse(url);
+      if (response) return response;
+    }
+    return fetch(url);
+  },
   onFallback: (err: unknown) => void = (err) => console.warn('Using procedural terrain:', err),
 ): Promise<SandboxWorld> {
   try {
-    const [metaRes, dataRes] = await Promise.all([get(fetchFn, TERRAIN_ASSET.metaUrl), get(fetchFn, TERRAIN_ASSET.dataUrl)]);
-    const meta = (await metaRes.json()) as HeightmapMeta;
-    const heightfield = parseHeightmapAsset(meta, await dataRes.arrayBuffer());
-    const masks = meta.masks ? await loadMasks(fetchFn, meta.masks, heightfield.verticesPerSide) : null;
+    const metadata = get(fetchFn, TERRAIN_ASSET.metaUrl).then((r) => r.json() as Promise<HeightmapMeta>);
+    const [meta, bytes, masks] = await Promise.all([
+      metadata,
+      get(fetchFn, TERRAIN_ASSET.dataUrl).then((r) => r.arrayBuffer()),
+      metadata.then((m) => (m.masks ? loadMasks(fetchFn, m.masks, m.verticesPerSide) : null)),
+    ]);
+    const heightfield = parseHeightmapAsset(meta, bytes);
     return createWorldFromHeightmap(meta, heightfield, masks);
   } catch (err) {
     onFallback(err);

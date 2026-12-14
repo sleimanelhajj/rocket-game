@@ -279,6 +279,8 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Verified speed-based steering, horizontal carry and a smooth nose
   animation on empty and idle. Checked a vertical reversal, bank, damage, near-idle
   continuity, power restoration and the production practice flow.

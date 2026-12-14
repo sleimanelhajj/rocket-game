@@ -202,6 +202,8 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the compact results, optional replay, workshop disclosure and return to results.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Verified the centered impact report and Retry. Preserved result state through replay and added sandbox playback.
 - 2026-12-13 — Implemented the upgrade workshop and centred results. Covered all five
   previews, optional replay, practice and target navigation from the new result panel.

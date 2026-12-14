@@ -60,6 +60,7 @@ Avoid Hunyuan3D (license excludes EU/UK/KR). Sketchfab: per-model license check 
 - Exact Tripo MCP setup and AI-vendor content policies on weapons (unverified).
 
 ## Changelog
+- 2026-12-14 — Added [Ridge 4×4 and compressed island assets](highland-drive.md). See the [Blender sources](../../assets-src/blender/README.md) for regeneration instructions.
 - 2026-12-09 — created from Stage 0 research
 - 2026-12-09 — first models shipped: one shared 64×64 `palette` swatch material (nearest filtering); scripts in `assets-src/blender/` rebuild + export. `gltf-transform` step not needed yet (GLBs 93 KB / 142 KB).
 - 2026-12-09 — user decision: all models (incl. player missiles) are properly designed in Blender, not built from code primitives. Blender required from Stage 1.

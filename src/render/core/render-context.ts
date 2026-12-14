@@ -7,7 +7,7 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu';
-import { resolvePixelRatio, type GraphicsQualitySettings } from '@/config/graphics';
+import { bufferRatio, type GraphicsQualitySettings } from '@/config/graphics';
 import { shouldForceWebGL } from './backend-flags';
 import { AdaptiveResolution } from './adaptive-resolution';
 
@@ -81,7 +81,7 @@ export async function createRenderContext(
   const applySize = (): void => {
     const w = Math.max(1, canvasParent.clientWidth);
     const h = Math.max(1, canvasParent.clientHeight);
-    const cap = resolvePixelRatio(window.devicePixelRatio, current);
+    const cap = bufferRatio(window.devicePixelRatio, current, w, h);
     // The observer also reports the initial size after the first render.
     if (width === w && height === h && maxRatio === cap) return;
     width = w;

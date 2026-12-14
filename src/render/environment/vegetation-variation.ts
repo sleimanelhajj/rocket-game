@@ -8,6 +8,11 @@ export function alternateTree({ x, z }: Pick<FocusPoint, 'x' | 'z'>): boolean {
   return hash01(Math.floor(x), Math.floor(z), VARIANT_SALT) < 0.5;
 }
 
+/** Deterministic crown aspect, shared by the near and far trees. */
+export function crownWidth(x: number, z: number) {
+  return 0.82 + 0.36 * hash01(Math.floor(x), Math.floor(z), 147);
+}
+
 /** Red and blue vary in opposite directions for warm and cool foliage. */
 export function treeTint(shade: number): [number, number, number] {
   return [1 + 0.16 * shade, 1 + 0.04 * shade, 1 - 0.12 * shade];

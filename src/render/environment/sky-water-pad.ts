@@ -7,10 +7,14 @@ import {
   Mesh,
   PlaneGeometry,
   RedFormat,
+  RepeatWrapping,
+  LinearMipmapLinearFilter,
+  SRGBColorSpace,
   RingGeometry,
   UnsignedByteType,
   type Vector3,
 } from 'three/webgpu';
+import { createRng } from '@/core';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import type { CloudLook } from '@/config/clouds';
 import type { EnvironmentConfig } from '@/config/environment';
@@ -81,6 +85,31 @@ const PAD_RING_WIDTH_FRACTION = 0.12;
 const PAD_RING_LIFT_M = 0.03;
 
 /** Concrete disc + painted ring marking the launch area. */
+/** Weathered concrete with aggregate, expansion seams and chipped edges, no network asset. */
+function paving() {
+  const size = 256,
+    rng = createRng(342),
+    bytes = new Uint8ClampedArray(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size,
+      y = Math.floor(i / size);
+    const edge = Math.min(x, y);
+    const joint = edge === 0 ? 99 : edge < rng.range(1, 4) ? 38 : 0;
+    const stains = 8 * Math.sin(x * 0.048 + y * 0.072) + 4 * Math.cos(y * 0.11 - x * 0.18);
+    const v = 202 + stains + rng.range(-16, 18) - joint - (rng.next() < 0.04 ? 37 : 0);
+    bytes.set([v, v + 1, v + 4, 255], i * 4);
+  }
+  const texture = new DataTexture(new Uint8Array(bytes.buffer), size, size);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(8, 8);
+  texture.colorSpace = SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 export function createLaunchPadMarker(pad: LaunchPad, cfg: EnvironmentConfig): Group {
   const group = new Group();
   group.name = 'launch-pad';
@@ -91,6 +120,9 @@ export function createLaunchPadMarker(pad: LaunchPad, cfg: EnvironmentConfig): G
     new CylinderGeometry(r, r, PAD_THICKNESS_M, PAD_SEGMENTS),
     createFlatMaterial('padConcrete'),
   );
+  const map = paving();
+  disc.material.map = map;
+  disc.material.addEventListener('dispose', () => map.dispose());
   disc.position.set(pad.x, top - PAD_THICKNESS_M / 2, pad.z);
   disc.receiveShadow = true;
 

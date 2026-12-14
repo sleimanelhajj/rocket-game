@@ -122,7 +122,9 @@ export function createGroundImpact() {
   const flame = vec3(ember.pow(2).mul(3.4), ember.pow(4).mul(1.24), ember.pow(9).mul(0.24)).add(
     vec3(1.4, 2.6, 2.4).mul(smoothstep(1.12, 1.82, core)),
   );
-  material.colorNode = mix(soot, earth, dust);
+  // Warm scattered light on the cooler smoke folds, fading as the core rises.
+  const reflected = heat.clamp().mul(float(1).sub(ember)).mul(light.clamp());
+  material.colorNode = mix(soot, earth, dust).add(vec3(0.95, 0.29, 0.045).mul(reflected));
   material.opacityNode = opacity;
   setEmissiveNode(material, flame.mul(opacity));
 

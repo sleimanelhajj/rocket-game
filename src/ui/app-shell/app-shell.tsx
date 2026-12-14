@@ -81,7 +81,12 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
         />
       )}
       {screen === 'menu' && (
-        <MainMenu onDistance={career?.openGarage} onPlay={actions.play} onSettings={actions.openSettings} />
+        <MainMenu
+          onDrive={actions.drive}
+          onDistance={career?.openGarage}
+          onPlay={actions.play}
+          onSettings={actions.openSettings}
+        />
       )}
       {screen === 'paused' && (
         <PauseMenu

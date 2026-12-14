@@ -159,6 +159,8 @@ The production entry always uses normal startup.
 Display a static accessible loading panel immediately, update the real startup phase and fade to the first rendered scene. Respect reduced motion and expose startup failures. Wire [flight options and replay](flight-presentation.md), [sky](sky-weather.md) and Distance Run [civilian scenery](civilian-scenery.md) with cleanup.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added startup progress, separate live and replay rendering, and the shared weather clock with optional course landmarks.
 - 2026-12-13 — Reset the garage selection and clear stale marker and contact state when the course changes on reset or undo.
 - 2026-12-13 — Triggered the secondary cue from the effect clock and moved

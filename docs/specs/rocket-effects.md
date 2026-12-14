@@ -214,6 +214,8 @@ The same production preview showed the impact from a higher-speed run at 40,991 
 The separate Ground Impact suite checks sorting, fading, eye height, pause, resets and mode isolation.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Checked that the dust floor follows the terrain under moving scenery.
 - 2026-12-13 — Verified the tank's two bursts on Island 01, then checked transparent
   edges with each backend using the same isolated scene.

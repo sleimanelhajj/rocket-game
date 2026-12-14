@@ -4,6 +4,7 @@ import type { EffectsLevel, GraphicsQualitySettings } from './graphics';
 type Vec3 = readonly [number, number, number];
 
 export interface EffectsTierSettings {
+  readonly level?: EffectsLevel;
   readonly particleBudget: number;
   readonly bloom: boolean;
   readonly engineLight: boolean;
@@ -14,10 +15,42 @@ export interface EffectsTierSettings {
 
 /** Keyed by the graphics `effects` option; `bloom` here is the default, the graphics `bloom` option wins. */
 export const EFFECTS_TIERS: Readonly<Record<EffectsLevel, EffectsTierSettings>> = Object.freeze({
-  low: { particleBudget: 300, bloom: false, engineLight: false, shockDiamonds: false, dustPuffs: 0, shimmer: false },
-  medium: { particleBudget: 900, bloom: true, engineLight: true, shockDiamonds: true, dustPuffs: 24, shimmer: false },
-  high: { particleBudget: 1800, bloom: true, engineLight: true, shockDiamonds: true, dustPuffs: 40, shimmer: true },
-  ultra: { particleBudget: 3200, bloom: true, engineLight: true, shockDiamonds: true, dustPuffs: 40, shimmer: true },
+  low: {
+    level: 'low',
+    particleBudget: 300,
+    bloom: false,
+    engineLight: false,
+    shockDiamonds: false,
+    dustPuffs: 0,
+    shimmer: false,
+  },
+  medium: {
+    level: 'medium',
+    particleBudget: 900,
+    bloom: true,
+    engineLight: true,
+    shockDiamonds: true,
+    dustPuffs: 24,
+    shimmer: false,
+  },
+  high: {
+    level: 'high',
+    particleBudget: 1800,
+    bloom: true,
+    engineLight: true,
+    shockDiamonds: true,
+    dustPuffs: 40,
+    shimmer: true,
+  },
+  ultra: {
+    level: 'ultra',
+    particleBudget: 3200,
+    bloom: true,
+    engineLight: true,
+    shockDiamonds: true,
+    dustPuffs: 40,
+    shimmer: true,
+  },
 });
 
 /** Effects settings for the resolved graphics settings (effects level + bloom toggle). */

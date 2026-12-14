@@ -104,6 +104,8 @@ with full upgrades and finite fuel reached a maximum distance of 62.3 km. This c
 the distance scale only. Individual results depend on player input.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Halved first-clear payouts for 5–10 and tested the full $298,380 total. Completed scenery stays cleared when returning from replay.
 - 2026-12-13 — Confirmed that reset reopens all ten sites with the tank selected.
   Checked the live rewards and the previous remaining list after reload and undo.

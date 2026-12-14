@@ -129,6 +129,8 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the available drag area at rest, the actual bounded travel while held, and an easy-to-read throttle percentage and midpoint.
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added View, cockpit gauges, a mobile stick hint, bounded travel and numeric throttle feedback. Checked narrow-screen clearance.
 - 2026-12-13 — Tested marker position and range as traffic changes elevation on the way to the gate.
 - 2026-12-13 — Fixed a stale Impact reading on Retry. Checked the new run's

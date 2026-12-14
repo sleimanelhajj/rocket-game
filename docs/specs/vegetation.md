@@ -148,6 +148,8 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
 ## Changelog
+
+- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Cleared authored [civilian plots](civilian-scenery.md) of trees and ground cover only on the Distance Run course.
 - 2026-12-13 — linked foliage backlight to live sun direction without rebuilding vegetation.
 - 2026-12-13 — Excluded [Distance Run sites](target-course.md) from ground cover and scattered vegetation.

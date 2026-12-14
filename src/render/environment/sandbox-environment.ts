@@ -1,5 +1,6 @@
 import {
   Color,
+  Vector3,
   Fog,
   Group,
   Mesh,
@@ -92,6 +93,7 @@ export function createSandboxEnvironment(
   let activeWorld = world;
 
   const lighting = createLighting(cfg, graphics);
+  const surfaceWeather = uniform(new Vector3());
   const hf = world.heightfield;
   const source = opts.terrainTextures;
   // undefined while deferred, null if unavailable, otherwise owned by this scene.
@@ -103,7 +105,15 @@ export function createSandboxEnvironment(
     if (g.terrainTextures && textures) {
       return {
         build: (region, stride, skirtM, field) =>
-          createSmoothTerrainGeometry(field, stride, world.seaLevel, TERRAIN_MATERIAL_CONFIG, region, skirtM, world.masks),
+          createSmoothTerrainGeometry(
+            field,
+            stride,
+            world.seaLevel,
+            TERRAIN_MATERIAL_CONFIG,
+            region,
+            skirtM,
+            world.masks,
+          ),
         material: createTexturedTerrainMaterial(
           textures,
           TERRAIN_MATERIAL_CONFIG,
@@ -112,6 +122,7 @@ export function createSandboxEnvironment(
           TERRAIN_MATERIAL_CONFIG.detailNormals[g.terrainDetail],
           TERRAIN_MATERIAL_CONFIG.grassVariation[g.terrainDetail],
           TERRAIN_MATERIAL_CONFIG.antiTiling.enabled[g.terrainDetail],
+          surfaceWeather,
         ),
       };
     }
@@ -237,6 +248,7 @@ export function createSandboxEnvironment(
     sun: lighting.sun,
     updateSky(time, skyWeather, deltaSeconds) {
       const state = weather.advance(time, skyWeather, deltaSeconds, current);
+      surfaceWeather.value.set(state.rain, current.clouds ? state.cloud : 0, weather.elapsed);
       scene.fog?.color.copy(fogColor);
       return state;
     },
