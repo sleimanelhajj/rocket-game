@@ -26,6 +26,14 @@ it('keeps good preferences, discards invalid ones and works with storage disable
   vi.restoreAllMocks();
 });
 
+it('chooses a steady replay when the in-game motion preference is enabled', () => {
+  const view = createFlightPresentation(() => true);
+  view.record(frame(0), 0, false);
+  view.record(frame(1), 0.1, true);
+  view.startReplay();
+  expect(view.replayCamera.value).toBe('wide');
+});
+
 it('preserves endpoints on short flights, pauses and seeks independently of live poses', () => {
   const v = createFlightPresentation();
   v.startReplay();

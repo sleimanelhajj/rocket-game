@@ -140,15 +140,14 @@ function triplanarWeights(): { bw: V3; sum: Node<'float'> } {
  * World-space detail-normal offset (UDN, see detail-normal.ts): planar layers add (t.x, 0, t.y);
  * rock is triplanar (Golus). Mixed by splat weights, faded with distance, added to the geometric normal.
  */
-function detailNormalNode(nrm: LayerTextures, layers: TerrainMaterialConfig, mode: DetailNormalMode): V3 {
+function detailNormalNode(nrm: LayerTextures, layers: TerrainMaterialConfig, mode: DetailNormalMode, w: Node<'vec4'>): V3 {
   const xz = positionWorld.xz;
   const tn = (t: Texture, uv: Node<'vec2'>) => texture(t, uv).xyz.mul(2).sub(1);
   const planar = (l: TerrainLayer) => {
     const t = tn(nrm[l], xz.div(layers.tileSizeM[l]));
     return vec3(t.x, 0, t.y).mul(layers.normalStrength[l]);
   };
-  const w = attribute('splat', 'vec4');
-  let offset = mode === 'lite' ? planar('grass').mul(w.y).add(planar('rock').mul(w.z)) : fullDetailOffset(nrm, layers, planar);
+  let offset = mode === 'lite' ? planar('grass').mul(w.y).add(planar('rock').mul(w.z)) : fullDetailOffset(nrm, layers, planar, w);
   if (mode === 'ultra') offset = offset.add(microOffset(nrm, layers, w));
   const dist = positionWorld.sub(cameraPosition).length();
   const fade = float(1).sub(smoothstep(layers.normalFadeStartM, layers.normalFadeEndM, dist));
@@ -168,7 +167,7 @@ function microOffset(nrm: LayerTextures, layers: TerrainMaterialConfig, w: Node<
 }
 
 /** All four layers; rock triplanar (Golus UDN). */
-function fullDetailOffset(nrm: LayerTextures, layers: TerrainMaterialConfig, planar: (l: TerrainLayer) => V3): V3 {
+function fullDetailOffset(nrm: LayerTextures, layers: TerrainMaterialConfig, planar: (l: TerrainLayer) => V3, w: Node<'vec4'>): V3 {
   const xz = positionWorld.xz;
   const tn = (t: Texture, uv: Node<'vec2'>) => texture(t, uv).xyz.mul(2).sub(1);
   const rt = layers.tileSizeM.rock;
@@ -179,8 +178,16 @@ function fullDetailOffset(nrm: LayerTextures, layers: TerrainMaterialConfig, pla
   const side = vec3(0, tx.y, tx.x).mul(bw.x).add(vec3(tz.x, tz.y, 0).mul(bw.z));
   const top = vec3(ty.x, 0, ty.y).mul(bw.y);
   const rock = side.mul(SURFACE_DETAIL.cliffs.normalStrength).add(top.mul(layers.normalStrength.rock)).div(sum);
-  const w = attribute('splat', 'vec4');
   return planar('sand').mul(w.x).add(planar('grass').mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
+}
+
+/** Let brighter grain and outcrops break through a mixed surface. No extra texture fetches.
+ * Squaring the positive weights tightens wide transitions on the coarser island grid. */
+function surfaceMix(sand: V3, grass: V3, rock: V3, snow: V3) {
+  const splat = attribute('splat', 'vec4');
+  const detail = vec4(sand.g, grass.g, rock.g, snow.g).add(0.17);
+  const weights = splat.mul(splat).mul(detail);
+  return weights.div(dot(weights, vec4(1)).max(0.0001));
 }
 
 /** Texture both side projections as one strata layer, preserving the original top projection. */
@@ -221,11 +228,10 @@ export function createTexturedTerrainMaterial(
   };
   const planar = (l: TerrainLayer) =>
     antiTiledSample(tex[l], xz.div(layers.tileSizeM[l]), at).mul(macro(l, layers.tileSizeM[l])).mul(tint(l));
-  // Ultra: large drier/greener patches in the grass (one noise evaluation).
+  // Dry irregular pastures form breaks in the deep green grass on medium and above.
   const [vr, vg, vb] = layers.grassVariationTint;
-  const grassPatch = mx_noise_float(xz.div(layers.grassVariationScaleM))
-    .mul(0.5)
-    .add(0.5)
+  const pasture = mx_noise_float(xz.div(layers.grassVariationScaleM));
+  const grassPatch = smoothstep(-0.24, 0.32, pasture)
     .mul(grassVariation);
   const grass =
     grassVariation > 0 ? planar('grass').mul(mix(vec3(1), vec3(vr, vg, vb), grassPatch)) : planar('grass');
@@ -237,11 +243,12 @@ export function createTexturedTerrainMaterial(
     .div(bsum)
     .mul(macro('rock', rt))
     .mul(tint('rock'));
-  const w = attribute('splat', 'vec4');
   const wet = SURFACE_DETAIL.wetSand;
   const wetness = float(1).sub(smoothstep(0, wet.dryAtM, positionWorld.y.sub(seaLevelM)));
   const sand = planar('sand').mul(mix(float(1), float(wet.diffuse), wetness));
-  const albedo = sand.mul(w.x).add(grass.mul(w.y)).add(rock.mul(w.z)).add(planar('snow').mul(w.w));
+  const snow = planar('snow');
+  const w = surfaceMix(sand, grass, rock, snow);
+  const albedo = sand.mul(w.x).add(grass.mul(w.y)).add(rock.mul(w.z)).add(snow.mul(w.w));
   const depth = clamp(
     positionWorld.y
       .sub(seaLevelM)
@@ -254,7 +261,7 @@ export function createTexturedTerrainMaterial(
   // Broad moving pockets of shade across the hills. The medium path skips the extra noise.
   let shade: Node<'float'> = float(1);
   if (weather && (normalMode === 'full' || normalMode === 'ultra')) {
-    const shadowUV = xz.div(310).add(vec2(0.019, 0.007).mul(weather.z));
+    const shadowUV = xz.div(310).sub(vec2(0.016, 0.012).mul(weather.z));
     const coverage = smoothstep(-0.21, 0.28, mx_noise_float(shadowUV));
     shade = shade.sub(coverage.mul(weather.y).mul(0.36));
   }
@@ -263,8 +270,9 @@ export function createTexturedTerrainMaterial(
     .mul(shade)
     .mul(mix(float(1), float(0.61), rain));
   if (textures.normal && normalMode !== 'off')
-    mat.normalNode = detailNormalNode(textures.normal, layers, normalMode);
-  const shore = mix(float(TERRAIN_ROUGHNESS), float(wet.roughness), wetness.mul(w.x));
+    mat.normalNode = detailNormalNode(textures.normal, layers, normalMode, w);
+  const dry = mix(float(TERRAIN_ROUGHNESS), float(SURFACE_DETAIL.stoneRoughness), w.z);
+  const shore = mix(dry, float(wet.roughness), wetness.mul(w.x));
   mat.roughnessNode = mix(shore, float(0.36), rain.mul(float(1).sub(w.y.mul(0.58))));
   mat.metalness = 0;
   return mat;

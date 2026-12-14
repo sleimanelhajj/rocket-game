@@ -102,17 +102,19 @@ export const ENVIRONMENT_CONFIG: EnvironmentConfig = {
   },
   style: { sandMaxM: 4, rockSlopeNy: 0.78, rockMinM: 480, snowMinM: 620, colorJitter: 0.06 },
   lighting: {
-    sunElevationDeg: 38,
-    sunAzimuthDeg: 135,
-    sunIntensity: 3.0,
-    hemiIntensity: 1.2,
+    sunElevationDeg: 28,
+    sunAzimuthDeg: 128,
+    sunIntensity: 4.1,
+    hemiIntensity: 0.82,
     shadowHalfSizeM: 250,
     sunDistanceM: 1500,
     shadowReceiverMarginM: 100,
-    shadowBias: -0.0004,
-    shadowNormalBiasM: 0.5,
+    shadowBias: -0.000035,
+    shadowNormalBiasM: 0.16,
   },
   fog: { color: 0xa9c4dc, nearFraction: 0.35 },
   water: { planeSizeFactor: 2.2 },
   sky: { scaleM: 100000, turbidity: 2.5, rayleigh: 1.2, mieCoefficient: 0.005, mieDirectionalG: 0.8 },
 };
+
+export const APRON_SHADOW = { zoom: 4, innerM: 24, outerM: 210 } as const;

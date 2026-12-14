@@ -1,6 +1,6 @@
 /**
  * Engine exhaust: bright core + longer plume (additive, HDR so bloom catches it), throttle-driven length,
- * flicker, optional shock diamonds, and a warm engine light. Shared by the GLB and placeholder missile views.
+ * flicker and optional shock diamonds. Surface lighting uses the shared event light. Shared by the GLB and placeholder missile views.
  * Spec: docs/specs/rocket-effects.md §2.1–2.2
  */
 import {
@@ -10,7 +10,6 @@ import {
   Group,
   Mesh,
   MeshBasicNodeMaterial,
-  PointLight,
   type UniformNode,
 } from 'three/webgpu';
 import {
@@ -73,7 +72,12 @@ function flameMaterial(
   const t = positionGeometry.z.negate().clamp(0, 1);
   const grad = mix(mix(color(hot), color(mid), smoothstep(0, 0.35, t)), color(tail), smoothstep(0.35, 1, t));
   const shockBoost = shock
-    ? sin(t.mul(SHOCK_BANDS).sub(time.mul(3))).max(0).pow(6).mul(t.oneMinus()).mul(shock).add(1)
+    ? sin(t.mul(SHOCK_BANDS).sub(time.mul(3)))
+        .max(0)
+        .pow(6)
+        .mul(t.oneMinus())
+        .mul(shock)
+        .add(1)
     : float(1);
   // Fade toward the tip and at grazing angles so the cylinder reads as a soft volume, not a tube.
   const facing = abs(dot(normalView, positionViewDirection));
@@ -99,14 +103,9 @@ export function createExhaustFlame(cfg = EFFECTS_CONFIG, tier = EFFECTS_TIERS.me
   plume.name = 'exhaust_plume';
   core.renderOrder = plume.renderOrder = 12;
 
-  const light = new PointLight(cfg.light.color, 0, cfg.light.distanceM, 2);
-  light.position.z = -0.6;
-  light.castShadow = false;
-
   const object = new Group();
   object.name = 'exhaust_flame';
-  object.add(plume, core, light);
-  let lightOn = tier.engineLight;
+  object.add(plume, core);
   let shockOn = tier.shockDiamonds;
 
   return {
@@ -118,30 +117,25 @@ export function createExhaustFlame(cfg = EFFECTS_CONFIG, tier = EFFECTS_TIERS.me
       power.value = cruise ? f.cruisePower : 1;
       shock.value = !cruise && shockOn ? 0.6 : 0;
       object.visible = s > 0;
-      if (s <= 0) {
-        light.intensity = 0;
-        return;
-      }
+      if (s <= 0) return;
       const flicker =
-        1 + f.flickerAmount * (0.6 * Math.sin(timeS * 53) + 0.3 * Math.sin(timeS * 97 + 1.3) + 0.1 * Math.sin(timeS * 211));
+        1 +
+        f.flickerAmount *
+          (0.6 * Math.sin(timeS * 53) + 0.3 * Math.sin(timeS * 97 + 1.3) + 0.1 * Math.sin(timeS * 211));
       const len = s * flicker;
       core.scale.set(f.coreRadiusM * rs, f.coreRadiusM * rs, f.coreLengthM * len);
       const pr = f.plumeRadiusM * rs * (0.8 + 0.2 * Math.min(1, s));
       plume.scale.set(pr, pr, f.plumeLengthM * len);
-      light.intensity = lightOn && !cruise ? cfg.light.intensity * s * flicker : 0;
     },
     setTier(t) {
       shockOn = t.shockDiamonds;
       shock.value = t.shockDiamonds ? 0.6 : 0;
-      lightOn = t.engineLight;
-      light.visible = t.engineLight;
     },
     dispose() {
       coreGeo.dispose();
       plumeGeo.dispose();
       coreMat.dispose();
       plumeMat.dispose();
-      light.dispose();
     },
   };
 }

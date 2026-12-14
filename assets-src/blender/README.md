@@ -14,12 +14,22 @@ Original models, built by script in Blender 5.3 (via the Blender MCP) so they ca
 | `export_glb.py` | Rebuilds both models and exports both GLBs + saves the `.blend` files |
 | `../mk1-dart.blend`, `../launcher-01.blend` | Saved working files |
 
-Rebuild everything from Blender's Python console (or the MCP `execute_blender_code` tool):
+Rebuild the base models from Blender's Python console (or the MCP `execute_blender_code` tool):
 
 ```python
 P = "<repo>/assets-src/blender/"
 exec(open(P + "export_glb.py").read())
 ```
+
+## Wind Pass
+
+After exporting base models, run the following from the repository root with a fresh Blender process. Tested with Blender 5.3.1 in background mode.
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/build_range_art.py
+```
+
+This final art pass writes `tomahawk.glb`, `launcher-01.glb` and `range-apron.glb` to `public/assets/models`. The script builds from project sources and keeps the named nodes used in animation. Run `npm test -- src/render/missile/range-art.test.ts` to check the models after export.
 
 ## Highland Drive
 

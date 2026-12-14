@@ -71,8 +71,8 @@ function dir(rng: Rng, minY: number): Point3 {
 }
 const scale = (d: Point3, s: number): Point3 => ({ x: d.x * s, y: d.y * s, z: d.z * s });
 
-const DUST0: Rgb = [0.62, 0.55, 0.45];
-const DUST1: Rgb = [0.5, 0.5, 0.5];
+const DUST0: Rgb = [0.49, 0.41, 0.31];
+const DUST1: Rgb = [0.57, 0.57, 0.56];
 const FIRE0: Rgb = [1, 0.85, 0.5];
 const FIRE1: Rgb = [0.9, 0.25, 0.05];
 const SMOKE0: Rgb = [0.12, 0.11, 0.1];
@@ -85,15 +85,22 @@ export function blastParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
   const b = cfg.blast;
   const smoke: ParticleSpec[] = [];
   for (let i = 0; i < b.puffs; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const s = b.speedMps * rng.range(0.4, 1);
-    const v = { x: Math.cos(a) * s, y: rng.range(0.3, 2.5), z: Math.sin(a) * s };
-    smoke.push(puff(o, v, b.lifeS * rng.range(0.7, 1.3), b.sizeM, DUST0, DUST1, 0.6, 0.4, 1.4));
+    const a = (i + rng.next()) * 2 * Math.PI / b.puffs;
+    const high = i % 4 === 0;
+    const s = b.speedMps * (high ? rng.range(0.2, 0.5) : rng.range(0.55, 1));
+    const v = { x: Math.cos(a) * s, y: high ? rng.range(2, 4) : rng.range(0.3, 1.4), z: Math.sin(a) * s };
+    const origin = { x: o.x + v.x * 0.05, y: o.y + 0.38, z: o.z + v.z * 0.05 };
+    smoke.push({
+      ...puff(origin, v, b.lifeS * rng.range(0.7, 1.3), b.sizeM, high ? DUST1 : DUST0, DUST1,
+        rng.range(0.26, 0.48), 0.4, 1.4),
+      floorY: o.y + 0.15, fadeInS: rng.range(0.10, 0.24),
+    });
   }
   const fire: ParticleSpec[] = [];
   for (let i = 0; i < b.firePuffs; i++) {
     const v = scale(dir(rng, 0), b.speedMps * rng.range(0.2, 0.6));
-    fire.push(puff(o, v, b.fireLifeS * rng.range(0.6, 1.2), [1, 3.5], FIRE0, FIRE1, 0.9, 0, 3));
+    const origin = { x: o.x, y: o.y + 0.65, z: o.z };
+    fire.push(puff(origin, v, b.fireLifeS * rng.range(0.6, 1.2), [0.45, 1.6], FIRE0, FIRE1, 0.46, 0, 3));
   }
   return { fire, smoke, flash: true };
 }
@@ -108,7 +115,10 @@ export function padDust(rng: Rng, o: Point3, count: number, d: EffectsConfig['du
     const speed = rng.range(...d.radialMps);
     const origin = { x: o.x + r * dx, y: o.y + d.liftM, z: o.z + r * dz };
     const velocity = { x: speed * dx, y: rng.range(...d.upMps), z: speed * dz };
-    return puff(origin, velocity, rng.range(...d.lifeS), d.diameterM, d.startColor, d.endColor, d.opacity, 0, d.dragPerS);
+    return {
+      ...puff(origin, velocity, rng.range(...d.lifeS), d.diameterM, d.startColor, d.endColor, d.opacity, 0, d.dragPerS),
+      floorY: o.y + 0.15,
+    };
   });
 }
 

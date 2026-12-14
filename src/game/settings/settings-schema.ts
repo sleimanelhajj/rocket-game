@@ -34,6 +34,13 @@ export const MIGRATIONS: ReadonlyArray<(data: RawRecord) => RawRecord> = [
     rollSensitivity: sensitivity,
     ...data,
   }),
+  // v3 → v4: old saves retain their master gain. Channel levels are independent.
+  (data) => ({
+    effectsVolume: DEFAULT_SETTINGS.effectsVolume,
+    ambienceVolume: DEFAULT_SETTINGS.ambienceVolume,
+    reducedMotion: DEFAULT_SETTINGS.reducedMotion,
+    ...data,
+  }),
 ];
 
 function isRecord(value: unknown): value is RawRecord {
@@ -106,6 +113,9 @@ export function sanitizeSettings(raw: unknown): Settings {
     gamepad: sanitizeBindings(r.gamepad, d.gamepad, isBindableButton),
     units: pickEnum(r.units, UNIT_SYSTEMS, d.units),
     masterVolume: pickNumber(r.masterVolume, MASTER_VOLUME_LIMITS, d.masterVolume),
+    effectsVolume: pickNumber(r.effectsVolume, MASTER_VOLUME_LIMITS, d.effectsVolume),
+    ambienceVolume: pickNumber(r.ambienceVolume, MASTER_VOLUME_LIMITS, d.ambienceVolume),
+    reducedMotion: pickBool(r.reducedMotion, d.reducedMotion),
     showFps: pickBool(r.showFps, d.showFps),
   };
 }

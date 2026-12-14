@@ -9,7 +9,7 @@
 
 ## Flight options
 
-Both modes offer an accessible View menu on the pad and in flight. Choose Chase (the original default), Profile, Wide or Orbit, optional cockpit instruments instead of plain digital speed and altitude, environmental sound, time of day and weather. Preserve unit preferences, speed warnings and pause. Save choices independently of careers on this device. Sanitize fields and handle unavailable storage. The pad and original impact camera stay intact. Alternate views use the same scene, stable world up and safe ground clearance. The daylight and weather clocks stop during pause and while hidden. Renderer wind animation can continue. Environmental audio and cockpit instruments default off. Store all choices in `flight.presentation.v1` using local storage.
+Both modes offer an accessible View menu on the pad and in flight. Choose Chase (the original default), Profile, Wide or Orbit, optional cockpit instruments instead of plain digital speed and altitude, environmental sound, time of day and weather. Preserve unit preferences, speed warnings and pause. Save choices independently of careers on this device. Sanitize fields and handle unavailable storage. The pad and original impact camera stay intact. Alternate views use the same scene, stable world up and safe ground clearance. The daylight and weather clocks stop during pause and while hidden. Renderer wind animation can continue. Environmental audio defaults on for a fresh profile. Honour a saved off selection. Cockpit instruments default off. Store all choices in `flight.presentation.v1` using local storage.
 
 ## Cinematic replay
 
@@ -30,6 +30,7 @@ Save the cosmetic controls in each sampled frame. Preserve the original impact b
 - [x] Verify cockpit dials and View menu placement at 390 × 844 and 844 × 390, and check centered results after impact.
 
 ## Changelog
+- 2026-12-15 — Enable environmental sound on first play and preserve saved choices.
 - 2026-12-13 — Implemented and checked the options across both modes, the full Distance Run replay flow and portrait and landscape layouts.
 
 - 2026-12-13 — Specify independent presentation preferences and a read-only replay.

@@ -60,7 +60,14 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
    `HemisphereLight`. When shadows are enabled the sun's shadow camera (orthographic, range per §8.1) follows the focus point.
 6. **Fog**: linear `Fog(hazeColor, viewDistance·fogNearFraction, viewDistance)` on low; aerial haze on medium/high — see [atmosphere](atmosphere.md). View distance comes from the graphics tier. Sun colour also comes from [atmosphere](atmosphere.md). Trees/rocks: [scatter](scatter.md); grass and bushes: [vegetation](vegetation.md) (one shared vegetation GLB, loaded once,
    disposed with the environment).
-7. **Launch pad marker**: a flat concrete disc with a contrasting ring, sitting `padMarkerLiftM` above the pad height.
+7. **Launch pad marker**. Keep the 22 m disc at the existing height. Use one 96-segment mesh with
+   a 512² sRGB concrete surface, weathered amber rim, off-white bay corners, repair joints,
+   aggregate and local wheel wear. Pack roughness in the linear alpha channel. Tile a separate
+   256² linear normal map at 4.4 m per repeat. Use mipmaps and anisotropy and dispose both
+   textures with the material. At the closest normal camera distance the control joints
+   should stay narrow. Limit the contrast of the filtered 86 mm joint texel to 25%
+   on average. Paint lies on the receiver itself so no floating overlay can
+   separate from it. Wet weather darkens concrete and lowers roughness. No moving shadow is baked.
 8. All materials come from `src/render/materials` (shared palette + factory). `dispose()` frees every geometry/material.
 
 ### 2.3 Distance Run extent
@@ -136,15 +143,15 @@ Mirrored in `src/config/environment.ts` (`ENVIRONMENT_CONFIG`).
 | style.rockMinM                       | 125         | m     | —              |                                                       |
 | style.snowMinM                       | 160         | m     | —              |                                                       |
 | style.colorJitter                    | 0.06        | —     | 0–0.2          | per-face brightness ±                                 |
-| lighting.sunElevationDeg             | 38          | deg   | 5–90           |                                                       |
-| lighting.sunAzimuthDeg               | 135         | deg   | 0–360          | from +Z towards +X                                    |
-| lighting.sunIntensity                | 3.0         | —     | —              |                                                       |
-| lighting.hemiIntensity               | 1.2         | —     | —              |                                                       |
+| lighting.sunElevationDeg             | 28          | deg   | 5–90           |                                                       |
+| lighting.sunAzimuthDeg               | 128         | deg   | 0–360          | from +Z towards +X                                    |
+| lighting.sunIntensity                | 4.1         | —     | —              |                                                       |
+| lighting.hemiIntensity               | 0.82        | —     | —              | supplemented by the sky probe                         |
 | lighting.shadowHalfSizeM             | 250         | m     | —              | shadow frustum half-size around focus                 |
 | lighting.sunDistanceM                | 1500        | m     | —              | light placed this far from focus along sun dir        |
 | lighting.shadowReceiverMarginM       | 100         | m     | —              | allowance above ground for objects receiving shadows |
-| lighting.shadowBias                  | −0.0004     | —     | —              |                                                       |
-| lighting.shadowNormalBiasM           | 0.5         | m     | —              |                                                       |
+| lighting.shadowBias                  | −0.000035   | —     | —              | maximum depth bias at long range                      |
+| lighting.shadowNormalBiasM           | 0.16        | m     | —              | scales with texel size                                |
 | fog.color                            | 0xa9c4dc    | rgb   | —              | also gradient sky colour                              |
 | fog.nearFraction                     | 0.35        | —     | 0–1            | × view distance                                       |
 | water.planeSizeFactor                | 2.2         | —     | ≥ 2            | plane side = factor × view distance                   |
@@ -201,11 +208,12 @@ volumetric clouds, night, terrain textures.
 
 ### 8.1 Long-range sun & skylight
 Keep one orthographic sun map following the focus. Half width by shadow option off/low/high/ultra =
-250/250/380/540 m, High and Ultra with tree casters. Refresh bounds on live changes. Normal bias
-0.16 m on high/ultra to keep tree shadows grounded (0.5 otherwise). Medium+ hemisphere sky blends
-65% toward the atmospheric horizon in linear RGB, with 1.5× intensity and 1.25× ground bounce to
-reveal detail under tree crowns. Low retains the base light. Verify extents and reversible switching.
-Checked reversible bounds in tests and reviewed the fixed meadow in WebGPU.
+250/250/380/540 m, High and Ultra with tree casters. The pad uses 4× orthographic zoom
+inside 24 m, easing to the full range at 210 m. Scale both biases by inverse zoom. Snap
+the projection in light space to whole shadow texels without changing the sun direction or
+the actual focus. Keep altitude culling conservative using the full unzoomed frustum.
+Test whole-texel displacements on the large island, reversible changes, launch paint,
+map colour spaces, wet response and cleanup in `lighting.test.ts` and `apron.test.ts`.
 
 **High-altitude shadow updates (implemented).** Keep the full shadow update rate while any
 receiver could be in the sun camera. The lowest corner of its box sits below the focus by
@@ -222,7 +230,8 @@ normal per-frame updates anywhere in range, including with a stationary camera.
 Owners include `src/config/environment.ts`, `src/render/environment/lighting.ts`,
 `sandbox-environment.ts`, their tests and the active [terrain bound](terrain-lod.md).
 
-On the shipped grids, the first whole metre of focus height where updates pause is
+Historical measurements at the previous 38° sun elevation gave these first whole metres of
+focus height where updates paused. See the formula above for the current moving sun.
 
 | Mode | Highest terrain (m) | Medium (m) | High (m) | Ultra (m) |
 |---|---:|---:|---:|---:|
@@ -261,6 +270,8 @@ call took 33.46 ms. Generation overlaps resource loading and never runs in the f
 Both relief builds produced the same height array checksum.
 
 ## Changelog
+- 2026-12-15 — Implemented the apron in `src/render/environment/apron.ts` and the stabilized shadow projection in `lighting.ts`. Checked the material and reverse views on WebGPU and WebGL2.
+- 2026-12-15 — Specified stable near-pad shadows, lower sunlight and a single weathered apron material.
 - 2026-12-13 — Added [civilian settlements](civilian-scenery.md) to Distance Run and [sky options](sky-weather.md) to both modes.
 - 2026-12-13 — implemented weather and time of day shared by both islands. Shadow bounds use current elevation.
 - 2026-12-13 — Blended the two roads into the island hills and matched the 350 m site to the apron. Verified the gate and original Play elevations.

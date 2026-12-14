@@ -1,26 +1,26 @@
-# Distance Run sound
+# Flight sound
 
 | Field | Value |
 |---|---|
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md) |
-| Owner files | `src/game/run-audio.ts` (engine, roll and cues), `src/game/run-audio.test.ts` (mix and waveform checks), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
+| Owner files | `src/game/run-audio*.ts` (event handling, voice graph, synthesis, tests), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
 Make thrust, a successful crossing and an impact distinguishable by ear. Use original synthesized
 sounds so Distance Run stays playable offline without a sound pack.
 
 ## 2. Behaviour
-1. Create a Web Audio context on a pointer or keyboard gesture in Distance Run with nonzero
+1. Create a Web Audio context on a pointer or keyboard gesture in either live flight mode or the workshop with nonzero
    master volume. A blocked or missing audio API leaves the game playable in silence.
    If graph creation fails, close the unfinished context and retry only on another gesture.
 2. Feed engine power only while the run reports an active engine. More throttle adds brightness
    and volume. Coasting fades the roar and resuming power brings it back.
    Keep the original engine voice and controls through 50% throttle. Above halfway blend in
    a separate thunder-like roll. At full power, the extra bass surges unevenly and carries
-   short raspy edges audible on smaller speakers. Keep the crossing and impact cues unchanged.
-   Prepare the stereo buffer with the other sounds when the mixer first opens,
+   short raspy edges audible on smaller speakers. Keep the crossing and ground impact envelopes.
+   Prepare the stereo buffer with the other sounds while the menu is open,
    keeping synthesis out of the simulation and render steps. Balance both channels
    within 5% in RMS level. Start playback once on demand and reuse it until silence or teardown. Fade it
    to zero on throttle reduction. A run at half power or less never starts the extra loop.
@@ -30,9 +30,10 @@ sounds so Distance Run stays playable offline without a sound pack.
    An unprotected crossing gets the explosion alone. Leaving the course stays silent.
 4. Respect the live master volume. Silence all sources on pause, tab hide, restart, results,
    mode exit or mute. Never replay a finished burst when resuming. Dispose listeners and context
-   on game teardown. Keep the benchmark silent. The sandbox plays only optional ambient sound.
-5. Render the one-shots into short stereo buffers at the context sample rate when the
-   mixer is first created. Reuse them for the entire session. A common soft ceiling
+   on game teardown. Keep the benchmark silent. Sandbox uses the same engine, launch and splash or ground cues.
+5. Warm the buffers off the main thread at 48 kHz. Transfer PCM and terminate the worker.
+   A missing worker, an early gesture or another context sample rate falls back to local synthesis
+   at activation. Reuse buffers for the entire session. A common soft ceiling
    before the master fader keeps overlapping engine, crossing and impact within range.
    The impact must decay before the results panel appears at 2.5 seconds.
 6. Only on a course hit, play a shorter, distinct second thump on the frame the
@@ -97,9 +98,12 @@ before the 1,025-point waveshaper. Restore the original level up to 0.70, then a
 a smooth tanh knee over the remaining 0.24 to keep peaks below 0.94.
 
 ## 4. Interfaces
-Create `createRunAudio(ui, settings)` after the Distance Run session. Call `update(run)` after
-each Distance Run simulation step and `dispose()` at teardown. The audio module observes UI,
-visibility and volume changes independently of simulation ticks.
+Create `createRunAudio(ui, settings, ambient)` after the Distance Run session. Call `launch(position)`
+on the shared launch event, `update(run, ringCount)` after each Distance Run simulation step,
+`engine(power)` and `impact(position, cause)` in sandbox, and `dispose()` at teardown.
+After camera selection call `scene(camera, position, speedMps)` in both modes, including during
+impact. The audio module observes UI, visibility, context interruptions and volume changes
+independently of simulation ticks.
 
 ## 5. Assets
 Web Audio, generated noise and filtered stereo buffers only. No network calls or external samples.
@@ -114,14 +118,14 @@ low passes with a 28 Hz bass cut, a 1,050 Hz edge layer and irregular swells spa
 ceiling while keeping the engine, master fader and one-shot buffers independent.
 
 ## 6. Out of scope
-Music, spatial audio and per-channel controls.
+Music and recorded assets.
 
 ## 7. Acceptance criteria
 - [x] Confirm the same gain and filter targets at 30% and 50%, gradual entry above 50%,
       silence on return to half, and one cached roll across repeated throttle changes.
 - [x] At 44.1, 48 and 96 kHz check the roll's energy, low-frequency weight, movement,
       stereo balance and variation, safe peaks, seamless loop and clean stop on pause.
-- [x] With ambience off, keep the pad and sandbox silent. Respect mute and require a gesture for all sound.
+- [x] With ambience off, keep the pad silent. Respect mute and require a gesture for all sound.
 - [x] More power changes the existing engine voice. Engine sound fades on loss of power.
 - [x] One cue per protected crossing, one primary explosion per impact and a single
       additional burst on a course hit, even across paused frames.
@@ -136,7 +140,50 @@ Music, spatial audio and per-channel controls.
 
 Add optional filtered wind and rain in both modes with smoothed gain from speed and weather. Enable only after a gesture, obey volume, pause, visibility and results. The environmental toggle must leave existing Distance Run sounds alone. Use native [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Advanced_techniques).
 
+## Scene mix
+
+Use the active camera position, forward and rolled up vectors for the listener. Three
+equal-power panners share the effects fader. Lock ignition at the pad, track the engine
+and the crossing with the visible subject, and anchor impacts and debris at contact.
+Use inverse distance, 14 m reference and 0.68 rolloff. Darken each path from 16 kHz
+towards 1.2 kHz over distance, reaching half the range at 48 m. Smooth tonal changes.
+Fall back to a direct connection when spatial nodes are unavailable. No room reverb.
+
+| Voice | Parameters |
+|---|---|
+| Ignition | 0.84 s. Spark at 0 ms, 155 Hz body at 28 ms and broad 810 Hz wash at 54 ms. |
+| Movement | Smooth 0–340 m/s to a 480–2260 Hz band pass with gain up to 0.26, even on coast. Increase roll playback rate from 0.91 to 1.12. |
+| Water | 1.52 s. Low 125 Hz slap and a delayed 3.8 kHz sheet of spray, followed by 44 drops. |
+| Debris | Keep the prop flash cue, add scattered clinks from 80 to 830 ms. Play lower for masonry. |
+| Score | Two quiet dry mallet tones, 784 and 1175 Hz, 90 ms apart. 0.48 s total. One for each new ring count or successful course contact. |
+| Variation | Deterministic per-run pitch variation within ±3% for launch and contact. Start times unchanged. |
+| Weather | Independent gain for an unpositioned stereo bed. Wind gusts through a 460 Hz low pass, rain filtered around 3400 Hz. 240 ms fades. |
+| Routing | Effects and ambience levels precede the shared ceiling. Master follows it. Stop muted groups immediately. |
+
+- [x] Check emitter anchoring, camera rotation, distance filtering, speed, one-shot deduplication and reuse.
+- [x] Check weather and effects isolation, pause, suspension, retry, hidden tab and disposal.
+- [x] Check distinct launch, water and score envelopes and controlled peaks.
+- [x] Compare prepared and fallback buffers, check termination and gesture gating.
+
+### Offline listening check
+
+Run `node scripts/check-mix.cjs` with Chrome installed. If Playwright Core is installed
+outside the project, set `PLAYWRIGHT_CORE` to its absolute module path. The optional
+first argument sets the output directory, which defaults to `dist/audio-check`.
+The script uses the real worker and mixer with a scripted camera and event sequence.
+It writes a nine-second WAV and measurements to JSON. It checks lateral movement,
+near and far impacts, a bounded peak and silence after teardown. Browser device
+activation and live gameplay timing need separate checks.
+
+In one headless Chrome 158 run at 48 kHz the 5,971,200 bytes of PCM took 86.2 ms
+to prepare off-thread. Building the mixer took 5.1 ms with that bank available.
+The default mix peaked at 0.752. Moving the listener from 14 to 84 m reduced
+left-channel RMS by 12.84 dB over the first second of an isolated ground cue.
+Teardown produced digital silence. Timing varies by device.
+
 ## Changelog
+- 2026-12-15 — Implemented scene audio and worker preparation. Verified 23 audio tests and auditioned a mono preview of the offline stereo mix.
+- 2026-12-15 — Specified spatial flight sound, independent controls and distinct launch, movement, score and water cues.
 - 2026-12-13 — Added independent wind and rain layers and tested activation, pause and mute in both modes.
 - 2026-12-13 — Added the cached secondary sound. Verified all 16 audio tests,
   including mute, pause, waveform shape and buffer reuse.

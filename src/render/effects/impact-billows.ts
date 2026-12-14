@@ -6,6 +6,7 @@ import type { Point3 } from './emitters';
 
 type Kind = 'cloud' | 'dust' | 'fleck';
 const cfg = EFFECTS_CONFIG.groundImpact;
+const wind = EFFECTS_CONFIG.trail.windMps;
 export const IMPACT_COUNT = (cfg.clouds + cfg.dust + cfg.flecks) * 1.5;
 
 /** Local offset from contact. Keep the flare in frame for hits on the edges of large buildings. */
@@ -120,9 +121,10 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
       const cloudGrow = 1 - Math.exp(-4.6 * t);
       const spread = 0.1 + 0.9 * cloudGrow;
       const swirl = 0.26 * cloudGrow * Math.sin(b.seed * 6 + t * 3.1);
-      b.x = b.dx * spread + b.dz * swirl + 0.46 * t + t * t * (0.58 + 0.21 * b.seed);
+      const drift = t * cloudGrow * (0.79 + b.seed * 0.28);
+      b.x = b.dx * spread + b.dz * swirl + wind[0] * drift;
       b.y = 0.46 + b.lift * (0.52 * cloudGrow + 0.42 * t) + (b.lift > 1 ? 0.78 * t * t * b.seed : 0);
-      b.z = b.dz * spread - b.dx * swirl;
+      b.z = b.dz * spread - b.dx * swirl + wind[2] * drift;
       const opening = b.core ? 0.68 : 0.19;
       b.size = b.diameter * (opening + (0.87 - opening) * cloudGrow + 0.125 * t);
       b.heat = (saturate(1.32 - (1.32 * t) / b.cool) + 0.5 * saturate(1 - 7 * t)) * (style?.heat ?? 1);
@@ -134,9 +136,10 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
     } else if (b.kind === 'dust') {
       const dustGrow = 1 - Math.exp(-3.8 * t);
       const curl = 0.08 * dustGrow * Math.sin(t * 4 + b.seed * 6);
-      b.x = b.dx * dustGrow + b.dz * curl;
+      const drift = 0.45 * t * dustGrow;
+      b.x = b.dx * dustGrow + b.dz * curl + wind[0] * drift;
       b.y = 0.1 + b.lift * dustGrow;
-      b.z = b.dz * dustGrow - b.dx * curl;
+      b.z = b.dz * dustGrow - b.dx * curl + wind[2] * drift;
       b.size = b.diameter * (0.15 + dustGrow + 0.14 * t);
       b.alpha = saturate(t * 12) * saturate((2.3 - t) / 2.8) * (0.42 + 0.56 * b.seed);
       b.heat = 0;

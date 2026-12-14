@@ -109,6 +109,7 @@ describe('Distance Run practice HUD', () => {
       career.earned.value = 32;
     });
     expect(readout('This flight')).toContain('+$32');
+    expect(readout('This flight')).toContain('Distance');
     expect(screen.queryByText('Practice')).toBeNull();
     expect(screen.getByRole('meter', { name: 'Fuel' }).getAttribute('aria-valuenow')).toBe('75');
   });

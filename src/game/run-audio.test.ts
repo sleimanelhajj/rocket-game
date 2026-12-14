@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { signal } from '@preact/signals';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
 import { createUiStateStore } from './stores';
 import { createRunAudio } from './run-audio';
+import { synthesize } from './run-audio-buffers';
 
 class Param {
   value = 0;
@@ -14,6 +16,7 @@ const source = () => ({
   ...node(),
   buffer: null as AudioBuffer | null,
   loop: false,
+  playbackRate: new Param(),
   start: vi.fn(),
   stop: vi.fn(),
 });
@@ -29,7 +32,18 @@ function makeBuffer(numberOfChannels: number, length: number, sampleRate: number
   };
 }
 
-class Context {
+const position = () => ({ positionX: new Param(), positionY: new Param(), positionZ: new Param() });
+class Context extends EventTarget {
+  listener = {
+    ...position(),
+    forwardX: new Param(),
+    forwardY: new Param(),
+    forwardZ: new Param(),
+    upX: new Param(),
+    upY: new Param(),
+    upZ: new Param(),
+  };
+  createPanner = vi.fn(() => ({ ...node(), ...position(), rolloffFactor: 0, refDistance: 0 }));
   currentTime = 1;
   sampleRate = 48_000;
   state = 'running';
@@ -81,6 +95,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('uses prewarmed PCM at the device rate and still waits for a gesture', () => {
+  const samples = synthesize(48000);
+  samples.noise[0]?.fill(0.25);
+  const terminate = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      terminate = terminate;
+      onmessage?: (event: { data: typeof samples }) => void;
+      postMessage() {
+        this.onmessage?.({ data: samples });
+      }
+    },
+  );
+  const { ctor, play, audio, ctx } = setup();
+  expect(ctor).not.toHaveBeenCalled();
+  expect(terminate).toHaveBeenCalledOnce();
+  play();
+  audio.update(flight);
+  const voice = ctx.createBufferSource.mock.results[0]?.value;
+  expect(voice.buffer.getChannelData(0)[0]).toBe(0.25);
+});
+
 it('unlocks sandbox ambience on the toggle click itself', () => {
   const enabled = signal(false);
   const { ui, audio, ctx } = setup(() => enabled.value);
@@ -117,10 +154,9 @@ it.each([true, false])('mixes optional wind and rain and respects pause, distanc
   expect(ctx.createBufferSource.mock.results.at(-1)!.value.stop).toHaveBeenCalled();
 });
 
-it('waits for a gesture, respects mute and leaves the sandbox and pad silent', () => {
+it('waits for a gesture, respects mute and leaves the pad silent', () => {
   const { ui, audio, ctx, ctor, settings } = setup();
   ui.play();
-  gesture();
   ui.pause();
   ui.toMenu();
   ui.openGarage();
@@ -144,14 +180,19 @@ it('adjusts the original engine with throttle, fades to zero on coast and reuses
   const gains = () => ctx.createGain.mock.results.map((g) => g.value.gain.value);
   const before = gains();
   audio.update({ ...flight, throttle: 1 });
-  const louder = gains().findIndex((value, i) => value > before[i]);
+  // Only the base engine is already sounding at 30%. The upper roll joins above half power.
+  const louder = gains().findIndex((value, i) => before[i] > 0 && value > before[i]);
   expect(louder).toBeGreaterThanOrEqual(0);
   expect(ctx.createBiquadFilter.mock.results.some((f) => f.value.frequency.value === 1850)).toBe(true);
   audio.update({ ...flight, phase: 'coast', engineOn: false });
   expect(gains()[louder]).toBe(0);
   audio.update(flight);
   expect(gains()[louder]).toBeGreaterThan(0);
-  expect(ctx.createBuffer.mock.calls.filter(([channels]) => channels === 1)).toHaveLength(1);
+  expect(
+    ctx.createBuffer.mock.calls.filter(
+      ([channels, frames]) => channels === 1 && frames === 2 * ctx.sampleRate,
+    ),
+  ).toHaveLength(1);
   expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
   expect(ctx.createBufferSource.mock.results[0]?.value.loop).toBe(true);
   settings.value = { ...DEFAULT_SETTINGS, masterVolume: 0.15 };
@@ -167,12 +208,13 @@ it('keeps the original sound through half power, then blends in a reusable roll 
   const drive = (throttle: number) => audio.update({ ...flight, throttle });
   for (const throttle of [0.3, 0.5]) {
     drive(throttle);
-    expect(ctx.createBiquadFilter.mock.results.map((f) => f.value.frequency.value)).toEqual([
-      110,
-      350 + 1500 * throttle,
-    ]);
+    expect(ctx.createBiquadFilter.mock.results.map((f) => f.value.frequency.value)).toEqual(
+      expect.arrayContaining([110, 350 + 1500 * throttle]),
+    );
     const gains = ctx.createGain.mock.results.map((g) => g.value.gain.value);
-    expect(gains).toEqual([DEFAULT_SETTINGS.masterVolume, 0.25, Math.sqrt(throttle), 1.35, 0.35]);
+    expect(gains).toEqual(
+      expect.arrayContaining([DEFAULT_SETTINGS.masterVolume, 0.25, Math.sqrt(throttle), 1.35, 0.35]),
+    );
     expect(ctx.createBufferSource).toHaveBeenCalledOnce();
     expect(ctx.createBuffer).toHaveBeenCalledTimes(cached);
   }
@@ -397,6 +439,91 @@ it('keeps the session usable without Web Audio', () => {
   play();
   audio.update(flight);
   audio.update(crash);
+});
+
+it('anchors ignition and impact, follows the camera and moves the audible engine through a coast', () => {
+  const { audio, ctx, ui } = setup();
+  ui.play();
+  gesture();
+  const camera = new PerspectiveCamera();
+  const subject = new Vector3(4, 9, -20);
+  audio.scene(camera, subject, 0);
+  audio.launch(subject);
+  audio.launch(subject);
+  audio.engine(1);
+  const sources = () => ctx.createBufferSource.mock.results.map((s) => s.value);
+  const roll = sources().find((s) => s.loop && s.buffer.numberOfChannels === 2);
+  const startRate = roll.playbackRate.value;
+  const emitters = ctx.createPanner.mock.results.map((p) => p.value);
+  expect(emitters).toHaveLength(3);
+  expect(emitters.every((p) => p.refDistance === 14 && p.rolloffFactor === 0.68)).toBe(true);
+  const cutoffs = () => ctx.createBiquadFilter.mock.results.map((f) => f.value.frequency.value);
+  const near = cutoffs();
+  camera.position.set(100, 4, 1);
+  camera.rotation.z = Math.PI / 2;
+  subject.x = 12;
+  audio.scene(camera, subject, 320);
+  expect(ctx.listener.positionX.value).toBe(100);
+  expect(ctx.listener.upX.value).toBeCloseTo(-1);
+  expect(ctx.listener.forwardZ.value).toBeCloseTo(-1);
+  expect(roll.playbackRate.value).toBeGreaterThan(startRate);
+  expect(emitters.map((p) => p.positionX.value)).toEqual(expect.arrayContaining([4, 12]));
+  expect(cutoffs().some((hz, i) => hz > 1200 && hz < (near[i] ?? 0))).toBe(true);
+  audio.engine(0);
+  audio.scene(camera, subject, 240);
+  expect(sources().filter((s) => s.loop)).toHaveLength(3);
+  audio.impact(subject, 'water');
+  audio.impact(subject, 'water');
+  subject.x = 33;
+  audio.scene(camera, subject, 0);
+  expect(emitters.map((p) => p.positionX.value)).toEqual(expect.arrayContaining([4, 12]));
+  expect(bursts(ctx).map((b) => b.duration)).toEqual([0.84, 1.52]);
+  for (const b of bursts(ctx)) {
+    expect(rms(b, 0, 0.07)).toBeGreaterThan(0.08);
+    expect(rms(b, b.duration - 0.02, b.duration)).toBeLessThan(0.005);
+  }
+});
+
+it('plays a single dry chime per new score and stops only the muted channel', () => {
+  const { audio, ctx, play, settings } = setup(() => true);
+  play();
+  audio.environment(50, 0);
+  const wind = ctx.createBufferSource.mock.results[0]?.value;
+  audio.update(flight, 1);
+  audio.update(flight, 1);
+  const engine = ctx.createBufferSource.mock.results.find((s) => s.value.loop && s.value !== wind)?.value;
+  const [ping] = bursts(ctx);
+  expect(ping?.duration).toBeCloseTo(0.48);
+  expect(rms(ping!, 0, 0.08)).toBeGreaterThan(0.02);
+  settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0 };
+  expect(engine.stop).toHaveBeenCalledOnce();
+  expect(wind.stop).not.toHaveBeenCalled();
+  audio.update(flight, 2);
+  settings.value = { ...DEFAULT_SETTINGS, ambienceVolume: 0 };
+  expect(wind.stop).toHaveBeenCalledOnce();
+  audio.update(flight, 2);
+  expect(bursts(ctx)).toHaveLength(1);
+  audio.update(flight, 3);
+  expect(bursts(ctx)[1]).toBe(ping);
+});
+
+it('drops interrupted sources without re-triggering queued launches or prop sounds', () => {
+  const { audio, ctx, play } = setup();
+  play();
+  const p = new Vector3(1, 2, 3);
+  audio.launch(p);
+  audio.update(flight);
+  ctx.state = 'suspended';
+  ctx.dispatchEvent(new Event('statechange'));
+  expect(ctx.createBufferSource.mock.results.every((s) => s.value.stop.mock.calls.length)).toBe(true);
+  audio.update(crash);
+  audio.propBurst();
+  ctx.state = 'running';
+  ctx.dispatchEvent(new Event('statechange'));
+  audio.launch(p);
+  audio.update(crash);
+  audio.propBurst();
+  expect(bursts(ctx)).toHaveLength(1);
 });
 
 it('closes a partial graph if buffer setup fails and tries again on a later gesture', () => {

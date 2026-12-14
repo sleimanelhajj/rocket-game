@@ -27,6 +27,6 @@ export function sanitizeOptions(raw: unknown): FlightOptionsState {
     time: choice(TIMES, state?.time),
     weather: choice(WEATHER, state?.weather),
     cockpit: state?.cockpit === true,
-    ambient: state?.ambient === true,
+    ambient: state == null || state.ambient === true,
   };
 }

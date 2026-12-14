@@ -684,7 +684,7 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   }
 }
 
-/* Results share the workshop, but never use its side or bottom camera layout. */
+/* Results keep the gameplay camera and use the edges for the report. */
 .garage--results {
   padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 8px)
     calc(var(--safe-left) + 8px);
@@ -748,6 +748,35 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 0 var(--inset) var(--space-2);
   border: 0;
+}
+@media (min-width: 880px) and (min-height: 481px) {
+  .garage--results.garage--compact {
+    justify-content: flex-end;
+    padding-right: calc(var(--safe-right) + 3vw);
+    background: linear-gradient(90deg,transparent 42%,#041018b8 100%);
+  }
+  .garage--compact .garage__sheet {
+    width: clamp(335px, 31vw, 420px);
+    border-radius: 8px;
+    background: rgb(11 23 31 / 92%);
+  }
+  .garage--compact .garage__sheet h2 { font-size: clamp(21px, 2vw, 26px); }
+  .garage--compact .garage__result dd { font-size: 24px; }
+  .garage--compact .garage__result-actions .ui-btn { letter-spacing: .045em; }
+  .garage--compact .garage__summary:focus-visible {
+    outline: 2px solid #d3e9ef55;
+  }
+}
+@media (max-width: 879px) and (min-height: 660px) {
+  .garage--results.garage--compact {
+    align-items: flex-end;
+    justify-content: center;
+    background: linear-gradient(0deg,#030f17c2,transparent 64%);
+  }
+  .garage--compact .garage__sheet { max-height: 50dvh; }
+  .garage--compact .garage__outcome { padding-bottom: 6px; margin-bottom: 6px; }
+  .garage--compact .garage__rewards { margin-top: 6px; }
+  .garage--compact .garage__summary { padding-block: 10px; }
 }
 .garage--compact .garage__result-actions .ui-btn--primary {
   grid-column: 1 / -1;

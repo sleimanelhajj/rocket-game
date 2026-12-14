@@ -2,10 +2,19 @@
  * Wind sway + leaf translucency for vegetation materials. Spec: docs/specs/vegetation.md §3.3–3.4.
  * Vertex colour `sway` (glTF COLOR_0): R = bend weight, G = leaf flutter weight (baked in Blender).
  */
-import { MeshStandardNodeMaterial, type Material, type MeshStandardMaterial, type Texture, type Vector3 } from 'three/webgpu';
+import {
+  MeshLambertNodeMaterial,
+  MeshStandardNodeMaterial,
+  type Material,
+  type MeshStandardMaterial,
+  type Node,
+  type Texture,
+  type Vector3,
+} from 'three/webgpu';
 import {
   attribute,
   cameraPosition,
+  cameraViewMatrix,
   dot,
   float,
   max,
@@ -39,7 +48,8 @@ export function windOffset(
   if (swayR === 0 && swayG === 0) return [0, 0, 0];
   const len = Math.hypot(w.dirX, w.dirZ);
   const phi = (x + z * 1.3) * w.phasePerM;
-  const main = swayR * ampM * (Math.sin(w.omega * timeS + phi) + 0.35 * Math.sin(2.3 * w.omega * timeS + 1.7 * phi));
+  const main =
+    swayR * ampM * (Math.sin(w.omega * timeS + phi) + 0.35 * Math.sin(2.3 * w.omega * timeS + 1.7 * phi));
   const flutter = swayG * w.flutterAmpM * Math.sin(7 * w.omega * timeS + 3 * phi);
   const s = main + flutter;
   return [(w.dirX / len) * s, 0, (w.dirZ / len) * s];
@@ -47,6 +57,8 @@ export function windOffset(
 
 export interface VegetationMaterialOptions {
   readonly crownHeight?: number;
+  readonly standIn?: boolean;
+  readonly grass?: boolean;
   readonly wind: WindConfig;
   /** Main sway amplitude for this model (trees vs grass). */
   readonly ampM: number;
@@ -55,30 +67,35 @@ export interface VegetationMaterialOptions {
   /** 0 = no translucency. */
   readonly translucency: number;
   readonly sunDir: Vector3;
+  readonly weather?: Node<'vec3'>;
 }
 
 /** Copies the glTF material into a node material with wind, translucency and outward foliage normals. */
-export function createVegetationMaterial(src: Material, o: VegetationMaterialOptions): MeshStandardNodeMaterial {
+export function createVegetationMaterial(src: Material, o: VegetationMaterialOptions) {
   const s = src as MeshStandardMaterial;
-  const m = new MeshStandardNodeMaterial();
+  const foliage = (s.alphaTest ?? 0) > 0;
+  const m = foliage ? new MeshLambertNodeMaterial() : new MeshStandardNodeMaterial();
   m.name = s.name;
   if (s.color) m.color.copy(s.color);
   m.map = s.map ?? null;
-  m.roughness = s.roughness ?? 0.9;
-  m.metalness = s.metalness ?? 0;
+  if (m instanceof MeshStandardNodeMaterial) {
+    m.roughness = s.roughness ?? 0.9;
+    m.metalness = s.metalness ?? 0;
+  }
   m.side = s.side;
-  const foliage = (s.alphaTest ?? 0) > 0;
   if (foliage) {
     m.alphaTest = s.alphaTest;
     // foliage cards carry outward "crown" normals: keep them on back faces too (no flip)
-    m.normalNode = normalViewGeometry;
+    const sky = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
+    const lift = o.grass ? 0.68 : o.standIn ? 0.76 : 0;
+    m.normalNode = lift > 0 ? mix(normalViewGeometry, sky, lift).normalize() : normalViewGeometry;
   }
   if (o.swayItemSize) {
     const w = o.wind;
     const len = Math.hypot(w.dirX, w.dirZ);
     const sway = attribute('color', o.swayItemSize === 4 ? 'vec4' : 'vec3');
     const phi = positionLocal.x.add(positionLocal.z.mul(1.3)).mul(w.phasePerM);
-    const t = time.mul(w.omega);
+    const t = (o.weather?.z ?? time).mul(w.omega);
     const main = sway.x.mul(o.ampM).mul(sin(t.add(phi)).add(sin(t.mul(2.3).add(phi.mul(1.7))).mul(0.35)));
     const flutter = sway.y.mul(w.flutterAmpM).mul(sin(t.mul(7).add(phi.mul(3))));
     m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(main.add(flutter)));
@@ -87,16 +104,17 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const texel = texture(m.map as Texture, uv());
     const tint = vec3(m.color.r, m.color.g, m.color.b);
     const albedo = texel.rgb.mul(tint);
-    if (o.crownHeight) {
-      // A cool interior and sunlit tips without adding shadow casters or a second texture.
-      const height = smoothstep(0, o.crownHeight, positionGeometry.y);
-      const colour = mix(vec3(0.62, 0.76, 0.81), vec3(1.41, 1.36, 1.06), height);
-      m.colorNode = vec4(albedo.mul(colour), texel.a);
-    }
+    // Darker roots and sunlit tips keep small cutouts grounded without a second map.
+    const height = smoothstep(0, o.crownHeight ?? 0.56, positionGeometry.y);
+    const colour = o.grass
+      ? mix(vec3(0.69, 0.73, 0.73), vec3(1.55, 1.34, 1.05), height)
+      : mix(vec3(0.53, 0.65, 0.78), vec3(1.25, 1.28, 1.08), height);
+    m.colorNode = vec4(albedo.mul(colour), texel.a);
     const view = positionWorld.sub(cameraPosition).normalize();
     const back = pow(max(float(0), dot(view, uniform(o.sunDir))), 4);
-    // Soft sky fill keeps densely packed cards legible in shade.
-    m.emissiveNode = albedo.mul(back.mul(o.translucency).add(o.crownHeight ? 0.14 : 0));
+    // Lambert foliage skips the reflective environment lookup. Add modest sky scatter.
+    const direct = o.weather ? float(1).sub(o.weather.y.pow(2).mul(0.87)) : float(1);
+    m.emissiveNode = albedo.mul(back.mul(o.translucency).mul(direct).add(0.13));
   }
   return m;
 }

@@ -1,8 +1,29 @@
 import { VEGETATION_CONFIG } from '@/config/vegetation';
-import { windOffset } from './wind';
+import {
+  MeshLambertNodeMaterial,
+  MeshStandardMaterial,
+  MeshStandardNodeMaterial,
+  Vector3,
+} from 'three/webgpu';
+import { createVegetationMaterial, windOffset } from './wind';
 
 // Spec: docs/specs/vegetation.md §3.3 (CPU mirror of the shader formula)
 const w = VEGETATION_CONFIG.wind;
+
+it('lights cutout foliage diffusely while retaining roughness on bark and rock', () => {
+  const source = new MeshStandardMaterial({ roughness: 0.87 });
+  const opts = { wind: w, ampM: 0.35, sunDir: new Vector3(1, 0, 0), translucency: 0.35, swayItemSize: null };
+  const rock = createVegetationMaterial(source, opts);
+  source.alphaTest = 0.5;
+  const leaves = createVegetationMaterial(source, opts);
+  expect(rock).toBeInstanceOf(MeshStandardNodeMaterial);
+  expect(rock).toMatchObject({ roughness: 0.87 });
+  expect(leaves).toBeInstanceOf(MeshLambertNodeMaterial);
+  expect(leaves.alphaTest).toBeCloseTo(0.5);
+  rock.dispose();
+  leaves.dispose();
+  source.dispose();
+});
 
 describe('windOffset', () => {
   it('does not move vertices with zero sway weight', () => {
@@ -29,7 +50,8 @@ describe('windOffset', () => {
 
   it('adds a small flutter for leaf cards', () => {
     let max = 0;
-    for (let t = 0; t < 5; t += 0.01) max = Math.max(max, Math.abs(windOffset(w, 0, 0, 0, 1, t, w.treeAmpM)[0]));
+    for (let t = 0; t < 5; t += 0.01)
+      max = Math.max(max, Math.abs(windOffset(w, 0, 0, 0, 1, t, w.treeAmpM)[0]));
     expect(max).toBeGreaterThan(0);
     expect(max).toBeLessThanOrEqual(w.flutterAmpM + 1e-9);
   });

@@ -1,5 +1,6 @@
 /** Rocket effects tuning. Spec: docs/specs/rocket-effects.md §3 — keep in sync. */
 import type { EffectsLevel, GraphicsQualitySettings } from './graphics';
+import { VEGETATION_CONFIG } from './vegetation';
 
 type Vec3 = readonly [number, number, number];
 
@@ -72,33 +73,39 @@ export const EFFECTS_CONFIG = Object.freeze({
     cruiseRadiusScale: 0.6,
     cruisePower: 0.3,
   },
-  light: { intensity: 60, distanceM: 40, flashIntensity: 4000, flashDecayS: 0.6, color: 0xffa050 },
+  light: { intensity: 60, distanceM: 40, flashIntensity: 680, flashDecayS: 0.14, flashRangeM: 18, color: 0xffa050 },
+  ignition: { flashIntensity: 225, flashDecayS: 0.095, flashRangeM: 12 },
+  radiance: { lengthM: 2.55, widthM: 0.86, decayS: 0.74, spillIntensity: 7, rangeM: 4 },
+  surface: { radiusM: 4.8, segments: 16, liftM: 0.055, foamLifeS: 1.8 },
   /** Bloom runs on the emissive buffer only, so threshold can be 0. */
-  bloom: { strength: 1.1, radius: 0.5, threshold: 0 },
+  bloom: { strength: 0.46, radius: 0.36, threshold: 0 },
   /** GTAO (graphics option ambientOcclusion). World-space radius/thickness in metres; strength 0..1 blends toward no AO. */
   ambientOcclusion: { radiusM: 2.5, thicknessM: 2, distanceExponent: 1.4, samples: 9, ultraSamples: 12, resolutionScale: 0.5, strength: 0.85 },
   /** HDR multiplier for fire particles (must exceed bloom.threshold to glow). */
-  fireIntensity: 6,
+  fireIntensity: 3.2,
   trail: {
     spacingM: 1.6,
     minRatePerS: 30,
     lifeS: 4.5,
-    startSizeM: 0.5,
-    endSizeM: 7,
+    startSizeM: 0.86,
+    endSizeM: 6.6,
+    stretchM: 4.4,
+    jitterMps: 0.6,
+    riseS: 0.044,
     buoyancyMps2: 0.6,
     dragPerS: 1.2,
-    windMps: [1.5, 0, 0.5] as Vec3,
+    windMps: [1.65 * VEGETATION_CONFIG.wind.dirX, 0, 1.65 * VEGETATION_CONFIG.wind.dirZ] as Vec3,
     /** Fraction of the missile's velocity a puff keeps (opposite of exhaust direction is added separately). */
     inheritVelocity: 0.05,
     exhaustSpeedMps: 25,
-    startColor: [0.8, 0.77, 0.74] as Vec3,
-    endColor: [0.6, 0.6, 0.62] as Vec3,
-    startAlpha: 0.5,
-    /** Turbofan cruise leaves only a faint haze trail (real turbofan exhaust is nearly invisible). */
-    cruiseAlphaScale: 0.1,
-    cruiseSizeScale: 0.5,
+    startColor: [0.88, 0.81, 0.71] as Vec3,
+    endColor: [0.55, 0.61, 0.67] as Vec3,
+    startAlpha: 0.46,
+    /** Keep a thinner thread visible during cruise in the chase camera. */
+    cruiseAlphaScale: 0.5,
+    cruiseSizeScale: 0.76,
   },
-  blast: { puffs: 60, firePuffs: 18, speedMps: 14, lifeS: 3.5, fireLifeS: 0.5, sizeM: [2, 9] as readonly [number, number] },
+  blast: { puffs: 60, firePuffs: 12, speedMps: 14, lifeS: 3.2, fireLifeS: 0.32, sizeM: [1.1, 5.4] as readonly [number, number] },
   dust: {
     radiusM: [1.5, 3] as const, liftM: 0.18, jitter: 0.4,
     radialMps: [8, 13] as const, upMps: [0.1, 0.6] as const, dragPerS: 1.1,
@@ -108,7 +115,7 @@ export const EFFECTS_CONFIG = Object.freeze({
   shimmer: { offsetM: 3.8, radiusM: 1.35, cruiseScale: 0.55, maxRadius: 0.12, peakPx: 2.5, speedX: 12, speedY: 17, waveX: 23, waveY: 17 },
   groundImpact: {
     clouds: 24, dust: 32, flecks: 40, noiseSize: 128,
-    flashIntensity: 850, flashDecayS: 0.13,
+    flashIntensity: 570, flashDecayS: 0.13, flashRangeM: 18,
     coolS: [0.5, 0.95] as const, dustRadius: [6, 9] as const,
   },
   explosion: {

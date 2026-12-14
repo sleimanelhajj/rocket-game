@@ -74,6 +74,6 @@ export const VEGETATION_LEVELS: Readonly<Record<VegetationLevel, VegetationLevel
   off: { lodDistanceM: 0, radiusM: { grass: 0, bush: 0 } },
   low: { lodDistanceM: 90, radiusM: { grass: 0, bush: 0 } },
   medium: { lodDistanceM: 140, radiusM: { grass: 45, bush: 90 } },
-  high: { lodDistanceM: 200, radiusM: { grass: 70, bush: 130 } },
+  high: { lodDistanceM: 148, radiusM: { grass: 70, bush: 130 } },
   ultra: { lodDistanceM: 260, radiusM: { grass: 100, bush: 180 } },
 };

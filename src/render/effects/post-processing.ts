@@ -36,6 +36,7 @@ export interface PresenterOptions {
 }
 
 export interface ScenePresenter {
+  prepare(): Promise<void>;
   render(): void;
   setOptions(o: PresenterOptions): void;
   dispose(): void;
@@ -54,11 +55,13 @@ export function createScenePresenter(
   cfg = EFFECTS_CONFIG,
 ): ScenePresenter {
   let pipeline: RenderPipeline | null = null;
+  let preparePass: (() => Promise<void>) | undefined;
   let updateHeat: (() => void) | undefined;
   let current: PresenterOptions = { tier: initial.tier, bloom: false, ambientOcclusion: false };
   const build = (o: PresenterOptions): RenderPipeline => {
     const p = new RenderPipeline(renderer);
     const scenePass = pass(scene, camera);
+    preparePass = () => scenePass.compileAsync(renderer);
     // Bloom only what materials mark as emissive (flame, fire) — sky, snow and water never glow.
     scenePass.setMRT(
       mrt(
@@ -111,10 +114,24 @@ export function createScenePresenter(
     current = { ...o };
     pipeline?.dispose();
     updateHeat = undefined;
+    preparePass = undefined;
     pipeline = o.bloom || o.ambientOcclusion || o.heat ? build(o) : null;
   };
   setOptions(initial);
   return {
+    async prepare() {
+      const target = renderer.getRenderTarget(),
+        mrtState = renderer.getMRT(),
+        context = renderer.contextNode;
+      try {
+        if (preparePass) await preparePass();
+        else await renderer.compileAsync(scene, camera);
+      } finally {
+        renderer.setRenderTarget(target);
+        renderer.setMRT(mrtState);
+        renderer.contextNode = context;
+      }
+    },
     render() {
       updateHeat?.();
       if (pipeline) pipeline.render();

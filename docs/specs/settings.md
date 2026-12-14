@@ -42,7 +42,9 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 | `units` | `metric` | — | `metric` · `imperial` | HUD units |
 | `masterVolume` | 0.8 | fraction | 0–1, step 0.05 | shown as % |
 | `showFps` | `false` | — | bool | HUD FPS readout |
-| `SETTINGS_SCHEMA_VERSION` | 3 | — | — | bump + add migration on shape change |
+| `effectsVolume`, `ambienceVolume` | 1, 0.65 | fraction | 0–1, step 0.05 | separate effects and outdoor sound levels |
+| `reducedMotion` | `false` | — | bool | suppress extra camera motion, also respect OS preference |
+| `SETTINGS_SCHEMA_VERSION` | 4 | — | — | bump + add migration on shape change |
 | `SETTINGS_STORAGE_KEY` | `missile-launcher:settings` | — | — | IndexedDB key |
 | `SETTINGS_SAVE_DEBOUNCE_MS` | 300 | ms | 0–2000 | |
 
@@ -56,7 +58,7 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 See [screens](screens.md) — SettingsScreen.
 
 ## 6. Out of scope (this stage)
-Per-channel audio volumes, language, cloud sync, auto-detecting quality from measured FPS.
+Language, cloud sync, auto-detecting quality from measured FPS.
 
 ## 7. Acceptance criteria
 - [x] `load()` on empty storage yields `DEFAULT_SETTINGS` (or the given first-run defaults; a saved choice wins).
@@ -81,7 +83,16 @@ Home, End, PageUp, PageDown, Insert, Delete, Backspace and Tab. Physical letter 
 - [x] Check v2 migration, v3 roundtrip and duplicate/invalid binding repair.
 - [x] Validate default and custom aliases, code and button ranges, and immutable conflict swaps.
 
+## 9. Schema v4
+Preserve all v3 preferences. Fill absent channel volumes and reduced motion from the defaults.
+Keep the flight View menu's separate environmental audio preference independent of these gains.
+
+- [x] Round trip v4 settings, preserve v3 mute and bindings, reject invalid values.
+- [x] Expose labeled effects and ambience sliders and a reduced motion switch.
+
 ## Changelog
+- 2026-12-15 — Implemented and tested v4 migration and the three independent sliders and reduced motion switch.
+- 2026-12-15 — Specified schema v4 audio channels and reduced motion.
 - 2026-12-13 — The saved Adaptive resolution switch uses v3 graphics overrides. Existing saves inherit the preset default.
 - 2026-12-12 — specified v3 controls migration and sanitization.
 - 2026-12-09 — created and implemented (Stage 1)

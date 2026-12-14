@@ -52,7 +52,7 @@ describe('Distance Run speed cues', () => {
     fx.dispose();
   });
 
-  it('fades in a soft veil with bounded shake and restores exact camera orientation', () => {
+  it('reserves the kick for the crossing and restores exact camera orientation', () => {
     const { fx, pose, camera, rotation, veil, ripple } = setup();
     fx.update(pose, 290, 0.01);
     expect(veil.visible || ripple.visible).toBe(false);
@@ -62,8 +62,7 @@ describe('Distance Run speed cues', () => {
     expect(veil.getWorldPosition(new Vector3())).toEqual(pose.position);
     const rising = veil.material.opacity;
     expect(rising).toBeGreaterThan(0);
-    expect(camera.quaternion.angleTo(rotation)).toBeGreaterThan(0);
-    expect(camera.quaternion.angleTo(rotation)).toBeLessThan(0.0021);
+    expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.restoreCamera();
     expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.update(pose, 340, 0.01);
@@ -75,8 +74,7 @@ describe('Distance Run speed cues', () => {
     expect(veil.visible).toBe(true);
     expect(veil.material.opacity).toBeGreaterThan(0);
     expect(veil.material.opacity).toBeLessThan(0.13);
-    expect(camera.quaternion.angleTo(rotation)).toBeGreaterThan(0);
-    expect(camera.quaternion.angleTo(rotation)).toBeLessThan(0.001);
+    expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.restoreCamera();
     expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.dispose();
@@ -98,7 +96,24 @@ describe('Distance Run speed cues', () => {
     fx.dispose();
   });
 
-  it.each([340, 1020])('keeps only a light vibration at %i m/s after fading once', (speed) => {
+  it('attenuates the one-time kick at a distance and stops by 0.32 seconds', () => {
+    const { fx, pose, camera, rotation } = setup();
+    for (const distance of [20, 80, 120]) {
+      fx.reset();
+      camera.position.copy(pose.position);
+      camera.position.z += distance;
+      fx.update(pose, 340, 0.01);
+      expect(camera.quaternion.angleTo(rotation)).toBeCloseTo(
+        distance === 20 ? 0.008 : distance === 80 ? 0.004 : 0,
+        5,
+      );
+      fx.update(pose, 340, 0.33);
+      expect(camera.quaternion.equals(rotation)).toBe(true);
+    }
+    fx.dispose();
+  });
+
+  it.each([340, 1020])('settles the camera completely at %i m/s after fading once', (speed) => {
     const { fx, pose, camera, rotation, veil, ripple, motion } = setup();
     fx.update(pose, speed, 0.01);
     fx.update(pose, speed, 0.45);
@@ -106,22 +121,19 @@ describe('Distance Run speed cues', () => {
     fx.update(pose, speed, 1.36);
     expect(veil.visible || ripple.visible).toBe(false);
     expect(veil.parent?.visible).toBe(false);
-    let maxAngle = 0;
     for (let i = 0; i < 120; i++) {
       fx.update(pose, speed, 1 / 60);
-      maxAngle = Math.max(maxAngle, camera.quaternion.angleTo(rotation));
+      expect(camera.quaternion.equals(rotation)).toBe(true);
       fx.restoreCamera();
       expect(camera.quaternion.equals(rotation)).toBe(true);
     }
-    expect(maxAngle).toBeGreaterThan(0.0006);
-    expect(maxAngle).toBeLessThan(0.001);
     fx.update(pose, speed, 0);
     expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.update(pose, 300, 0.03);
     expect(camera.quaternion.equals(rotation)).toBe(true);
     fx.update(pose, 350, 0.02);
     expect(veil.visible || ripple.visible).toBe(false);
-    expect(camera.quaternion.angleTo(rotation)).toBeLessThan(0.001);
+    expect(camera.quaternion.equals(rotation)).toBe(true);
     motion.matches = true;
     fx.update(pose, speed, 0.02);
     expect(camera.quaternion.equals(rotation)).toBe(true);

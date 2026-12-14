@@ -104,7 +104,9 @@ export function buildSmoothTerrainGeometryData(hf: Heightfield, opts: SmoothTerr
       const k = vj * n + vi;
       const h = heightAtVertex(hf, i, j);
       positions.set([-hf.halfExtentM + i * hf.cellSizeM, h, -hf.halfExtentM + j * hf.cellSizeM], k * 3);
-      const nrm = gradientNormal(hf, i, j, s);
+      // Use one native step even on coarse chunks. A retained vertex then has the same
+      // illumination and surface weights on either side of every LOD transition.
+      const nrm = gradientNormal(hf, i, j, 1);
       normals.set(nrm, k * 3);
       const m = opts.masks;
       const surface = m ? { flow: m.flow[j * hf.verticesPerSide + i] ?? 0, deposit: m.deposit[j * hf.verticesPerSide + i] ?? 0 } : undefined;

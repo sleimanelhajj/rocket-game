@@ -1,7 +1,8 @@
 import { Color, DirectionalLight, HemisphereLight, Object3D, SRGBColorSpace, Vector3 } from 'three/webgpu';
 import { ATMOSPHERE_CONFIG } from '@/config/atmosphere';
 import { sunColorForElevation } from './atmosphere-math';
-import type { EnvironmentConfig } from '@/config/environment';
+import { APRON_SHADOW, type EnvironmentConfig } from '@/config/environment';
+import { inverseLerp, lerp } from '@/core/math';
 import type { GraphicsQualitySettings } from '@/config/graphics';
 import { PALETTE } from '../materials/palette';
 import { sunDirection } from './sun-direction';
@@ -15,7 +16,7 @@ export interface EnvironmentLighting {
   readonly sunDir: Vector3;
   readonly objects: readonly Object3D[];
   setSurfaceCeiling(heightM: number): void;
-  follow(focus: FocusPoint): void;
+  follow(focus: FocusPoint, pad?: FocusPoint): void;
   applyQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
 }
@@ -61,10 +62,31 @@ export function createLighting(
     if (!active) shadow.needsUpdate = false;
   };
 
-  const follow = (focus: FocusPoint): void => {
+  const right = new Vector3();
+  const up = new Vector3();
+  function stabilizeProjection() {
+    const { shadow, target } = sun;
+    const size = shadow.mapSize.x;
+    const scale = (size * cam.zoom) / (cam.right - cam.left);
+    // Project onto the two axes of Three's lookAt camera. Offsetting the frustum
+    // keeps the sun and target exact, even at the distant island coordinates.
+    right.set(sunDir.z, 0, -sunDir.x).normalize();
+    up.crossVectors(sunDir, right);
+    const x = target.position.dot(right) * scale;
+    const y = target.position.dot(up) * scale;
+    cam.setViewOffset(size, size, Math.round(x) - x, y - Math.round(y), size, size);
+    shadow.bias = l.shadowBias / cam.zoom;
+    shadow.normalBias = l.shadowNormalBiasM / cam.zoom;
+  }
+
+  const follow = (focus: FocusPoint, pad?: FocusPoint): void => {
     sun.target.position.set(focus.x, focus.y, focus.z);
     sun.position.copy(sun.target.position).addScaledVector(sunDir, l.sunDistanceM);
     sun.target.updateMatrixWorld();
+    const d = pad ? sun.target.position.distanceTo(pad) : Infinity;
+    const t = inverseLerp(APRON_SHADOW.innerM, APRON_SHADOW.outerM, d);
+    cam.zoom = lerp(APRON_SHADOW.zoom, 1, t * t * (3 - 2 * t));
+    if (sun.castShadow) stabilizeProjection();
     updateShadows();
   };
 
@@ -73,12 +95,11 @@ export function createLighting(
     cam.left = cam.bottom = -range;
     cam.right = cam.top = range;
     cam.updateProjectionMatrix();
-    sun.shadow.normalBias = range > l.shadowHalfSizeM ? 0.16 : l.shadowNormalBiasM;
     const skylight = g.viewDistance !== 'near';
     hemi.color.setHex(PALETTE.hemiSky);
     if (skylight) hemi.color.lerp(new Color(ATMOSPHERE_CONFIG.hazeColor), 0.65);
     hemi.groundColor.setHex(PALETTE.hemiGround).multiplyScalar(skylight ? 1.25 : 1);
-    hemi.intensity = l.hemiIntensity * (skylight ? 1.5 : 1);
+    hemi.intensity = l.hemiIntensity;
     sun.castShadow = g.shadows;
     updateShadows();
     if (sun.shadow.mapSize.x !== g.shadowMapSize) {
@@ -86,6 +107,7 @@ export function createLighting(
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
+    if (sun.castShadow) stabilizeProjection();
   };
 
   follow({ x: 0, y: 0, z: 0 });

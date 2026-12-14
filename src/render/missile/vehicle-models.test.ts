@@ -135,6 +135,7 @@ describe('createVehicleViews', () => {
     missile.update({ snapshot, throttle: 1, engineOn: true, visible: true, timeS: 0, ...cruise });
     const flame = missile.object.getObjectByName('exhaust_flame') as Object3D;
     expect(flame.visible).toBe(true);
+    expect(flame.getObjectByProperty('isPointLight',true)).toBeUndefined();
     expect(worldPos(flame).distanceTo(SOCKET_EXHAUST)).toBeCloseTo(0, 5);
     expect(plumeLen()).toBeGreaterThan(low);
     const pos = new Vector3();

@@ -113,6 +113,19 @@ describe('SettingsScreen', () => {
     expect(onChange).toHaveBeenCalledWith({ masterVolume: 0.25 });
   });
 
+  it('changes the effects, ambience and reduced motion settings independently', () => {
+    const { settings } = setup();
+    fireEvent.input(screen.getByLabelText(/effects volume/i), { target: { value: '0.6' } });
+    fireEvent.input(screen.getByLabelText(/ambience volume/i), { target: { value: '0.15' } });
+    fireEvent.click(screen.getByRole('switch', { name: /reduce motion/i }));
+    expect(settings.value).toMatchObject({
+      masterVolume: 0.8,
+      effectsVolume: 0.6,
+      ambienceVolume: 0.15,
+      reducedMotion: true,
+    });
+  });
+
   it('changes units', () => {
     const { onChange } = setup();
     fireEvent.click(screen.getByRole('radio', { name: /imperial/i }));

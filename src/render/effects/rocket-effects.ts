@@ -2,18 +2,33 @@
  * Rocket effects composition: smoke trail, nozzle fire, launch blast, impact explosion/splash, flash light.
  * Render-only; driven by app.ts from sim events. Spec: docs/specs/rocket-effects.md
  */
-import { Group, PointLight, Vector3, type Scene } from 'three/webgpu';
+import { DirectionalLight, Group, PointLight, Vector3, type Scene } from 'three/webgpu';
 import { createRng, type Rng } from '@/core';
 import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CourseTarget } from '@/config/target-course';
 import type { CrashCause } from '@/sim/missile/types';
-import { blastParticles, explosionParticles, padDust, separationParticles, trailSpawnCount, type Burst, type Point3 } from './emitters';
+import {
+  blastParticles,
+  explosionParticles,
+  padDust,
+  separationParticles,
+  type Burst,
+  type Point3,
+} from './emitters';
+import { createTrail } from './trail';
+import { createRadiance } from './exhaust-radiance';
 import { createImpactDetail } from './impact-detail';
 import { createGroundImpact } from './ground-impact';
 import { secondaryPulse } from './impact-billows';
 import { createHeat, updateHeat, type HeatState } from './heat-shimmer';
-import { clearParticles, createParticlePool, spawnParticle, stepParticles, type ParticlePool } from './particle-pool';
-import { createParticleLayer, type ParticleLayer } from './particle-layer';
+import {
+  clearParticles,
+  createParticlePool,
+  spawnParticle,
+  stepParticles,
+  type ParticlePool,
+} from './particle-pool';
+import { createParticleLayer, type ParticleLook } from './particle-layer';
 
 export interface RocketEffectsState {
   readonly engineOn: boolean;
@@ -32,7 +47,12 @@ export interface RocketEffects {
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
   launched(groundPoint: Point3): void;
-  crashed(cause: CrashCause | 'shockwave', at: Point3, mode?: 'play' | 'distance', hit?: CourseTarget | null): void;
+  crashed(
+    cause: CrashCause | 'shockwave',
+    at: Point3,
+    mode?: 'play' | 'distance',
+    hit?: CourseTarget | null,
+  ): void;
   boosterSeparated(at: Point3): void;
   reset(): void;
   setTier(tier: EffectsTierSettings): void;
@@ -41,213 +61,210 @@ export interface RocketEffects {
   dispose(): void;
 }
 
-/** Fire layer gets this share of the particle budget. */
-const FIRE_SHARE = 0.35;
-/** Nozzle fire puffs per trail puff. */
-const NOZZLE_FIRE_RATIO = 0.3;
+function makeLayers(tier: EffectsTierSettings, cfg: EffectsConfig, look: ParticleLook, previous?: Layers) {
+  const fireCap = Math.max(16, Math.round(tier.particleBudget * 0.35));
+  const smokeCap = Math.max(32, tier.particleBudget - fireCap);
+  const smoke = createParticleLayer(smokeCap, 'smoke', 1, look);
+  const fire = createParticleLayer(fireCap, 'fire', cfg.fireIntensity, look);
+  const smokePool = createParticlePool(smokeCap, previous?.smokePool);
+  const firePool = createParticlePool(fireCap, previous?.firePool);
+  return {
+    smoke,
+    fire,
+    smokePool,
+    firePool,
+    sync(eye?: Point3) {
+      smoke.sync(smokePool, eye);
+      fire.sync(firePool);
+    },
+    dispose() {
+      smoke.mesh.removeFromParent();
+      fire.mesh.removeFromParent();
+      smoke.dispose();
+      fire.dispose();
+    },
+  };
+}
 
 interface Layers {
   readonly smokePool: ParticlePool;
   readonly firePool: ParticlePool;
-  readonly smoke: ParticleLayer;
-  readonly fire: ParticleLayer;
 }
 
-function makeLayers(tier: EffectsTierSettings, cfg: EffectsConfig, previous?: Layers): Layers {
-  const fireCap = Math.max(16, Math.round(tier.particleBudget * FIRE_SHARE));
-  const smokeCap = Math.max(32, tier.particleBudget - fireCap);
-  return {
-    smokePool: createParticlePool(smokeCap, previous?.smokePool),
-    firePool: createParticlePool(fireCap, previous?.firePool),
-    smoke: createParticleLayer(smokeCap, 'smoke'),
-    fire: createParticleLayer(fireCap, 'fire', cfg.fireIntensity),
-  };
-}
+type Flash = Pick<EffectsConfig['light'], 'flashIntensity' | 'flashDecayS' | 'flashRangeM'>;
 
-export function createRocketEffects(scene: Scene, tier: EffectsTierSettings, cfg: EffectsConfig = EFFECTS_CONFIG): RocketEffects {
+export function createRocketEffects(
+  scene: Scene,
+  tier: EffectsTierSettings,
+  cfg: EffectsConfig = EFFECTS_CONFIG,
+  groundHeightAt?: (x: number, z: number) => number,
+): RocketEffects {
   const root = new Group();
   root.name = 'rocket-effects';
-  let layers = makeLayers(tier, cfg);
-  let dustCount = tier.dustPuffs;
   const heat = createHeat();
-  let shimmer = tier.shimmer;
   const groundImpact = createGroundImpact();
-  const detail = createImpactDetail();
+  const detail = createImpactDetail(cfg.surface, groundImpact.tile, groundHeightAt);
+  const radiance = createRadiance(groundImpact.tile, cfg.radiance);
+  const sun = scene.getObjectByName('sun');
+  const lightDirection = new Vector3(0, 1, 0);
+  const look = { tile: groundImpact.tile, lightDirection, low: tier.level === 'low' };
+  let layers = makeLayers(tier, cfg, look);
   let level = tier.level ?? 'medium';
-  root.add(detail.group);
-  root.add(layers.smoke.mesh, layers.fire.mesh, groundImpact.mesh);
-
-  const flash = new PointLight(cfg.light.color, 0, 0, 2);
+  const flash = new PointLight(cfg.light.color, 0, cfg.light.flashRangeM, 2);
+  flash.name = 'event-light';
   flash.castShadow = false;
-  root.add(flash);
-  let flashOn = tier.engineLight;
-  let flashT = Infinity;
-  let pulse: ReturnType<typeof secondaryPulse> | undefined;
-  let flashStyle: Pick<EffectsConfig['light'], 'flashIntensity' | 'flashDecayS'> = cfg.light;
-
-  let rng: Rng = createRng(1);
-  let seed = 1;
-  let carry = 0;
-  let hasPrev = false;
-  const prev = new Vector3();
-  const tr = cfg.trail;
-  const wind = { windX: tr.windMps[0], windY: tr.windMps[1], windZ: tr.windMps[2] };
+  root.add(
+    detail.group,
+    detail.mark,
+    radiance.mesh,
+    flash,
+    groundImpact.mesh,
+    layers.smoke.mesh,
+    layers.fire.mesh,
+  );
   scene.add(root);
 
-  const addBurst = (b: Burst): void => {
+  const [windX, windY, windZ] = cfg.trail.windMps;
+  const wind = { windX, windY, windZ };
+  const trail = createTrail(cfg.trail, wind);
+  let flashT = Infinity;
+  let pulse: ReturnType<typeof secondaryPulse> | undefined;
+  let flashStyle: Flash = cfg.light;
+  let rng: Rng = createRng(1);
+  let seed = 1;
+  let launched = false,
+    separated = false,
+    ended = false;
+  const lastEye = new Vector3();
+
+  function addBurst(b: Burst) {
     b.smoke.forEach((p) => spawnParticle(layers.smokePool, p));
     b.fire.forEach((p) => spawnParticle(layers.firePool, p));
-  };
-  const startFlash = (at: Point3, on: boolean, style: typeof flashStyle = cfg.light): void => {
-    pulse = undefined;
+  }
+  function startFlash(at: Point3, style: Flash) {
     flashStyle = style;
-    if (!on) return;
     flash.position.set(at.x, at.y + 2, at.z);
+    flash.distance = style.flashRangeM;
     flashT = 0;
-  };
-
-  const emitTrail = (s: RocketEffectsState, dt: number): void => {
-    if (!s.engineOn || s.propulsion === 'off') {
-      hasPrev = false;
-      return;
+  }
+  // Keep the light object and shadow setup constant. Only its position, range and energy change.
+  function updateLight(s: RocketEffectsState, dt: number) {
+    flashT += dt;
+    let propBurst = false;
+    if (pulse && flashT >= pulse.style.delay) {
+      propBurst = true;
+      const { x, y, z } = groundImpact.mesh.position;
+      flash.position.set(x + pulse.x, y + pulse.y + 1, z + pulse.z);
+      flashT -= pulse.style.delay;
+      pulse = undefined;
     }
-    const cruise = s.propulsion === 'cruise';
-    const alphaScale = cruise ? tr.cruiseAlphaScale : 1;
-    const sizeScale = cruise ? tr.cruiseSizeScale : 1;
-    if (!hasPrev) {
-      prev.copy(s.nozzle);
-      hasPrev = true;
-      carry = 0;
+    flash.intensity = 0;
+    if (!tier.engineLight) return propBurst;
+    if (flashT < flashStyle.flashDecayS * 4) {
+      flash.intensity = flashStyle.flashIntensity * Math.exp(-flashT / flashStyle.flashDecayS);
+    } else if (!ended && s.engineOn && s.propulsion !== 'off') {
+      flash.position.copy(s.nozzle).addScaledVector(s.exhaustDir, 0.48);
+      const cruise = s.propulsion === 'cruise';
+      flash.distance = cruise ? cfg.radiance.rangeM : cfg.light.distanceM;
+      flash.intensity = (cruise ? cfg.radiance.spillIntensity : cfg.light.intensity) * s.throttle;
     }
-    const dist = prev.distanceTo(s.nozzle);
-    const r = trailSpawnCount(carry, dist, dt, tr);
-    carry = r.carry;
-    const th = Math.max(0.2, s.throttle);
-    for (let k = 0; k < r.count; k++) {
-      const f = (k + rng.next()) / r.count; // spread along this frame's segment
-      const x = prev.x + (s.nozzle.x - prev.x) * f;
-      const y = prev.y + (s.nozzle.y - prev.y) * f;
-      const z = prev.z + (s.nozzle.z - prev.z) * f;
-      const ex = tr.exhaustSpeedMps * th * rng.range(0.5, 1);
-      const j = 1.5;
-      spawnParticle(layers.smokePool, {
-        x, y, z,
-        vx: s.velocity.x * tr.inheritVelocity + s.exhaustDir.x * ex + rng.range(-j, j),
-        vy: s.velocity.y * tr.inheritVelocity + s.exhaustDir.y * ex + rng.range(-j, j),
-        vz: s.velocity.z * tr.inheritVelocity + s.exhaustDir.z * ex + rng.range(-j, j),
-        lifeS: tr.lifeS * rng.range(0.75, 1.25),
-        startSize: tr.startSizeM * sizeScale * rng.range(0.8, 1.2),
-        endSize: tr.endSizeM * sizeScale * rng.range(0.7, 1.3),
-        r0: tr.startColor[0], g0: tr.startColor[1], b0: tr.startColor[2],
-        r1: tr.endColor[0], g1: tr.endColor[1], b1: tr.endColor[2],
-        alpha: tr.startAlpha * th * alphaScale,
-        buoyancy: tr.buoyancyMps2,
-        drag: tr.dragPerS,
-      });
-      if (!cruise && rng.next() < NOZZLE_FIRE_RATIO) {
-        spawnParticle(layers.firePool, {
-          x, y, z,
-          vx: s.exhaustDir.x * ex, vy: s.exhaustDir.y * ex, vz: s.exhaustDir.z * ex,
-          lifeS: rng.range(0.08, 0.2),
-          startSize: 0.25, endSize: 0.8,
-          r0: 1, g0: 0.8, b0: 0.45, r1: 0.9, g1: 0.25, b1: 0.05,
-          alpha: 0.45 * th, buoyancy: 0, drag: 4,
-        });
-      }
-    }
-    prev.copy(s.nozzle);
-  };
+    return propBurst;
+  }
 
   return {
     root,
-    get heat() { return shimmer ? heat : undefined; },
+    get heat() {
+      return tier.shimmer ? heat : undefined;
+    },
     update(s, dt, eye) {
-      groundImpact.update(dt, eye, !flashOn);
+      if (eye) lastEye.copy(eye);
+      if (sun instanceof DirectionalLight)
+        lightDirection.subVectors(sun.position, sun.target.position).normalize();
+      groundImpact.update(dt, eye, level === 'low');
       detail.update(dt, level);
-      if (shimmer) updateHeat(heat, s, dt, cfg);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
-      emitTrail(s, dt);
-      layers.smoke.sync(layers.smokePool);
-      layers.fire.sync(layers.firePool);
-      flashT += dt;
-      let propBurst = false;
-      if (pulse && flashT >= pulse.style.delay) {
-        propBurst = true;
-        const { x, y, z } = groundImpact.mesh.position;
-        flash.position.set(x + pulse.x, y + pulse.y + 1, z + pulse.z);
-        flashT -= pulse.style.delay;
-        pulse = undefined;
+      if (!ended) {
+        if (tier.shimmer) updateHeat(heat, s, dt, cfg);
+        radiance.update(s, dt);
+        trail.emit(s, dt, rng, layers.smokePool, layers.firePool);
       }
-      flash.intensity = flashOn && flashT < flashStyle.flashDecayS * 4
-        ? flashStyle.flashIntensity * Math.exp(-flashT / flashStyle.flashDecayS)
-        : 0;
-      return propBurst;
+      layers.sync(eye);
+      return updateLight(s, dt);
     },
     launched(at) {
+      if (launched || ended) return;
+      launched = true;
       rng = createRng(++seed);
+      radiance.launch();
       addBurst(blastParticles(rng, at, cfg));
-      for (const p of padDust(rng, at, dustCount, cfg.dust)) spawnParticle(layers.smokePool, p);
-      startFlash(at, flashOn);
-      if (flashOn) flashT = cfg.light.flashDecayS * 1.5; // launch flash is a weaker, shorter one
+      for (const p of padDust(rng, at, tier.dustPuffs, cfg.dust)) spawnParticle(layers.smokePool, p);
+      startFlash(at, cfg.ignition);
     },
     crashed(cause, at, mode = 'play', hit) {
-      hasPrev = false;
+      if (ended) return;
+      ended = true;
+      heat.strength = flash.intensity = 0;
+      flashT = Infinity;
+      radiance.reset();
+      trail.reset();
       if (cause === 'ground') {
-        detail.start(at);
-        if (mode === 'play' && level !== 'low') groundImpact.start(at, createRng(seed + 749));
+        pulse = mode === 'distance' && hit ? secondaryPulse(at, hit) : undefined;
+        detail.start(at, false, pulse?.floor);
+        if (mode === 'distance') {
+          startFlash(at, cfg.groundImpact);
+          groundImpact.start(at, rng, pulse);
+          return;
+        }
+        if (level !== 'low') groundImpact.start(at, createRng(seed + 749));
+      } else if (cause === 'water') {
+        detail.start(at, true);
       }
-      if (mode === 'distance' && cause === 'ground') {
-        startFlash(at, true, cfg.groundImpact);
-        pulse = hit ? secondaryPulse(at, hit) : undefined;
-        groundImpact.start(at, rng, pulse);
-        return;
-      }
-      const b = explosionParticles(rng, cause === 'shockwave' ? 'ground' : cause, at, cfg);
-      addBurst(b);
-      startFlash(at, flashOn && b.flash);
+      const burst = explosionParticles(rng, cause === 'shockwave' ? 'ground' : cause, at, cfg);
+      addBurst(burst);
+      if (burst.flash) startFlash(at, cfg.light);
     },
     boosterSeparated(at) {
+      if (separated || ended) return;
+      separated = true;
       addBurst(separationParticles(rng, at, cfg));
     },
     reset() {
+      launched = separated = ended = false;
       groundImpact.reset();
       detail.reset();
-      heat.strength = 0;
-      heat.timeS = 0;
+      radiance.reset();
+      trail.reset();
+      heat.strength = heat.timeS = 0;
       clearParticles(layers.smokePool);
       clearParticles(layers.firePool);
-      layers.smoke.sync(layers.smokePool);
-      layers.fire.sync(layers.firePool);
-      hasPrev = false;
-      carry = 0;
+      layers.sync();
       flashT = Infinity;
       pulse = undefined;
       flash.intensity = 0;
     },
     setTier(t) {
       level = t.level ?? 'medium';
-      flashOn = t.engineLight;
-      dustCount = t.dustPuffs;
-      shimmer = t.shimmer;
-      if (!shimmer) heat.strength = 0;
-      if (t.particleBudget === layers.smokePool.capacity + layers.firePool.capacity) return;
-      const next = makeLayers(t, cfg, layers);
-      next.smoke.sync(next.smokePool);
-      next.fire.sync(next.firePool);
-      root.remove(layers.smoke.mesh, layers.fire.mesh);
-      layers.smoke.dispose();
-      layers.fire.dispose();
+      tier = t;
+      if (!tier.engineLight) flash.intensity = 0;
+      if (!tier.shimmer) heat.strength = 0;
+      const low = level === 'low';
+      if (look.low === low && t.particleBudget === layers.smokePool.capacity + layers.firePool.capacity)
+        return;
+      look.low = low;
+      const next = makeLayers(t, cfg, look, layers);
+      next.sync(lastEye);
+      layers.dispose();
       layers = next;
       root.add(layers.smoke.mesh, layers.fire.mesh);
     },
     counts: () => ({ smoke: layers.smokePool.alive, fire: layers.firePool.alive }),
     dispose() {
       scene.remove(root);
-      groundImpact.dispose();
+      layers.dispose();
       detail.dispose();
-      layers.smoke.dispose();
-      layers.fire.dispose();
+      radiance.dispose();
+      groundImpact.dispose();
       flash.dispose();
     },
   };

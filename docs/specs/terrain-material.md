@@ -13,7 +13,7 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
 
 ## 2. Behaviour
 1. **Layers:** `sand`, `grass`, `rock`, `snow`. Underwater ground uses sand, darkened with depth.
-2. **Blend weights are computed on the CPU per vertex** (pure function `terrainLayerWeights`, unit-tested) and passed to the GPU as a `vec4` vertex attribute `splat` (sand, grass, rock, snow). The shader only samples and mixes — all decision logic is tested TypeScript.
+2. **Base blend weights are computed on the CPU per vertex** (pure function `terrainLayerWeights`, unit-tested) and passed to the GPU as a `vec4` vertex attribute `splat` (sand, grass, rock, snow). The shader refines the blend across mixed texels as described in §2.13.
 3. **Rules** (h = height above sea, s = slope = 1 − normalY, all edges smooth):
    - sand: h below `sandMaxM`, fading out over `sandBlendM`.
    - snow: h above `snowStartM`, full by `snowFullM`; removed on slopes steeper than `snowMaxSlope` (rock shows through).
@@ -52,16 +52,26 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
   sea level + `snowStartM` + 150 m. Resume the local height check below this limit.
   Dispose only instance buffers, leaving shared assets to the vegetation owner.
 
+### 2.13 Upland transitions
+
+Keep the four CPU weights and erosion masks. At shared vertices use the native gradient
+at every LOD to prevent material and lighting jumps between chunks. On textured terrain,
+square each interpolated weight, multiply by the sampled green channel plus 0.17 and renormalize before
+mixing albedo, normals and roughness. A zero weight must remain zero. Use 0.82 dry roughness
+on stone and 0.95 on grass, with a cooler mineral tint and broad patches of dry pasture.
+Break up the pasture with the existing grass noise, avoiding extra map lookups.
+Check stable seam normals and splats on a curved field in `terrain-smooth-geometry.test.ts`.
+
 ## 3. Parameters
 | Name | Value | Unit | Notes |
 |---|---|---|---|
 | sandMaxM | 3 | m | above sea |
 | sandBlendM | 4 | m | |
-| snowStartM | 215 | m | |
-| snowFullM | 260 | m | |
+| snowStartM | 600 | m | |
+| snowFullM | 660 | m | |
 | snowMaxSlope | 0.45 | — | 1 − ny |
 | rockSlopeStart / rockSlopeFull | 0.18 / 0.32 | — | |
-| rockHeightM | 170 | m | bare rock above treeline |
+| rockHeightM | 470 | m | bare rock above treeline |
 | edgeNoise | 0.08 | — | jitter amplitude |
 | tileSizeM | grass 12, sand 10, rock 18, snow 14 | m | one texture repeat |
 | macroScale | 0.13 | × | second sample frequency |
@@ -73,9 +83,9 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
 | microNormal tileDivisor / strength / fadeEndM | 4.5 / 0.55 / 120 m | — | ultra |
 | grassVariation | low 0 · medium 0.35 · high 0.5 · ultra 0.6 | — | keyed by `graphics.terrainDetail` |
 | antiTiling | on medium+ · rotationDeg 37 · scale 0.81 · offset 0.31/0.57 tiles · noiseTiles 2.3 · blend 0.3 – 0.7 | — | rule 11 |
-| grassVariationScaleM / grassVariationTint | 140 m / 1.22, 1.05, 0.72 | — | |
+| grassVariationScaleM / grassVariationTint | 92 m / 1.65, 1.18, 0.82 | — | |
 | erosion | gullyRock 0.6 · gullySlopeMin 0.08 · riverbedSand 0.7 · riverbedFlowMin 0.6 · screeRock 0.5 · screeSlopeMin 0.12 | — | see terrain-erosion.md §6 |
-| tint (linear RGB ×) | sand 1.05/1.0/0.95 · grass 0.55/0.9/0.5 · rock 1.3/1.25/1.2 · snow 1.1/1.1/1.12 | — | the grass photo is dry tan grass (avg sRGB 0.70/0.65/0.41); tint makes it green |
+| tint (linear RGB ×) | sand 1.05/1.0/0.95 · grass 0.42/0.86/0.84 · rock 1.14/1.22/1.32 · snow 1.1/1.1/1.12 | — | the grass source photograph is dry tan |
 
 ## 4. Textures (CC0, Poly Haven)
 | Layer | Asset | Map | Source size (1k JPG) |
@@ -121,6 +131,8 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+- 2026-12-15 — Implemented native gradients, normalized layer blending and upland tints. Checked the shared-vertex test and the flight view.
+- 2026-12-15 — Specified coherent LOD gradients and material transitions across uplands.
 
 - 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Kept pebbles off the roads, runway and [course sites](target-course.md).

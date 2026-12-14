@@ -5,6 +5,7 @@ import {
   LineBasicMaterial,
   LineSegments,
   type Node,
+  type Color,
   Vector3,
 } from 'three/webgpu';
 import {
@@ -24,9 +25,12 @@ import type { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import type { EffectsLevel } from '@/config/graphics';
 import { rainAtHeight } from '@/config/sky-weather';
 import { createRng } from '@/core/math';
+import { createHighlandSky } from './highland-sky';
 
 /** Add a wind-sheared veil to the existing sky pass. No extra dome, depth pass or blend draw. */
-export function addHighClouds(sky: SkyMesh) {
+export function addHighClouds(sky: SkyMesh, horizon: Color) {
+  const ridges = createHighlandSky(horizon);
+  sky.material.addEventListener('dispose', ridges.dispose);
   const drift = uniform(0);
   const storm = uniform(0);
   const tint = uniform(new Vector3(1, 1, 1));
@@ -35,7 +39,7 @@ export function addHighClouds(sky: SkyMesh) {
     const rgb = base.rgb.toVar();
     const dir = positionWorld.sub(cameraPosition).normalize();
     If(sky.cloudCoverage.greaterThan(0).and(dir.y.greaterThan(0.015)), () => {
-      const plane = dir.xz.div(dir.y.max(0.05)).mul(vec2(0.7, 2.7)).add(vec2(drift, 0));
+      const plane = dir.xz.div(dir.y.max(0.05)).sub(vec2(0.8, 0.6).mul(drift)).mul(vec2(0.7, 2.7));
       const bands = mx_noise_float(plane).add(mx_noise_float(plane.mul(3.7)).mul(0.36));
       const opacity = smoothstep(-0.12, 0.56, bands)
         .mul(smoothstep(0.015, 0.26, dir.y))
@@ -45,9 +49,10 @@ export function addHighClouds(sky: SkyMesh) {
     });
     // Cover the horizon too, so a rainy sky does not leave a bright seam at the waterline.
     const rainSky = mix(vec3(0.25, 0.32, 0.39), vec3(0.085, 0.115, 0.16), dir.y.clamp(0, 1));
-    return vec4(mix(rgb, rainSky, storm), 1);
+    const skyLight = ridges.composite(rgb, dir, sky.sunPosition);
+    return vec4(mix(skyLight, rainSky, storm), 1);
   })();
-  return { drift, storm, tint };
+  return { drift, storm, tint, ridges: ridges.strength };
 }
 
 const COUNTS: Record<EffectsLevel, number> = { low: 0, medium: 320, high: 560, ultra: 768 };

@@ -71,7 +71,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<QualityTier, GraphicsOptions>> = 
     adaptiveResolution: true,
     renderScale: 2, antialias: true, terrainDetail: 'high', shadowQuality: 'high', water: 'high',
     vegetation: 'high', effects: 'high', viewDistance: 'far', clouds: true, fog: true, bloom: true,
-    ambientOcclusion: true,
+    ambientOcclusion: false,
   },
   ultra: {
     adaptiveResolution: true,

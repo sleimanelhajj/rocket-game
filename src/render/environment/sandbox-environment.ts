@@ -20,6 +20,7 @@ import { createWeather } from './sky-weather';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { createTerrainMaterial, createWaterMaterial } from '../materials/material-factory';
 import { createLighting } from './lighting';
+import { createSkyProbe } from './sky-probe';
 import { applyClouds, createLaunchPadMarker, createSky, createWater, createWaterDepthTexture, waterPlaneSizeM } from './sky-water-pad';
 import { ATMOSPHERE_CONFIG } from '@/config/atmosphere';
 import { cloudLookFor } from '@/config/clouds';
@@ -93,6 +94,7 @@ export function createSandboxEnvironment(
   let activeWorld = world;
 
   const lighting = createLighting(cfg, graphics);
+  const probe = createSkyProbe(scene, cfg.lighting);
   const surfaceWeather = uniform(new Vector3());
   const hf = world.heightfield;
   const source = opts.terrainTextures;
@@ -133,7 +135,7 @@ export function createSandboxEnvironment(
   };
   const initialLook = terrainLook(graphics);
   const focusAtPad = ({ launchPad: pad }: SandboxWorld) => ({ x: pad.x, y: pad.heightM, z: pad.z });
-  const padFocus = focusAtPad(world);
+  let padFocus = focusAtPad(world);
   const terrain = createTerrainLod(
     hf,
     world.seaLevel,
@@ -155,13 +157,18 @@ export function createSandboxEnvironment(
     skyColor: ATMOSPHERE_CONFIG.hazeColor,
   });
   const water = createWater(cfg, graphics, oceanFor(graphics));
-  const pad = createLaunchPadMarker(world.launchPad, cfg);
+  const pad = createLaunchPadMarker(world.launchPad, cfg, surfaceWeather);
   // one shared vegetation GLB for trees, rocks, bushes and grass (vegetation.md)
   let vegModels: VegetationModels | null = null;
-  const loadVegOnce = lazyVegetationModels(lighting.sunDir);
-  const loadVeg = (): Promise<VegetationModels> => loadVegOnce().then((m) => (vegModels = m));
+  const loadVegOnce = lazyVegetationModels(lighting.sunDir, undefined, surfaceWeather);
+  let pendingVeg: Promise<VegetationModels> | undefined;
+  const loadVeg = () => pendingVeg ??= loadVegOnce().then((models) => {
+    if (disposed) disposeVegetationModels(models);
+    else vegModels = models;
+    return models;
+  });
   const scatter = createScatterLayer(world, padFocus, loadVeg);
-  const groundCover = createGroundCoverLayer(world, loadVeg);
+  const groundCover = createGroundCoverLayer(world, loadVeg, undefined, cfg.launchPad.markerRadiusM);
   const pebbles = createPebbleLayer(world);
   root.add(pebbles.group);
   let sky: SkyMesh | null = null;
@@ -234,6 +241,7 @@ export function createSandboxEnvironment(
       water.geometry = new PlaneGeometry(size, size).rotateX(-Math.PI / 2);
     }
     lighting.applyQuality(g);
+    probe.setEnabled(g.viewDistance !== 'near');
     scatter.setQuality(g);
     groundCover.setQuality(g);
     applySky(g);
@@ -248,13 +256,14 @@ export function createSandboxEnvironment(
     sun: lighting.sun,
     updateSky(time, skyWeather, deltaSeconds) {
       const state = weather.advance(time, skyWeather, deltaSeconds, current);
+      probe.update(state);
       surfaceWeather.value.set(state.rain, current.clouds ? state.cloud : 0, weather.elapsed);
       scene.fog?.color.copy(fogColor);
       return state;
     },
     async ready() {
       await pending;
-      if (current.vegetation !== 'off') await loadVegOnce();
+      if (current.vegetation !== 'off') await loadVeg();
     },
     update(focus, camera) {
       if (camera) weather.rain.update(camera.position, weather.elapsed, weather.precipitation, current.effects);
@@ -262,7 +271,7 @@ export function createSandboxEnvironment(
       if (sky && activeWorld !== world) sky.position.set(focus.x, focus.y, focus.z);
       water.position.x = focus.x;
       water.position.z = focus.z;
-      lighting.follow(focus);
+      lighting.follow(focus, padFocus);
       const radius = camera && activeWorld !== world
         ? clipRadius(camera, focus)
         : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
@@ -282,11 +291,12 @@ export function createSandboxEnvironment(
       }
       terrain.setField(next.heightfield);
       activeWorld = next;
+      padFocus = focusAtPad(next);
       updateShadowBounds();
       mapHalfExtentM.value = next.halfExtent;
       pad.position.set(next.launchPad.x - world.launchPad.x, 0, next.launchPad.z - world.launchPad.z);
       sky?.position.set(0, 0, 0);
-      scatter.setWorld(next, focusAtPad(next));
+      scatter.setWorld(next, padFocus);
       groundCover.setWorld(next);
       pebbles.setWorld(next);
     },
@@ -310,6 +320,7 @@ export function createSandboxEnvironment(
       depthTexture.dispose();
       disposeTree(root);
       lighting.dispose();
+      probe.dispose();
       sky = null;
     },
   };

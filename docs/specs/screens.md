@@ -41,7 +41,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
    Esc / close → resume.
 7. **CrashScreen**: title by cause (`terrain` → GROUND IMPACT, `water` → WATER IMPACT, `fuel` → OUT OF FUEL,
    `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), optional `REPLAY`, `MAIN MENU`.
-8. **SettingsScreen** has sections for *Graphics* (presets, [Adaptive resolution](graphics-settings.md#9-adaptive-resolution) and individual overrides), *Controls* (see §8), *Display* (units and FPS) and *Audio* (master volume). It also provides
+8. **SettingsScreen** has sections for *Graphics* (presets, [Adaptive resolution](graphics-settings.md#9-adaptive-resolution) and individual overrides), *Controls* (see §8), *Display* (units, FPS and reduced motion) and *Audio* (master, effects and ambience levels). It also provides
    `BACK` and `RESET DEFAULTS` buttons. Each change calls `onChange(patch)` immediately (live apply).
 9. All screens: landscape-first, scrollable if taller than viewport, safe-area padded.
 
@@ -202,6 +202,7 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the compact results, optional replay, workshop disclosure and return to results.
 
 ## Changelog
+- 2026-12-15 — Add independent audio levels and reduced motion.
 
 - 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Verified the centered impact report and Retry. Preserved result state through replay and added sandbox playback.

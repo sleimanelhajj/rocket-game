@@ -104,8 +104,8 @@ describe('graphics presets and overrides', () => {
     expect(u.viewDistance).toBe('max');
   });
 
-  it('ambient occlusion is on for high and ultra only, and can be overridden', () => {
-    expect(QUALITY_TIERS.map((t) => GRAPHICS_TIERS[t].ambientOcclusion)).toEqual([false, false, true, true]);
+  it('ambient occlusion is on for ultra only, and can be overridden', () => {
+    expect(QUALITY_TIERS.map((t) => GRAPHICS_TIERS[t].ambientOcclusion)).toEqual([false, false, false, true]);
     expect(GRAPHICS_OPTION_VALUES.ambientOcclusion).toEqual([false, true]);
     expect(getGraphicsSettings('medium', { ambientOcclusion: true }).ambientOcclusion).toBe(true);
     expect(sanitizeGraphicsOverrides('high', { ambientOcclusion: 'yes' })).toEqual({});

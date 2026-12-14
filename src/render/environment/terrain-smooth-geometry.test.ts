@@ -12,6 +12,16 @@ function makeHf(cells: number, cellSizeM: number, f: (x: number, z: number) => n
 const opts = (stride = 1) => ({ stride, seaLevelM: 0, layers: TERRAIN_MATERIAL_CONFIG });
 
 describe('buildSmoothTerrainGeometryData', () => {
+  it('keeps the native normal and splat on shared vertices when the adjacent chunk changes LOD', () => {
+    const field = makeHf(12, 10, (x, z) => 43 + x * 0.64 + 6 * Math.sin(x * 0.1 + z * 0.05));
+    const fine = buildSmoothTerrainGeometryData(field, opts(1));
+    const coarse = buildSmoothTerrainGeometryData(field, opts(4));
+    for (let i = 0; i < coarse.vertexCount; i++) {
+      const v = Math.floor(i / 4) * 4 * 13 + (i % 4) * 4;
+      expect(coarse.normals.slice(i * 3, i * 3 + 3)).toEqual(fine.normals.slice(v * 3, v * 3 + 3));
+      expect(coarse.splat.slice(i * 4, i * 4 + 4)).toEqual(fine.splat.slice(v * 4, v * 4 + 4));
+    }
+  });
   it('builds an indexed grid with 4 splat weights per vertex', () => {
     const hf = makeHf(8, 10, () => 50);
     const d = buildSmoothTerrainGeometryData(hf, opts(2));

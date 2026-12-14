@@ -104,7 +104,7 @@ describe('v3 controls', () => {
     expect(out).not.toHaveProperty('sensitivity');
     expect(migrateSettings({ sensitivity: 5 }).yawSensitivity).toBe(3);
   });
-  it('round trips custom maps and optional controls with a v3 envelope', () => {
+  it('round trips custom maps and optional controls after migration', () => {
     const data = {
       ...DEFAULT_SETTINGS,
       mouseEnabled: true,
@@ -115,7 +115,7 @@ describe('v3 controls', () => {
       gamepad: { ...DEFAULT_SETTINGS.gamepad, pause: 5 },
     };
     const envelope = serializeSettings(data);
-    expect(envelope.version).toBe(3);
+    expect(envelope.version).toBe(SETTINGS_SCHEMA_VERSION);
     expect(migrateSettings(envelope)).toEqual(data);
   });
   it('clamps axis and mouse limits and discards corrupt preferences', () => {
@@ -153,5 +153,19 @@ describe('v3 controls', () => {
     expect(out.gamepad).toEqual({ ...DEFAULT_SETTINGS.gamepad, pitchUp: 13, pitchDown: 12 });
     expect(sanitizeSettings(out)).toEqual(out);
     expect(sanitizeSettings({ keyboard: [], gamepad: '12' })).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+it('upgrades v3 mute and controls without losing them and persists independent channel settings', () => {
+  const saved = { masterVolume: 0, keyboard: { ...DEFAULT_SETTINGS.keyboard, launch: 'KeyB' } };
+  const migrated = migrateSettings({ version: 3, data: saved });
+  expect(migrated).toMatchObject({ ...saved, effectsVolume: 1, ambienceVolume: 0.65, reducedMotion: false });
+  const next = { ...migrated, effectsVolume: 0.3, ambienceVolume: 0, reducedMotion: true };
+  expect(serializeSettings(next).version).toBe(4);
+  expect(migrateSettings(serializeSettings(next))).toEqual(next);
+  expect(sanitizeSettings({ effectsVolume: 2, ambienceVolume: -1, reducedMotion: 1 })).toMatchObject({
+    effectsVolume: 1,
+    ambienceVolume: 0,
+    reducedMotion: false,
   });
 });

@@ -26,6 +26,12 @@ export interface ParticleSpec {
   readonly buoyancy: number;
   /** Velocity relaxes toward the wind at this rate (1/s). */
   readonly drag: number;
+  /** Optional initial extension along the emission path, in world space. */
+  readonly axis?: { readonly x: number; readonly y: number; readonly z: number };
+  readonly stretchM?: number;
+  readonly fadeInS?: number;
+  /** Surface altitude for ground-contact particles only. */
+  readonly floorY?: number;
 }
 
 export interface ParticleEnv {
@@ -45,10 +51,11 @@ export interface ParticleVisual {
 const FIELDS = [
   'px', 'py', 'pz', 'vx', 'vy', 'vz', 'age', 'life', 'size0', 'size1',
   'r0', 'g0', 'b0', 'r1', 'g1', 'b1', 'alpha', 'buoy', 'drag',
+  'ax', 'ay', 'az', 'rise', 'floor',
 ] as const;
 type Field = (typeof FIELDS)[number];
 
-export type ParticlePool = Record<Field, Float32Array> & {
+export type ParticlePool = Record<Field, Float32Array | Float64Array> & {
   readonly capacity: number;
   alive: number;
   cursor: number;
@@ -59,7 +66,10 @@ const FADE_IN = 0.08;
 
 export function createParticlePool(capacity: number, previous?: ParticlePool): ParticlePool {
   const pool = { capacity, alive: 0, cursor: 0 } as ParticlePool;
-  for (const f of FIELDS) (pool as Record<Field, Float32Array>)[f] = new Float32Array(capacity);
+  // At the distant end of the course, rounding positions to float32 on every
+  // integration step can swallow a whole frame of drift. Quantise at upload.
+  for (const f of FIELDS) pool[f] = f === 'px' || f === 'py' || f === 'pz'
+    ? new Float64Array(capacity) : new Float32Array(capacity);
   if (!previous?.alive || capacity === 0) return pool;
 
   // Only on a budget change. Stable sort preserves circular spawn order for equal ages.
@@ -80,9 +90,9 @@ export function createParticlePool(capacity: number, previous?: ParticlePool): P
 export const isAlive = (p: ParticlePool, i: number): boolean => (p.life[i] ?? 0) > 0;
 
 /** Adds a particle; when full, replaces the oldest-spawned live one. */
-export function spawnParticle(p: ParticlePool, s: ParticleSpec): void {
+export function spawnParticle(p: ParticlePool, s: ParticleSpec): number {
   let slot = -1;
-  for (let k = 0; k < p.capacity; k++) {
+  for (let k = 0; p.alive < p.capacity && k < p.capacity; k++) {
     const i = (p.cursor + k) % p.capacity;
     if (!isAlive(p, i)) {
       slot = i;
@@ -111,26 +121,41 @@ export function spawnParticle(p: ParticlePool, s: ParticleSpec): void {
   p.alpha[slot] = s.alpha;
   p.buoy[slot] = s.buoyancy;
   p.drag[slot] = s.drag;
+  p.ax[slot] = (s.axis?.x ?? 0) * (s.stretchM ?? 0);
+  p.ay[slot] = (s.axis?.y ?? 0) * (s.stretchM ?? 0);
+  p.az[slot] = (s.axis?.z ?? 0) * (s.stretchM ?? 0);
+  p.rise[slot] = s.fadeInS ?? s.lifeS * FADE_IN;
+  p.floor[slot] = s.floorY ?? -1e6;
+  return slot;
+}
+
+/** Closed form of dv/dt = drag × (wind − v) + buoyancy. Also handles partial birth frames. */
+export function advanceParticle(p: ParticlePool, i: number, dt: number, env: ParticleEnv) {
+  if (dt <= 0) return;
+  const age = p.age[i]! + dt;
+  if (age >= p.life[i]!) {
+    p.life[i] = 0;
+    p.alive--;
+    return;
+  }
+  p.age[i] = age;
+  const drag = p.drag[i]!;
+  const relax = -Math.expm1(-drag * dt);
+  const travel = drag > 0 ? relax / drag : dt;
+  const lift = drag > 0 ? (dt - travel) / drag : 0.5 * dt * dt;
+  const dx = p.vx[i]! - env.windX, dy = p.vy[i]! - env.windY, dz = p.vz[i]! - env.windZ;
+  p.px[i] = p.px[i]! + env.windX * dt + dx * travel;
+  p.py[i] = p.py[i]! + env.windY * dt + dy * travel + p.buoy[i]! * lift;
+  p.pz[i] = p.pz[i]! + env.windZ * dt + dz * travel;
+  p.vx[i] = p.vx[i]! - dx * relax;
+  p.vy[i] = p.vy[i]! - dy * relax + p.buoy[i]! * travel;
+  p.vz[i] = p.vz[i]! - dz * relax;
 }
 
 export function stepParticles(p: ParticlePool, dt: number, env: ParticleEnv): void {
   if (p.alive === 0 || dt <= 0) return;
   for (let i = 0; i < p.capacity; i++) {
-    if (!isAlive(p, i)) continue;
-    const age = p.age[i]! + dt;
-    if (age >= p.life[i]!) {
-      p.life[i] = 0;
-      p.alive--;
-      continue;
-    }
-    p.age[i] = age;
-    const k = 1 - Math.exp(-p.drag[i]! * dt);
-    p.vx[i] = p.vx[i]! + (env.windX - p.vx[i]!) * k;
-    p.vy[i] = p.vy[i]! + (env.windY - p.vy[i]!) * k + p.buoy[i]! * dt;
-    p.vz[i] = p.vz[i]! + (env.windZ - p.vz[i]!) * k;
-    p.px[i] = p.px[i]! + p.vx[i]! * dt;
-    p.py[i] = p.py[i]! + p.vy[i]! * dt;
-    p.pz[i] = p.pz[i]! + p.vz[i]! * dt;
+    if (isAlive(p, i)) advanceParticle(p, i, dt, env);
   }
 }
 
@@ -148,7 +173,7 @@ export function particleVisual(p: ParticlePool, i: number, out: ParticleVisual =
   out.r = p.r0[i]! + (p.r1[i]! - p.r0[i]!) * t;
   out.g = p.g0[i]! + (p.g1[i]! - p.g0[i]!) * t;
   out.b = p.b0[i]! + (p.b1[i]! - p.b0[i]!) * t;
-  const fadeIn = Math.min(1, t / FADE_IN);
+  const fadeIn = Math.min(1, p.age[i]! / Math.max(0.001, p.rise[i]!));
   out.alpha = p.alpha[i]! * fadeIn * Math.pow(1 - t, 1.5);
   return out;
 }

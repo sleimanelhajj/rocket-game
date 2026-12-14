@@ -41,7 +41,7 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 | `clouds` | bool | off | on | on | on |
 | `fog` (fog & haze) | bool | on | on | on | on |
 | `bloom` (glow) | bool | off | on | on | on |
-| `ambientOcclusion` (GTAO) | bool | off | off | on | on |
+| `ambientOcclusion` (GTAO) | bool | off | off | off | on |
 
 ### 3.2 UI (`GraphicsSettings`)
 The preset selector accompanies toggles for Adaptive resolution, Clouds, Fog & haze, Glow (bloom), Ambient occlusion and Anti-aliasing (after restart).
@@ -79,7 +79,7 @@ Automatic changes to the selected preset and per-option restart prompts.
 - [x] Overrides beat the preset; invalid / no-op overrides are dropped (tests)
 - [x] v1 settings migrate to v2 with empty overrides (tests: `settings-schema.test.ts`)
 - [x] Picking a preset clears overrides; toggling Clouds stores an override and shows "customised" (tests: `screens.test.tsx`)
-- [x] Ambient occlusion on for High/Ultra only, overridable, invalid values dropped (tests); first-run desktop default
+- [x] Ambient occlusion on for Ultra only, overridable, invalid values dropped (tests); first-run desktop default
       High, saved choice wins (tests: `graphics.test.ts`, `settings-store.test.ts`)
 - [x] Vegetation/AO re-measured via WebGPU queue, see §8.
 - [x] GPU time per tier on the 10 km map (before the vegetation/AO update) (1280×960 canvas, DPR 1.25, three views over the island, 30 frames + GPU wait, 2026-12-12): low 3–5.5 ms, medium 1.9–2.4 ms, high 1.8–2.7 ms, ultra 3–5.6 ms — all far inside 16.7 ms. (In the desktop app's browser pane the page itself is throttled to ≈2 fps; that is the pane, not the game.)
@@ -281,6 +281,8 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+
+- 2026-12-15 · Reserve default GTAO for Ultra and preserve explicit overrides. See the [range review](range-presentation.md).
 
 - 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added adaptive resolution, a saved opt-out, a fixed-size benchmark regression

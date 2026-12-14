@@ -1,6 +1,5 @@
-/** Cosmetic ground interaction. Reuse one annulus texture and one instanced spark mesh. */
+/** Cosmetic ground interaction. The ring at the waterline is reused for each splash. */
 import {
-  AdditiveBlending,
   Color,
   DataTexture,
   DoubleSide,
@@ -11,11 +10,13 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   Quaternion,
-  TetrahedronGeometry,
+  OctahedronGeometry,
   Vector3,
   Matrix4,
 } from 'three/webgpu';
 import type { EffectsLevel } from '@/config/graphics';
+import type { EffectsConfig } from '@/config/effects';
+import { createSurfaceResponse } from './surface-response';
 import { createRng } from '@/core';
 import type { Point3 } from './emitters';
 const counts = { low: 0, medium: 10, high: 22, ultra: 36 };
@@ -47,27 +48,40 @@ function wake() {
   tex.needsUpdate = true;
   return tex;
 }
-export function createImpactDetail() {
+export function createImpactDetail(
+  cfg: EffectsConfig['surface'],
+  tile: DataTexture,
+  ground?: (x: number, z: number) => number,
+) {
   const group = new Group();
   group.name = 'ground-wake';
   const map = wake();
-  const dust = new Mesh(
+  const patch = createSurfaceResponse(cfg, tile, ground);
+  const foam = new Mesh(
     new PlaneGeometry(2, 2),
-    new MeshBasicMaterial({ color: 0xd4b793, map, transparent: true, depthWrite: false, side: DoubleSide }),
+    new MeshBasicMaterial({
+      color: 0xe8faff,
+      map,
+      transparent: true,
+      depthWrite: false,
+      alphaTest: 1 / 255,
+      side: DoubleSide,
+    }),
   );
-  dust.rotation.x = -Math.PI / 2;
-  dust.renderOrder = 10;
+  foam.name = 'surface-foam';
+  foam.rotation.x = -Math.PI / 2;
+  foam.renderOrder = 10;
+  foam.position.y = 0.13;
   const sparks = new InstancedMesh(
-    new TetrahedronGeometry(1),
+    new OctahedronGeometry(1),
     new MeshBasicMaterial({
       transparent: true,
-      blending: AdditiveBlending,
       depthWrite: false,
-      toneMapped: false,
     }),
     counts.ultra,
   );
   sparks.frustumCulled = false;
+  sparks.name = 'impact-fragments';
   sparks.renderOrder = 14;
   const rng = createRng(2946);
   const streaks = Array.from({ length: counts.ultra }, () => {
@@ -81,7 +95,7 @@ export function createImpactDetail() {
       width: rng.range(0.018, 0.05),
     };
   });
-  group.add(dust, sparks);
+  group.add(foam, sparks);
   group.visible = false;
   const axis = new Vector3(0, 1, 0),
     dir = new Vector3(),
@@ -91,17 +105,25 @@ export function createImpactDetail() {
     rotation = new Quaternion(),
     tint = new Color();
   let age = 0;
+  let wet = false;
+  let floor = 0;
   function update(dt: number, tier: EffectsLevel) {
     if (!group.visible) return;
     age += Math.max(0, dt);
-    if (age >= 1.35) {
-      group.visible = false;
+    if (wet) {
+      foam.visible = age < cfg.foamLifeS;
+      foam.scale.setScalar(1 + 12 * (1 - Math.exp(-age * 1.45)));
+      foam.material.opacity = Math.min(1, age * 12) * Math.max(0, 1 - age / cfg.foamLifeS);
+      group.visible = foam.visible;
       return;
     }
     const state = impactDetail(tier, age);
-    dust.position.y = 0.12 + age * 0.36;
-    dust.material.opacity = state.alpha * (tier === 'low' ? 0.4 : 0.87);
-    dust.scale.setScalar(state.radius);
+    patch.update(age, state.radius, state.alpha * (tier === 'low' ? 0.4 : 0.87));
+    if (age >= 1.35) {
+      group.visible = false;
+      sparks.visible = false;
+      return;
+    }
     sparks.count = 0;
     const drag = Math.exp(-age * 1.85),
       d = (1 - drag) / 1.85;
@@ -109,12 +131,16 @@ export function createImpactDetail() {
       const p = streaks[i]!,
         f = 1 - age / p.life;
       pos.set(d * p.x, 0.26 + age * (p.y - 11 * age), d * p.z);
-      if (f <= 0 || pos.y < 0.04) continue;
+      if (f <= 0 || pos.y < floor + 0.04) continue;
       dir.set(drag * p.x, p.y - 22 * age, drag * p.z);
-      scale.set(p.width, 0.065 + dir.length() * 0.029 * f, p.width);
+      const chip = i % 3 === 0;
+      const width = p.width * (chip ? 2.2 : 1);
+      scale.set(width, chip ? width * 1.6 : 0.065 + dir.length() * 0.029 * f, width);
       rotation.setFromUnitVectors(axis, dir.normalize());
       sparks.setMatrixAt(sparks.count, mat.compose(pos, rotation, scale));
-      sparks.setColorAt(sparks.count++, tint.setRGB(4 * f, 1.55 * f * f, 0.4 * f ** 4));
+      if (chip) tint.setRGB(0.14 * f, 0.09 * f, 0.055 * f);
+      else tint.setRGB(4 * f, 1.55 * f * f, 0.4 * f ** 4);
+      sparks.setColorAt(sparks.count++, tint);
     }
     sparks.visible = sparks.count > 0;
     sparks.instanceMatrix.needsUpdate = true;
@@ -122,19 +148,27 @@ export function createImpactDetail() {
   }
   return {
     group,
+    mark: patch.mesh,
     update,
-    start(at: Point3) {
+    start(at: Point3, water: boolean, floorOffset = 0) {
       age = 0;
+      wet = water;
+      foam.visible = water;
+      sparks.visible = false;
+      floor = floorOffset;
+      if (!water) patch.start({ x: at.x, y: at.y + floorOffset, z: at.z });
       group.position.copy(at);
       group.visible = true;
     },
     reset() {
       group.visible = false;
+      foam.visible = sparks.visible = patch.mesh.visible = false;
     },
     dispose() {
       group.removeFromParent();
-      dust.geometry.dispose();
-      dust.material.dispose();
+      patch.dispose();
+      foam.geometry.dispose();
+      foam.material.dispose();
       map.dispose();
       sparks.dispose();
       sparks.material.dispose();

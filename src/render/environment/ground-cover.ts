@@ -11,6 +11,7 @@ import {
 } from '@/config/vegetation';
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import type { SandboxWorld } from '@/sim/world/sandbox-world';
 import { onCourseSite } from '@/sim/world/target-course';
 import { onCivilianSite } from './civilian-plots';
@@ -35,8 +36,10 @@ export interface GroundCoverLayer {
 /** Cells computed per frame after the first fill (each ≈ 0.3 ms). */
 const CELLS_PER_FRAME = 6;
 const COLOR_JITTER = 0.15;
-const STRAW_RGB = [1.95, 1.18, 0.85] as const;
-const STRAW_SCALE = [0.83, 1.22, 0.83] as const;
+const STRAW_RGB = [1.62, 1.13, 0.89] as const;
+const STRAW_SCALE = [0.83, 1.13, 0.83] as const;
+const BUSH_WIDTH = 1.17;
+const BUSH_SINK_M = 0.16;
 
 /** Reuse the immutable yaw quaternion and tint inputs until the cell is evicted. */
 function preparePlant(p: GroundCoverInstance) {
@@ -55,6 +58,11 @@ function preparePlant(p: GroundCoverInstance) {
 }
 type PlantCell = ReturnType<typeof preparePlant>[];
 
+export function meadowEdge(distanceM: number) {
+  const t = Math.min(1, Math.max(0, (distanceM - 32) / 25));
+  return 0.35 + 0.65 * t * t * (3 - 2 * t);
+}
+
 /** Scale multiplier: 1 inside, → 0 over the last `fadeFraction` of the radius. Pure. */
 export function groundCoverFade(d: number, radiusM: number, fadeFraction: number): number {
   if (d >= radiusM) return 0;
@@ -68,6 +76,7 @@ export function createGroundCoverLayer(
   world: SandboxWorld,
   loadModels: () => Promise<VegetationModels>,
   cfg: VegetationConfig = VEGETATION_CONFIG,
+  markerRadiusM = ENVIRONMENT_CONFIG.launchPad.markerRadiusM,
 ): GroundCoverLayer {
   const gc = cfg.groundCover;
   const group = new Group();
@@ -111,7 +120,7 @@ export function createGroundCoverLayer(
         return mesh;
       });
       meshes.set(k.kind, list);
-      group.add(...list);
+      if (list.length) group.add(...list);
     }
   };
   const cell = (ci: number, cj: number): PlantCell => {
@@ -122,6 +131,7 @@ export function createGroundCoverLayer(
         rect: { x0: ci * gc.cellM, z0: cj * gc.cellM, x1: (ci + 1) * gc.cellM, z1: (cj + 1) * gc.cellM },
         seaLevelM: world.seaLevel,
         launchPad: world.launchPad,
+        markerRadiusM,
         padClearanceM: gc.padClearanceM,
         kinds: gc.kinds,
         layers: TERRAIN_MATERIAL_CONFIG,
@@ -194,7 +204,8 @@ export function createGroundCoverLayer(
     for (const k of gc.kinds) {
       const R = radius(k.kind);
       const outerSq = R * R;
-      const innerSq = (R * (1 - gc.fadeFraction)) ** 2;
+      const fade = k.kind === 'grass' ? 0.5 : gc.fadeFraction;
+      const innerSq = (R * (1 - fade)) ** 2;
       const list = meshes.get(k.kind) ?? [];
       let n = 0;
       for (const plants of ready) {
@@ -206,18 +217,30 @@ export function createGroundCoverLayer(
           const dz = p.z - f.z;
           const dSq = dx * dx + dz * dz;
           if (dSq >= outerSq) continue;
-          const s = dSq <= innerSq ? 1 : groundCoverFade(Math.sqrt(dSq), R, gc.fadeFraction);
+          const s = dSq <= innerSq ? 1 : groundCoverFade(Math.sqrt(dSq), R, fade);
           if (s <= 0) continue;
           if (p.dry) {
             tint.setRGB(...STRAW_RGB);
             scl.set(...STRAW_SCALE);
           } else {
             tint.setScalar(1);
-            scl.setScalar(1);
+            const width = p.kind === 'bush' ? BUSH_WIDTH : 1;
+            scl.set(width, 1, width);
+          }
+          if (p.kind === 'grass') {
+            const { launchPad } = world;
+            const edge = meadowEdge(Math.hypot(p.x - launchPad.x, p.z - launchPad.z));
+            scl.y *= edge * 0.8;
+            scl.x *= 0.88;
+            scl.z *= 0.88;
+            tint.r *= 1.42;
+            tint.g *= 1.18;
+            tint.b *= 0.94;
           }
           tint.multiplyScalar(p.tint);
+          const root = p.kind === 'bush' ? BUSH_SINK_M * p.scale * s : 0;
           m4.compose(
-            pos.set(p.x, p.y, p.z),
+            pos.set(p.x, p.y - root, p.z),
             q.set(0, p.rotationY, 0, p.rotationW),
             scl.multiplyScalar(p.scale * s),
           );

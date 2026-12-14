@@ -54,15 +54,18 @@ motion and reset.
 
 1. **Detail levels.** Full trees use a 3D radius `lodDistanceM` from focus to the placed tree origin, including the boundary.
    More distant trees use stand-ins. Radius zero forces stand-ins. Refill and batching follow [scatter](scatter.md) §2.
-2. **Materials:** one `MeshStandardNodeMaterial` per glTF material (`createVegetationMaterial`); foliage materials
-   use alpha-test (`alphaTest` 0.5, double-sided, no blending → no sorting cost) and `normalNode = normalViewGeometry`
-   so the outward crown normals are **not flipped on back faces** (three.js flips them for double-sided materials).
+2. **Materials.** Use one node material per glTF part (`createVegetationMaterial`). Foliage uses
+   `alphaTest` 0.5, double-sided, with outward crown normals on both sides. Blend the
+   distant cards’ normals 76% toward world up to avoid discontinuities on crossing planes.
    The GLB is loaded once (`vegetation-models.ts`) and shared by the tree scatter and the ground cover.
 3. **Wind** (all vegetation): `positionNode` adds
    `windDir · amp · sway.r · (sin(ωt + φ) + 0.35 sin(2.3ωt + 1.7φ)) + flutter · sway.g · sin(7ωt + φ·3)`,
    φ = (x + 1.3 z) · phasePerM from world x/z (neighbouring trees out of phase). Runs after instancing, so directions
    are in world space. CPU mirror `windOffset` (tested). Rocks do not sway.
-4. **Leaf translucency** (needles, leaves, bush, grass): `emissive += albedo · translucency · max(0, dot(viewDir, sunDir))⁴`
+4. **Leaf translucency** (needles, leaves, bush, grass). Use diffuse Lambert lighting on
+   alpha-tested foliage to avoid broad specular highlights on flat cards. Retain the PBR
+   material on rocks and bark. Keep a small diffuse fill on the cutouts and add
+   `emissive += albedo · translucency · max(0, dot(viewDir, sunDir))⁴`
    — foliage glows when the sun is behind it. A uniform follows the live sun vector as [daylight](sky-weather.md) changes.
 5. **Ground cover** (`grass`, `bush`): its own layer, camera-centred 32 m cells placed lazily (only cells entering the
    radius are computed), pure tested placement `groundCoverPlacements`. Accepted on grass (terrain-material weights
@@ -83,7 +86,7 @@ motion and reset.
    coverage is complete. Test the squared radius before applying a distance fade. Only plants
    in the fade band need a square root.
 6. **Tree diversity.** Medium and above mix roughly equal numbers of the primary and alternate silhouettes. A stable hash of floored X/Z and salt 89 selects the alternate below 0.5. The same decision survives changes in distance, density and order. Retain the original tree where either alternate asset is missing. Apply a per-tree linear RGB multiplier (1 + 0.16s, 1 + 0.04s, 1 − 0.12s) on top of brightness jitter where s is the existing shade in [−1,1]. Rocks keep brightness alone.
-7. **Dry grass.** All meadow presets (Medium+) give a subset of `Grass_A` instances straw colour and a taller, thinner silhouette. Dry when sin(0.18x + 0.09z) + sin(0.32z − 0.07x) + 0.65s > 1, coordinates in metres. Multiply linear RGB by (1.95, 1.18, 0.85) and XYZ scale by (0.83, 1.22, 0.83), preserving distance fade, wind and the same instance budget. Bushes stay green.
+7. **Dry grass.** All meadow presets (Medium+) give a subset of `Grass_A` instances straw colour and a taller, thinner silhouette. Dry when sin(0.18x + 0.09z) + sin(0.32z − 0.07x) + 0.65s > 1, coordinates in metres. Multiply linear RGB by (1.62, 1.13, 0.89) and XYZ scale by (0.83, 1.13, 0.83), preserving distance fade, wind and the same instance budget. Bushes stay green, spread horizontally by 1.17× and sink their roots by 0.16 m times the final scale. Ground-cover roots and tips have a vertical diffuse gradient. Verify the material split and root placement in tests.
 
 ### Distance Run
 On a change of world, empty the ground-cover placement cache and hide stale plants until the
@@ -94,7 +97,7 @@ On slopes, use the [active surface](terrain-authoring.md#31-height-sampling) for
 ## 4. Parameters (`src/config/vegetation.ts`)
 | Name | low | medium | high | ultra | Notes |
 |---|---|---|---|---|---|
-| lodDistanceM (full tree → stand-in) | 90 | 140 | 200 | 260 | per `graphics.vegetation` |
+| lodDistanceM (full tree → stand-in) | 90 | 140 | 148 | 260 | per `graphics.vegetation` |
 | grass radius m | 0 | 45 | 70 | 100 | 0 = off |
 | bush radius m | 0 | 90 | 130 | 180 | |
 
@@ -108,7 +111,7 @@ On slopes, use the [active surface](terrain-authoring.md#31-height-sampling) for
 | fadeFraction | 0.3 | |
 | phasePerM | 0.07 | wind phase per metre |
 | maxSlope (grass, bush) | 0.35 | 1 − normalY |
-| padClearanceM | 10 | beyond the pad's flat radius |
+| padClearanceM | 10 | beyond the visible 22 m concrete marker, independent of the flat terrain radius |
 | cellM | 32 | ground-cover cell |
 | refreshMoveM | 6 | re-fill after the focus moved this far |
 | maxFocusHeightM | 250 | above ground; higher → no ground cover |
@@ -125,7 +128,7 @@ spacing and scale ranges there are retuned (pine 0.85 – 1.25 of 16 m, broadlea
 - `groundCoverPlacements(hf, opts) → GroundCoverInstance[]` (pure), `groundCoverCellsAround(x, z, radiusM, cellM)`,
   `groundCoverFade(d, radiusM, fadeFraction)`.
 - `windOffset(wind, x, z, swayR, swayG, t, ampM)` (CPU mirror), `createVegetationMaterial(source, opts)` →
-  `MeshStandardNodeMaterial` (wind + translucency + foliage normals).
+  `MeshLambertNodeMaterial` for cutouts, `MeshStandardNodeMaterial` for solid surfaces.
 - `loadVegetationModels(sunDir)` / `lazyVegetationModels(sunDir)` (shared, load once), `disposeVegetationModels`.
 - `createGroundCoverLayer(world, loadModels)` → `{ group, setQuality, update(focus), instanceCount, dispose }`.
 - `createScatterLayer(world, focus, loadModels)` (scatter.md) — trees split near/far with `splitByDistance`.
@@ -147,7 +150,21 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
       errors (checked 2026-12-12 on High)
 - [x] GPU queue measurements for each preset on the current vegetation/AO baseline are tracked in [graphics settings](graphics-settings.md).
 
+## Meadow edge
+
+Feather detail from 32 to 57 m off the centre of the working pad. Avoid an obvious ring of matching cutouts. Grass at the nearest limit keeps 35% height, reaching full variation at 57 m. Blend normals 68% toward the sky on grass only. Use a 50% distance fade on grass and keep shrub falloff unchanged. High uses full trees within 148 m.
+
 ## Changelog
+
+- 2026-12-15 · Tuned meadow edges and near foliage budget from the flight review.
+- 2026-12-15 — Implemented the visible meadow, presentation-clock wind and diffuse leaves.
+  Checked the new material on the Medium rainy WebGL2 view.
+- 2026-12-15 — Specified matte cutouts and embedded shrub roots after viewing the pad, reverse and flight captures.
+- 2026-12-15 — Allow ground cover on the meadow beyond 32 m, keeping the concrete and service
+  margin clear. Break up the uniform grid in 14 m clumps with deterministic, lower density
+  and shorter stalks in the gaps. Keep the existing buffers and tree clearances. Use the
+  weather clock for vegetation wind and reduce transmitted light in overcast conditions.
+  Check spacing, repeatability and the Medium pad view in `ground-cover.test.ts`.
 
 - 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Cleared authored [civilian plots](civilian-scenery.md) of trees and ground cover only on the Distance Run course.

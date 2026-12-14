@@ -5,7 +5,7 @@
 | Status | Implemented |
 | Stage | 1 |
 | Depends on | [missile-view](missile-view.md), [renderer](renderer.md), [flight-model](flight-model.md), [game-composition](game-composition.md) |
-| Owner files | `src/config/effects.ts`, `src/render/effects/*` (`ground-impact.ts`, `impact-billows.ts`, `ground-impact.test.ts` and `course-impact.test.ts` own the Distance Run bursts, `particle-pool.ts` and `rocket-effects.ts` own tier changes, with `particle-pool.test.ts` and `rocket-effects.test.ts`, plus `emitters`, `particle-layer`, `emissive`, `heat-shimmer`, `post-processing` and their tests), `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts` (wiring), `src/game/session/crash-delay.ts`, `src/game/arc-session.ts`, `src/config/game.ts`, `src/sim/arc-run.ts`, `src/sim/world/target-course.test.ts` |
+| Owner files | `src/config/effects.ts`, `src/render/effects/*` including `rocket-effects.ts`, `trail.ts`, `cloud-tile.ts`, `particle-layer.ts`, `particle-pool.ts`, `exhaust-radiance.ts`, `surface-response.ts`, `ground-impact.ts`, `impact-billows.ts`, `impact-detail.ts` and their tests. Integration in `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts`, `src/game/session/crash-delay.ts`, `src/game/arc-session.ts`, `src/config/game.ts`, `src/sim/arc-run.ts`, `src/sim/world/target-course.test.ts` |
 
 ## 1. Purpose
 Make the rocket feel powerful: a bright, flickering, layered exhaust flame that lights its surroundings and glows (bloom),
@@ -43,11 +43,11 @@ water splash) on impact. All built in code (shaders + particles); no textures to
      plus a strong light flash that decays.
    - water: white spray column + mist, no fireball.
    - outOfBounds: nothing.
-7. **Particle system**: fixed-capacity pool per layer (no allocation per frame), struct-of-arrays, CPU-simulated
+7. **Particle system**: fixed-capacity pool per layer, struct-of-arrays, CPU-simulated
    (pure, tested), drawn as one instanced, camera-facing sprite mesh per layer:
-   - *smoke layer*: normal alpha blending, soft round puffs with noise edges (shader, no texture).
+   - *smoke layer*: normal alpha blending, sorted shaded billows from a procedural density tile.
    - *fire layer*: additive blending.
-   When the pool is full the oldest particle is replaced. Puffs fade out within 2–10 m of the camera so trail puffs
+   When the pool is full the oldest particle is replaced. Puffs fade out near the camera so trail puffs
    passing the chase camera never fill the screen.
    Changing settings during an impact must keep live particles visible, including while paused. Reuse the layers if
    their budget is unchanged. On resize, keep the youngest live particles that fit each layer, preserving their age,
@@ -124,6 +124,33 @@ The existing WebGPU and WebGL2 layer already batches transparent sprites and sha
 a noise tile. Extending that layer keeps both events in one depth order and uses
 the game's existing pause and resource lifecycle.
 
+### 2.15 Highland daylight pass
+
+Preserve the gameplay events, pause clock and existing propulsion modes. Use a warm axial
+glow at the live nozzle with a small bright centre that still reads in the rear view. Its
+short flare recedes into a faint amber wake as the pad dust spreads. Do not depend on bloom
+for visibility. Use one non-shadowing event light for launch, low-intensity cruise spill and
+both impact pulses. The separate existing engine light still handles booster operation.
+Low disables the event light and the second noise sample. All light contributions end
+when their cue ends. A water or bounds event immediately cancels launch lighting.
+
+Emit at exact fractional distance or time crossings, including the remaining fraction of the
+frame in each new puff's age. Stop at the end of the burn. Continue advancing old, world-space
+puffs toward the vegetation wind. Keep a stable texture phase per particle through depth
+sorting, expiry of neighbours and tier changes. Stretch young puffs along their projected
+emission path. Fade large sprites near the eye and soften the bottom of dust against the pad.
+Share the seeded density tile with the impact shader. Keep the near-camera haze thin enough
+to see through on chase views, including at low speed.
+
+On land, retain staggered cooling and prop-specific timing. Restrict the brightest parts to
+small broken pockets of the first flash. Sweep dust out along the surface, throw a mix of
+cool earthen chips and hot streaks, and darken the underlying ground with a mottled,
+terrain-fitted patch. Ground samples are read only when contact starts. Hold the patch
+through results and pause, clearing it on retry. Water has a fading foam ring and mist
+without scorch or sparks. Bounds and airborne crossings have no surface treatment.
+Ignore duplicate launch, separation and terminal notifications until reset. A stale
+burning pose after contact cannot restart emission. All graphics stay cosmetic.
+
 ## 3. Parameters (`src/config/effects.ts`)
 | Name | Value | Unit | Notes |
 |---|---|---|---|
@@ -132,21 +159,28 @@ the game's existing pause and resource lifecycle.
 | flame.minThrottleScale | 0.25 | — | length at idle throttle |
 | flame.flickerAmount | 0.12 | — | ± length fraction |
 | flame.hdrIntensity | 10 | — | emissive multiplier |
-| fireIntensity | 6 | — | emissive multiplier for fire particles |
+| fireIntensity | 3.2 | — | emissive multiplier for fire particles |
 | light.intensity / distanceM | 60 / 40 | cd / m | engine light |
-| light.flashIntensity | 4000 | cd | explosion flash peak |
-| bloom.strength / radius / threshold | 1.1 / 0.5 / 0 | — | emissive buffer only |
+| light.flashIntensity / flashDecayS / radius | 680 / 0.14 / 18 | cd / s / m | Play peak |
+| ignition peak / decay / radius | 225 / 0.095 / 12 | cd / s / m | pad flash |
+| afterglow length / width / onset decay | 2.55 / 0.86 / 0.74 | m / m / s | axial glow at full ignition |
+| cruise spill intensity / radius | 7 / 4 | cd / m | follows hot wake, off on Low |
+| bloom.strength / radius / threshold | 0.46 / 0.36 / 0 | — | emissive buffer only |
 | ambientOcclusion radiusM / thicknessM / distanceExponent / samples / resolutionScale / strength | 2.5 / 2 / 1.4 / 9 (Ultra 12) / 0.5 / 0.85 | m, — | GTAO + denoise |
 | trail.spacingM | 1.6 | m | one puff per this distance |
 | trail.minRatePerS | 30 | 1/s | |
 | trail.lifeS | 4.5 | s | |
-| trail.startColor / endColor | 0.8,0.77,0.74 → 0.6,0.6,0.62 | linear RGB | |
-| trail.startAlpha | 0.5 | — | × throttle |
-| trail.startSizeM / endSizeM | 0.5 / 7 | m | |
+| trail.startColor / endColor | 0.88,0.81,0.71 → 0.55,0.61,0.67 | linear RGB | |
+| trail.startAlpha / cruise fraction | 0.46 / 0.50 | — | × throttle |
+| trail.startSizeM / endSizeM / cruise fraction | 0.86 / 6.6 / 0.76 | m / m / — | |
+| trail rise time / initial stretch | 0.044 / 4.4 | s / m | fades into the expanding cloud |
+| trail dispersal jitter / drag response | ±0.60 / 1.35 | m/s / per s | independent per axis, extension decays exponentially |
+| camera fade | 1.8 → 6.2 + 0.8 × diameter | m | fully transparent at the inner distance |
 | trail.buoyancyMps2 | 0.6 | m/s² | |
 | trail.dragPerS | 1.2 | 1/s | |
-| trail.windMps | (1.5, 0, 0.5) | m/s | |
-| blast.puffs / speedMps / lifeS | 60 / 14 / 3.5 | | |
+| trail.windMps | 1.65 × vegetation direction | m/s | also drives the impact cloud |
+| blast.puffs / speedMps / lifeS | 60 / 14 / 3.2 | | |
+| blast fire count / life / smoke diameter | 12 / 0.32 / 1.1–5.4 | puffs / s / m | staggered radial sectors |
 | pad dust count Low / Medium / High / Ultra | 0 / 24 / 40 / 40 | puffs | |
 | dust ring radius / lift | 1.5–3 / 0.18 | m | angular jitter ±0.4 of a sector |
 | dust velocity radial / upward | 8–13 / 0.1–0.6 | m/s | drag 1.1/s, no buoyancy |
@@ -157,7 +191,9 @@ the game's existing pause and resource lifecycle.
 | Combined impact cap | 96 Low, 144 other tiers | sprites | Low redistributes the original 96 between both events |
 | Prop delay | 0.15–0.34 | effect s | Radar 0.15, barracks 0.17, hangar 0.18, system 0.21, truck 0.23, aircraft A/B 0.25/0.27, tank 0.30, battery 0.34 |
 | First cloud fade on prop contact | 0.14 | effect s | Centred on the second flare |
-| Distance ground flash | 850 / 0.13 | intensity / s | Peak and exponential decay, off on Low |
+| Distance ground flash | 570 / 0.13 | intensity / s | Peak and exponential decay, off on Low |
+| terrain patch | 4.8 / 16 / 0.055 | m / subdivisions / m | radius, grid resolution, surface lift |
+| splash ring | 1.8 | s | soft white foam |
 | Distance ground heat | 0.5–0.95 | effect s | Stagger cooling, then keep smoke through results |
 | Distance ground dust spread | 6–9 | scene units | Staggered sectors around contact |
 | Distance ground noise | 128² | texels | Seeded tile with relief, shared by all sprites |
@@ -168,7 +204,7 @@ the game's existing pause and resource lifecycle.
 | tier features | low: no bloom, no light, no shock diamonds | | |
 
 ## 4. Interfaces
-- `createRocketEffects(scene, tier)` → `{ heat, update(state, dtS, eye?), launched(pose), crashed(cause, at, mode?, hit?), reset(), setTier(tier), dispose() }`
+- `createRocketEffects(scene, tier, cfg?, groundHeightAt?)` → `{ heat, update(state, dtS, eye?), launched(pose), crashed(cause, at, mode?, hit?), reset(), setTier(tier), dispose() }`
   - `mode` defaults to Play. For Distance Run, pass the original cause including shockwave
     and the optional course hit. Update with the camera eye for sorting.
   - `state`: nozzle world position, exhaust direction, missile velocity, throttle, engineOn.
@@ -177,12 +213,18 @@ the game's existing pause and resource lifecycle.
 - Pure: `createParticlePool(capacity, previous?)`, `spawnParticle`, `stepParticles(pool, dt, env)`, `trailSpawnCount`, `blastParticles(rng, …)`, `explosionParticles(rng, cause, …)`, `flameLength(throttle, cfg)`.
 
 ## 5. Rendering / Assets
-No new files. Sprites use `SpriteNodeMaterial` with instanced attributes (works on WebGPU and WebGL2).
+No additional external assets. Sprites use `SpriteNodeMaterial` with instanced attributes.
+One shared, generated 128² scalar density tile drives the launch, smoke, flare and terrain response.
 
 ## 6. Out of scope (this step)
-Sound, debris meshes, scorch decals, wind from settings.
+Sound, physical debris, changes to terrain data, wind from settings.
 
 ## 7. Acceptance criteria
+- [x] Launch, impact and separation events are idempotent until reset. Late pose updates cannot restart a trail.
+- [x] The light is spatially bounded, disabled on Low and ends immediately for a splash or bounds event.
+- [x] Equivalent 30 and 144 Hz paths give equivalent positions and ages, including a stopped trail.
+- [x] Ground darkening conforms to a sloped surface, survives pause and clears on reset. Water has foam only.
+- [x] Confirm rear glow, launch dust, trailing smoke, flame colour and aftermath in the running game.
 - [x] Verify varied stagger, streak direction, contact height, model-specific responses,
       visibility through the first cloud, bounded combined draws, pause, tier changes, retry and disposal.
 - [x] A ground miss gives one flash, outward dust and staggered cooling, followed by a lingering, shaded smoke cloud.
@@ -214,6 +256,9 @@ The same production preview showed the impact from a higher-speed run at 40,991 
 The separate Ground Impact suite checks sorting, fading, eye height, pause, resets and mode isolation.
 
 ## Changelog
+
+- 2026-12-15 — Implemented §2.15. The first 1280×720 High WebGPU pass showed distinct rear glow, ignition dust, trail and impact lobes. Extended the young smoke filaments to smooth gaps in the chase view, warmed the cooling lobes and softened the silhouette of earthen chips.
+- 2026-12-15 — Specified visible rear exhaust, frame-independent smoke, finite lighting and surface interactions after inspecting the launch and landing sequence.
 
 - 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Checked that the dust floor follows the terrain under moving scenery.

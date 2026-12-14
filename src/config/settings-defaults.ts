@@ -29,6 +29,9 @@ export interface Settings {
   readonly units: UnitSystem;
   /** 0..1 */
   readonly masterVolume: number;
+  readonly effectsVolume: number;
+  readonly ambienceVolume: number;
+  readonly reducedMotion: boolean;
   readonly showFps: boolean;
 }
 
@@ -57,10 +60,13 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   gamepad: DEFAULT_GAMEPAD,
   units: 'metric',
   masterVolume: 0.8,
+  effectsVolume: 1,
+  ambienceVolume: 0.65,
+  reducedMotion: false,
   showFps: false,
 });
 
 /** Bump when the Settings shape changes and add a migration in src/game/settings/settings-schema.ts */
-export const SETTINGS_SCHEMA_VERSION = 3;
+export const SETTINGS_SCHEMA_VERSION = 4;
 export const SETTINGS_STORAGE_KEY = 'missile-launcher:settings';
 export const SETTINGS_SAVE_DEBOUNCE_MS = 300;

@@ -24,15 +24,12 @@ const APPROACH_FADE_S = 2.5;
 const APPROACH_END_S = 4.5;
 const ONSET = 0.88;
 const EXIT = 1.08;
-const VIBRATION_ONSET = 0.96;
+const KICK_NEAR_M = 40;
+const KICK_FAR_M = 120;
 const PEAK_OPACITY = 0.56;
 const WAKE_OPACITY = 0.13;
-const SHAKE_X = 0.0012;
-const SHAKE_Y = 0.0016;
 const KICK_X = 0.008;
 const KICK_Y = 0.004;
-const VIBRATION_X = 0.00055;
-const VIBRATION_Y = 0.00075;
 
 // Cross-sections of the soft bands. A broad hazy body, bright lip and thin second crest.
 type Profile = readonly [radius: number, z: number, alpha: number][];
@@ -129,8 +126,8 @@ export function createSpeedEffects(
     root.visible = veil.visible = ripple.visible = false;
   }
 
-  function updateVeilAndShake(speed: number, animate: boolean, dtS: number, sinceCrossing: number) {
-    if (speed <= ONSET && (sinceCrossing < 0 || sinceCrossing >= KICK_S)) {
+  function updateVeil(speed: number, animate: boolean, sinceCrossing: number) {
+    if (speed <= ONSET) {
       veil.visible = false;
       return;
     }
@@ -155,23 +152,18 @@ export function createSpeedEffects(
       const width = animate ? 1 + 0.04 * Math.sin(2 * phase) : 1;
       veil.scale.set(width, width, 1);
     }
-    if (!animate || dtS <= 0) return;
+  }
 
-    // Only the approach shares the veil fade. Keep a faint vibration while travelling fast.
-    const peak = intensity * (1 - wake);
-    const vibration = wake * MathUtils.smoothstep(speed, VIBRATION_ONSET, 1);
-    const kick = sinceCrossing >= 0 ? Math.max(0, 1 - sinceCrossing / KICK_S) ** 2 : 0;
-    if (!peak && !vibration && !kick) return;
-    let pitch = (peak * SHAKE_X + vibration * VIBRATION_X) * Math.sin(17 * phase);
-    let yaw = (peak * SHAKE_Y + vibration * VIBRATION_Y) * Math.cos(13 * phase);
-    if (kick) {
-      pitch += kick * KICK_X * Math.cos(8 * TAU * sinceCrossing);
-      yaw += kick * KICK_Y * Math.sin(11 * TAU * sinceCrossing);
-    }
+  function crossingKick(pose: Pose, sinceCrossing: number) {
+    if (sinceCrossing < 0 || sinceCrossing >= KICK_S) return;
+    const distanceM = camera.position.distanceTo(pose.position);
+    const attenuation = 1 - MathUtils.smoothstep(distanceM, KICK_NEAR_M, KICK_FAR_M);
+    if (attenuation <= 0) return;
+    const kick = attenuation * (1 - sinceCrossing / KICK_S) ** 2;
     unshaken.copy(camera.quaternion);
     shaken = true;
-    camera.rotateX(pitch);
-    camera.rotateY(yaw);
+    camera.rotateX(kick * KICK_X * Math.cos(8 * TAU * sinceCrossing));
+    camera.rotateY(kick * KICK_Y * Math.sin(11 * TAU * sinceCrossing));
   }
 
   function update(
@@ -196,7 +188,8 @@ export function createSpeedEffects(
       ripple.position.z = animate ? -3 * elapsed : 0;
       ripple.material.opacity = 1 - MathUtils.smoothstep(elapsed, 0, 1);
     }
-    updateVeilAndShake(crashed ? 0 : speed, animate, dtS, sinceCrossing);
+    updateVeil(crashed ? 0 : speed, animate, sinceCrossing);
+    if (animate && dtS > 0) crossingKick(pose, sinceCrossing);
     root.visible = veil.visible || ripple.visible;
     if (root.visible) {
       root.position.copy(pose.position);

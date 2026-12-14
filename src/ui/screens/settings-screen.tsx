@@ -21,6 +21,11 @@ export { formatSensitivity } from './controls-settings';
 import './screens.css';
 
 const PERCENT = 100;
+const AUDIO_CONTROLS = [
+  ['masterVolume', 'Master volume'],
+  ['effectsVolume', 'Effects volume'],
+  ['ambienceVolume', 'Ambience volume'],
+] as const;
 
 const UNIT_OPTIONS: ReadonlyArray<SegmentOption<UnitSystem>> = [
   { value: 'metric', label: 'Metric' },
@@ -86,17 +91,23 @@ export function SettingsScreen({ settings, onChange, onReset, onBack, requestGyr
               onChange={(units) => onChange({ units })}
             />
             <Toggle label="Show FPS" checked={s.showFps} onChange={(showFps) => onChange({ showFps })} />
+            <Toggle
+              label="Reduce motion"
+              checked={s.reducedMotion}
+              onChange={(reducedMotion) => onChange({ reducedMotion })}
+            />
           </Section>
           <Section title="Audio">
-            <Slider
-              label="Master volume"
-              value={s.masterVolume}
-              min={MASTER_VOLUME_LIMITS.min}
-              max={MASTER_VOLUME_LIMITS.max}
-              step={MASTER_VOLUME_LIMITS.step}
-              formatValue={formatVolume}
-              onChange={(masterVolume) => onChange({ masterVolume })}
-            />
+            {AUDIO_CONTROLS.map(([key, label]) => (
+              <Slider
+                key={key}
+                label={label}
+                value={s[key]}
+                {...MASTER_VOLUME_LIMITS}
+                formatValue={formatVolume}
+                onChange={(value) => onChange({ [key]: value })}
+              />
+            ))}
           </Section>
           <Row justify="between" wrap gap="sm">
             <Button variant="ghost" onClick={onReset}>

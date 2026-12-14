@@ -7,6 +7,8 @@ import { sanitizeOptions } from '@/config/flight-options';
 afterEach(cleanup);
 it('switches individual options and dismisses the menu', () => {
   const options = signal(sanitizeOptions(null));
+  expect(options.value.ambient).toBe(true);
+  expect(sanitizeOptions({ ambient: false }).ambient).toBe(false);
   render(
     <FlightOptions
       view={{
@@ -30,7 +32,7 @@ it('switches individual options and dismisses the menu', () => {
     time: 'morning',
     weather: 'rain',
     cockpit: true,
-    ambient: true,
+    ambient: false,
   });
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(screen.queryByText('Profile')).toBeNull();

@@ -7,10 +7,13 @@ import { cash, formatDistance } from './format';
 export function RunReadout({ view, units }: { view: CareerView; units: UnitSystem }) {
   return (
     <div class="hud__run" role="group" aria-label="This flight">
-      <span>{formatDistance(view.distance.value, units)}</span>
+      <span>
+        <small>Distance</small>
+        {formatDistance(view.distance.value, units)}
+      </span>
       {view.rings && (
         <span class="hud-rings" aria-label="Ring targets">
-          ◎ {view.rings.value.count}/{view.rings.value.total}
+          <small>Rings</small>◎ {view.rings.value.count}/{view.rings.value.total}
           {view.rings.value.combo > 1 && ' ×' + view.rings.value.combo}
           {view.rings.value.bonus > 0 && !view.runPractice.value && ' +' + cash(view.rings.value.bonus)}
         </span>
@@ -18,7 +21,9 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
       {view.runPractice.value ? (
         <strong class="hud__practice">Practice</strong>
       ) : (
-        <strong>+{cash(view.earned.value)}</strong>
+        <strong>
+          <small>Earned</small>+{cash(view.earned.value)}
+        </strong>
       )}
     </div>
   );

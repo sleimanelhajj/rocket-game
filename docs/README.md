@@ -52,8 +52,9 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks and personal-best ghost](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx`, `src/render/missile/flight-ghost.ts` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
-| [Sound (Distance Run cues and optional wind and rain in both modes)](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
-| [Distance Run speed cues (timed fade and vibration)](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
+| [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
+| [Spatial flight sound, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
+| [Distance Run speed cues and brief crossing impulse](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
 | [Career (162 upgrades, $298,380 in course bonuses, reset, practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
 | [Controls (bindings, steering, throttle recovery and adaptive touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and live view distance)](specs/camera.md) | implemented | 1 | `src/render/camera` |

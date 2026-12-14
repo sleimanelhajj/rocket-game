@@ -1,20 +1,72 @@
 import { vi } from 'vitest';
-import { BufferGeometry, MeshBasicMaterial, InstancedMesh } from 'three/webgpu';
+import { BufferGeometry, MeshBasicMaterial, InstancedMesh, Matrix4 } from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createSandboxWorld } from '@/sim/world/sandbox-world';
 import * as placement from './ground-cover-placement';
-import { createGroundCoverLayer, groundCoverFade } from './ground-cover';
+import { createGroundCoverLayer, groundCoverFade, meadowEdge } from './ground-cover';
+
+it('eases the meadow into the apron without a hard wall of tall grass', () => {
+  expect(meadowEdge(32)).toBeCloseTo(0.35);
+  expect(meadowEdge(44)).toBeGreaterThan(0.48);
+  expect(meadowEdge(44)).toBeLessThan(0.75);
+  expect(meadowEdge(57)).toBe(1);
+});
+it('grows grass in the flat meadow visible on Medium while keeping the service margin clear', async () => {
+  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+  world.heightfield.heights.fill(12);
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const parts = [{ geometry, material }];
+  const models = Promise.resolve(
+    new Map([
+      ['Grass_A', parts],
+      ['Bush_A', parts],
+    ]),
+  );
+  const layer = createGroundCoverLayer(world, () => models);
+  try {
+    layer.setQuality(getGraphicsSettings('medium'));
+    await models;
+    layer.update({ x: 0, y: 12, z: 0 });
+    const grass = layer.group.children[0] as InstancedMesh;
+    expect(grass.count).toBeGreaterThan(200);
+    expect(grass.count).toBeLessThan(1800);
+    const m = new Matrix4();
+    for (let i = 0; i < grass.count; i++) {
+      grass.getMatrixAt(i, m);
+      expect(Math.hypot(m.elements[12], m.elements[14])).toBeGreaterThanOrEqual(32);
+    }
+    const bush = layer.group.children[1] as InstancedMesh;
+    expect(bush.count).toBeGreaterThan(0);
+    bush.getMatrixAt(0, m);
+    expect(m.elements[13]).toBeLessThan(12);
+  } finally {
+    layer.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+});
 
 it('avoids height and cell queries in high flight and resumes over an elevated meadow', async () => {
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 50, seaLevelM: 100 });
+  const world = createSandboxWorld({
+    ...ENVIRONMENT_CONFIG,
+    halfExtentM: 600,
+    cellsPerSide: 50,
+    seaLevelM: 100,
+  });
   world.heightfield.heights.fill(530);
   const ground = vi.spyOn(world, 'groundHeightAt');
   const scan = vi.spyOn(placement, 'groundCoverCellsAround');
   const geometry = new BufferGeometry();
   const material = new MeshBasicMaterial();
   const parts = [{ geometry, material }];
-  const models = Promise.resolve(new Map([['Grass_A', parts], ['Bush_A', parts]]));
+  const models = Promise.resolve(
+    new Map([
+      ['Grass_A', parts],
+      ['Bush_A', parts],
+    ]),
+  );
   const layer = createGroundCoverLayer(world, () => models);
   try {
     layer.setQuality(getGraphicsSettings('medium'));
@@ -51,13 +103,20 @@ describe('groundCoverFade', () => {
 });
 
 it('fills the initial pad immediately but budgets every new cell after a long flight', async () => {
-  const generate = vi.spyOn(placement, 'groundCoverPlacements').mockImplementation((_, { rect }) => [
-    { kind: 'grass', x: rect.x0, z: rect.z0, y: 30, scale: 1, yawRad: 0, shade: 0 },
-  ]);
+  const generate = vi
+    .spyOn(placement, 'groundCoverPlacements')
+    .mockImplementation((_, { rect }) => [
+      { kind: 'grass', x: rect.x0, z: rect.z0, y: 30, scale: 1, yawRad: 0, shade: 0 },
+    ]);
   const geometry = new BufferGeometry();
   const material = new MeshBasicMaterial();
   const part = [{ geometry, material }];
-  const models = Promise.resolve(new Map([['Grass_A', part], ['Bush_A', part]]));
+  const models = Promise.resolve(
+    new Map([
+      ['Grass_A', part],
+      ['Bush_A', part],
+    ]),
+  );
   const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 100000, cellsPerSide: 50 });
   world.heightfield.heights.fill(30);
   const layer = createGroundCoverLayer(world, () => models);

@@ -1,13 +1,9 @@
 /** One instanced, depth-tested layer for Distance Run ground hits. Spec: rocket-effects.md §2.13. */
 import {
-  DataTexture,
   DynamicDrawUsage,
   InstancedBufferAttribute,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   Mesh,
   PlaneGeometry,
-  RepeatWrapping,
   SpriteNodeMaterial,
   Vector3,
 } from 'three/webgpu';
@@ -22,8 +18,8 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
-import { clamp, createRng, lerp, type Rng } from '@/core';
-import { EFFECTS_CONFIG } from '@/config/effects';
+import { clamp, type Rng } from '@/core';
+import { cloudTile } from './cloud-tile';
 import { setEmissiveNode } from './emissive';
 import {
   createBillows,
@@ -33,45 +29,6 @@ import {
   type secondaryPulse,
 } from './impact-billows';
 import type { Point3 } from './emitters';
-
-/** Bake periodic turbulence and its light-facing gradient once. No per-pixel noise loops. */
-function cloudTile() {
-  const n = EFFECTS_CONFIG.groundImpact.noiseSize;
-  const rng = createRng(773);
-  const field = new Float32Array(n * n);
-  const smooth = (t: number) => t * t * (3 - 2 * t);
-  for (let cells = 4, gain = 0.52; cells <= n; cells *= 2, gain *= 0.6) {
-    const grid = Float32Array.from({ length: cells * cells }, () => rng.next() - 0.5);
-    const at = (x: number, y: number) => grid[(y % cells) * cells + (x % cells)]!;
-    for (let i = 0; i < field.length; i++) {
-      const x = ((i % n) * cells) / n;
-      const y = (Math.floor(i / n) * cells) / n;
-      const u = Math.floor(x),
-        v = Math.floor(y);
-      const f = smooth(x - u);
-      const a = lerp(at(u, v), at(u + 1, v), f);
-      const b = lerp(at(u, v + 1), at(u + 1, v + 1), f);
-      field[i] = field[i]! + gain * lerp(a, b, smooth(y - v));
-    }
-  }
-  const bytes = new Uint8ClampedArray(n * n * 4);
-  const sample = (x: number, y: number) => field[((y + n) % n) * n + ((x + n) % n)]!;
-  for (let i = 0; i < field.length; i++) {
-    const x = i % n,
-      y = Math.floor(i / n);
-    bytes[4 * i] = 255 * (0.5 + field[i]!);
-    bytes[4 * i + 1] = 128 + 880 * (sample(x + 1, y - 1) - sample(x - 1, y + 1));
-    bytes[4 * i + 2] = 255 * (0.5 + sample(x + 43, y + 51));
-    bytes[4 * i + 3] = 255;
-  }
-  const tile = new DataTexture(new Uint8Array(bytes.buffer), n, n);
-  tile.wrapS = tile.wrapT = RepeatWrapping;
-  tile.generateMipmaps = true;
-  tile.magFilter = LinearFilter;
-  tile.minFilter = LinearMipmapLinearFilter;
-  tile.needsUpdate = true;
-  return tile;
-}
 
 export function createGroundImpact() {
   const tile = cloudTile();
@@ -117,10 +74,10 @@ export function createGroundImpact() {
   const light = coarse.g.mul(0.45).add(fine.g.mul(0.24)).add(p.y.sub(p.x).mul(0.28)).add(folds);
   const soot = mix(vec3(0.018, 0.016, 0.018), vec3(0.29, 0.275, 0.26), light.clamp().pow(2));
   const earth = vec3(0.44, 0.32, 0.21).mul(light.add(0.65));
-  const core = heat.mul(folds.mul(1.4).add(1.28).sub(radius.mul(0.78)));
+  const core = heat.mul(folds.mul(1.72).add(1.05).sub(radius.mul(0.76))).max(0);
   const ember = core.clamp();
-  const flame = vec3(ember.pow(2).mul(3.4), ember.pow(4).mul(1.24), ember.pow(9).mul(0.24)).add(
-    vec3(1.4, 2.6, 2.4).mul(smoothstep(1.12, 1.82, core)),
+  const flame = vec3(ember.pow(2).mul(2.45), ember.pow(3).mul(0.72), ember.pow(8).mul(0.08)).add(
+    vec3(0.85, 1.52, 0.79).mul(smoothstep(1.39, 2.19, core)),
   );
   // Warm scattered light on the cooler smoke folds, fading as the core rises.
   const reflected = heat.clamp().mul(float(1).sub(ember)).mul(light.clamp());
@@ -145,7 +102,7 @@ export function createGroundImpact() {
     time.value = 0;
   }
   return {
-    mesh,
+    mesh, tile,
     start(at: Point3, rng: Rng, pulse?: ReturnType<typeof secondaryPulse>) {
       reset();
       mesh.position.set(at.x, at.y, at.z);

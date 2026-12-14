@@ -32,7 +32,7 @@ function pose(): Sample {
     steering: { pitch: 0, yaw: 0, roll: 0 },
   };
 }
-export function createFlightPresentation() {
+export function createFlightPresentation(reduceMotion: () => boolean = () => false) {
   const options = signal(load());
   const replayAvailable = signal(false);
   const replaying = signal(false);
@@ -53,9 +53,10 @@ export function createFlightPresentation() {
     if (!replayAvailable.peek()) return;
     batch(() => {
       if (!replaying.peek())
-        replayCamera.value = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-          ? 'wide'
-          : 'orbit';
+        replayCamera.value =
+          reduceMotion() || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? 'wide'
+            : 'orbit';
       cursor.value = 0;
       replaying.value = true;
       paused.value = false;

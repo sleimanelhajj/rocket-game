@@ -82,8 +82,8 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
   underwaterDarken: 0.5,
   tint: {
     sand: [1.05, 1.0, 0.95] as const,
-    grass: [0.54, 1.03, 0.64] as const,
-    rock: [1.3, 1.25, 1.2] as const,
+    grass: [0.42, 0.86, 0.84] as const,
+    rock: [1.14, 1.22, 1.32] as const,
     snow: [1.1, 1.1, 1.12] as const,
   },
   textureUrls: {
@@ -104,8 +104,8 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
   detailNormals: { low: 'off', medium: 'lite', high: 'full', ultra: 'ultra' } as const,
   microNormal: { tileDivisor: 4.5, strength: 0.55, fadeEndM: 120 },
   grassVariation: { low: 0, medium: 0.35, high: 0.5, ultra: 0.6 },
-  grassVariationScaleM: 140,
-  grassVariationTint: [1.22, 1.05, 0.72] as const,
+  grassVariationScaleM: 92,
+  grassVariationTint: [1.65, 1.18, 0.82] as const,
   antiTiling: {
     enabled: { low: false, medium: true, high: true, ultra: true },
     rotationDeg: 37,
@@ -127,6 +127,7 @@ export const TERRAIN_MATERIAL_CONFIG: TerrainMaterialConfig = Object.freeze({
 
 /** Terrain-material §2.12. Secondary texture is generated once on High and Ultra. */
 export const SURFACE_DETAIL = {
+  stoneRoughness: 0.82,
   wetSand: { dryAtM: 2, diffuse: 0.58, roughness: 0.48 },
   cliffs: { normalStrength: 1.65, texels: 256, widthM: 42, heightM: 18, contrast: 0.22 },
   pebbles: {
