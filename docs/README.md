@@ -52,10 +52,6 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks and personal-best ghost](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx`, `src/render/missile/flight-ghost.ts` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
-| [Civil flight study and playback checks](specs/civil-flight.md) | implemented | 1 | `src/ui/screens/flight-study.tsx`, `src/render/civil/flight-scene.ts`, `scripts/check-study.mjs` |
-| [New Shepard NS-13 motion, evidence and limits](specs/new-shepard-profile.md) | implemented | 1 | `src/civil/profile.ts` |
-| [New Shepard exterior and materials](specs/new-shepard-art.md) | implemented | 1 | `assets-src/blender/build_new_shepard.py` |
-| [NS-13 launch site](specs/new-shepard-site.md) | implemented | 1 | `src/render/civil/site.ts` |
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
 | [Spatial flight sound, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run speed cues and brief crossing impulse](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |

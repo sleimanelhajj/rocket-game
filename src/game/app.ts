@@ -256,16 +256,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   });
   const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
 
-  progress('Preparing New Shepard…', 90);
-  const civil = await import('@/render/civil/flight-scene')
-    .then(({ createFlightScene }) => createFlightScene(ctx))
-    .catch((error: unknown) => {
-      console.warn('Flight study unavailable', error);
-      return undefined;
-    });
   // --- UI
   const unmountUi = mountAppShell(uiLayer, {
-    study: civil?.study,
     presentation,
     ui,
     actions: ui,
@@ -543,10 +535,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const menu = ui.screen.peek() === 'menu';
       if (menu) {
         if (document.hidden) return;
-        if (civil) {
-          civil.draw(frameS, reduce.matches);
-          return;
-        }
         menuSeconds += frameS;
         if (menuSeconds < 1 / 24) return;
         frameS = menuSeconds;
@@ -694,7 +682,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       document.removeEventListener('visibilitychange', hudPublisher.resetFrameRate);
       disposers.forEach((d) => d());
       unmountUi();
-      civil?.dispose();
       input.dispose();
       audio.dispose();
       distance.dispose();

@@ -21,15 +21,6 @@ P = "<repo>/assets-src/blender/"
 exec(open(P + "export_glb.py").read())
 ```
 
-## New Shepard exterior
-
-Use a clean Blender process from the repository root. The script builds and exports both vehicle sections. The [visual reference notes](../../docs/specs/new-shepard-art.md) cover authorship, relative dimensions and limitations.
-
-```powershell
-blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/build_new_shepard.py
-npm test -- src/render/civil/art.test.ts
-```
-
 ## Wind Pass
 
 After exporting base models, run the following from the repository root with a fresh Blender process. Tested with Blender 5.3.1 in background mode.
