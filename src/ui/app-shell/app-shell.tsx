@@ -1,4 +1,6 @@
 /** Root UI overlay: switches screens from the uiState signals. Spec: docs/specs/screens.md §2.4 */
+import type { Study } from '@/civil/study';
+import { FlightStudy } from '@/ui/screens/flight-study';
 import type { ComponentChildren } from 'preact';
 import { batch, useComputed } from '@preact/signals';
 import '@/ui/theme';
@@ -8,6 +10,7 @@ import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView, Presen
 import { ReplayBar } from '@/ui/hud/flight-options';
 
 export interface AppShellProps {
+  readonly study?: Study;
   readonly presentation?: PresentationView;
   readonly ui: UiStateView;
   readonly actions: UiActions;
@@ -20,7 +23,16 @@ export interface AppShellProps {
 
 const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused', 'crashed']);
 
-export function AppShell({ ui, actions, hud, settings, controlsSlot, career, presentation }: AppShellProps) {
+export function AppShell({
+  ui,
+  actions,
+  hud,
+  settings,
+  controlsSlot,
+  career,
+  presentation,
+  study,
+}: AppShellProps) {
   const screen = ui.screen.value;
   const units = useComputed(() => settings.settings.value.units);
   const showFps = useComputed(() => settings.settings.value.showFps);
@@ -80,7 +92,17 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
           controlsSlot={screen === 'flight' ? controlsSlot : undefined}
         />
       )}
-      {screen === 'menu' && (
+      {screen === 'menu' && study && (
+        <FlightStudy
+          study={study}
+          settings={settings.settings}
+          onDrive={actions.drive}
+          onDistance={career?.openGarage}
+          onPlay={actions.play}
+          onSettings={actions.openSettings}
+        />
+      )}
+      {screen === 'menu' && !study && (
         <MainMenu
           onDrive={actions.drive}
           onDistance={career?.openGarage}
