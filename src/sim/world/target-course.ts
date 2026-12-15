@@ -1,6 +1,6 @@
 /** Shared positions, grading and arcade contacts. See docs/specs/target-course.md. */
 import { TARGETS, type CourseTarget, type TargetSpec } from '@/config/target-course';
-import type { SandboxWorld } from './sandbox-world';
+import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
 import { smoothstep } from './heightfield';
 import { attachTruckRoutes, nearRoad, truckPose } from './course-roads';
@@ -24,7 +24,7 @@ function footprint(t: TargetSpec) {
 
 /** Only touch the new Distance Run grid. A graded inner patch meets the original slopes
  * over the next two grid cells. Leave the launch apron and all shoreline cells alone. */
-function grade(world: SandboxWorld, t: CourseTarget) {
+function grade(world: IslandWorld, t: CourseTarget) {
   const [w, d] = footprint(t);
   const { heights, verticesPerSide: n, cellSizeM: cell, halfExtentM: half } = world.heightfield;
   const x0 = Math.floor((half + t.x - w) / cell),
@@ -49,7 +49,7 @@ function grade(world: SandboxWorld, t: CourseTarget) {
   }
 }
 
-export function prepareTargets(world: SandboxWorld): readonly CourseTarget[] {
+export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
   if (world.halfExtent < 60000) return [];
   const list: CourseTarget[] = [];
   for (const spec of TARGETS) {

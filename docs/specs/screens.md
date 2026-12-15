@@ -5,10 +5,10 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/crash-screen.tsx`, `src/ui/hud/flight-options.tsx` |
+| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
-[Flight options and replay](flight-presentation.md) are available in both modes. Replay keeps the game in `crashed` and temporarily hides the result and live HUD.
+[Flight options and replay](flight-presentation.md) are available in Distance Run. Replay keeps the game in `crashed` and temporarily hides the result and live HUD.
 
 The menus around a flight (main menu, pause, crash, settings) and the root overlay (`AppShell`) that shows the
 right one based on the `uiState` store. All screens are compositions of ui-kit components.
@@ -22,8 +22,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 
 | From | Action | To | Side info |
 |---|---|---|---|
-| menu | `play` | flight | Original sandbox, `runId` +1 |
-| menu | `openGarage` | garage | Set `distanceMode` |
+| menu | `openGarage` | garage | Enter workshop |
 | garage | `play` | flight | Distance Run, `runId` +1 |
 | flight | `pause` | paused | |
 | paused | `resume` | flight | |
@@ -31,16 +30,15 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 | flight | `crash(cause)` | crashed | `crashCause` set |
 | menu / paused | `openSettings` | settings | `settingsReturn` = previous |
 | settings | `closeSettings` | `settingsReturn` | |
-| garage / paused / crashed / settings | `toMenu` | menu | Clear `distanceMode` |
+| garage / paused / crashed / settings | `toMenu` | menu | Close the session |
 
 3. The game reacts to `runId` changes (start/reset a run) and to `screen` (`flight` = sim running; anything else = sim paused).
-4. **AppShell** renders the HUD whenever screen ∈ {flight, paused, crashed} (and settings opened from pause),
+4. **AppShell** renders the HUD whenever screen ∈ {flight, paused} (and settings opened from pause),
    plus the screen overlay for non-flight screens. Distance Run results replace the HUD (§9). It imports theme CSS once.
-5. **MainMenu** displays Tactical Missile Launcher as the heading, `PLAY` (primary, lg, autofocus), optional `DISTANCE RUN` and `SETTINGS` (secondary).
-6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), optional switch to the other mode (§10), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
+5. **MainMenu** displays Tactical Missile Launcher as the heading, `DISTANCE RUN` (primary, lg, autofocus) and `SETTINGS` (secondary).
+6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
    Esc / close → resume.
-7. **CrashScreen**: title by cause (`terrain` → GROUND IMPACT, `water` → WATER IMPACT, `fuel` → OUT OF FUEL,
-   `bounds` → LEFT THE AREA, other → MISSION FAILED), short description, `RESTART` (primary, autofocus), optional `REPLAY`, `MAIN MENU`.
+7. **Garage** shows results after impact, with Retry, Workshop, Main menu and replay when recorded.
 8. **SettingsScreen** has sections for *Graphics* (presets, [Adaptive resolution](graphics-settings.md#9-adaptive-resolution) and individual overrides), *Controls* (see §8), *Display* (units, FPS and reduced motion) and *Audio* (master, effects and ambience levels). It also provides
    `BACK` and `RESET DEFAULTS` buttons. Each change calls `onChange(patch)` immediately (live apply).
 9. All screens: landscape-first, scrollable if taller than viewport, safe-area padded.
@@ -49,8 +47,8 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 None beyond ui-kit tokens and settings limits.
 
 ## 4. Interfaces
-- `src/game/stores`: `createUiStateStore()` → `{ screen, crashCause, runId, settingsReturn, dispatch(action), play(), pause(), resume(), restart(), crash(cause), openSettings(), closeSettings(), toMenu() }`; `transition()`; type `UiAction`.
-- `src/ui/app-shell`: `AppShell` props `{ ui: UiStateView, actions: UiActions, hud: HudView, settings: SettingsView, controlsSlot? }`;
+- `src/game/stores`: `createUiStateStore()` → `{ screen, crashCause, runId, settingsReturn, dispatch(action), openGarage(), play(), pause(), resume(), restart(), crash(cause), openSettings(), closeSettings(), toMenu() }`; `transition()`; type `UiAction`.
+- `src/ui/app-shell`: `AppShell` props `{ ui: UiStateView, actions: UiActions, hud: HudView, settings: SettingsView, career: CareerView, controlsSlot? }`;
   `mountAppShell(container, props)` → unmount fn. `UiStore` satisfies both `UiStateView` and `UiActions`.
 
 ## 5. Rendering / Assets
@@ -61,7 +59,7 @@ Vehicle selection, briefing and loading screen.
 
 ## 7. Acceptance criteria
 - [x] Transition table enforced (unit tests), invalid actions ignored.
-- [x] AppShell shows MainMenu for `menu`, HUD for `flight`, Pause modal for `paused`, CrashScreen with cause for `crashed`.
+- [x] AppShell shows MainMenu for `menu`, HUD for `flight`, Pause modal for `paused`, Garage with results for `crashed`.
 - [x] Settings opened from pause returns to pause; from menu returns to menu.
 - [x] Buttons on each screen call the matching action.
 
@@ -115,9 +113,7 @@ Cancel (initial focus, also Escape) and Reset. Cancelling keeps the current sele
 After confirmation refresh the target count and selection immediately.
 Remove play and purchase actions during confirmation. After reset, offer Undo reset in the
 same place until the next career Play. Never offer reset on the results screen.
-When career support is present, add Distance Run to the original main menu. Play continues to use the sandbox.
-Opening the garage sets distance mode, preserved on pause, settings, retry and results. Returning to
-the main menu clears it. Only distance runs use the shop on results. The translucent upgrade panel sits beside the 3D view,
+Open the workshop from Distance Run. Keep it available from the result screen. The translucent upgrade panel sits beside the 3D view,
 leaving 56% of the width clear on desktop. At widths ≤940 px or heights ≤620 px use compact spacing.
 In portrait at widths ≤760 CSS px, it becomes a scrollable
 bottom sheet up to 62% of the viewport height. Keep the main action within reach while scrolling.
@@ -161,14 +157,10 @@ loss and payout independent of these switches. For a practice result, replace th
 - [x] Cover both switches, independent reversal, active equipment, purchase and reset protection
       and stable results in `app-shell.test.tsx`.
 
-## 10. Switching modes (implemented)
-Before launch in either mode, Main menu returns directly to the existing Play and Distance Run choices.
-Use the pause and quit actions in one batch so an intermediate pause dialog never opens.
-After takeoff, keep the flight area clear of immediate exits. In Pause, put a shortcut just below Resume.
-**Switch to Distance Run** opens the garage from sandbox. **Switch to sandbox** starts a fresh sandbox
-on the pad from Distance Run. Use the existing quit action before opening the other mode in one batch.
-This banks earned cash once, keeps purchases, releases flight controls and avoids a flash of the main menu.
-Keep Restart, Settings and Main menu. Hide the shortcut when Distance Run is unavailable.
+## 10. Leaving a run (implemented)
+Before launch, Main menu returns directly to the opening screen. Batch pause and quit so the dialog stays hidden.
+After takeoff, Pause offers Resume, Restart, Settings and Main menu. Leaving a run banks earned cash once,
+keeps purchases and releases flight controls.
 
 ## 11. Post-animation Distance Run results (implemented)
 Show the results only when the game transitions to `crashed` after the end animation.
@@ -202,10 +194,11 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the compact results, optional replay, workshop disclosure and return to results.
 
 ## Changelog
+- 2026-12-15 - Made Distance Run the sole playable route and retained workshop, replay, practice and settings.
 - 2026-12-15 — Add independent audio levels and reduced motion.
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
-- 2026-12-13 — Verified the centered impact report and Retry. Preserved result state through replay and added sandbox playback.
+- 2026-12-14 - Added [sky rings](sky-rings.md) to Distance Run.
+- 2026-12-13 — Verified the centered impact report and Retry. Preserved result state through replay.
 - 2026-12-13 — Implemented the upgrade workshop and centred results. Covered all five
   previews, optional replay, practice and target navigation from the new result panel.
 - 2026-12-13 — Specified the Distance Run workshop, animated upgrade comparisons and
@@ -245,11 +238,9 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
   unit preferences passed by `app-shell.tsx`. Covered deliberate retry, held keys and unit changes in `app-shell.test.tsx`.
 - 2026-12-12 — Specified persistent run results, USD labels and protection against held keys.
 - 2026-12-12 — Implemented and tested named visual unlocks and benefits in the Distance Run shop.
-- 2026-12-12 — Added direct returns from both pads and Pause shortcuts. Verified both directions
-  in the browser and in `src/game/mode-navigation.test.tsx`, including a partial payout on switching.
 - 2026-12-12 — Show the full title from [game overview](game-overview.md), sized to fit narrow screens.
 - 2026-12-12 — Reduced phone row padding to fit all five initial upgrades above the action bar.
-- 2026-12-12 — Implemented the Distance Run garage and results, with a shared responsive shop, career actions and accessible purchase feedback. The original menu retains Play and Settings.
+- 2026-12-12 — Implemented the Distance Run garage and results, with a shared responsive shop, career actions and accessible purchase feedback.
 - 2026-12-12 — added secondary-alias confirmation and clearance for the sticky header on phones.
 - 2026-12-12 — Implemented a responsive bindings table, capture and swap dialogs, steering options,
   sticky navigation, and a live read-only controls table on pause.

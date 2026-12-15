@@ -116,7 +116,7 @@ export const EFFECTS_CONFIG = Object.freeze({
   groundImpact: {
     clouds: 24, dust: 32, flecks: 40, noiseSize: 128,
     flashIntensity: 570, flashDecayS: 0.13, flashRangeM: 18,
-    coolS: [0.5, 0.95] as const, dustRadius: [6, 9] as const,
+    coolS: [0.66, 1.15] as const, dustRadius: [5.2, 10] as const,
   },
   explosion: {
     firePuffs: 50,
@@ -129,7 +129,6 @@ export const EFFECTS_CONFIG = Object.freeze({
     smokeSizeM: [3, 22] as readonly [number, number],
     smokeBuoyancyMps2: 3,
   },
-  separation: { puffs: 14, speedMps: 4, lifeS: 2.2, sizeM: [0.8, 4] as readonly [number, number] },
   splash: { puffs: 70, speedMps: 18, lifeS: 2.5, sizeM: [1.5, 8] as readonly [number, number] },
 });
 

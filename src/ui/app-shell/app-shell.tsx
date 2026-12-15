@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { batch, useComputed } from '@preact/signals';
 import '@/ui/theme';
 import { Hud, type HudView } from '@/ui/hud';
-import { bindingLabel, CrashScreen, Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
+import { bindingLabel, Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
 import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView, PresentationView } from './types';
 import { ReplayBar } from '@/ui/hud/flight-options';
 
@@ -13,19 +13,18 @@ export interface AppShellProps {
   readonly actions: UiActions;
   readonly hud: HudView;
   readonly settings: SettingsView;
-  readonly career?: CareerView;
+  readonly career: CareerView;
   /** Touch-control visuals from the input module, shown during flight. */
   readonly controlsSlot?: ComponentChildren;
 }
 
-const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused', 'crashed']);
+const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused']);
 
 export function AppShell({ ui, actions, hud, settings, controlsSlot, career, presentation }: AppShellProps) {
   const screen = ui.screen.value;
   const units = useComputed(() => settings.settings.value.units);
   const showFps = useComputed(() => settings.settings.value.showFps);
   const showHud = HUD_SCREENS.has(screen) || (screen === 'settings' && ui.settingsReturn.value === 'paused');
-  const active = career?.active.value ? career : undefined;
 
   // Follow the existing pause → menu routes without showing intermediate screens.
   function leavePad() {
@@ -34,22 +33,14 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
       actions.toMenu();
     });
   }
-  function switchMode() {
-    if (!career) return;
-    batch(() => {
-      actions.toMenu();
-      if (active) actions.play();
-      else career.openGarage();
-    });
-  }
   const replay =
     screen === 'crashed' && presentation?.replaying.value ? <ReplayBar view={presentation} /> : null;
-  if (active && (screen === 'garage' || screen === 'crashed')) {
+  if (screen === 'garage' || screen === 'crashed') {
     return (
       <>
         <div hidden={!!replay}>
           <Garage
-            view={active}
+            view={career}
             units={units.value}
             actions={actions}
             results={screen === 'crashed'}
@@ -61,7 +52,6 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
       </>
     );
   }
-  if (replay) return replay;
 
   return (
     <div class="app-shell">
@@ -73,21 +63,12 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
           showFps={showFps}
           onPause={actions.pause}
           onMainMenu={screen === 'flight' ? leavePad : undefined}
-          career={active}
-          launchKey={
-            active && screen === 'flight' ? bindingLabel(settings.settings.value.keyboard.launch) : undefined
-          }
+          career={career}
+          launchKey={screen === 'flight' ? bindingLabel(settings.settings.value.keyboard.launch) : undefined}
           controlsSlot={screen === 'flight' ? controlsSlot : undefined}
         />
       )}
-      {screen === 'menu' && (
-        <MainMenu
-          onDrive={actions.drive}
-          onDistance={career?.openGarage}
-          onPlay={actions.play}
-          onSettings={actions.openSettings}
-        />
-      )}
+      {screen === 'menu' && <MainMenu onDistance={career.openGarage} onSettings={actions.openSettings} />}
       {screen === 'paused' && (
         <PauseMenu
           settings={settings.settings.value}
@@ -95,19 +76,6 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
           onRestart={actions.restart}
           onSettings={actions.openSettings}
           onQuit={actions.toMenu}
-          modeSwitch={
-            career
-              ? { label: active ? 'Switch to sandbox' : 'Switch to Distance Run', onClick: switchMode }
-              : undefined
-          }
-        />
-      )}
-      {screen === 'crashed' && (
-        <CrashScreen
-          cause={ui.crashCause.value}
-          onRestart={actions.restart}
-          onMenu={actions.toMenu}
-          onReplay={presentation?.replayAvailable.value ? presentation.startReplay : undefined}
         />
       )}
       {screen === 'settings' && (

@@ -31,7 +31,7 @@ Award game currency for exploring farther from the starting point. Let players s
    existing Structure purchase includes both new benefits. A missing track starts at zero.
    Write the converted records only on the next normal save. Never migrate a v2 level twice.
 6. On explicit garage confirmation, reset cash, upgrades and all completed targets together.
-   Keep the best distance, daily progress, preferences and sandbox. Clear the last run counters,
+   Keep the best distance, daily progress, and preferences. Clear the last run counters,
    reopen the course at the tank and refresh the preview. Treat saved target clears alone as
    progress. Save the previous balance, levels and validated target IDs in `beforeReset` so
    undo restores all three together even after a reload. Older backups without target IDs
@@ -178,7 +178,6 @@ Cloud synchronization and multi-tab coordination.
 
 ## Changelog
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Halved awards 5–10. Kept awards 1–4, all upgrade costs, daily challenges, income and existing balances intact.
 - 2026-12-13 — Reset and undo now include validated course progress. Verified older saves,
   target-only progress, reload, first-clear awards and protection against repeated daily pay.

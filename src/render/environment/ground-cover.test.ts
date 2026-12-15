@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { BufferGeometry, MeshBasicMaterial, InstancedMesh, Matrix4 } from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
-import { createSandboxWorld } from '@/sim/world/sandbox-world';
+import { createIslandWorld } from '@/sim/world/island-world';
 import * as placement from './ground-cover-placement';
 import { createGroundCoverLayer, groundCoverFade, meadowEdge } from './ground-cover';
 
@@ -13,7 +13,7 @@ it('eases the meadow into the apron without a hard wall of tall grass', () => {
   expect(meadowEdge(57)).toBe(1);
 });
 it('grows grass in the flat meadow visible on Medium while keeping the service margin clear', async () => {
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
   world.heightfield.heights.fill(12);
   const geometry = new BufferGeometry();
   const material = new MeshBasicMaterial();
@@ -49,7 +49,7 @@ it('grows grass in the flat meadow visible on Medium while keeping the service m
 });
 
 it('avoids height and cell queries in high flight and resumes over an elevated meadow', async () => {
-  const world = createSandboxWorld({
+  const world = createIslandWorld({
     ...ENVIRONMENT_CONFIG,
     halfExtentM: 600,
     cellsPerSide: 50,
@@ -117,7 +117,7 @@ it('fills the initial pad immediately but budgets every new cell after a long fl
       ['Bush_A', part],
     ]),
   );
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 100000, cellsPerSide: 50 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 100000, cellsPerSide: 50 });
   world.heightfield.heights.fill(30);
   const layer = createGroundCoverLayer(world, () => models);
   const at = (z: number, y = 35) => layer.update({ x: 0, y, z });
@@ -146,7 +146,7 @@ it('fills the initial pad immediately but budgets every new cell after a long fl
 
 it('keeps streamed grass correct with a mutable focus and skips stationary scans only after coverage', async () => {
   const scan = vi.spyOn(placement, 'groundCoverCellsAround');
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 120 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 120 });
   world.heightfield.heights.fill(30);
   // No new cell enters the 90 m radius during the first 6 m, so refill depends on the copied position.
   const focus = { x: -308, z: 0, y: 35 };

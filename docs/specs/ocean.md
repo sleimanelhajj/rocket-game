@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [environment-sandbox](environment-sandbox.md), [terrain-authoring](terrain-authoring.md), [renderer](renderer.md), [atmosphere](atmosphere.md) |
+| Depends on | [island-environment](island-environment.md), [terrain-authoring](terrain-authoring.md), [renderer](renderer.md), [atmosphere](atmosphere.md) |
 | Owner files | `src/config/ocean.ts`, `src/render/environment/ocean-waves.ts`, `src/render/environment/ocean-waves.test.ts`, `src/render/environment/water-depth.ts`, `src/render/environment/water-depth.test.ts`, `src/render/environment/sky-water-pad.ts` (`createWater`, `createWaterDepthTexture`), `src/render/materials/material-factory.ts` (`createWaterMaterial`) |
 
 ## 1. Purpose
@@ -13,7 +13,7 @@ turquoise shallows that deepen to dark blue, and white foam where the water meet
 Render only: the sim still treats water as the flat plane `y = seaLevelM`.
 
 ## 2. Behaviour
-1. **Plane**: unchanged — a horizontal plane at `seaLevelM` that follows the focus point (environment-sandbox §2.2.3). Opaque.
+1. **Plane**: unchanged — a horizontal plane at `seaLevelM` that follows the focus point (island-environment §2.2.3). Opaque.
 2. **Waves (normals only)**: the surface stays flat; the shading normal comes from a sum of directional sine waves
    `h(x,z,t) = Σ Aᵢ·sin(kᵢ·(dᵢ·p) − ωᵢ·t)`, `kᵢ = 2π/λᵢ`, deep-water dispersion `ωᵢ = √(g·kᵢ)`.
    Normal = normalize(−∂h/∂x, 1, −∂h/∂z), computed analytically in the shader. A pure CPU mirror

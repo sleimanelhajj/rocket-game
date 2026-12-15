@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [vegetation](vegetation.md), [terrain-material](terrain-material.md), [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md) |
+| Depends on | [vegetation](vegetation.md), [terrain-material](terrain-material.md), [island-environment](island-environment.md), [asset-pipeline](asset-pipeline.md) |
 | Owner files | `src/sim/world/heightfield.ts`, `src/config/scatter.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/scatter-placement.test.ts`, `src/render/environment/scatter.ts`, `src/render/environment/scatter.test.ts`, `src/render/environment/vegetation-lod.ts` (models from [vegetation](vegetation.md)), `src/sim/world/target-course.ts` |
 
 ## 1. Purpose

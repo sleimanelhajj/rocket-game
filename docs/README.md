@@ -1,7 +1,7 @@
 # Tactical Missile Launcher — Documentation (Source of Truth)
 
-> **Tactical Missile Launcher**. An original web-based 3D game: launch a missile, pilot it in flight,
-> evade air defenses, hit the target, earn money, upgrade, and progress through military eras.
+> **Distance Run** is the sole playable mode. The workshop, optional practice, island course,
+> career and replay share the same fictional WX-17 artwork and arcade simulation.
 
 ## Rule #1: Docs are the source of truth
 
@@ -14,7 +14,6 @@
 
 | Folder | Purpose |
 |---|---|
-| [`stages/`](stages/README.md) | Development stages (roadmap). Each stage = scope, deliverables, acceptance criteria. |
 | [`specs/`](specs/) | One file per game part (missile, environment, camera, controls, settings, …). The "what". |
 | [`research/`](research/) | Research reports that informed decisions. Reference only — **not** source of truth. |
 | `decisions/` *(later)* | Architecture Decision Records (ADR) for big choices (engine, physics, …). |
@@ -36,15 +35,13 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | Spec | Status | Stage | Built by |
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
-| [Highland Drive, sky rings and scenery](specs/highland-drive.md) | implemented | 1 | `src/game/highland.ts`, `src/game/drive.tsx`, `src/game/sky-rings.ts` |
+| [Sky rings](specs/sky-rings.md) | implemented | 1 | `src/game/sky-rings.ts` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
 | [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
 | [Architecture](specs/architecture.md) | approved | 1 | — |
 | [Coding standards & workflow](specs/coding-standards.md) | approved | 1 | — |
 | [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
-| [Missile baseline](specs/missile-baseline.md) | implemented | 1 | `src/config/missiles.ts` |
-| [Flight model](specs/flight-model.md) | implemented | 1 | `src/sim/flight`, `src/sim/missile` |
-| [Environment (two islands, weather, roads and altitude-aware shadows)](specs/environment-sandbox.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
+| [Environment (two islands, weather, roads and altitude-aware shadows)](specs/island-environment.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer (adaptive drawing buffer)](specs/renderer.md) | implemented | 1 | `src/render/core` |
 | [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | implemented | 1 | `src/render/missile/career-cosmetics.ts` |
 | [Distance Run (speed-based steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
@@ -52,6 +49,9 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks and personal-best ghost](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx`, `src/render/missile/flight-ghost.ts` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
+| [WX-17 Blender artwork](specs/distance-hero.md) | implemented | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
+| [PBR authoring](specs/hero-materials.md) | implemented | 1 | `assets-src/textures/distance-hero/` |
+| [Visual review](specs/distance-art-review.md) | implemented | 1 | `scripts/hero-review.mjs`, `scripts/round-check.mjs` |
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
 | [Spatial flight sound, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run speed cues and brief crossing impulse](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
@@ -62,7 +62,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [HUD (View menu, cockpit gauges, touch feedback, markers and flight warnings)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
 | [Screens (upgrade workshop, previews, centered results, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v3 migration and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
-| [Game composition (loading, session switching, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Game composition (loading, run flow, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
 | [Flight presentation, camera options and cinematic replay](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
 | [Civilian scenery, winding roads and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |
 | [Daylight, clouds and changing weather](specs/sky-weather.md) | implemented | 1 | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,weather-effects}.ts` |
@@ -76,7 +76,6 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Vegetation (wind, culling, site, village and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
 | [Rocket effects (heat shimmer, dust, ground impact and road-level secondary bursts)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
 | [Vehicle views, pad angle preview and replay animation](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
-| [Missile — Tomahawk (first real missile)](specs/missile-tomahawk.md) | implemented | 1 | `src/config/missiles.ts`, `src/game/session/propulsion.ts`, `src/render/missile/spent-booster.ts`, `assets-src/blender/build_tomahawk.py` |
 | [Graphics settings (adaptive resolution, presets and benchmarks)](specs/graphics-settings.md) | implemented | 1 | `src/render/core/adaptive-resolution.ts`, `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
 
 ## Playtest notes

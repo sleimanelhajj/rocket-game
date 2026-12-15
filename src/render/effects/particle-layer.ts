@@ -40,6 +40,7 @@ export interface ParticleLook {
   readonly tile: DataTexture;
   readonly lightDirection: Vector3;
   readonly low: boolean;
+  readonly groundAge: number;
 }
 
 export function createParticleLayer(
@@ -162,9 +163,11 @@ export function createParticleLayer(
         // Random lifetime is fixed at birth and survives quality changes.
         const phase = (pool.life[i]! * 17.79) % 1;
         bounds.setXYZW(n, pool.px[i]!, pool.py[i]!, pool.pz[i]!, v.size);
-        rgba.setXYZW(n, v.r, v.g, v.b, v.alpha);
         flow.setXYZW(n, pool.ax[i]! * stretch, pool.ay[i]! * stretch, pool.az[i]! * stretch, age);
         const streak = Math.abs(pool.ax[i]!) + Math.abs(pool.ay[i]!) + Math.abs(pool.az[i]!) > 0;
+        // Keep residual white trail smoke from covering the new ground plume.
+        const dissolve = streak && look?.groundAge ? Math.exp(-look.groundAge * (2.8 + 3.7 * phase)) : 1;
+        rgba.setXYZW(n, v.r, v.g, v.b, v.alpha * dissolve);
         shape.setXYZW(
           n,
           phase,

@@ -7,11 +7,13 @@ import { preview } from 'vite';
 
 const out = resolve(process.argv[2] || 'round-review/touch');
 mkdirSync(out, { recursive: true });
-const server = await preview({
+// A second build can be under review in the same project. Reuse the chosen local preview.
+const existing = process.env.REVIEW_PORT;
+const server = existing ? null : await preview({
   build: { outDir: resolve(process.argv[3] || 'dist') },
   preview: { host: '127.0.0.1', port: 0, open: false },
 });
-const url = server.resolvedUrls.local[0];
+const url = server ? server.resolvedUrls.local[0] : 'http://127.0.0.1:' + Number(existing) + '/';
 const errors = [];
 let browser;
 try {
@@ -78,32 +80,13 @@ try {
   }
   await snap('settings');
   await press('Back');
-  await press('Play');
-  const launch = page.locator('.touch__launch');
-  // The hint is transparent to input. The game handles touches on the canvas underneath it.
-  await launch.waitFor();
-  const zone = await launch.boundingBox();
-  assert.ok(zone);
-  await page.touchscreen.tap(zone.x + zone.width / 2, zone.y + zone.height / 2);
-  await launch.waitFor({ state: 'hidden' });
-  await page.getByText(/^boost$/i).first().waitFor();
-  await snap('sandbox');
-  await press('Pause');
-  await press('Resume');
-  await press('Pause');
-  await press('Main menu');
-  await press(/^Highland Drive/);
-  await button('Pause drive').waitFor();
-  await snap('drive');
-  await press('Pause drive');
-  await press('Main menu');
   await press('Distance Run');
   await press('Play');
   await page.locator('.hud--pad').waitFor();
   await page.setViewportSize({ width: 844, height: 390 });
   await snap('landscape');
   await page.setViewportSize(portrait);
-  await page.keyboard.press('Space');
+  await press(/^Launch(?:\s|$)/i);
   await button('Watch replay').waitFor();
   await snap('result');
   assert.match(await page.locator('body').innerText(), /73 m[\s\S]*\+\$15[\s\S]*2 \/ 12 rings/);
@@ -127,5 +110,5 @@ try {
 } finally {
   if (errors.length) console.error(errors);
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

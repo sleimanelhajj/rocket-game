@@ -1,5 +1,5 @@
 """
-Island 01 (v2) — 10 km sandbox map for real-scale missiles. Spec: docs/specs/terrain-authoring.md §5
+Island 01 (v2) — 10 km source map for Distance Run. Spec: docs/specs/terrain-authoring.md §5
 Builds `Terrain_Island01` (10 km x 10 km, 10 m grid) in its own collection. After running, the
 user can sculpt it by hand; export with export_heightmap.py.
 

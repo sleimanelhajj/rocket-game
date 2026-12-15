@@ -1,4 +1,4 @@
-"""Rebuild the Wind Pass racing livery and yard dressing in a fresh Blender process.
+"""Rebuild the Wind Pass launcher and yard dressing in a fresh Blender process.
 Uses the project's existing artwork. All additions are visual. No game data is exported.
 """
 from pathlib import Path
@@ -17,16 +17,21 @@ def source(name):
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), globals())
 
 source("lowpoly_kit.py")
-source("build_tomahawk.py")
 
-# Enamel, graphite and reflective safety orange. Each painted area is a separate
-# material on the existing highland game model. No changes to animation pivots.
-for name, hue, rough, metal in [
-    ('tlam_paint', 0xE5E5DB, .32, .18), ('tlam_seam', 0x535C60, .52, .36),
-    ('tlam_band', 0xF35E13, .32, .18), ('tlam_booster', 0x394A52, .46, .3),
-    ('tlam_metal', 0x929798, .29, .81), ('tlam_dark', 0x203440, .38, .28)
-]:
-    make_material(name,hue,rough,metal)
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def make_material(name, hexc, rough, metal):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    rgb = [srgb_to_linear(((hexc >> s) & 0xFF) / 255.0) for s in (16, 8, 0)]
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    return mat
+
 enamel=make_material('Marine enamel',0x235161,.37,.26)
 orange=make_material('Vermilion enamel',0xFF620D,.34,.16)
 ink=make_material('Graphite',0x243039,.52,.32)
@@ -36,53 +41,6 @@ tyre=make_material('Tyre',0x24282C,.84,0)
 gold=make_material('Ochre',0xFCB12F,.4,.15)
 mortar=make_material('Precast',0xADA89A,.85,0)
 rubber=make_material('Flex',0x111922,.7,.04)
-verts, faces, slots = [], [], []
-def strip(start, end, a, b, index, lift=0):
-    # Cylindrical screenprint conforming to the supplied art.
-    n=max(1,round(96*(b-a)/tau))
-    r=R+.003+lift
-    for j in range(n+1):
-        u=a+(b-a)*j/n
-        for yy in [start,end]:
-            verts.append((r*cos(u),yy,r*sin(u)))
-        if j:
-            k=len(verts)-4
-            faces.append((k,k+1,k+3,k+2))
-            slots.append(index)
-for lo, hi, color in [(-1.81,-1.76,0),(-1.7,-1.14,1),(-1.10,-1.05,1),(-.87,-.855,2),
-                        (1.12,1.17,1),(1.21,1.57,0),(1.59,1.73,0),(1.76,1.8,2)]:
-    strip(lo,hi,0,tau,color)
-# Twin number panels, pinstripes and a small group of registration marks.
-for s in [0, pi]:
-    strip(-1.12,1.14,s+.68,s+.81,1)
-    strip(-1.12,1.14,s+.85,s+.885,0)
-    strip(-.61,.32,s-.46,s+.48,0)
-    for j in range(8):
-        strip(.45+j*.042,.474+j*.042,s-.15,s+.17*(1 if j%2 else 1.65),2)
-    for j in range(3):
-        strip(-1.62+j*.14,-1.55+j*.14,s-.17,s+.17,3,.002)
-    for digit,glyph in enumerate([('111','101','101','101','111'),('111','001','010','010','010')]):
-        for row,line in enumerate(glyph):
-            for col,char in enumerate(line):
-                if char=='0':continue
-                yy=-.14+(.037*(digit*4+col-3.5))
-                u=(2-row)*.14
-                if s: u,yy=-u,-.28-yy
-                strip(yy-.0187,yy+.0187,s+u-.071,s+u+.071,3,.002)
-mesh=bpy.data.meshes.new('Screenprint')
-mesh.from_pydata(verts,[],faces)
-for m in (enamel,orange,ink,ice):mesh.materials.append(m)
-for face,slot in zip(mesh.polygons,slots):
-    face.material_index=slot
-    face.use_smooth=True
-obj=bpy.data.objects.new('racing_07',mesh)
-coll.objects.link(obj)
-obj.parent=root
-# Preserve imported mesh datablock labels relied on by the shared art tests.
-for ob in coll.objects:
-    if ob.type=='MESH' and ob!=obj:
-        ob.data.name=ob.name+'.001'
-export_tomahawk(str(BASE))
 
 # Use the existing trailer silhouette. Translate the flat swatch groups into PBR
 # finishes and round the exposed corners, without touching its hierarchy.

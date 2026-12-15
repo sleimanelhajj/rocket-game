@@ -22,7 +22,6 @@ describe('mapKeyboard', () => {
   it('maps throttle up/down keys to a rate and leaves B free', () => {
     expect(mapKeyboard(new Set(['ShiftLeft']), KB).throttleRate).toBe(1);
     expect(mapKeyboard(new Set(['KeyF']), KB).throttleRate).toBe(-1);
-    expect(mapKeyboard(new Set(['KeyB']), KB).boost).toBe(false);
   });
 
   it('never reports launch (handled by an edge latch)', () => {
@@ -75,7 +74,7 @@ describe('touch mapping', () => {
   it('hit-tests zones in normalized coordinates', () => {
     expect(hitTestTouchZone(0.2, 0.8, TOUCH.zones)).toBe('stick');
     expect(hitTestTouchZone(0.9, 0.4, TOUCH.zones)).toBe('throttle');
-    expect(hitTestTouchZone(0.7, 0.9, TOUCH.zones)).toBe('launch');
+    expect(hitTestTouchZone(0.7, 0.9, TOUCH.zones)).toBeNull();
     expect(hitTestTouchZone(0.6, 0.1, TOUCH.zones)).toBeNull();
   });
 
@@ -146,11 +145,9 @@ it('respects rebound gamepad directions and buttons, cancelling opposed buttons 
     pitch: -1,
     yaw: -1,
     roll: 1,
-    boost: false,
     throttleRate: -1,
   });
   expect(gamepadLaunchHeld(held, custom)).toBe(true);
   expect(gamepadLaunchHeld(pad([], { 0: 1 }), custom)).toBe(false);
   expect(mapGamepad(pad([1, 0], { 4: 1, 15: 1 }), custom).yaw).toBe(0);
-  expect(mapGamepad(pad([], { 5: 1 }), GP).boost).toBe(false);
 });

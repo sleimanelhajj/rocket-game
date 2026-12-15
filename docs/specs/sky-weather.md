@@ -4,8 +4,8 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [Atmosphere](atmosphere.md), [Environment](environment-sandbox.md), [Graphics](graphics-settings.md) |
-| Owner files | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,sky-weather.test,weather-effects,sandbox-environment,lighting,atmosphere,wind,vegetation-models}.ts`, `src/game/app.ts`, `src/ui/hud/flight-options.tsx` |
+| Depends on | [Atmosphere](atmosphere.md), [Environment](island-environment.md), [Graphics](graphics-settings.md) |
+| Owner files | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,sky-weather.test,weather-effects,island-environment,lighting,atmosphere,wind,vegetation-models}.ts`, `src/game/app.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## Behaviour
 
@@ -45,7 +45,7 @@ Automated checks cover periodicity, monotonic rain onset, channel independence, 
 - 2026-12-15 — Implemented the skyline, probe and Near fallback. Checked the daytime WebGPU and rainy WebGL2 views. The horizon is a scenic sky layer with altitude falloff and no horizontal parallax.
 - 2026-12-15 — Added the Near fallback to skip probe generation and filtering on Low.
 - 2026-12-15 — Specified a reusable sky reflection probe and layered highland horizon.
-- 2026-12-13 — Checked sunset and rain on the course and clear morning in the sandbox preview.
+- 2026-12-13 — Checked sunset and rain on the course and clear morning in the menu preview.
 
 - 2026-12-13 — implemented independent daylight and weather settings, single-pass layered sky, moving sun, changing haze, and tiered local rain. Checked both WebGPU and WebGL2 shader generation and covered live quality changes in tests.
 

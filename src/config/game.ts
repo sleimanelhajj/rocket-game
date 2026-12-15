@@ -6,8 +6,6 @@ export const GAME_CONFIG = Object.freeze({
   cameraFarMultiplier: 1.2,
   /** Minimum wall-clock interval for the HUD frame counter. */
   fpsWindowMs: 500,
-  /** Seconds between impact and the crash screen, so the explosion is seen (rocket-effects.md). */
-  crashScreenDelayS: 1.6,
   /** Distance Run counts visible frames only. Keep fire and spray visible on slower devices. */
   distanceImpact: { durationS: 2.5, maxFrameS: 0.05, playbackRate: 0.65 },
 });

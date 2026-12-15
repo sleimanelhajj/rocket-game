@@ -7,12 +7,12 @@
 | Depends on | [tech-stack](tech-stack.md), [3D models research](../research/3d-models-and-mcp.md) |
 
 ## 1. Purpose
-How every 3D model is made, licensed, exported and optimized. Style: **stylized low-poly**, flat colours, mobile-friendly.
+How every 3D model is made, licensed, exported and optimized. The [Distance Run hero](distance-hero.md) uses [authored PBR maps](hero-materials.md). The background assets retain their own existing art direction.
 
 ## 2. Sources (in priority order)
 | Asset kind | Source | License |
 |---|---|---|
-| Player missiles + upgrade variants | **Designed in Blender via Blender MCP** — real modelled designs, not primitive stacks. Upgrade variants = swappable parts (nose, fins, booster, warhead) as separate named meshes | ours |
+| WX-17 | Editable Blender scene, original texture set and detachable cosmetic layers | ours |
 | Launcher, SAM site, radar, AA gun, submarine | Designed in **Blender via Blender MCP** (`mcp-for-blender`) | ours |
 | Terrain props, buildings, ships, nature | Kenney, Quaternius, Poly Pizza (**CC0 only**) | CC0 |
 | Terrain shape | **Designed in Blender** (`assets-src/blender/build_terrain_island_01.py`), exported as a u16 height map — see [terrain-authoring](terrain-authoring.md) | ours |
@@ -60,7 +60,7 @@ Avoid Hunyuan3D (license excludes EU/UK/KR). Sketchfab: per-model license check 
 - Exact Tripo MCP setup and AI-vendor content policies on weapons (unverified).
 
 ## Changelog
-- 2026-12-14 — Added [Ridge 4×4 and compressed island assets](highland-drive.md). See the [Blender sources](../../assets-src/blender/README.md) for regeneration instructions.
+- 2026-12-14 — Added compressed island assets. See the [Blender sources](../../assets-src/blender/README.md) for regeneration instructions.
 - 2026-12-09 — created from Stage 0 research
 - 2026-12-09 — first models shipped: one shared 64×64 `palette` swatch material (nearest filtering); scripts in `assets-src/blender/` rebuild + export. `gltf-transform` step not needed yet (GLBs 93 KB / 142 KB).
 - 2026-12-09 — user decision: all models (incl. player missiles) are properly designed in Blender, not built from code primitives. Blender required from Stage 1.

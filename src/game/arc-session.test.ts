@@ -259,13 +259,13 @@ it('banks partial distance on leaving a paused run without duplicating it', () =
   loaded.dispose();
 });
 
-it('isolates Play from the career and closes a distance run on pagehide', () => {
+it('ignores play from the menu and closes a distance run on pagehide', () => {
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   ui.play();
-  expect(ui.distanceMode.value).toBe(false);
+  expect(ui.inSession.value).toBe(false);
   window.dispatchEvent(new Event('pagehide'));
-  expect(ui.screen.value).toBe('flight');
+  expect(ui.screen.value).toBe('menu');
   expect(localStorage.length).toBe(0);
   ui.pause();
   ui.toMenu();
@@ -278,7 +278,7 @@ it('isolates Play from the career and closes a distance run on pagehide', () => 
   expect(earned).toBeGreaterThan(0);
   window.dispatchEvent(new Event('pagehide'));
   expect(ui.screen.value).toBe('menu');
-  expect(ui.distanceMode.value).toBe(false);
+  expect(ui.inSession.value).toBe(false);
   s.dispose();
   const saved = createArcSession(world, ui);
   expect(saved.view.career.value.cash).toBe(earned);
@@ -308,7 +308,7 @@ it('keeps distance rewards after a Structure failure', () => {
   for (let i = 0; i < 60; i++) s.presentationDelta(0.05, true);
   expect(ui.crashCause.value).toBe('structure');
   ui.restart();
-  expect(ui.distanceMode.value).toBe(true);
+  expect(ui.inSession.value).toBe(true);
   expect(s.run.damaged).toBe(false);
   expect(s.run.damageAgeS).toBeUndefined();
   expect(s.run.hud()).toMatchObject({ throttle: 1, gLoad: 1 });
@@ -375,13 +375,10 @@ it('cancels pending results if the player restarts from pause or leaves Distance
     s.presentationDelta(0.05, true);
     ui.pause();
     if (restart) ui.restart();
-    else {
-      ui.toMenu();
-      ui.play();
-    }
+    else ui.toMenu();
     for (let i = 0; i < 150; i++) s.presentationDelta(0.05, true);
-    expect(ui.screen.value).toBe('flight');
-    expect(ui.distanceMode.value).toBe(restart);
+    expect(ui.screen.value).toBe(restart ? 'flight' : 'menu');
+    expect(ui.inSession.value).toBe(restart);
   }
   s.dispose();
 });

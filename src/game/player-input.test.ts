@@ -25,6 +25,7 @@ function fixture() {
 it('does not intercept menu keys, preserves throttle and uses live pause and launch after editing', () => {
   const { ui, settings, key, tick } = fixture();
   expect(key('Space')).toBe(true);
+  ui.openGarage();
   ui.play();
   key('KeyF');
   const before = tick()?.throttle;
@@ -53,6 +54,7 @@ it('debounces gamepad pause and does not launch from a held capture button', () 
   const { ui, settings, held, tick } = fixture();
   settings.value = { ...settings.value, gamepad: { ...settings.value.gamepad, pause: 8, launch: 5 } };
   held.add(5);
+  ui.openGarage();
   ui.play();
   expect(tick()?.launch).toBe(false);
   held.clear();
@@ -71,6 +73,7 @@ it('debounces gamepad pause and does not launch from a held capture button', () 
 it('only requests mouse lock when enabled and flying', () => {
   const { ui, settings, canvas } = fixture();
   canvas.requestPointerLock = vi.fn().mockResolvedValue(undefined);
+  ui.openGarage();
   ui.play();
   canvas.click();
   expect(canvas.requestPointerLock).not.toHaveBeenCalled();
@@ -90,6 +93,7 @@ it('continues with keyboard controls if the browser blocks the gamepad API', () 
   try {
     const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS));
     cleanups.push(input.dispose);
+    ui.openGarage();
     ui.play();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
     expect(input.sample(1 / 60)?.pitch).toBe(1);
@@ -102,6 +106,7 @@ it('calibrates gyro in flight and honors disabling it on resume', () => {
   const tilt = (gamma: number) =>
     window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma }));
   settings.value = { ...settings.value, gyroEnabled: true };
+  ui.openGarage();
   ui.play();
   tilt(10);
   expect(tick()?.yaw).toBe(0);
@@ -127,6 +132,7 @@ it('uses the same connected standard pad as the remapping dialog', () => {
   try {
     const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS));
     cleanups.push(input.dispose);
+    ui.openGarage();
     ui.play();
     expect(input.sample(1 / 60)?.yaw).toBe(-1);
   } finally {
@@ -134,34 +140,7 @@ it('uses the same connected standard pad as the remapping dialog', () => {
   }
 });
 
-it('keeps the existing touch zone and keyboard pause behaviour on sandbox Play', () => {
-  const { ui, canvas, tick, settings, key } = fixture();
-  settings.value = { ...DEFAULT_SETTINGS, keyboard: { ...DEFAULT_SETTINGS.keyboard, pause: 'Tab' } };
-  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 500);
-  ui.play();
-  canvas.dispatchEvent(
-    new PointerEvent('pointerdown', {
-      pointerType: 'touch',
-      pointerId: 1,
-      clientX: 700,
-      clientY: 430,
-    }),
-  );
-  expect(tick()?.launch).toBe(true);
-  expect(tick()?.launch).toBe(false);
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  document.body.appendChild(slider);
-  cleanups.push(() => slider.remove());
-  slider.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true, cancelable: true }));
-  expect(tick()?.yaw).toBe(1);
-  key('Tab');
-  expect(ui.screen.value).toBe('paused');
-  key('Tab');
-  expect(ui.screen.value).toBe('flight');
-});
-
-it('disables the sandbox launch hit area only in Distance Run, keeping the touch stick and throttle', () => {
+it('leaves launch to the native button while retaining the stick and throttle', () => {
   const { ui, canvas, tick } = fixture();
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 500);
   const point = (type: string, pointerId: number, clientX: number, clientY: number) =>
@@ -181,9 +160,7 @@ it('disables the sandbox launch hit area only in Distance Run, keeping the touch
   expect(tick()?.throttle).toBe(0);
   ui.pause();
   ui.toMenu();
-  ui.play();
-  point('pointerdown', 4, 700, 430);
-  expect(tick()?.launch).toBe(true);
+  expect(tick()).toBeNull();
 });
 
 it('keeps the focused range keyboard accessible without swallowing the default launch action', () => {
@@ -247,6 +224,7 @@ it('keeps activation and navigation on focused buttons instead of launching or r
   cleanups.push(() => button.remove());
   const press = (code: string) =>
     button.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+  ui.openGarage();
   ui.play();
   button.focus();
   expect(press('Space')).toBe(true);

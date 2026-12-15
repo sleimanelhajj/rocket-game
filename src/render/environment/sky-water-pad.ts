@@ -16,7 +16,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import type { CloudLook } from '@/config/clouds';
 import type { EnvironmentConfig } from '@/config/environment';
 import type { GraphicsQualitySettings } from '@/config/graphics';
-import type { LaunchPad } from '@/sim/world/sandbox-world';
+import type { LaunchPad } from '@/sim/world/island-world';
 import type { Heightfield } from '@/sim/world/heightfield';
 import { createWaterMaterial, type OceanMaterialOptions } from '../materials/material-factory';
 import { buildWaterDepthData } from './water-depth';

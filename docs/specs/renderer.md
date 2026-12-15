@@ -4,7 +4,7 @@
 | ----------- | ----------------------------------------------------------------------------------------------------------- |
 | Status      | implemented                                                                                                 |
 | Stage       | 1                                                                                                           |
-| Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [environment-sandbox](environment-sandbox.md) |
+| Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [island-environment](island-environment.md) |
 | Owner files | `src/render/core/**`, `src/config/graphics.ts`                                                              |
 
 ## 1. Purpose

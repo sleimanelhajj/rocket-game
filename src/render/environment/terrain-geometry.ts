@@ -5,7 +5,7 @@ import { perimeterLoop, skirtQuad, type TerrainRegion } from './terrain-smooth-g
 
 /**
  * Pure terrain mesh builder (no Three.js) — flat-shaded, non-indexed, 2 triangles per cell,
- * diagonal (i,j)→(i+s,j+s). Spec: docs/specs/environment-sandbox.md §2.2.
+ * diagonal (i,j)→(i+s,j+s). Spec: docs/specs/island-environment.md §2.2.
  */
 
 export interface TerrainGeometryOptions {

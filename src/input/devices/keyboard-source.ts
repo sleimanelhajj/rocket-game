@@ -52,7 +52,6 @@ export class KeyboardSource implements InputSource {
   constructor(
     private readonly target: EventTarget,
     private readonly bindings: KeyBindings = CONTROLS_CONFIG.keyboard,
-    private readonly options: { readonly preserveRangeKeys?: boolean } = {},
   ) {
     this.bound = boundCodes(bindings);
     target.addEventListener('keydown', this.onKeyDown);
@@ -77,7 +76,7 @@ export class KeyboardSource implements InputSource {
     const k = e as unknown as KeyLike;
     if (k.ctrlKey || k.altKey || k.metaKey || e.defaultPrevented || !this.bound.has(k.code)) return;
     if (isButtonNavigation(e.target, k.code)) return;
-    if (this.options.preserveRangeKeys && isRangeAdjustment(e.target, k.code)) return;
+    if (isRangeAdjustment(e.target, k.code)) return;
     k.preventDefault();
     if (k.repeat || this.pressed.has(k.code)) return;
     this.pressed.add(k.code);

@@ -4,13 +4,13 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [environment-sandbox](environment-sandbox.md), [asset-pipeline](asset-pipeline.md), [renderer](renderer.md), [terrain-erosion](terrain-erosion.md) |
+| Depends on | [island-environment](island-environment.md), [asset-pipeline](asset-pipeline.md), [renderer](renderer.md), [terrain-erosion](terrain-erosion.md) |
 | Owner files | `src/sim/world/heightfield.ts`, `src/sim/world/heightfield.test.ts`, `src/sim/world/index.ts`, `assets-src/blender/build_terrain_island_01.py`, `assets-src/blender/export_heightmap.py`, `assets-src/island-01.blend`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.json`, `public/assets/terrain/island-01.u16`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightmap-asset.test.ts`, `src/game/load-terrain.ts`, `src/game/island-01.asset.test.ts`, `src/game/load-distance-world.ts`, `src/game/load-distance-world.test.ts`, `src/game/distance-relief.worker.ts`, `src/sim/world/distance-relief.ts`, `src/sim/world/distance-world.ts` |
 
 ## 1. Purpose
 The island's **shape is designed in Blender** (user decision 2026-12-09) and exported as a **height map**.
 The game uses that one height map for **both** the rendered terrain and collision, so what you see is what you hit.
-Play uses the original heights. [Distance Run](environment-sandbox.md#23-distance-run-extent)
+Island 01 uses the original heights. [Distance Run](island-environment.md#23-distance-run-extent)
 derives a separate grid for its wider course from the same island. Both modes use their own grid
 for ground queries, placements and terrain geometry.
 
@@ -37,7 +37,7 @@ Blender (island-01.blend)  ──export_heightmap.py──►  assets-src/terrai
 ### 2.1 Background Distance Run relief
 During startup, `loadDistanceWorld` runs the same pure relief generator in a one-shot module
 worker while other resources load. Send a structured clone of the source grid, flow mask
-when present, seed, sea level and pad. Keep Play's buffers usable throughout startup.
+when present, seed, sea level and pad. Keep Island 01's buffers usable throughout startup.
 Transfer the resulting height buffer back once and reuse it directly for the Distance Run
 grid. Keep both erosion masks shared between the two worlds on the main thread.
 
@@ -58,7 +58,7 @@ or five seconds pass without a response. Build the world once and reuse it acros
 ### 3.1 Height sampling
 
 Use `sampleHeight(hf, x, z)` for placement and Distance Run contact. The grid's optional
-`interpolation` is `bilinear` by default, retaining Play's four-corner blend. The explicit
+`interpolation` is `bilinear` by default, retaining Island 01's four-corner blend. The explicit
 `sampleHeightBilinear` always uses that blend. A grid marked `triangles` uses the full-resolution
 mesh's diagonal from (i, j) to (i + 1, j + 1). With local cell coordinates u and v, interpolate
 the two diagonal vertices and the remaining corner on the same side of the diagonal as the query.
@@ -105,7 +105,7 @@ Game coordinates (x east, z south); Blender y = −z.
 | Name | Value | Unit | Notes |
 |---|---|---|---|
 | Map size | 10 000 × 10 000 | m | `halfExtentM` 5000 |
-| cellsPerSide | 1000 | cells | 10 m cells, 1001² = 1 002 001 samples (≈1.9 MB). Play collision is bilinear. Distance Run uses triangle sampling on its own grid. The small-scale look comes from detail normals (render only) |
+| cellsPerSide | 1000 | cells | 10 m cells, 1001² = 1 002 001 samples (≈1.9 MB). Island 01 collision is bilinear. Distance Run uses triangle sampling on its own grid. The small-scale look comes from detail normals (render only) |
 | Ray-cast start height | 2000 | m | above any terrain |
 | Missing hit | seaFloor (−40) | m | ray missed the mesh (outermost grid edges — expected) |
 
@@ -129,12 +129,12 @@ graphics tier ([terrain-lod](terrain-lod.md)).
 - [x] Shipped asset (v2): 1000×10 m grid (10 km), pad flat at `launchPad.heightM` in the south, sea at every map edge with a ≥1 km open-sea band, mountains > 550 m in the north, land spans ≥ 7 km north–south (`src/game/island-01.asset.test.ts`)
 - [x] Game loads the asset; procedural fallback on failure
 - [x] Collision and render use the same heightfield
-- [x] Verify both triangle interiors, diagonal, edges and clamping. Check the original Play blend and ensure Distance Run placements and slope tests use the selected surface.
-- [x] Verify identical worker heights, transferred output, intact Play buffers, worker cleanup and fallback paths.
+- [x] Verify both triangle interiors, diagonal, edges and clamping. Check the original Island 01 blend and ensure Distance Run placements and slope tests use the selected surface.
+- [x] Verify identical worker heights, transferred output, intact Island 01 buffers, worker cleanup and fallback paths.
 
 On 2026-12-13 the production worker bundle ran against Island 01 in a Node worker thread
 with a Web Worker messaging adapter. Its 1,002,001 heights matched the synchronous output
-byte for byte. Play's height and flow buffers kept their original checksums. The derived
+byte for byte. Island 01's height and flow buffers kept their original checksums. The derived
 grid's SHA-256 was `237d97d6e3ef46651f5de3c9c5ccfc5f5e4587419dc7d1a68f11aa17e03af6e9`.
 
 ## 9. Code refinement roadmap (next)
@@ -146,7 +146,7 @@ grid's SHA-256 was `237d97d6e3ef46651f5de3c9c5ccfc5f5e4587419dc7d1a68f11aa17e03a
 
 ## Changelog
 - 2026-12-13 — Moved Distance Run relief to a startup worker. Verified transferred heights and synchronous recovery from worker failures.
-- 2026-12-13 — Added a shared triangle sampler for Distance Run. Verified diagonal, face, edge, clamping and original Play results.
+- 2026-12-13 — Added a shared triangle sampler for Distance Run. Verified diagonal, face, edge, clamping and original Island 01 results.
 - 2026-12-09 — created: Blender-authored island + u16 height map + loader with procedural fallback
 - 2026-12-09 — Island 01 built in Blender and exported (160 801 samples, −40…312 m, 314 KB). Fixed first-build bugs: inverted coast band in the north (cliff formula made r_in > r_out) and gorge carving below sea level (floor now clamped to 6 m). Verified loading in the game (no fallback).
 - 2026-12-11 — §9 step 1 (texture splatting + triplanar rock + smooth normals) done → [terrain-material](terrain-material.md)

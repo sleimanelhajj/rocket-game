@@ -11,7 +11,6 @@ import {
   blastParticles,
   explosionParticles,
   padDust,
-  separationParticles,
   type Burst,
   type Point3,
 } from './emitters';
@@ -43,6 +42,8 @@ export interface RocketEffectsState {
 
 export interface RocketEffects {
   readonly root: Group;
+  /** Resolves after decoding the local plume sheet or selecting the fallback. */
+  readonly ready: Promise<void>;
   readonly heat: HeatState | undefined;
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
@@ -50,10 +51,8 @@ export interface RocketEffects {
   crashed(
     cause: CrashCause | 'shockwave',
     at: Point3,
-    mode?: 'play' | 'distance',
     hit?: CourseTarget | null,
   ): void;
-  boosterSeparated(at: Point3): void;
   reset(): void;
   setTier(tier: EffectsTierSettings): void;
   /** Live particle counts (debug/tests). */
@@ -107,7 +106,10 @@ export function createRocketEffects(
   const radiance = createRadiance(groundImpact.tile, cfg.radiance);
   const sun = scene.getObjectByName('sun');
   const lightDirection = new Vector3(0, 1, 0);
-  const look = { tile: groundImpact.tile, lightDirection, low: tier.level === 'low' };
+  const look = {
+    tile: groundImpact.tile, lightDirection, low: tier.level === 'low',
+    get groundAge() { return groundImpact.age; },
+  };
   let layers = makeLayers(tier, cfg, look);
   let level = tier.level ?? 'medium';
   const flash = new PointLight(cfg.light.color, 0, cfg.light.flashRangeM, 2);
@@ -133,7 +135,6 @@ export function createRocketEffects(
   let rng: Rng = createRng(1);
   let seed = 1;
   let launched = false,
-    separated = false,
     ended = false;
   const lastEye = new Vector3();
 
@@ -173,6 +174,7 @@ export function createRocketEffects(
 
   return {
     root,
+    ready: groundImpact.ready,
     get heat() {
       return tier.shimmer ? heat : undefined;
     },
@@ -201,7 +203,7 @@ export function createRocketEffects(
       for (const p of padDust(rng, at, tier.dustPuffs, cfg.dust)) spawnParticle(layers.smokePool, p);
       startFlash(at, cfg.ignition);
     },
-    crashed(cause, at, mode = 'play', hit) {
+    crashed(cause, at, hit) {
       if (ended) return;
       ended = true;
       heat.strength = flash.intensity = 0;
@@ -209,14 +211,11 @@ export function createRocketEffects(
       radiance.reset();
       trail.reset();
       if (cause === 'ground') {
-        pulse = mode === 'distance' && hit ? secondaryPulse(at, hit) : undefined;
+        pulse = hit ? secondaryPulse(at, hit) : undefined;
         detail.start(at, false, pulse?.floor);
-        if (mode === 'distance') {
-          startFlash(at, cfg.groundImpact);
-          groundImpact.start(at, rng, pulse);
-          return;
-        }
-        if (level !== 'low') groundImpact.start(at, createRng(seed + 749));
+        startFlash(at, cfg.groundImpact);
+        groundImpact.start(at, rng, pulse);
+        return;
       } else if (cause === 'water') {
         detail.start(at, true);
       }
@@ -224,13 +223,8 @@ export function createRocketEffects(
       addBurst(burst);
       if (burst.flash) startFlash(at, cfg.light);
     },
-    boosterSeparated(at) {
-      if (separated || ended) return;
-      separated = true;
-      addBurst(separationParticles(rng, at, cfg));
-    },
     reset() {
-      launched = separated = ended = false;
+      launched = ended = false;
       groundImpact.reset();
       detail.reset();
       radiance.reset();

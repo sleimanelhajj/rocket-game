@@ -1,11 +1,11 @@
-/** Reuse Island 01 at two scales, once per course. Spec: environment-sandbox.md §2.3. */
+/** Reuse Island 01 at two scales, once per course. Spec: island-environment.md §2.3. */
 import { lerp } from '@/core/math';
 import { sampleHeightBilinear, smoothstep } from './heightfield';
 import { createGridNoise } from './noise';
-import type { SandboxWorld } from './sandbox-world';
+import type { IslandWorld } from './island-world';
 import type { TerrainMasks } from './terrain-masks';
 
-export type DistanceReliefSource = Pick<SandboxWorld, 'heightfield' | 'launchPad' | 'seaLevel' | 'seed'> & {
+export type DistanceReliefSource = Pick<IslandWorld, 'heightfield' | 'launchPad' | 'seaLevel' | 'seed'> & {
   readonly masks: Pick<TerrainMasks, 'flow'> | null;
 };
 

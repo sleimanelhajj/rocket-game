@@ -18,20 +18,16 @@ function makeHud() {
     fuelFraction: signal(0.5),
     throttle: signal(0.75),
     gLoad: signal(2),
-    phase: signal('boost'),
+    phase: signal('cruise'),
     fps: signal(60),
   } satisfies HudView;
 }
 
 const readout = (name: string) => screen.getByRole('group', { name }).textContent ?? '';
 
-function showPractice(testUpgrades: boolean, unlimitedFuel: boolean) {
-  const hud = makeHud();
-  hud.phase.value = 'prelaunch';
-  const units = signal<UnitSystem>('metric');
-  const career = {
+function makeCareer(testUpgrades = false, unlimitedFuel = false) {
+  return {
     ...emptyCourseView(),
-    active: signal(true),
     openGarage: vi.fn(),
     career: signal(DEFAULT_CAREER),
     distance: signal(0),
@@ -46,12 +42,19 @@ function showPractice(testUpgrades: boolean, unlimitedFuel: boolean) {
     buy: vi.fn(),
     testUpgrades: signal(testUpgrades),
     unlimitedFuel: signal(unlimitedFuel),
-    practice: signal(true),
-    runPractice: signal(true),
+    practice: signal(testUpgrades || unlimitedFuel),
+    runPractice: signal(testUpgrades || unlimitedFuel),
     setTestUpgrades: vi.fn(),
     setPracticeLevel: vi.fn(),
     setUnlimitedFuel: vi.fn(),
   } satisfies CareerView;
+}
+
+function showPractice(testUpgrades: boolean, unlimitedFuel: boolean) {
+  const hud = makeHud();
+  hud.phase.value = 'prelaunch';
+  const units = signal<UnitSystem>('metric');
+  const career = makeCareer(testUpgrades, unlimitedFuel);
   render(
     <Hud
       hud={hud}
@@ -119,6 +122,7 @@ describe('Hud', () => {
   it('shows metric values with units', () => {
     render(
       <Hud
+        career={makeCareer()}
         hud={makeHud()}
         units={signal<UnitSystem>('metric')}
         showFps={signal(false)}
@@ -133,12 +137,20 @@ describe('Hud', () => {
     expect(readout('G-load')).toContain('2.0');
     expect(screen.getByRole('meter', { name: 'Fuel' }).getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('75');
-    expect(screen.getByText('BOOST')).toBeTruthy();
+    expect(screen.getByText('CRUISE')).toBeTruthy();
   });
 
   it('converts to imperial when units change', () => {
     const units = signal<UnitSystem>('metric');
-    render(<Hud hud={makeHud()} units={units} showFps={signal(false)} onPause={() => undefined} />);
+    render(
+      <Hud
+        career={makeCareer()}
+        hud={makeHud()}
+        units={units}
+        showFps={signal(false)}
+        onPause={() => undefined}
+      />,
+    );
     act(() => {
       units.value = 'imperial';
     });
@@ -153,6 +165,7 @@ describe('Hud', () => {
     const hud = makeHud();
     render(
       <Hud
+        career={makeCareer()}
         hud={hud}
         units={signal<UnitSystem>('metric')}
         showFps={signal(false)}
@@ -170,6 +183,7 @@ describe('Hud', () => {
     hud.fuelFraction.value = 0.1;
     render(
       <Hud
+        career={makeCareer()}
         hud={hud}
         units={signal<UnitSystem>('metric')}
         showFps={signal(false)}
@@ -183,6 +197,7 @@ describe('Hud', () => {
     const showFps = signal(false);
     render(
       <Hud
+        career={makeCareer()}
         hud={makeHud()}
         units={signal<UnitSystem>('metric')}
         showFps={showFps}
@@ -200,6 +215,7 @@ describe('Hud', () => {
     const onPause = vi.fn();
     render(
       <Hud
+        career={makeCareer()}
         hud={makeHud()}
         units={signal<UnitSystem>('metric')}
         showFps={signal(false)}

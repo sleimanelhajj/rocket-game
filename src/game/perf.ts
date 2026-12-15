@@ -1,7 +1,7 @@
 import { QUALITY_TIERS, getGraphicsSettings, type GraphicsQualitySettings } from '@/config/graphics';
 import type { PerspectiveCamera } from 'three';
 import type { RenderContext } from '@/render/core/render-context';
-import type { SandboxEnvironment } from '@/render/environment/sandbox-environment';
+import type { IslandEnvironment } from '@/render/environment/island-environment';
 import type { ScenePresenter } from '@/render/effects/post-processing';
 import type { startGame } from './app';
 
@@ -24,7 +24,7 @@ export interface Benchmark {
   graphics: GraphicsQualitySettings;
   run(
     ctx: RenderContext,
-    env: SandboxEnvironment,
+    env: IslandEnvironment,
     camera: PerspectiveCamera,
     presenter: ScenePresenter,
   ): Promise<void>;

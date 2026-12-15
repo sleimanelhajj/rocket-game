@@ -31,17 +31,17 @@ function billow(kind: Kind, index: number, count: number, rng: Rng, secondary?: 
   const dust = kind === 'dust';
   const style = secondary?.style;
   const spread = style?.spread ?? 1;
-  const reach = dust ? rng.range(...cfg.dustRadius) : cloud ? rng.range(0.2, 3.7) : rng.range(4, 12);
+  const reach = dust ? rng.range(...cfg.dustRadius) : cloud ? rng.range(0.25, 4.1) : rng.range(4, 12);
   // Broad central lobes lift higher than the small ones breaking away around the edge.
   const size = cloud
-    ? rng.range(5.2, 7.6) - reach * 0.72
+    ? rng.range(6.8, 9.8) - reach * 1.08
     : dust
-      ? rng.range(2.5, 4.5)
-      : rng.range(0.05, 0.18);
+      ? rng.range(1.75, 4.15)
+      : rng.range(0.038, 0.1);
   const lift = cloud
     ? index % 6 === 0
       ? rng.range(0.55, 0.89)
-      : rng.range(3.6, 5.6) - reach * 0.65
+      : rng.range(4.2, 6.1) - reach * 0.72
     : dust
       ? rng.range(0.39, 0.87)
       : rng.range(6, 17);
@@ -51,6 +51,7 @@ function billow(kind: Kind, index: number, count: number, rng: Rng, secondary?: 
     kind,
     secondary,
     core: cloud && index === 0,
+    strand: cloud && (index % 3 === 1 || index % 6 === 5),
     detail: false,
     handoff: Infinity,
     fadeForRubble: false,
@@ -119,16 +120,34 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
     const style = b.secondary?.style;
     if (b.kind === 'cloud') {
       const cloudGrow = 1 - Math.exp(-4.6 * t);
-      const spread = 0.1 + 0.9 * cloudGrow;
-      const swirl = 0.26 * cloudGrow * Math.sin(b.seed * 6 + t * 3.1);
+      const fanOut = (b.seed * 13.7) % 1;
+      const spread = 0.1 + (b.strand ? 1.1 + 0.52 * fanOut : 1.04) * cloudGrow;
+      const swirl = 0.23 * cloudGrow * Math.sin(b.seed * 6 + t * 2.4);
       const drift = t * cloudGrow * (0.79 + b.seed * 0.28);
       b.x = b.dx * spread + b.dz * swirl + wind[0] * drift;
-      b.y = 0.46 + b.lift * (0.52 * cloudGrow + 0.42 * t) + (b.lift > 1 ? 0.78 * t * t * b.seed : 0);
+      b.y = 0.46 + b.lift * (0.55 * cloudGrow + 0.39 * t) + (b.lift > 1 ? 0.43 * t * t * b.seed : 0);
       b.z = b.dz * spread - b.dx * swirl + wind[2] * drift;
       const opening = b.core ? 0.68 : 0.19;
       b.size = b.diameter * (opening + (0.87 - opening) * cloudGrow + 0.125 * t);
-      b.heat = (saturate(1.32 - (1.32 * t) / b.cool) + 0.5 * saturate(1 - 7 * t)) * (style?.heat ?? 1);
-      b.alpha = 0.98 * saturate((4.5 - t) / 3);
+      b.rotation = (b.seed - 0.5) * 1.4 + 0.33 * Math.sin(b.seed * 43 + t * 1.7);
+      b.streak = 0.74 + 0.53 * ((b.seed * 7) % 1);
+      const burn = saturate(1 - t / b.cool);
+      const flash = saturate(1 - 13 * t) * (b.core ? 0.47 : 0.09);
+      b.heat = (Math.pow(burn, 0.71) * (b.core ? 1.16 : 0.68 + 0.32 * b.seed) + flash) * (style?.heat ?? 1);
+      b.alpha = (b.core ? 0.99 : 0.89) * saturate((2.12 + 0.25 * b.seed - t) / 1.32);
+      if (!b.core) b.alpha *= saturate(t * 24);
+      if (b.strand) {
+        // A short initial sweep gives way to loose, irregular tumbling wisps.
+        const vx = b.x * rx + b.z * rz;
+        const vy = (b.y * r + eye.y * (rz * b.x - rx * b.z)) / d;
+        const fan = Math.hypot(vx, vy);
+        const opening = saturate(1 - t / (0.39 + fanOut * 0.28));
+        b.rotation = Math.atan2(vy, vx) + 0.42 * Math.sin(4 * t + 21 * b.seed);
+        b.size = (0.97 + 2.48 * b.seed + t * 1.37) * (0.39 + cloudGrow);
+        b.streak = 1 + (0.8 * opening * fan) / b.size;
+        b.heat *= 0.24 + 0.82 * ((b.seed * 17) % 1);
+        b.alpha *= 0.94;
+      }
       // Thin the first cloud as the next flash opens behind it in the chase view.
       const veil = saturate((b.handoff + 0.07 - age) / 0.14);
       b.heat *= veil;
@@ -140,8 +159,8 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
       b.x = b.dx * dustGrow + b.dz * curl + wind[0] * drift;
       b.y = 0.1 + b.lift * dustGrow;
       b.z = b.dz * dustGrow - b.dx * curl + wind[2] * drift;
-      b.size = b.diameter * (0.15 + dustGrow + 0.14 * t);
-      b.alpha = saturate(t * 12) * saturate((2.3 - t) / 2.8) * (0.42 + 0.56 * b.seed);
+      b.size = b.diameter * (0.15 + dustGrow + 0.12 * t);
+      b.alpha = saturate(t * 12) * saturate((1.93 - t) / 2.75) * (0.13 + 0.75 * b.seed);
       b.heat = 0;
     } else {
       const fleckGrow = 1 - Math.exp(-2.4 * t);
@@ -149,13 +168,13 @@ export function sampleBillows(group: Billow[], age: number, eye: Point3) {
       b.y = 0.35 + t * (b.lift - 13 * t);
       b.z = b.dz * fleckGrow;
       b.size = b.diameter;
-      b.heat = b.seed > 0.55 ? 1.6 * saturate(1 - t * 1.7) : 0;
+      b.heat = b.seed > 0.28 ? 1.45 * saturate(1 - t * 1.04) : 0;
       b.alpha = saturate((b.y + (b.secondary?.y ?? 0) - b.floor) * 3) * saturate((1.3 - t) * 4);
       const speed = 2.4 * (1 - fleckGrow);
       const vx = speed * (rx * b.dx + rz * b.dz);
       const vy = ((b.lift - 26 * t) * r + speed * eye.y * (rz * b.dx - rx * b.dz)) / d;
       b.rotation = Math.atan2(vy, vx);
-      b.streak = 1 + b.heat * Math.min(5, 0.27 * Math.hypot(vx, vy));
+      b.streak = 1 + b.heat * Math.min(8, 0.31 * Math.hypot(vx, vy));
     }
     b.x += b.secondary?.x ?? 0;
     b.z += b.secondary?.z ?? 0;

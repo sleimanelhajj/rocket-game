@@ -103,7 +103,7 @@ export function createArcSession(
   let impactTime: number | null = null;
   const inGarage = () => ui.screen.value === 'garage' || ui.screen.value === 'crashed';
   function setOption<T>(option: Signal<T>, next: T) {
-    if (!ui.distanceMode.value || !inGarage()) return false;
+    if (!inGarage()) return false;
     if (option.peek() === next) return true;
     const wasPractice = practice.peek();
     batch(() => {
@@ -118,7 +118,7 @@ export function createArcSession(
     return true;
   }
   function changeProgress(action: () => boolean) {
-    if (!ui.distanceMode.value || ui.screen.value !== 'garage' || practice.peek()) return false;
+    if (ui.screen.value !== 'garage' || practice.peek()) return false;
     return batch(() => {
       if (!action()) return false;
       selected.value = 0;
@@ -175,19 +175,18 @@ export function createArcSession(
     earned: computed(() => (runPractice.value ? 0 : wallet.earned.value)),
     resetProgress: () => changeProgress(wallet.resetProgress),
     undoReset: () => changeProgress(wallet.undoReset),
-    active: ui.distanceMode,
     openGarage: ui.openGarage,
     angle,
     launch() {
-      if (ui.distanceMode.value && ui.screen.value === 'flight' && run.phase === 'prelaunch') queued = true;
+      if (ui.screen.value === 'flight' && run.phase === 'prelaunch') queued = true;
     },
     setAngle(value) {
-      if (!ui.distanceMode.value || ui.screen.value !== 'flight') return;
+      if (ui.screen.value !== 'flight') return;
       run.aim(value);
       angle.value = run.angle;
     },
     buy(track) {
-      if (!ui.distanceMode.value || !inGarage() || practice.peek() || !wallet.buy(track)) return false;
+      if (!inGarage() || practice.peek() || !wallet.buy(track)) return false;
       if (ui.screen.value === 'garage') run = fresh();
       return true;
     },
@@ -195,7 +194,7 @@ export function createArcSession(
 
   const stop = effect(() => {
     const id = ui.runId.value;
-    if (!ui.distanceMode.value) {
+    if (!ui.inSession.value) {
       runId = id;
       impactTime = null;
       closeAttempt();
@@ -229,7 +228,7 @@ export function createArcSession(
     }
   });
   const leave = () => {
-    if (!ui.distanceMode.value) return;
+    if (!ui.inSession.value) return;
     closeAttempt();
     if (ui.screen.value === 'flight') ui.pause();
     // A page restored from the browser's back/forward cache must not resume a closed wallet.
@@ -246,12 +245,12 @@ export function createArcSession(
       return history.ghost;
     },
     shopOffset(portrait: boolean) {
-      if (!ui.distanceMode.value || ui.screen.value !== 'garage') return null;
+      if (ui.screen.value !== 'garage') return null;
       return portrait ? SHOP_ABOVE : SHOP_BESIDE;
     },
     /** Advance the effect and its results clock together, starting at the first visible frame. */
     presentationDelta(frameS: number, visible: boolean) {
-      if (!visible || !ui.distanceMode.value) return 0;
+      if (!visible) return 0;
       if (ui.screen.value === 'garage') return frameS;
       if (ui.screen.value !== 'flight') return 0;
       if (run.phase !== 'crashed') return frameS;
@@ -281,7 +280,7 @@ export function createArcSession(
       return ui.screen.peek() === 'crashed' ? null : run.hit;
     },
     step(controls: ControlState, dt: number) {
-      if (!ui.distanceMode.value || ui.screen.value !== 'flight' || run.phase === 'crashed') return;
+      if (ui.screen.value !== 'flight' || run.phase === 'crashed') return;
       previous.copy(run.position);
       const event = run.step(queued ? { ...controls, launch: true } : controls, dt);
       queued = false;

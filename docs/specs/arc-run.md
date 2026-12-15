@@ -1,18 +1,16 @@
-# Distance Run · optional arcade mode
+# Distance Run
 
 | Field | Value |
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/config/arc-run.ts` (starter response, coast pacing and visual follow), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
 Select Distance Run from the existing main menu to enter a one-rocket arcade career.
-Play still starts the original sandbox. Both modes share the original rocket, launcher and island assets.
 Distance Run scales the horizontal course and adds a dedicated camera, sound and speed effects.
 Use game motion in fictional units. No real vehicle parameters.
-The existing sandbox continues to run independently.
 
 ## 2. Run
 Start in the garage. Play or retry resets the gate and throttle. The angle persists between runs in
@@ -37,8 +35,8 @@ Keep the wallet, flight settings and steering unchanged. Test that the nearer
 first site is reachable and that a clear can happen before the previous benchmark.
 
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
-game with a fixed score threshold of 340 m/s per Mach. Keep the sandbox simulation untouched.
-Use the [20× course](environment-sandbox.md), its pad and surface for both play and display.
+game with a fixed score threshold of 340 m/s per Mach.
+Use the [20× course](island-environment.md), its pad and surface for both play and display.
 At 1,020 m/s one ordinary tick travels at most 17 m on the 200 m terrain grid. Refine
 a contact segment with 10 bisections and keep both snapshots on the final pose.
 
@@ -46,20 +44,20 @@ a contact segment with 10 bisections and keep both snapshots on the final pose.
 |---|---|
 | Fuel | 4 + 0.8 seconds per level of full power, 36 at level 40 |
 | Speed cap | Round `42 × (1020 / 42) ^ (level / 40)` to a whole m/s |
-| Controls unlocks | Horizontal fins at 1, vertical fins at 14, wing at 28, full Play command response at 40 |
+| Controls unlocks | Horizontal fins at 1, vertical fins at 14, wing at 28, full command response at 40 |
 | Structure | Base 7 G, first purchase permits Mach 1, second raises the game limit to 9 G |
 | Turn warning | Scale from 1 to 9 with actual steering and speed from 180 to 600 m/s. One break after 0.8 s continuously above limit |
 | Full throttle | Smoothly approach the current speed cap from rest. Response goes from 0.85 to 0.22 per second with level. Ease ignition over 0.5 s |
 | Balance | Hold 50% to keep current speed above a small departure speed. Below that setting slow down. Empty and idle use the same coast |
-| Coast | Retain sideways and forward movement while descending. Never snap to a downward pose or stop in the air |
-| Long descent | In an extended unpowered fall, settle at 120–420 game m/s downward on a long neutral drop, with separate horizontal carry |
+| Coast | Retain heading and vertical movement. Ease speed toward a low falling pace. Never snap to a downward pose or stop in the air |
+| Long descent | In an extended unpowered fall, settle at 120–420 game m/s downward regardless of the speed at cutoff |
 
 Keep the launch angle as the starting direction. Each tick starts with the previous motion.
 Bias the direction downward gradually according to the vertical and horizontal components.
 Avoid large rotations near zero speed. No instant loss of climb on power cut or exhaustion.
 At the crest an intact wing eases toward level under power and descends slowly on coast.
 Fade the wing benefit over time to ensure contact. Releasing throttle saves charge and
-reapplying it works while fuel remains. Empty tanks cannot restart. Use existing Play
+reapplying it works while fuel remains. Empty tanks cannot restart. Use existing
 command smoothing and ceilings, progressive authority at every purchase and matching local
 input response at the final level. Preserve the heading after a turn. On the first sustained overload
 keep the existing temporary cosmetic loss, reduce steering to 20% for a surface or 80%
@@ -69,31 +67,32 @@ With low inputs, ease toward a departure speed of up to 6 m/s at a rate of 0.18 
 From 6 m/s, hold speed at 48–52% throttle with fuel available and an intact tip.
 This gives keyboard and touch players room to reach the middle setting.
 A level wing holds height under balanced power.
-Above the hold band, response scales with the excess over half. Below it, with
-power still available, retain the existing arcade slowing and wing behaviour.
-When the tank empties or the player cuts power, carry both horizontal components
-forward with gradual slowdown. Never rotate the entire motion straight down on a
-timer. A neutral vertical fall stays vertical. A steering input can leave it in
-either direction. The downward component alone settles toward the existing game
-pace, 120 plus 7.5 per Propulsion level, reduced after tip loss. The early wing
-glide still lasts six seconds and eases out over two. No free speed on cutoff,
-no endless climb under held input and no automatic change in a neutral heading.
-Keep the speed shown on the HUD equal to the length of the actual movement.
-Resume power from the current motion without resetting the direction. Near zero
-throttle, blend continuously toward coasting so a tiny slider change cannot
-switch a steep descent back to a forced vertical path. Keep power at and
-above the speed-hold band on the standard powered path.
+Above the hold band, response scales with the excess over half. On initial release ease at 0.125/s toward
+45% of the speed at release. Let a near-stationary descent pick up up to 6 m/s of falling
+speed to avoid an indefinitely suspended avatar. Use a 10-unit downward bias when idle,
+6 / (1 + 0.06 × Fuel level) under power, with a speed denominator of at least 23 and
+minimum angular drift 0.045 per second. Hold winged descent near 6 m/s at idle for six
+seconds, then fade the bonus over two seconds. Steer the glide transition at 1.9/s.
 
-Keep steering independent of the throttle slider, remaining charge and engine
-sound. At a given speed, control level, damage state and input history, use
-the same local commands at full, partial, idle and depleted power. Use the
-existing Play speed response at a single reference weight. Soften very slow
-inputs close to rest. Preserve the existing upgrade shares and banked axes.
+After two continuous seconds of unpowered descent, blend from the initial coast into
+terminal descent over two seconds with a cubic smoothstep. Climbing, applying power
+or having an active wing glide resets the timer. Preserve the six-second wing benefit
+and its two-second fade before counting. Idle and empty fuel use the same behaviour.
+
+Ease horizontal motion to zero and vertical motion toward a downward pace of 120 game
+m/s plus 7.5 per Propulsion level at 0.25 per second. At level 40 this gives 420 m/s.
+The curve keeps early upgrades below the first Mach threshold even on the longest
+drop and lets the longest max-level climb finish within 210 seconds. The Structure
+purchase has no effect on the pace. Limit any increase in downward speed in this new motion to
+10 game m/s per second. After tip loss retain 40% of the usual pace, giving a
+48–168 m/s downward pace. These are game pacing choices. Preserve heading, align the
+movement orientation to the blended motion and keep the HUD speed and actual motion in sync.
+Reapplying power must use the current speed. Releasing it again starts a new coast.
 
 At Controls 0, increase game input response by 10% on all three axes and raise
 the pitch share from 15% to 15.5%. Keep the roll share at 15% and yaw at 0.12/0.65
 so buying the first unlock never lowers either ceiling. Leave every purchased
-level and Play unchanged. From the first
+level unchanged. From the first
 unlock pitch interpolates from 64% to full over the 40 levels. From the second unlock
 yaw and roll use the same rule starting at 58%. For the turn meter, 0.14 radians of
 player-caused heading change per second fills the turning component. Multiply by the
@@ -116,10 +115,11 @@ The 50% hold, fixed Mach threshold and destructive crossing are game rules.
 
 At every Controls level, steering follows the displayed roll. A quarter roll turns pitch
 into a sideways input and yaw into a vertical input. A half roll reverses both. Rotate
-all three local commands together in the same order and direction as Play. At maximum
-Controls and full power, check the actual change in orientation against Play at equal
-starting pose, speed, reference weight and input history. Preserve the existing powered glide and
-launch behaviour. Keep automatic motion in world space. Roll alone must preserve the path and score 1 G.
+all three local commands together in the same order and direction as in `4870145`. At maximum
+Controls and full power, check the actual change in orientation against `4870145` at equal
+starting pose, speed, fuel fraction and input history. The existing arcade glide, downward
+drift, throttle scaling and straight-up and straight-down limits still apply. Keep
+automatic motion in world space. Roll alone must preserve the path and score 1 G.
 Use the resulting orientation as the base pose, the forward direction for movement and the
 original local commands for the fin animations. Avoid a sudden flip at vertical.
 
@@ -131,25 +131,26 @@ power, speed hold and coast. Zero throttle cannot launch and can still cut the e
 Restoring throttle works after the ordinary tank duration. The option grants no other
 benefits. The session owns the practice controls and isolates the save.
 
-### 3.3 Coasting pose
+### 3.3 Empty-tank descent pose
 
-Use the latest movement direction for the coasting animation in still game air.
-Include both horizontal axes, even after yaw or roll. An intact fin upgrade
-should settle the nose onto a changing path faster than a bare or damaged body.
-No permanent upward display offset. Track rotation continuously through the crest,
-including a nearly stationary turnaround, and preserve the player's bank. Use
-the same displayed orientation for interpolation, the camera and new ghosts.
-Keep the launch, pause, contact and retry behaviour. These are game animation
-rules with no real airflow or component simulation.
+During a long fall with an empty tank the model should tip down more gently, particularly
+with an intact wing. Apply a visual pitch offset to the interpolated display pose only.
+Keep movement, heading, player roll, HUD speed, scoring, contact and camera rules unchanged.
+Powered travel, manual idle with fuel left, climbing and unlimited fuel retain the ordinary pose.
+
+Ease the offset in over three seconds of empty-tank descent with a cubic smoothstep.
+Multiply it by the squared fraction of the current downward angle from level to vertical.
+This keeps the early, shallow glide close to the direction of travel. At vertical movement
+the maximum offsets are 12° for the starter, 20° for the first fin pair, 28° for both
+pairs and 40° for an intact wing. A damaged model uses the starter offset. These are animation
+choices. Raise the nose along the last heading even when banked or moving straight down.
+Interpolate successive poses at the existing fixed tick rate. Freeze on pause and contact
+and start each retry without an offset.
 
 ## 4. Acceptance
-- [x] Recheck the existing island progression with a range of starting poses. Retain the
-      210-second landing check for the previous behaviour (release pitch at depletion).
-      Also run sustained pitch through landing. Steering now continues beyond depletion,
-      so an actively steered flight may last longer. Do not end either test in midair.
-- [x] Check horizontal carry, vertical falls and recovery, slow and fast steering,
-      manual idle, partial power, empty fuel, damage and visual alignment.
-- [x] Compare banked pitch, yaw and mixed inputs with Play in both roll directions and inverted.
+- [x] Verify a smooth empty-tank pose across all four stages, bank, damage, interpolation,
+      pause, impact and retry. Verify that manual idle and powered travel remain unchanged.
+- [x] Compare banked pitch, yaw and mixed inputs with `4870145` in both roll directions and inverted.
 - [x] Verify unrolled controls, roll alone, held input near vertical and release after rolling.
 - [x] Verify practice fuel, manual throttle cuts and restarts, and unchanged ordinary depletion.
 - [x] Verify smooth convergence from above and below the terminal pace, including an idle drop,
@@ -158,38 +159,11 @@ rules with no real airflow or component simulation.
 - [x] Show a gradual arc following power cuts while climbing or level and a longer winged glide.
 - [x] Confirm the highest speed approaches Mach 3 and straight movement stays at 1 G.
 - [x] Test protected and unprotected crossings, including delayed results, payment and retry.
-- [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and Play command parity.
-- [x] Keep camera framing, pad artwork, mode switching, explicit retry and the original sandbox.
+- [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and command parity.
+- [x] Keep camera framing, pad artwork, explicit retry and menu exit.
 - [x] Exercise the 20× island with real level data and measure career pacing.
 
-## Coasting checks on 2026-12-13
-
-Two 60 Hz game replays started with extra clearance and the same 568.76 game m/s
-horizontal speed at depletion. Both coasted with neutral input. Values below
-are the horizontal speed shown by the replay in game m/s.
-
-| Time on empty | Controls 14 before | Controls 14 now | Controls 40 before | Controls 40 now |
-|---|---:|---:|---:|---:|
-| 20 s | 11.84 | 245.92 | 64.77 | 262.05 |
-| 40 s | 0.08 | 145.57 | 0.44 | 176.55 |
-| 80 s | 0.00 | 51.45 | 0.00 | 82.57 |
-
-Checked equal local command response at fixed speed under full, half, quarter,
-idle and empty power. Tested both directions out of vertical, continued banked
-steering and smooth visual recovery. The animation uses the existing
-[Three.js quaternion interpolation](https://threejs.org/docs/pages/Quaternion.html).
-The browser comparison showed the winged pose at 20 and 40 seconds, a vertical
-idle fall and an input at idle. The production practice run showed COAST with
-0% fuel, then completed at 4,221 m with no payout.
-
-On Island 01, releasing the held pitch at depletion retains the previous
-210-second check. Holding pitch throughout the descent now extends these
-extreme tests to roughly 12 minutes. Both sets of tests end at terrain.
-The starter progression regression checks 36 initial poses because the
-previous six no longer sample an early clear on this path. The first
-award remains reachable before the fourth attempt. Prices and rewards are unchanged.
-
-## Previous empty-tank display checks (superseded)
+## Verification of empty-tank descents
 
 On 2026-12-13, a 60 Hz replay with extra height compared the display pose after 60 seconds
 of falling. Before the change every model pointed 90° below horizontal. The new starter
@@ -201,13 +175,13 @@ the movement, session and Distance Run camera suites passed.
 ## Verification of banked controls and practice fuel
 
 On 2026-12-12 all 51 movement tests passed. Six matching starting poses at level 40
-Controls compared the next full-power rotation to Play within 0.0000001 radians on a
+Controls compared the next full-power rotation to the reference within 0.0000001 radians on a
 level glide. A separate five-second sequence left a vertical climb with no single
 frame rotating by 0.05 radians or more at 60 Hz. Unlimited fuel kept a starter tank
 full for six seconds, then allowed speed hold, a power cut and a restart. The ordinary
 tank was empty by six seconds.
 
-## Previous terminal descent checks (superseded)
+## Verification of terminal descent
 
 On 2026-12-12 all 62 tests across the movement, run session and Island 01 suites passed.
 Fixed-step tests used additional vertical clearance to observe long drops. At 80 seconds
@@ -237,15 +211,13 @@ passed 674 tests, including coast, hold, save migration, overspeed and damage re
 | Protected with maximum Fuel, Propulsion and Controls | 41,099 m, HUD at 1,020 m/s and Mach 3.00 with 1.0 G in straight flight | $4,109 |
 
 A separate fixed-step replay of the last case peaked at 1,019.61 m/s and ended after
-48.60 seconds. The production preview also covered a phone-sized viewport and returning
-to Play. See [pacing](career.md) and [course timing](graphics-settings.md) for separate measurements.
+48.60 seconds. The production preview also covered a phone-sized viewport. See [pacing](career.md) and [course timing](graphics-settings.md) for separate measurements.
 
 ## Verification before the 40-level revision
 Holding A for 1.5 seconds on a low-speed Controls 1 browser run showed 1.0 / 7 G
 at 151 ft. It finished normally at 233 ft and paid $71. Automated tests cover the
 one-decimal threshold, interrupted warnings, sustained high-speed turns, a full 9 G
-score and uninterrupted travel after the single Structure upgrade. The sandbox keeps
-its own independent readout.
+score and uninterrupted travel after the single Structure upgrade.
 
 An additional local sweep on Island 01 covered 3,584 runs across four levels each of
 Fuel, Propulsion and Controls, two Structure states, four starting views and seven
@@ -256,7 +228,7 @@ unprotected runs. None occurred during neutral, roll-only or gentle steering che
 Flat-ground and Island 01 tests check starter and first fuel progression. The flat-ground tests
 cover the approximate 100 m and 200 m bands. Island distances depend on the course.
 
-All three commands matched Play for 120 ticks with held, reversed and released inputs.
+All three commands matched the reference for 120 ticks with held, reversed and released inputs.
 The level-turn test compared motion, model rotation and pace on each tick.
 On the local production build a Controls 1 run with A/D input finished at 331 ft,
 paid $101 and showed three available upgrades.
@@ -266,7 +238,7 @@ The keyboard and session regressions exercise held A and F/R in both throttle mo
 In the browser after tip loss, F/R took throttle from 100% to 78% and back to 100%.
 On High with Controls 1, the fin loss appeared with 100% throttle. F/R took it to 75%
 and back to 100% with 32% fuel left. Results retained Fin lost, 135 m and +$135.
-At level 3 the pitch command matched Play for 120 ticks including reversal and release.
+At level 3 the pitch command matched the reference for 120 ticks including reversal and release.
 An additional local sweep covered 2,112 simulated runs across 11 input patterns, four
 control levels, three upgrade profiles, four launch settings and four viewports. It
 included 704 damaged runs. No premature result, framing or reset failures were observed.
@@ -279,12 +251,7 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
-
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
-- 2026-12-13 — Verified speed-based steering, horizontal carry and a smooth nose
-  animation on empty and idle. Checked a vertical reversal, bank, damage, near-idle
-  continuity, power restoration and the production practice flow.
-- 2026-12-13 — Specified speed-based arcade controls and a moving coast pose for both idle and empty runs.
+- 2026-12-15 - Restore the fixed-step behaviour from 4870145. Keep Distance Run as the sole playable route.
 - 2026-12-13 — Verified the closer first site and updated the elevation for contacts along the roads.
 - 2026-12-13 — Implemented a 10% faster starter response and a 15.5% pitch share.
   Verified the first unlock retains its fourfold gain in the existing input test.
@@ -314,5 +281,4 @@ and the result showed 435 m and $870. The impact remained visible for about 2.5 
 - 2026-12-12 — Specified contact-only endings, the Structure coast, unpowered movement and results timing.
 - 2026-12-12 — Implemented momentum and power-based movement. Removed scripted heights and the timer end condition. Adjusted level glide to preserve the climb.
 - 2026-12-12 — Specified continuous game movement, visual angle feedback, a dedicated camera and control upgrade art.
-- 2026-12-12 — Kept sandbox Play and all original models intact. Added the Structure challenge and a separate menu entry.
 - 2026-12-12 — specified the original arcade career and authored curves.

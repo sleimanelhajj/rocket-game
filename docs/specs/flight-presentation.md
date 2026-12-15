@@ -19,9 +19,9 @@ Use the installed Three.js camera and [quaternion interpolation](https://threejs
 
 ### Results and input continuity
 
-Keep the finished report and the current workshop tab intact under replay, including purchases made after impact. Settle cleared scenery once the animation ends. Selecting a view with the mouse leaves Space available for launch. A user enabling environmental audio in the sandbox hears it on that gesture. On a narrow portrait screen reserve a separate row for the course picker above the cockpit dials and clear the throttle area.
+Keep the finished report and the current workshop tab intact under replay, including purchases made after impact. Settle cleared scenery once the animation ends. Selecting a view with the mouse leaves Space available for launch. A user enabling environmental audio hears it on that gesture. On a narrow portrait screen reserve a separate row for the course picker above the cockpit dials and clear the throttle area.
 
-Save the cosmetic controls in each sampled frame. Preserve the original impact backdrop when playback ends. Seeking through a model animation must never spawn additional debris. Allow sandbox replay from the existing centered Restart dialog.
+Save the cosmetic controls in each sampled frame. Preserve the original impact backdrop when playback ends. Seeking through a model animation must never spawn additional debris.
 
 ## Acceptance checks
 

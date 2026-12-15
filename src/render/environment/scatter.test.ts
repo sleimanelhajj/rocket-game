@@ -3,12 +3,12 @@ import { vi } from 'vitest';
 import * as placement from './scatter-placement';
 import { getGraphicsSettings } from '@/config/graphics';
 import { SCATTER_CONFIG, SCATTER_LEVELS } from '@/config/scatter';
-import { createSandboxWorld } from '@/sim/world/sandbox-world';
+import { createIslandWorld } from '@/sim/world/island-world';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createScatterLayer } from './scatter';
 
 it('shrinks the tile footprint, sleeps during high travel and budgets every tile on a distant return', async () => {
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 10000, cellsPerSide: 50, seaLevelM: 30 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 10000, cellsPerSide: 50, seaLevelM: 30 });
   const focus = { x: -6000, z: 0, y: 60 };
   const scan = vi.spyOn(placement, 'scatterTilesAround');
   const generate = vi.spyOn(placement, 'scatterPlacements').mockImplementation((_, { rect }) => [
@@ -78,7 +78,7 @@ it('shrinks the tile footprint, sleeps during high travel and budgets every tile
 });
 
 it('refills cullable near batches with wind margin after vertical movement without losing trees', async () => {
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 250, cellsPerSide: 50 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 250, cellsPerSide: 50 });
   world.heightfield.heights.fill(30);
   const focus = { x: 0, z: 0, y: 31 };
   const near = new MeshBasicMaterial();
@@ -133,7 +133,7 @@ it('refills cullable near batches with wind margin after vertical movement witho
 
 it('skips completed scans but continues streaming at a stationary point after a jump', async () => {
   const scan = vi.spyOn(placement, 'scatterTilesAround');
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 3500, cellsPerSide: 50 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 3500, cellsPerSide: 50 });
   const focus = { x: -2500, z: 0, y: 10 };
   const models = Promise.resolve(new Map());
   const layer = createScatterLayer(world, focus, () => models, { ...SCATTER_CONFIG, kinds: [] });

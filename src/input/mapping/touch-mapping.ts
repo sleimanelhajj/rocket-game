@@ -3,13 +3,12 @@ import type { ControlsConfig, NormalizedRect } from '@/config/controls';
 import { shapeStick } from './shaping';
 
 type TouchConfig = ControlsConfig['touch'];
-export type TouchZone = 'stick' | 'throttle' | 'launch';
+export type TouchZone = 'stick' | 'throttle';
 
 const inside = (x: number, y: number, r: NormalizedRect): boolean => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 
-/** Normalized viewport point (y from top) → zone. Priority on overlap: launch > throttle > stick. */
+/** Normalized viewport point (y from top) → zone. Priority on overlap: throttle > stick. */
 export const hitTestTouchZone = (nx: number, ny: number, zones: TouchConfig['zones']): TouchZone | null => {
-  if (inside(nx, ny, zones.launch)) return 'launch';
   if (inside(nx, ny, zones.throttle)) return 'throttle';
   if (inside(nx, ny, zones.stick)) return 'stick';
   return null;

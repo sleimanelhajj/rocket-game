@@ -12,8 +12,8 @@ describe('transition', () => {
     expect(INITIAL_UI_STATE.screen).toBe('menu');
   });
 
-  it('play from menu enters flight and bumps runId', () => {
-    const s = transition(at('menu'), { type: 'play' });
+  it('play from garage enters flight and bumps runId', () => {
+    const s = transition(at('garage'), { type: 'play' });
     expect(s.screen).toBe('flight');
     expect(s.runId).toBe(INITIAL_UI_STATE.runId + 1);
   });
@@ -56,6 +56,7 @@ describe('createUiStateStore', () => {
   it('exposes signals that follow actions', () => {
     const ui = createUiStateStore();
     expect(ui.screen.value).toBe('menu');
+    ui.openGarage();
     ui.play();
     expect(ui.screen.value).toBe('flight');
     expect(ui.runId.value).toBe(1);
@@ -75,9 +76,10 @@ it('reserves the garage for distance runs across restart and pause', () => {
   ui.openSettings();
   ui.closeSettings();
   ui.restart();
-  expect(ui.distanceMode.value).toBe(true);
+  expect(ui.inSession.value).toBe(true);
   ui.crash('structure');
   ui.toMenu();
   ui.play();
-  expect(ui.distanceMode.value).toBe(false);
+  expect(ui.inSession.value).toBe(false);
+  expect(ui.screen.value).toBe('menu');
 });

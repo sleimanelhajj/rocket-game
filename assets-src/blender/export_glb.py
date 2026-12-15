@@ -1,5 +1,5 @@
 """
-Rebuild + export the Stage 1 models (Tomahawk + launcher). Set P (this folder, forward slashes, trailing /) before exec:
+Rebuild + export the base launcher. Set P (this folder, forward slashes, trailing /) before exec:
     P = "<repo>/assets-src/blender/"; exec(open(P + "export_glb.py").read())
 """
 import os
@@ -37,11 +37,6 @@ def _export(collection_name, glb_name, blend_name):
 
 
 exec(open(P + "lowpoly_kit.py").read())
-
-# Tomahawk builds into its own "Tomahawk" scene and exports itself (docs/specs/missile-tomahawk.md).
-# build_mk1_dart.py is kept for reference only; mk1-dart.glb is no longer loaded by the game.
-exec(open(P + "build_tomahawk.py", encoding="utf-8").read())
-export_tomahawk(REPO)
 
 clear_scene()
 exec(open(P + "build_launcher_01.py").read())

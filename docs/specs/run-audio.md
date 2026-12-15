@@ -30,7 +30,7 @@ sounds so Distance Run stays playable offline without a sound pack.
    An unprotected crossing gets the explosion alone. Leaving the course stays silent.
 4. Respect the live master volume. Silence all sources on pause, tab hide, restart, results,
    mode exit or mute. Never replay a finished burst when resuming. Dispose listeners and context
-   on game teardown. Keep the benchmark silent. Sandbox uses the same engine, launch and splash or ground cues.
+   on game teardown. Keep the benchmark silent.
 5. Warm the buffers off the main thread at 48 kHz. Transfer PCM and terminate the worker.
    A missing worker, an early gesture or another context sample rate falls back to local synthesis
    at activation. Reuse buffers for the entire session. A common soft ceiling
@@ -100,8 +100,8 @@ a smooth tanh knee over the remaining 0.24 to keep peaks below 0.94.
 ## 4. Interfaces
 Create `createRunAudio(ui, settings, ambient)` after the Distance Run session. Call `launch(position)`
 on the shared launch event, `update(run, ringCount)` after each Distance Run simulation step,
-`engine(power)` and `impact(position, cause)` in sandbox, and `dispose()` at teardown.
-After camera selection call `scene(camera, position, speedMps)` in both modes, including during
+and `dispose()` at teardown.
+After camera selection call `scene(camera, position, speedMps)`, including during
 impact. The audio module observes UI, visibility, context interruptions and volume changes
 independently of simulation ticks.
 

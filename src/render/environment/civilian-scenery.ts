@@ -2,12 +2,12 @@
 import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Scene } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadModel } from './packed-model';
-import type { SandboxWorld } from '@/sim/world';
+import type { IslandWorld } from '@/sim/world';
 import { civilianPlots, plotBuildings, plotSurfaces } from './civilian-plots';
 import { roadTexture } from './road-surface';
 import type { FocusPoint } from './types';
 
-export function createCivilianScenery(scene: Scene, world: SandboxWorld) {
+export function createCivilianScenery(scene: Scene, world: IslandWorld) {
   if (world.source !== 'authored' || !world.targets?.length)
     return { update: () => undefined, dispose: () => undefined };
   const root = new Group();

@@ -42,7 +42,6 @@ export interface ControlsConfig {
     readonly zones: {
       readonly stick: NormalizedRect;
       readonly throttle: NormalizedRect;
-      readonly launch: NormalizedRect;
     };
   };
   readonly mouse: { readonly enabled: boolean; readonly sensitivity: number; readonly recenterPerS: number };
@@ -76,7 +75,6 @@ export const CONTROLS_CONFIG: ControlsConfig = {
     zones: {
       stick: { x0: 0, y0: 0.25, x1: 0.5, y1: 1 },
       throttle: { x0: 0.85, y0: 0.15, x1: 1, y1: 0.65 },
-      launch: { x0: 0.62, y0: 0.7, x1: 0.84, y1: 1 },
     },
   },
   mouse: { enabled: false, sensitivity: 0.004, recenterPerS: 2 },

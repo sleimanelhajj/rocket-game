@@ -1,9 +1,9 @@
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createDistanceWorld } from '@/sim/world/distance-world';
-import { createSandboxWorld } from '@/sim/world/sandbox-world';
+import { createIslandWorld } from '@/sim/world/island-world';
 import { loadDistanceWorld } from './load-distance-world';
 
-const base = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 32 });
+const base = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 32 });
 const { heights, verticesPerSide } = base.heightfield;
 const masks = {
   verticesPerSide,

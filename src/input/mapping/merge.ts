@@ -62,6 +62,5 @@ export const mergeControls = (
       settings.throttleMode === 'steps' ? stepSize : 0,
     ),
     launch: frames.some((f) => f.launch),
-    boost: frames.some((f) => f.boost),
   });
 };

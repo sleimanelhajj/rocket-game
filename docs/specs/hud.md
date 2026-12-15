@@ -81,7 +81,7 @@ Before launch (`prelaunch` in flight), show an angle slider 0–85° above the h
 at 20°, and a Launch button. The keyboard hint follows the active binding, initially Space.
 Keep the touch throttle accessible. Stop pointer presses at the launch panel so they do not also
 activate touch flight controls. Remove the panel during pause, in flight after launch, and on results.
-The sandbox also gains secondary m/s. In Distance Run, show the current arcade G reading and
+Show the current arcade G reading and
 Structure limit. The [career](career.md) starts at 7 G and the second upgrade covers the full
 9 G arcade scale. Show OVER LIMIT only when the displayed tenth exceeds the current limit.
 Equality, including 7.0 / 7 G and 9.0 / 9 G, has a normal tone. Reserve space below the top bar for side
@@ -130,7 +130,6 @@ Both modes expose [flight options](flight-presentation.md) beside Pause. Optiona
 
 ## Changelog
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added View, cockpit gauges, a mobile stick hint, bounded travel and numeric throttle feedback. Checked narrow-screen clearance.
 - 2026-12-13 — Tested marker position and range as traffic changes elevation on the way to the gate.
 - 2026-12-13 — Fixed a stale Impact reading on Retry. Checked the new run's

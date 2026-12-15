@@ -20,7 +20,7 @@ const PULLBACK_FULL_MPS = 3 * MACH_ONE;
 const ROLL_BLEND = Math.cos(MathUtils.degToRad(6));
 const ROLL_HOLD = Math.cos(MathUtils.degToRad(2));
 
-/** Look forward over the player's back and ease directly into the sandbox chase view. */
+/** Look forward over the player's back and ease directly into the chase view. */
 export class DistanceCamera {
   private readonly chase: ChaseCameraRig;
   private readonly forward = new Vector3();

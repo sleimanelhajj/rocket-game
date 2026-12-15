@@ -2,11 +2,11 @@ import { vi } from 'vitest';
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial } from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
-import { createSandboxWorld } from '@/sim/world/sandbox-world';
+import { createIslandWorld } from '@/sim/world/island-world';
 import { createPebbleLayer } from './terrain-pebbles';
 
 it('skips terrain queries above the riverbed ceiling and checks local height on return', () => {
-  const base = createSandboxWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 50, seaLevelM: 100 });
+  const base = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 600, cellsPerSide: 50, seaLevelM: 100 });
   base.heightfield.heights.fill(640);
   const groundHeightAt = vi.fn(base.groundHeightAt);
   const masks = { verticesPerSide: 51, flow: new Float32Array(51 ** 2).fill(1), deposit: new Float32Array(51 ** 2) };

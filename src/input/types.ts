@@ -15,7 +15,6 @@ export interface DeviceFrame {
   readonly throttleSet: number | null;
   /** Rising edge already consumed: true at most once per physical press. */
   readonly launch: boolean;
-  readonly boost: boolean;
 }
 
 /** A device adapter. DOM-backed adapters also release their listeners in dispose(). */
@@ -33,7 +32,6 @@ export const emptyFrame = (): DeviceFrame => ({
   throttleRate: 0,
   throttleSet: null,
   launch: false,
-  boost: false,
 });
 
 export interface Vec2 {

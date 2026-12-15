@@ -1,5 +1,5 @@
 /** Authored civilian valleys, in Distance Run metres. See civilian-scenery.md. */
-import type { SandboxWorld } from '@/sim/world';
+import type { IslandWorld } from '@/sim/world';
 import { roadGeometry } from './road-surface';
 
 interface Plot {
@@ -95,7 +95,7 @@ export function plotBuildings(p: Plot) {
   return buildings;
 }
 
-export function plotSurfaces(p: Plot, world: SandboxWorld) {
+export function plotSurfaces(p: Plot, world: IslandWorld) {
   const { groundHeightAt } = world;
   const terrain = { cellSizeM: world.heightfield.cellSizeM, groundHeightAt };
   function strip(points: { x: number; z: number; yaw: number; halfWidth: number }[]) {

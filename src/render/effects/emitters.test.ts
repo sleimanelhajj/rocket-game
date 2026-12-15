@@ -1,6 +1,6 @@
 import { createRng } from '@/core';
 import { EFFECTS_CONFIG as cfg } from '@/config/effects';
-import { trailSpawnCount, blastParticles, explosionParticles, flameScale, separationParticles } from './emitters';
+import { trailSpawnCount, blastParticles, explosionParticles, flameScale } from './emitters';
 
 describe('trailSpawnCount', () => {
   it('spawns by distance at high speed', () => {
@@ -79,14 +79,5 @@ describe('flameScale', () => {
     expect(flameScale(0, true, cfg.flame)).toBeCloseTo(cfg.flame.minThrottleScale);
     expect(flameScale(1, true, cfg.flame)).toBeCloseTo(1);
     expect(flameScale(0.5, true, cfg.flame)).toBeGreaterThan(flameScale(0.2, true, cfg.flame));
-  });
-});
-
-describe('separationParticles', () => {
-  it('is a small smoke-only puff', () => {
-    const b = separationParticles(createRng(3), { x: 0, y: 100, z: 0 }, cfg);
-    expect(b.smoke).toHaveLength(cfg.separation.puffs);
-    expect(b.fire).toHaveLength(0);
-    expect(b.flash).toBe(false);
   });
 });

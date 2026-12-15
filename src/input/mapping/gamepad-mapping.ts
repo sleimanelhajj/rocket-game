@@ -34,7 +34,6 @@ export const mapGamepad = (p: GamepadLike, cfg: GamepadConfig): DeviceFrame => {
     throttleRate: up - down,
     throttleSet: null,
     launch: false,
-    boost: false,
   };
 };
 

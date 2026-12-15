@@ -15,7 +15,7 @@ On Chrome 158 at 1280 × 720, stock 1f06c46, Distance Run, factory profile, Spac
 | 3 | Both menu and pad show a flat ivory tube and dark blocky cart on barely grounded wheels. Shared palette and broad shadows. `missile/vehicle-models`, Blender art | High | Medium | Low |
 | 4 | Uniform concrete, a clean yellow rim and little sense of human scale. No close working props. `sky-water-pad`, apron art | High | Low | Low |
 | 5 | Smooth pastel ridges, a very pale sky, and repeated clumps in empty turf at pad/flight. `render/environment` | High | Medium | Medium |
-| 6 | Distance sound has no listener pose, sandbox lacks the same events. Only a master mix. `game/run-audio` | High | Medium | CPU only |
+| 6 | Distance sound has no listener pose. Only a master mix. `game/run-audio` | High | Medium | CPU only |
 | 7 | Large opaque status blocks, two rows of centred counters and cryptic dual dollar values. Motion preference only consulted implicitly. `ui/hud`, `camera` | Medium | Low | Low |
 
 ## Direction and reference board

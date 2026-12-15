@@ -25,9 +25,7 @@ decorative reveals. They cannot change simulation, collision, effects, course mo
    of its artwork, up to 0.10 rad, without spinning around the body. Keep independent
    roll feedback on the wing layer up to 0.05 rad. Clamp each input to ±1. Neutral or
    missing input restores the rest pose immediately.
-4. An undefined level selects the original sandbox. Remove career artwork and restore each source
-   layer's former visibility on leaving the mode or disposing. No overhead in the default sandbox
-   apart from the mode check. Reuse the same copies across runs, dispose only their custom geometry.
+4. An undefined level or disposal restores each source layer to its former visibility. Reuse the same copies across runs, dispose only their custom geometry.
 5. Missing named art on a fallback model makes the effect a no-op.
 6. When the game supplies a damage age, show one piece breaking off the highest unlocked
    layer. At level 0, use the existing painted tip as a single group. At levels 1, 2 and 3
@@ -47,13 +45,13 @@ and `dispose()`. An undefined damage age means undamaged. The game owns this han
 
 ## 4. Acceptance
 - [x] On the shipped artwork, level 0 has no protruding trim, even on the pad.
-- [x] All levels lose exactly one piece. Test selection, pause, disappearance, retry, sandbox and cleanup.
+- [x] All levels lose exactly one piece. Test selection, pause, disappearance, retry and cleanup.
 - [x] After retry, reused pieces start in the current pose even when the steering direction has changed.
 - [x] Check geometry partition, orientation and visibility of all four levels on the shipped GLB.
 - [x] Verify both directions in each specified view on both halves of the shipped pairs.
 - [x] Verify the midpoint stays in place, animation is limited to unlocked pieces and neutral resets.
 - [x] After separation only the attached piece follows subsequent changes to steering.
-- [x] Sandbox entry and disposal restore the original scene, including prehidden artwork.
+- [x] Clearing the pose and disposal restore the original scene, including prehidden artwork.
 - [x] Repeated switches reuse render data. Missing artwork is safe.
 
 The tests load the shipped GLB through GLTFLoader, instantiate the normal view, compare the original

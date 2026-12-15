@@ -1,9 +1,9 @@
 export type { WorldQuery } from './types';
-export { createSandboxWorld, createWorldFromHeightmap } from './sandbox-world';
+export { createIslandWorld, createWorldFromHeightmap } from './island-world';
 export { createDistanceWorld } from './distance-world';
 export { parseHeightmapAsset, encodeHeightmapU16 } from './heightmap-asset';
 export type { HeightmapMeta } from './heightmap-asset';
-export type { SandboxWorld, LaunchPad } from './sandbox-world';
+export type { IslandWorld, LaunchPad } from './island-world';
 export { generateHeightfield, sampleHeight, sampleHeightBilinear, heightAtVertex } from './heightfield';
 export type { Heightfield } from './heightfield';
 export { createNoise2D, fbm01 } from './noise';

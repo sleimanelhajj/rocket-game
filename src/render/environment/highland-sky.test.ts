@@ -1,16 +1,16 @@
 import { DataTexture, EquirectangularReflectionMapping, RepeatWrapping, Scene } from 'three/webgpu';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { getGraphicsSettings } from '@/config/graphics';
-import { createSandboxWorld } from '@/sim/world';
-import { createSandboxEnvironment } from './sandbox-environment';
+import { createIslandWorld } from '@/sim/world';
+import { createIslandEnvironment } from './island-environment';
 import { createRidgeProfile } from './highland-sky';
 
 it('keeps one linear sky and ground probe across changing weather, quality and world views', () => {
   const scene = new Scene();
   const original = new DataTexture();
   scene.environment = original;
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
-  const env = createSandboxEnvironment(scene, world, getGraphicsSettings('high', { vegetation: 'off' }));
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+  const env = createIslandEnvironment(scene, world, getGraphicsSettings('high', { vegetation: 'off' }));
   const probe = scene.environment as DataTexture;
   expect(probe).not.toBe(original);
   expect(probe.mapping).toBe(EquirectangularReflectionMapping);
@@ -43,8 +43,8 @@ it('keeps one linear sky and ground probe across changing weather, quality and w
 
 it('leaves the Low scene free of a reflection map until a longer view is requested', () => {
   const scene = new Scene();
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
-  const env = createSandboxEnvironment(scene, world, getGraphicsSettings('low'));
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+  const env = createIslandEnvironment(scene, world, getGraphicsSettings('low'));
   env.updateSky('morning', 'rain', 15);
   expect(scene.environment).toBeNull();
   env.setQuality(getGraphicsSettings('low', { viewDistance: 'far' }));

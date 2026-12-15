@@ -9,6 +9,36 @@ const eye = new Vector3(0, 7, 14);
 const off = { engineOn: false, throttle: 0, nozzle: origin, exhaustDir: eye, velocity: new Vector3() };
 
 describe('single ground impact', () => {
+  it('starts without a DOM and disperses the foreground trail only after a ground hit', async () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+    await expect(fx.ready).resolves.toBeUndefined();
+    const pose = { ...off, throttle: 1, engineOn: true };
+    const readAlpha = () => {
+      const mesh = fx.root.getObjectByName('particles_smoke') as import('three/webgpu').Mesh;
+      const tint = mesh.geometry.getAttribute('puffTint');
+      return Math.max(...Array.from({ length: mesh.count }, (_, i) => tint.getW(i)));
+    };
+    fx.update(pose, 0.2, eye);
+    const before = readAlpha();
+    expect(before).toBeGreaterThan(0.08);
+    fx.crashed('ground', origin);
+    fx.update(off, 0, eye);
+    expect(readAlpha()).toBe(before);
+    fx.update(off, 0.6, eye);
+    expect(readAlpha()).toBeLessThan(0.22 * before);
+    fx.reset();
+    fx.update(pose, 0.2, eye);
+    expect(readAlpha()).toBeGreaterThan(0.08);
+    fx.dispose();
+  });
+
+  it('releases short curls without holding long rigid spokes in the smoke phase', () => {
+    const group = createBillows(createRng(3));
+    sampleBillows(group, 0.85, eye);
+    const curls = group.filter((b) => b.strand);
+    expect(curls.length).toBeGreaterThan(3);
+    expect(curls.every((b) => b.streak < 1.55)).toBe(true);
+  });
   it('opens hot at the contact point, cools unevenly and leaves rising ash and spreading dust', () => {
     const group = createBillows(createRng(3));
     expect(group).toEqual(createBillows(createRng(3)));
@@ -41,9 +71,9 @@ describe('single ground impact', () => {
   it('keeps low rolling smoke below the column and breaks up the dust front', () => {
     const group = createBillows(createRng(13));
     sampleBillows(group, 1.625, eye);
-    const low = group.filter(b => b.kind === 'cloud' && b.y < 1.6);
+    const low = group.filter((b) => b.kind === 'cloud' && b.y < 1.6);
     expect(low.length).toBeGreaterThanOrEqual(4);
-    const opacity = group.filter(b => b.kind === 'dust').map(b => b.alpha);
+    const opacity = group.filter((b) => b.kind === 'dust').map((b) => b.alpha);
     expect(Math.max(...opacity) - Math.min(...opacity)).toBeGreaterThan(0.07);
   });
 
@@ -62,7 +92,7 @@ describe('single ground impact', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
     const mesh = fx.root.getObjectByName('ground-impact')!;
     expect(mesh.visible).toBe(false);
-    fx.crashed('ground', origin, 'distance');
+    fx.crashed('ground', origin);
     fx.update(off, 0, eye);
     expect(mesh.position.equals(origin)).toBe(true);
     expect(mesh.visible).toBe(true);
@@ -79,13 +109,13 @@ describe('single ground impact', () => {
     fx.dispose();
   });
 
-  it('keeps Play, splash, bounds and airborne crossings separate from the new burst', () => {
+  it('keeps splash, bounds and airborne crossings separate from the new burst', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
-    for (const cause of ['ground', 'water', 'outOfBounds', 'shockwave'] as const) {
-      fx.crashed(cause, origin, cause === 'ground' ? 'play' : 'distance');
+    for (const cause of ['water', 'outOfBounds', 'shockwave'] as const) {
+      fx.crashed(cause, origin);
       fx.update(off, 0.05, eye);
       expect(fx.root.getObjectByName('ground-impact')?.visible).toBe(false);
-      expect(fx.counts().fire > 0).toBe(cause === 'ground' || cause === 'shockwave');
+      expect(fx.counts().fire > 0).toBe(cause === 'shockwave');
       fx.reset();
     }
     fx.dispose();

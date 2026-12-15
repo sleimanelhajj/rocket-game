@@ -1,6 +1,6 @@
 /**
  * Shared stylized low-poly palette (sRGB hex). Pure data — no Three.js import so it is usable in tests.
- * Spec: docs/specs/environment-sandbox.md §5.
+ * Spec: docs/specs/island-environment.md §5.
  */
 
 export type TerrainKind = 'seabed' | 'sand' | 'grass' | 'rock' | 'snow';

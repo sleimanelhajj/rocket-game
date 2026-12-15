@@ -16,6 +16,8 @@ const width = Number(widthText),
 const rounds = Number(roundsText);
 const fixed = mode === 'capture';
 const fps = Number(process.env.RATE || 30);
+const filmImpact = fixed && process.env.FILM_IMPACT === '1';
+if (filmImpact) mkdirSync(join(dir, 'frames'), { recursive: true });
 const overrides = JSON.parse(process.env.GRAPHICS || '{}');
 const frames = [],
   errors = [],
@@ -23,7 +25,7 @@ const frames = [],
 mkdirSync(dir, { recursive: true });
 if (!['low', 'medium', 'high', 'ultra'].includes(tier) || !['capture', 'timing', 'movie'].includes(mode))
   throw Error('Invalid option');
-// Inject into the local test server only. Also works on the unmodified 1f06c46 tree.
+// Inject into the local test server only. The same views can be run on 7011793.
 function review(ctx, rig, fx, loop, distance, ui, site, presenter, graphics, driver) {
   const { renderer } = ctx;
   const info = renderer.info;
@@ -156,8 +158,7 @@ try {
     }
   });
   page.on('response', (r) => {
-    if (!r.ok() && r.status() >= 400)
-      errors.push(r.url() + ' ' + r.status());
+    if (!r.ok() && r.status() >= 400) errors.push(r.url() + ' ' + r.status());
   });
   await page.addInitScript(
     ({ weather }) => {
@@ -247,11 +248,29 @@ try {
       }
       for (let n = 0; n < 3 * fps && a.phase !== 'impact'; n++) a = await steps(1);
       if (a.phase !== 'impact') throw Error('No impact ' + JSON.stringify(a));
-      await steps(Math.round(fps * 0.135));
-      await snap('impact');
-      await steps(Math.round(fps * 0.68));
-      await snap('aftermath');
-      await steps(Math.round(2.2 * fps));
+      // Anchor to the first contact tick, independent of the duration of the flight.
+      const moments = new Map([
+        [0, 'contact'],
+        [Math.round(fps * 0.135), 'impact'],
+        [Math.round(fps * 0.36), 'bloom'],
+        [Math.round(fps * 0.57), 'curl'],
+        [Math.round(fps * 0.135) + Math.round(fps * 0.68), 'aftermath'],
+        [Math.round(fps * 1.35), 'column'],
+        [Math.round(fps * 2.3), 'dissolve'],
+      ]);
+      let current = 0;
+      for (let frame = 0; frame < Math.round(fps * 2.5); frame++) {
+        if (!filmImpact && !moments.has(frame)) continue;
+        if (frame > current) await steps(frame - current);
+        current = frame;
+        if (filmImpact)
+          await page.screenshot({
+            path: join(dir, 'frames', String(frame).padStart(4, '0') + '.jpg'),
+            quality: 96,
+          });
+        if (moments.has(frame)) await snap(moments.get(frame));
+      }
+      await steps(Math.round(fps * 3) - current);
       await page.waitForTimeout(400);
       await snap('result');
     } else {
@@ -287,6 +306,30 @@ try {
     if (!(await text()).includes('0/12')) errors.push('Retry left rings on HUD');
     if (fixed) await snap('retry');
     await page.waitForTimeout(500);
+  }
+  if (fixed && process.env.CHECK_UPGRADES === '1') {
+    await click(/^Main menu$/i);
+    await steps(5);
+    await click(/Distance Run/i);
+    await steps(12);
+    // Keep the translucent previous run out of the upgraded silhouette comparison.
+    const ghost = page.getByRole('switch', { name: 'Best ghost' });
+    if ((await ghost.getAttribute('aria-checked')) === 'true') await ghost.click();
+    await page.getByRole('switch', { name: 'Test upgrades' }).click();
+    const controls = page.getByRole('slider', { name: 'Controls level' });
+    await controls.press('End');
+    if ((await controls.inputValue()) !== '40') throw Error('Unable to activate cosmetic upgrades');
+    await steps(12);
+    await snap('garageMax');
+    await click(/^Play$/i);
+    await steps(23);
+    await snap('padMax');
+    await page.evaluate(() => window.review.view(7, 3.6, 3, 39));
+    await snap('materialMax');
+    await steps(3);
+    await page.keyboard.press('Space');
+    await steps(Math.round(fps * 0.86));
+    await snap('flightMax');
   }
   const stats = [];
   for (const phase of ['ignition', 'flight', 'impact', 'aftermath', 'all']) {

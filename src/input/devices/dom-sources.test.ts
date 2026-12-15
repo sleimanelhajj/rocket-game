@@ -104,16 +104,13 @@ describe('TouchSource', () => {
     expect(src.read().throttleSet).toBeNull();
   });
 
-  it('handles multi-touch: stick and launch simultaneously, launch edge-triggered', () => {
+  it('reads the stick and throttle simultaneously without claiming launch', () => {
     const { t, src } = make();
     ptr(t, 'pointerdown', 1, 100, 300);
     ptr(t, 'pointermove', 1, 100, 300 - R);
-    ptr(t, 'pointerdown', 3, 0.7 * W, 0.9 * H);
-    const f = src.read();
-    expect(f.pitch).toBeCloseTo(1);
-    expect(f.launch).toBe(true);
-    expect(src.read().launch).toBe(false);
-    expect(src.getVisual().launchPressed).toBe(true);
+    ptr(t, 'pointerdown', 3, 0.9 * W, CONTROLS_CONFIG.touch.zones.throttle.y0 * H);
+    expect(src.read()).toMatchObject({ pitch: 1, throttleSet: 1, launch: false });
+    expect(src.getVisual().throttleActive).toBe(true);
   });
 
   it('ignores pointers outside all zones and detaches on dispose', () => {

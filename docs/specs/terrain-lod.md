@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [terrain-authoring](terrain-authoring.md), [terrain-material](terrain-material.md), [graphics-settings](graphics-settings.md) |
-| Owner files | `src/config/terrain-lod.ts`, `src/render/environment/terrain-lod.ts`, `src/render/environment/terrain-lod.test.ts`, `src/render/environment/terrain-lod-mesh.ts`, `src/render/environment/terrain-lod-mesh.test.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/environment/sandbox-environment.test.ts`, region/skirt options in `terrain-smooth-geometry.ts` and `terrain-geometry.ts` |
+| Owner files | `src/config/terrain-lod.ts`, `src/render/environment/terrain-lod.ts`, `src/render/environment/terrain-lod.test.ts`, `src/render/environment/terrain-lod-mesh.ts`, `src/render/environment/terrain-lod-mesh.test.ts`, `src/render/environment/island-environment.ts`, `src/render/environment/island-environment.test.ts`, region/skirt options in `terrain-smooth-geometry.ts` and `terrain-geometry.ts` |
 
 ## 1. Purpose
 Play uses a 10 km × 10 km island at 10 m cells. Distance Run uses 200 km × 200 km at 200 m cells.
@@ -39,7 +39,7 @@ player keeps its native detail without drawing every distant triangle.
 7. **Material.** One material for all chunks; it is rebuilt only when the terrain option changes.
    Every chunk casts and receives shadows.
 8. **Distance Run relief.** Build meshes, normals, bounds and skirts directly from the active
-   [200 km course](environment-sandbox.md#23-distance-run-extent) in metres. Its cells are 200 m
+   [200 km course](island-environment.md#23-distance-run-extent) in metres. Its cells are 200 m
    wide and each chunk spans 10 km. Every preset keeps stride 1 at contact, including Low. Low
    uses stride 1 within 1,300 m of the chunk box and keeps it through the hysteresis band.
 9. **Distance Run streaming.** Cover the far corners of the active camera's view, including
@@ -78,7 +78,7 @@ player keeps its native detail without drawing every distant triangle.
   `setField(hf)`, `update(focus, clipRadiusM)`, `setLook(build, material, level)`,
   `triangleCount()` and `dispose()` in `terrain-lod-mesh.ts`.
 - `maxHeightM` reports the higher of sea level and the active grid's highest vertex for
-  [sun shadows](environment-sandbox.md#81-long-range-sun--skylight). Cache this maximum
+  [sun shadows](island-environment.md#81-long-range-sun--skylight). Cache this maximum
   from chunk bounds when preparing each field. It must include unloaded and coarse chunks
   and switch with the field before meshes are attached.
 - `graphics.terrainRenderCells` / `terrainStrideFor` were removed (2026-12-12); the LOD level comes from `terrainDetail`.
@@ -102,7 +102,7 @@ and haze.
   an 813 m peak after evicting every mesh and restored sea level on an underwater grid.
 - 2026-12-13 — Specified a cached terrain and sea ceiling for high-altitude shadow updates.
 - 2026-12-13 — Implemented and tested native terrain meshes, near-field detail and streaming.
-  All 14 tests across terrain LOD, terrain mesh and sandbox environment passed. A synthetic
+  All 14 tests across terrain LOD, terrain mesh and island environment passed. A synthetic
   100-chunk course needed four chunks at the origin at 3,600 m range and zero beyond the
   eviction range at altitude. The Low test retained a peak on an odd grid index. See
   [graphics measurements](graphics-settings.md) for timings.

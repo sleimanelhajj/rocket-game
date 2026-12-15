@@ -2,7 +2,7 @@
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three/webgpu';
 import { SURFACE_DETAIL, TERRAIN_MATERIAL_CONFIG as terrain } from '@/config/terrain-material';
 import type { GraphicsQualitySettings } from '@/config/graphics';
-import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import type { IslandWorld } from '@/sim/world/island-world';
 import { onCourseSite } from '@/sim/world/target-course';
 import { onCivilianSite } from './civilian-plots';
 import { triangleSample } from '@/sim/world/heightfield';
@@ -10,7 +10,7 @@ import { hash01, surfaceNormalY } from './scatter-placement';
 import type { FocusPoint } from './types';
 import type { VegetationModels } from './vegetation-models';
 
-type Site = Pick<SandboxWorld, 'launchPad' | 'heightfield' | 'seaLevel' | 'masks'>;
+type Site = Pick<IslandWorld, 'launchPad' | 'heightfield' | 'seaLevel' | 'masks'>;
 interface Pebble extends FocusPoint {
   yaw: number;
   scale: number;
@@ -53,7 +53,7 @@ export function pebblePlacements(site: Site, focus: FocusPoint, radiusM: number)
   return result;
 }
 
-export function createPebbleLayer(world: SandboxWorld) {
+export function createPebbleLayer(world: IslandWorld) {
   const group = new Group();
   group.name = 'riverbed-stones';
   const meshes: InstancedMesh[] = [];
@@ -108,7 +108,7 @@ export function createPebbleLayer(world: SandboxWorld) {
   }
   return {
     group,
-    setWorld(next: SandboxWorld) {
+    setWorld(next: IslandWorld) {
       world = next;
       last = null;
       group.visible = false;

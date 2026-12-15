@@ -3,8 +3,7 @@
   inset: 0;
   pointer-events: none;
 }
-.touch__throttle,
-.touch__launch {
+.touch__throttle {
   position: absolute;
   box-sizing: border-box;
   display: flex;
@@ -35,13 +34,6 @@
   background: linear-gradient(#51dfd969, #51dfd914);
   border-top: 3px solid #8ffaf5;
   box-sizing: border-box;
-}
-.touch__launch {
-  align-items: center;
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: #071a24aa;
-  font-size: clamp(10px, 2.7vw, 17px);
 }
 .touch__hint {
   position: absolute;
@@ -78,8 +70,7 @@
     left: 60%;
   }
 }
-.touch__throttle.is-active,
-.touch__launch.is-active {
+.touch__throttle.is-active {
   border-color: var(--color-text);
 }
 .touch__label {

@@ -3,20 +3,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { DEFAULT_SETTINGS, type Settings } from '@/config/settings-defaults';
-import { CrashScreen, MainMenu, PauseMenu, SettingsScreen } from './index';
+import { MainMenu, PauseMenu, SettingsScreen } from './index';
 
 afterEach(cleanup);
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('MainMenu', () => {
-  it('fires play and settings', () => {
-    const onPlay = vi.fn();
+  it('fires Distance Run and settings', () => {
+    const onDistance = vi.fn();
     const onSettings = vi.fn();
-    render(<MainMenu onPlay={onPlay} onSettings={onSettings} />);
-    click(/play/i);
+    render(<MainMenu onDistance={onDistance} onSettings={onSettings} />);
+    click(/distance run/i);
     click(/settings/i);
-    expect(onPlay).toHaveBeenCalled();
+    expect(onDistance).toHaveBeenCalled();
     expect(onSettings).toHaveBeenCalled();
   });
 });
@@ -34,24 +34,6 @@ describe('PauseMenu', () => {
     expect(p.onRestart).toHaveBeenCalled();
     expect(p.onSettings).toHaveBeenCalled();
     expect(p.onQuit).toHaveBeenCalled();
-  });
-});
-
-describe('CrashScreen', () => {
-  it('shows the cause and wires buttons', () => {
-    const onRestart = vi.fn();
-    const onMenu = vi.fn();
-    render(<CrashScreen cause="water" onRestart={onRestart} onMenu={onMenu} />);
-    expect(screen.getByText('WATER IMPACT')).toBeTruthy();
-    click(/restart/i);
-    click(/main menu/i);
-    expect(onRestart).toHaveBeenCalled();
-    expect(onMenu).toHaveBeenCalled();
-  });
-
-  it('falls back to a generic title for unknown causes', () => {
-    render(<CrashScreen cause="gremlins" onRestart={() => undefined} onMenu={() => undefined} />);
-    expect(screen.getByText('MISSION FAILED')).toBeTruthy();
   });
 });
 

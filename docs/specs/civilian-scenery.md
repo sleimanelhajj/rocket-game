@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [Environment](environment-sandbox.md), [Course](target-course.md) |
+| Depends on | [Environment](island-environment.md), [Course](target-course.md) |
 | Owner files | `src/game/app.ts`, `src/render/environment/{civilian-scenery,civilian-plots,civilian-scenery.test,road-surface,scatter,ground-cover,terrain-pebbles}.ts`, `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb` |
 
 ## Scope

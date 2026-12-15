@@ -35,12 +35,13 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
     .mul(soot);
   const warmRim = vec3(0.13, 0.066, 0.025);
   const char = mix(vec3(0.012, 0.008, 0.006), warmRim, r.clamp());
-  const wave = smoothstep(0.04, 1.58, distance.sub(sweep).abs())
+  const wave = smoothstep(0.04, 2.1, distance.sub(sweep).add(variation.mul(3.9)).abs())
     .oneMinus()
-    .mul(alpha)
+    .mul(alpha.mul(0.42))
     .mul(coarse.b)
+    .mul(smoothstep(0.1, 0.73, fine.r.add(variation)))
     .mul(float(1).sub(smoothstep(0.78, 0.99, xy.length().div(outer))));
-  material.colorNode = mix(char, vec3(0.67, 0.53, 0.36), wave.div(wave.add(stain).max(0.001)));
+  material.colorNode = mix(char, vec3(0.44, 0.32, 0.19), wave.div(wave.add(stain).max(0.001)));
   material.opacityNode = stain.add(wave).clamp();
   const mesh = new Mesh(geometry, material);
   mesh.name = 'surface-scorch';

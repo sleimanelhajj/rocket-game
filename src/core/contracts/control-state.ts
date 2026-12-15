@@ -14,8 +14,6 @@ export interface ControlState {
   readonly throttle: number;
   /** true on the tick the player requests launch */
   readonly launch: boolean;
-  /** true while boost/afterburner is held (reserved, Stage 4+) */
-  readonly boost: boolean;
 }
 
 export const NEUTRAL_CONTROLS: ControlState = Object.freeze({
@@ -24,5 +22,4 @@ export const NEUTRAL_CONTROLS: ControlState = Object.freeze({
   roll: 0,
   throttle: 1,
   launch: false,
-  boost: false,
 });

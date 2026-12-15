@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course art](course-art.md), [Career](career.md), [Distance Run](arc-run.md), [HUD](hud.md) |
-| Owner files | `src/config/target-course.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,sandbox-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
+| Owner files | `src/config/target-course.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,island-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
 
 ## Course
 
@@ -105,7 +105,6 @@ the distance scale only. Individual results depend on player input.
 
 ## Changelog
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Halved first-clear payouts for 5–10 and tested the full $298,380 total. Completed scenery stays cleared when returning from replay.
 - 2026-12-13 — Confirmed that reset reopens all ten sites with the tank selected.
   Checked the live rewards and the previous remaining list after reload and undo.

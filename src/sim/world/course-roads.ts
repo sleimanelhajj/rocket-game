@@ -3,10 +3,10 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { clamp, lerp } from '@/core/math';
 import type { CourseTarget, RoadRoute, RoadRow } from '@/config/target-course';
 import { smoothstep } from './heightfield';
-import type { SandboxWorld } from './sandbox-world';
+import type { IslandWorld } from './island-world';
 
 type Point = { x: number; z: number; halfWidth: number };
-type HeightAt = SandboxWorld['groundHeightAt'];
+type HeightAt = IslandWorld['groundHeightAt'];
 const STEP = 8;
 const LEAD_IN = 8;
 const STOP_SHORT = 12;
@@ -184,7 +184,7 @@ export function truckPose(route: RoadRoute, seconds: number) {
 export function attachTruckRoutes(
   sites: readonly CourseTarget[],
   heightAt: HeightAt,
-  world?: SandboxWorld,
+  world?: IslandWorld,
 ): readonly CourseTarget[] {
   const base = sites.find((t) => t.model === 'Barracks');
   if (!base) return sites;
@@ -220,7 +220,7 @@ function ridgeProfile(path: Point[], heightAt: HeightAt) {
 
 /** Smooth the shoulders of the two roads on the derived terrain. Pick the closest
  * approach per vertex before applying any changes so the join is order independent. */
-function gradeRoads(world: SandboxWorld, paths: Map<CourseTarget, Point[]>, base: CourseTarget) {
+function gradeRoads(world: IslandWorld, paths: Map<CourseTarget, Point[]>, base: CourseTarget) {
   const { cellSizeM: cell, halfExtentM: half, verticesPerSide: n, heights } = world.heightfield;
   const profile = new Map<number, { gap: number; height: number }>();
   const reach = cell * 2.75;

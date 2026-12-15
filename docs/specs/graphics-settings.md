@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [settings](settings.md), [renderer](renderer.md), [screens](screens.md), [rocket-effects](rocket-effects.md), [ocean](ocean.md), [atmosphere](atmosphere.md), [scatter](scatter.md), [vegetation](vegetation.md), [terrain-material](terrain-material.md) |
-| Owner files | `src/render/core/{render-context,adaptive-resolution}.ts` and their tests, `src/config/graphics.test.ts`, `src/ui/screens/screens.test.tsx`, `src/game/perf.ts`, `src/game/perf.test.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
+| Owner files | `src/render/core/{render-context,adaptive-resolution}.ts` and their tests, `src/config/graphics.test.ts`, `src/ui/screens/screens.test.tsx`, `src/game/perf.ts`, `src/game/perf.test.ts`, `src/game/benchmark-flag.ts`, `src/game/app.ts`, `src/main.ts`, `src/render/environment/island-environment.ts`, `src/render/effects/post-processing.ts`, `src/config/graphics.ts`, `src/config/settings-defaults.ts`, `src/game/settings/settings-schema.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-store.ts` (first-run defaults) |
 
 ## 1. Purpose
 Four presets (**Low · Medium · High · Ultra**; Ultra looks best) plus per-option overrides, so players can, for
@@ -246,7 +246,7 @@ already off. These measurements include CPU submission, GPU work and scheduling 
 At 550 m shadows are still updating. Do not attribute the whole difference to culling
 or extrapolate it to gameplay FPS, phones or integrated graphics. See the isolated
 [5 km CPU replay](scatter.md#81-high-flight-and-descent) and [shadow update
-counts](environment-sandbox.md#81-long-range-sun--skylight).
+counts](island-environment.md#81-long-range-sun--skylight).
 
 #### Controlled comparison at 5 km
 
@@ -284,7 +284,6 @@ both use fixed resolution. Tests cover overload, stability, recovery, bounds, op
 
 - 2026-12-15 · Reserve default GTAO for Ultra and preserve explicit overrides. See the [range review](range-presentation.md).
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Added adaptive resolution, a saved opt-out, a fixed-size benchmark regression
   test and the repeated Distance Run comparisons in §8.5.
 - 2026-12-13 — Implemented and ran the Distance Run benchmark on both surfaces and inspected all twelve views.

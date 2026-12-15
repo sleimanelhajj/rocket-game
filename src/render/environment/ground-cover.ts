@@ -12,7 +12,7 @@ import {
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
-import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import type { IslandWorld } from '@/sim/world/island-world';
 import { onCourseSite } from '@/sim/world/target-course';
 import { onCivilianSite } from './civilian-plots';
 import {
@@ -27,7 +27,7 @@ import { dryGrass } from './vegetation-variation';
 export interface GroundCoverLayer {
   readonly group: Group;
   setQuality(g: GraphicsQualitySettings): void;
-  setWorld(world: SandboxWorld): void;
+  setWorld(world: IslandWorld): void;
   update(focus: FocusPoint): void;
   instanceCount(): number;
   dispose(): void;
@@ -73,7 +73,7 @@ export function groundCoverFade(d: number, radiusM: number, fadeFraction: number
 }
 
 export function createGroundCoverLayer(
-  world: SandboxWorld,
+  world: IslandWorld,
   loadModels: () => Promise<VegetationModels>,
   cfg: VegetationConfig = VEGETATION_CONFIG,
   markerRadiusM = ENVIRONMENT_CONFIG.launchPad.markerRadiusM,

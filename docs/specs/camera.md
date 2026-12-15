@@ -4,13 +4,11 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [architecture](architecture.md), [core](core.md) (`KinematicSnapshot`, `Pose`), [controls](controls.md), environment-sandbox (`groundHeightAt`) |
+| Depends on | [architecture](architecture.md), [core](core.md) (`KinematicSnapshot`, `Pose`), [controls](controls.md), island-environment (`groundHeightAt`) |
 | Owner files | Distance Run uses `src/render/camera/distance-camera.ts`, `src/render/camera/distance-camera.test.ts` and `src/config/progression.ts`. The shared camera uses `src/config/camera.ts`, `src/render/camera/chase-camera-math.ts`, `src/render/camera/chase-camera-rig.ts`, `src/render/camera/index.ts` and `src/render/camera/chase-camera-math.test.ts`. |
 
 ## 1. Purpose
-Frame the player so direction, speed and terrain are readable. The sandbox has a side view at the pad and a chase
-view in flight. Distance Run uses separate framing on the pad and during the opening, then returns to the
-sandbox chase view. Both use the same Three.js `PerspectiveCamera`.
+Frame the player so direction, speed and terrain are readable. Distance Run frames the pad and opening separately before blending to the chase view with the same Three.js `PerspectiveCamera`.
 
 ## 2. Behaviour
 
@@ -46,20 +44,20 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    pad's horizontal heading, 5 m to its right and 3.5 m higher. Keep world up.
 2. Scale those offsets by `max(1, 0.68 / aspect)` for narrow phones. Use a 50° vertical field of view and
    centre the subject horizontally, 36% down the screen, leaving the lower part clear for the launch controls.
-3. From departure, blend directly from the rear view to the original sandbox chase rig (§2.1–2.3). Use
+3. From departure, blend directly from the rear view to the original base chase rig (§2.1–2.3). Use
    one quintic smoothstep over 1.35 seconds for position, field of view, look-ahead and vertical framing.
    For straight travel the lateral offset must decrease monotonically. Preserve terrain clearance throughout.
 4. Update the original chase rig from the first moving frame. Its smoothing state is local to Distance Run.
    At 1.35 seconds the rig supplies the complete chase view. Pause freezes motion and retry restores the rear view.
 5. On impact, hold the last camera position and FOV after the one-time movement compensation in rule 8.
    Re-aim at the exact final location and hold that view
-   throughout the impact effects. The garage and sandbox keep their existing framing. The caller controls
+   throughout the impact effects. The garage keeps its existing framing. The caller controls
    viewport and garage offsets.
 6. A view aimed almost straight up or down can flip the screen by 180° as it crosses vertical. In Distance
    Run only, retain the last stable screen-up direction within 2° of vertical and ease back to the original
    roll between 2° and 6°. Keep the easing direction continuous if a small sideways movement carries the
    measured roll across ±180°. Apply this through the final impact view. Preserve position, viewing
-   direction, field of view and projection, and leave the sandbox camera untouched. Reset on retry.
+   direction, field of view and projection. Reset on retry.
 7. The steering view must use the same interpolated velocity, time and pose for the pad artwork
    and the chase target. Check smooth intermediate frames at 165 Hz. In both portrait and
    landscape, test left, rapid reversal and release with the actual Distance Run snapshot.
@@ -79,7 +77,7 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    motion and leave the pad and Play unchanged.
 
 ## 3. Parameters
-Sandbox settings are mirrored in `src/config/camera.ts`. Distance Run framing values live in `distance-camera.ts`.
+Base settings are mirrored in `src/config/camera.ts`. Distance Run framing values live in `distance-camera.ts`.
 
 | Name | Value | Unit | Range | Notes |
 |---|---|---|---|---|
@@ -114,7 +112,7 @@ Sandbox settings are mirrored in `src/config/camera.ts`. Distance Run framing va
 - `ChaseCameraRig` (`src/render/camera/chase-camera-rig.ts`): `constructor({ camera?, config?, groundHeightAt? })`,
   `camera`, `mode`, `setMode(mode, snap?)`, `updateChase(snapshot, dtS, displacement?)`, `updateLaunch(launcherPose, dtS)`,
   `setAspect(aspect)`, `reset()`, `dispose()`.
-- The sandbox camera is exported via `src/render/index.ts`.
+- The camera is exported via `src/render/index.ts`.
 - `DistanceCamera` in `src/render/camera/distance-camera.ts` shares the perspective camera and terrain sampler.
   Call `new DistanceCamera(camera, groundHeightAt, reducedMotion?)` once, then `update(padPose, snapshot, ageS, dtS)` per render.
   Read the live reduced-motion media query by default.
@@ -137,7 +135,7 @@ camera point is clamped), floating origin.
 - [x] Launch framing views the launcher from the side.
 - [x] Distance Run keeps the projected subject in frame through steep starts and turns in portrait and landscape.
 - [x] The pad view leaves room for controls and returns exactly on retry. The follow view respects terrain clearance.
-- [x] Up to 75 m/s after the opening, camera position, rotation and FOV match the sandbox chase rig outside the vertical band.
+- [x] Up to 75 m/s after the opening, camera position, rotation and FOV match the base chase rig outside the vertical band.
 - [x] Repeated near-vertical crossings keep the screen upright, including on pause and impact. The view
   returns to the original chase orientation outside the band.
 - [x] In a 2.5-second starter run at 60 Hz, at least one second uses the full chase view.
@@ -183,7 +181,7 @@ projection matrix. The terrain renderer reads the same camera. Preserve the curr
   terrain clearance and turning at 30 and 60 Hz. All 24 Distance Run camera tests passed.
 - 2026-12-12 — Specified a bounded, reversible pullback for the Distance Run chase camera.
 - 2026-12-12 — Added and tested Distance Run movement compensation, including the final frame,
-  while preserving the sandbox update path and the original response through 75 m/s.
+  while preserving the original response through 75 m/s.
 - 2026-12-12 — Tested projection during A/D reversals, parity with Play and transition
   continuity at 165 Hz. The shared chase rig and camera settings are unchanged.
 - 2026-12-12 — Stabilised Distance Run camera roll near vertical. Added tests for both vertical directions,

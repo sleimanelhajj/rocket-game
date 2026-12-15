@@ -24,7 +24,7 @@ config ──► core ──► sim ──► game ──► (render, ui, input)
 | `src/input/` | Device adapters (keyboard, mouse, touch, gamepad) → one `ControlState` | `core`, `config` | sim, render, ui |
 | `src/render/` | Three.js: renderer bootstrap, scene, environment meshes, missile view, camera rigs, effects | `core`, `config`, `sim` (read-only types/queries) | ui, input |
 | `src/ui/` | Preact UI: reusable component kit, HUD, screens, settings | `core`, `config`, `ui/*` | sim internals, render |
-| `src/game/` | Composition root: ECS world (koota), systems that connect input → sim → render/ui, run state machine | everything above | — |
+| `src/game/` | Composition root: systems that connect input → sim → render/ui, run state machine | everything above | — |
 | `src/main.ts` | Bootstraps `game/` | `game` | — |
 
 **Rule:** `sim/` and `core/` must run in Node (Vitest) with no DOM and no WebGL. This is what makes test-first possible.

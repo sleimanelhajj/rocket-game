@@ -20,10 +20,6 @@ it('fires each cue once, stops emission on contact, then drains the old trail', 
   const launch = fx.counts();
   fx.launched(at);
   expect(fx.counts()).toEqual(launch);
-  fx.boosterSeparated(at);
-  const separated = fx.counts();
-  fx.boosterSeparated(at);
-  expect(fx.counts()).toEqual(separated);
   fx.update(pose(20), 0.1);
   fx.update(pose(32), 0.2);
   fx.crashed('ground', at);
@@ -77,7 +73,7 @@ it('pools a bounded pad light, switches to nozzle spill and cancels both for wat
 it('fits a single dark patch to a slope once, keeps it on pause and reserves foam for water', () => {
   const slope = vi.fn((x: number, z: number) => 3 + x * 0.3 - z * 0.15);
   const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium, undefined, slope);
-  fx.crashed('ground', at, 'distance');
+  fx.crashed('ground', at);
   fx.update(pose(29, false), 1.6, eye);
   const mark = fx.root.getObjectByName('surface-scorch') as Mesh;
   const foam = fx.root.getObjectByName('surface-foam') as Mesh;

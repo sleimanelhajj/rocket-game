@@ -95,7 +95,7 @@ it('shows two flash peaks in one draw, freezes both on pause and respects Low on
   const mesh = fx.root.getObjectByName('ground-impact') as Mesh;
   const light = fx.root.getObjectByProperty('isPointLight', true) as PointLight;
   const delay = secondaryPulse(point, tank).style.delay;
-  fx.crashed('ground', point, 'distance', tank);
+  fx.crashed('ground', point, tank);
   fx.update(off, 0, eye);
   expect(light.intensity).toBeGreaterThan(0);
   fx.update(off, delay - 0.01, eye);
@@ -120,7 +120,7 @@ it('shows two flash peaks in one draw, freezes both on pause and respects Low on
   expect(light.intensity).toBe(flash);
   expect(fx.root.children.filter((child) => child.name === 'ground-impact')).toHaveLength(1);
   fx.reset();
-  fx.crashed('ground', point, 'distance');
+  fx.crashed('ground', point);
   fx.update(off, delay + 0.04, eye);
   expect(light.intensity).toBeLessThan(between);
   expect(mesh.count).toBeLessThanOrEqual(96);
@@ -137,21 +137,21 @@ it('shows two flash peaks in one draw, freezes both on pause and respects Low on
 it.each(['low', 'high'] as const)('signals one audible second burst on the same frame on %s', (tier) => {
   const fx = createRocketEffects(new Scene(), EFFECTS_TIERS[tier]);
   const delay = courseBurstFor('Tank').delay;
-  fx.crashed('ground', point, 'distance', tank);
+  fx.crashed('ground', point, tank);
   expect(fx.update(off, delay - 0.01, eye)).toBe(false);
   expect(fx.update(off, 0, eye)).toBe(false);
   expect(fx.update(off, 0.02, eye)).toBe(true);
   expect(fx.update(off, delay, eye)).toBe(false);
   fx.reset();
-  fx.crashed('ground', point, 'distance');
+  fx.crashed('ground', point);
   expect(fx.update(off, delay + 0.1, eye)).toBe(false);
   fx.dispose();
 });
 
-it('ignores course data for splash, bounds, air and sandbox effects', () => {
+it('ignores course data for splash, bounds, and airborne effects', () => {
   const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
-  for (const cause of ['water', 'outOfBounds', 'shockwave', 'ground'] as const) {
-    fx.crashed(cause, point, cause === 'ground' ? 'play' : 'distance', tank);
+  for (const cause of ['water', 'outOfBounds', 'shockwave'] as const) {
+    fx.crashed(cause, point, tank);
     fx.update(off, 0.5, eye);
     expect(fx.root.getObjectByName('ground-impact')?.visible).toBe(false);
     fx.reset();

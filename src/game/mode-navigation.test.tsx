@@ -125,10 +125,6 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   fireEvent.keyUp(window, { code: 'Space' });
   fireEvent.keyDown(window, { code: 'KeyS' });
   act(() => {
-    // The first tick starts at rest. A held input takes effect as soon as speed builds.
-    expect(tick()).toBeUndefined();
-    expect(run.steering.pitch).toBe(0);
-    expect(run.velocity.length()).toBeGreaterThan(0);
     expect(tick()).toBeUndefined();
     expect(run.steering.pitch).toBeLessThan(0);
     for (let i = 0; i < 600; i++) {
@@ -165,35 +161,24 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   expect(session.run.phase).toBe('prelaunch');
 });
 
-it('returns from either pad to both mode choices without sending touches to flight controls', ({
-  onTestFinished,
-}) => {
+it('offers only the workshop and settings from the main menu', ({ onTestFinished }) => {
   const { ui, session, pointerDown } = setup();
   onTestFinished(session.dispose);
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Distance Run', 'Settings']);
+  click('Distance Run');
+  expect(ui.screen.value).toBe('garage');
   click('Play');
   fireEvent.pointerDown(button('Main menu'));
   expect(pointerDown).not.toHaveBeenCalled();
   click('Main menu');
   expect(ui.screen.value).toBe('menu');
   expect(screen.queryByRole('dialog')).toBeNull();
-  click('Distance Run');
-  click('Play');
-  expect(ui.distanceMode.value).toBe(true);
-  click('Main menu');
-  click('Play');
-  expect(ui.distanceMode.value).toBe(false);
-  expect(ui.screen.value).toBe('flight');
 });
 
-it('switches via Pause in both directions and banks a partial distance run just once', ({
-  onTestFinished,
-}) => {
+it('banks a partial run just once on returning to the menu', ({ onTestFinished }) => {
   const { ui, hud, session } = setup();
   onTestFinished(session.dispose);
-  click('Play');
-  click('Pause');
-  click('Switch to Distance Run');
-  expect(ui.screen.value).toBe('garage');
+  click('Distance Run');
   click('Play');
   act(() => {
     session.view.launch();
@@ -204,12 +189,10 @@ it('switches via Pause in both directions and banks a partial distance run just 
   expect(paid).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Main menu' })).toBeNull();
   click('Pause');
-  click('Switch to sandbox');
-  expect(ui.distanceMode.value).toBe(false);
-  expect(ui.screen.value).toBe('flight');
-  expect(ui.runId.value).toBe(3);
-  click('Pause');
-  click('Switch to Distance Run');
+  expect(screen.queryByRole('button', { name: /Switch to/ })).toBeNull();
+  click('Main menu');
+  click('Distance Run');
+  expect(ui.runId.value).toBe(1);
   expect(session.view.career.value.cash).toBe(paid);
   const restored = createArcSession(world, createUiStateStore());
   expect(restored.view.career.value.cash).toBe(paid);

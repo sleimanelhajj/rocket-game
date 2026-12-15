@@ -11,7 +11,7 @@ import type { CrashCause, ScreenId, SettingsView, UiActions, UiStateView } from 
 
 afterEach(cleanup);
 
-function setup(start: ScreenId, withCareer = false) {
+function setup(start: ScreenId) {
   const ui = {
     screen: signal<ScreenId>(start),
     crashCause: signal<CrashCause | null>(null),
@@ -44,7 +44,6 @@ function setup(start: ScreenId, withCareer = false) {
   const unlimitedFuel = signal(false);
   const view = {
     ...emptyCourseView(),
-    active: signal(start !== 'menu'),
     testUpgrades,
     unlimitedFuel,
     practice: computed(() => testUpgrades.value || unlimitedFuel.value),
@@ -104,7 +103,7 @@ function setup(start: ScreenId, withCareer = false) {
         actions={actions}
         hud={hud}
         settings={settings}
-        career={withCareer ? view : undefined}
+        career={view}
         controlsSlot={<div>Touch throttle</div>}
       />
     </div>,
@@ -118,7 +117,7 @@ describe('Distance Run', () => {
   const workshop = () => fireEvent.click(button(/^Workshop$/));
 
   it('compares equipment without buying and updates a single preview through the final purchase', () => {
-    const { view } = setup('garage', true);
+    const { view } = setup('garage');
     expect(screen.getByRole('heading', { name: 'Upgrade workshop' })).toBeTruthy();
     const fuel = button(/^Preview Fuel$/);
     expect(fuel.getAttribute('aria-expanded')).toBe('false');
@@ -165,7 +164,7 @@ describe('Distance Run', () => {
   });
 
   it('starts with a compact result and keeps Retry available across workshop and replay choices', () => {
-    const { view, actions } = setup('crashed', true);
+    const { view, actions } = setup('crashed');
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Watch replay' })).toBeNull();
     expect(button(/^Workshop$/).getAttribute('aria-expanded')).toBe('false');
@@ -186,7 +185,7 @@ describe('Distance Run', () => {
   });
 
   it.each(['garage', 'crashed'] as const)('offers reversible practice options on %s', (start) => {
-    const { view, actions } = setup(start, true);
+    const { view, actions } = setup(start);
     if (start === 'crashed') workshop();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 17, best: 90 };
@@ -230,7 +229,7 @@ describe('Distance Run', () => {
   });
 
   it('shows the effective practice equipment without claiming ownership or income', () => {
-    const { view } = setup('garage', true);
+    const { view } = setup('garage');
     fireEvent.click(toggle('Test upgrades'));
     act(() => {
       view.career.value = {
@@ -255,7 +254,7 @@ describe('Distance Run', () => {
   ] as const)(
     'reports only text peaks in %s alongside the single paid distance',
     (units, speed, altitude, distance) => {
-      const { view, settings } = setup('crashed', true);
+      const { view, settings } = setup('crashed');
       act(() => {
         settings.settings.value = { ...DEFAULT_SETTINGS, units };
         view.report.value = { peakSpeedMps: 50, peakAltitudeM: 11, peakDistanceM: 8.85 };
@@ -274,7 +273,7 @@ describe('Distance Run', () => {
   );
 
   it('keeps the completed result separate from the next practice selection', () => {
-    const { view } = setup('crashed', true);
+    const { view } = setup('crashed');
     act(() => {
       view.distance.value = 175;
       view.earned.value = 17;
@@ -295,7 +294,7 @@ describe('Distance Run', () => {
   });
 
   it('offers a cash goal, ready purchases and completion as progress changes', () => {
-    const { view } = setup('garage', true);
+    const { view } = setup('garage');
     expect(screen.getByText(/Fuel · \$10 to go/)).toBeTruthy();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 7 };
@@ -316,7 +315,7 @@ describe('Distance Run', () => {
   });
 
   it('requires confirmation in the garage, offers undo and keeps reset out of results', () => {
-    const { view, ui } = setup('garage', true);
+    const { view, ui } = setup('garage');
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 180, best: 72 };
@@ -345,17 +344,16 @@ describe('Distance Run', () => {
     });
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
   });
-  it('leaves Play intact and adds a separate route to the garage', () => {
-    const { view, actions } = setup('menu', true);
+  it('enters the garage from the main menu', () => {
+    const { view, actions } = setup('menu');
     expect(screen.getByRole('heading', { name: 'Tactical Missile Launcher' })).toBeTruthy();
     fireEvent.click(button(/distance run/i));
     expect(view.openGarage).toHaveBeenCalledOnce();
     expect(actions.play).not.toHaveBeenCalled();
-    fireEvent.click(button(/play/i));
-    expect(actions.play).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: /play/i })).toBeNull();
   });
   it('shares live purchase limits, cash, records and navigation in the garage', () => {
-    const { view, actions } = setup('garage', true);
+    const { view, actions } = setup('garage');
     expect(screen.getByRole('heading', { name: /Distance run/i })).toBeTruthy();
     expect(screen.getByText(/horizontal fins.*pitch/i)).toBeTruthy();
     expect(screen.getAllByLabelText('Level 0 of 40')).toHaveLength(4);
@@ -394,7 +392,7 @@ describe('Distance Run', () => {
   });
 
   it.each(['garage', 'crashed'] as const)('shows the ordered Structure purchases in %s', (screenId) => {
-    const { view } = setup(screenId, true);
+    const { view } = setup(screenId);
     if (screenId === 'crashed') workshop();
     expect(screen.getByText('Mach 1 shield')).toBeTruthy();
     expect(screen.getByLabelText('Level 0 of 2')).toBeTruthy();
@@ -431,7 +429,7 @@ describe('Distance Run', () => {
   });
 
   it('warns before a Propulsion purchase can unlock Mach 1 without a shield', () => {
-    const { view } = setup('garage', true);
+    const { view } = setup('garage');
     const select = (propulsion: number, structure = 0) => {
       act(() => {
         view.career.value = {
@@ -451,7 +449,7 @@ describe('Distance Run', () => {
   });
 
   it('explains a shockwave loss and keeps the result after buying a shield', () => {
-    const { ui, view } = setup('flight', true);
+    const { ui, view } = setup('flight');
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 800 };
       ui.crashCause.value = 'shockwave';
@@ -474,7 +472,7 @@ describe('Distance Run', () => {
   });
 
   it('shows live pad and flight values and keeps the launch panel separate from touch zones', () => {
-    const { view, hud, ui, rootPress } = setup('flight', true);
+    const { view, hud, ui, rootPress } = setup('flight');
     const angle = screen.getByRole('slider', { name: /angle/i }) as HTMLInputElement;
     expect([angle.min, angle.max, angle.step, angle.value]).toEqual(['0', '85', '1', '20']);
     expect(screen.getByText('Touch throttle')).toBeTruthy();
@@ -505,7 +503,7 @@ describe('Distance Run', () => {
   });
 
   it('keeps the near-Mach warning and speed hold consistent with the live build', () => {
-    const { hud, view } = setup('flight', true);
+    const { hud, view } = setup('flight');
     act(() => {
       hud.phase.value = 'cruise';
       hud.throttle.value = 0.49;
@@ -528,7 +526,7 @@ describe('Distance Run', () => {
   });
 
   it('hides unavailable speed hold on tip loss, depletion and impact while keeping it after fin loss', () => {
-    const { hud, view } = setup('flight', true);
+    const { hud, view } = setup('flight');
     act(() => {
       hud.phase.value = 'damaged';
       hud.throttle.value = 0.5;
@@ -553,7 +551,7 @@ describe('Distance Run', () => {
   });
 
   it('warns only above the visible Structure limit and stays clear at maximum', () => {
-    const { hud, view } = setup('flight', true);
+    const { hud, view } = setup('flight');
     const reading = () => screen.getByRole('group', { name: 'G-load' }).textContent;
     act(() => {
       hud.gLoad.value = 7.04;
@@ -582,7 +580,7 @@ describe('Distance Run', () => {
     [28, 'Wing lost'],
     [40, 'Wing lost'],
   ] as const)('names the lost part at Controls level %i in flight and on results', (controls, loss) => {
-    const { view, ui, hud } = setup('flight', true);
+    const { view, ui, hud } = setup('flight');
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls } };
       hud.phase.value = 'damaged';
@@ -603,7 +601,7 @@ describe('Distance Run', () => {
   });
 
   it('preserves the finished loss when purchasing the next level and clears it on retry', () => {
-    const { view, ui, replaying } = setup('flight', true);
+    const { view, ui, replaying } = setup('flight');
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -639,7 +637,7 @@ describe('Distance Run', () => {
   });
 
   it('keeps damage and impact legible before the results appear', () => {
-    const { hud } = setup('flight', true);
+    const { hud } = setup('flight');
     act(() => {
       hud.fuelFraction.value = 0;
       hud.phase.value = 'damaged';
@@ -655,7 +653,7 @@ describe('Distance Run', () => {
   });
 
   it('keeps distance units consistent from the HUD through results and purchases', () => {
-    const { view, settings, ui, hud } = setup('flight', true);
+    const { view, settings, ui, hud } = setup('flight');
     act(() => {
       view.distance.value = 1000;
       view.earned.value = 2000;
@@ -689,7 +687,7 @@ describe('Distance Run', () => {
   });
 
   it('focuses the result summary and suppresses held keys without blocking a deliberate retry', () => {
-    const { actions, ui } = setup('flight', true);
+    const { actions, ui } = setup('flight');
     act(() => {
       ui.screen.value = 'crashed';
       ui.crashCause.value = 'structure';
@@ -710,7 +708,7 @@ describe('Distance Run', () => {
   });
 
   it('shows results and upgrades with no duplicate HUD, then routes retry and menu', () => {
-    const { view, actions, ui } = setup('crashed', true);
+    const { view, actions, ui } = setup('crashed');
     act(() => {
       ui.crashCause.value = 'structure';
     });
@@ -732,19 +730,19 @@ describe('Distance Run', () => {
 });
 
 describe('AppShell', () => {
-  it('offers an optional sandbox replay without restarting or leaving the result', () => {
+  it('offers a replay without restarting or leaving the result', () => {
     const { view, actions, replaying } = setup('crashed');
     act(() => {
       view.replayAvailable.value = true;
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Replay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Watch replay' }));
     expect(view.startReplay).toHaveBeenCalledOnce();
     act(() => {
       replaying.value = true;
     });
-    expect(screen.queryByRole('region', { name: 'Flight ended' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Flight complete' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Results' }));
-    expect(screen.getByRole('region', { name: 'Flight ended' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Flight complete' })).toBeTruthy();
     expect(actions.restart).not.toHaveBeenCalled();
   });
 
@@ -764,13 +762,6 @@ describe('AppShell', () => {
     expect(row.textContent).toContain('RB');
     expect(row.textContent).not.toContain('Space');
   });
-  it('shows the main menu and starts play', () => {
-    const { actions } = setup('menu');
-    expect(screen.getByRole('region', { name: /main menu/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /play/i }));
-    expect(actions.play).toHaveBeenCalled();
-  });
-
   it('shows only the HUD in flight', () => {
     const { actions } = setup('flight');
     expect(screen.getByRole('group', { name: 'Speed' })).toBeTruthy();
@@ -789,7 +780,7 @@ describe('AppShell', () => {
       ui.crashCause.value = 'terrain';
       ui.screen.value = 'crashed';
     });
-    expect(screen.getByText('GROUND IMPACT')).toBeTruthy();
+    expect(screen.getByRole('region', {name: 'Flight complete'})).toBeTruthy();
   });
 
   it('settings screen writes through settings.update and closes', () => {

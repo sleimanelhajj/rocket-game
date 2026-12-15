@@ -14,7 +14,6 @@ export default defineConfig({
           'terrain/island-01.u16',
           'terrain/island-01.masks.u8',
           'models/vegetation-01.glb',
-          'models/ridge-4x4.glb',
           'models/course-01.glb',
           'models/civilian-01.glb',
         ]) {

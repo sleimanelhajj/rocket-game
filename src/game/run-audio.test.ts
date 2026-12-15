@@ -118,9 +118,10 @@ it('uses prewarmed PCM at the device rate and still waits for a gesture', () => 
   expect(voice.buffer.getChannelData(0)[0]).toBe(0.25);
 });
 
-it('unlocks sandbox ambience on the toggle click itself', () => {
+it('unlocks ambience on the toggle click itself', () => {
   const enabled = signal(false);
   const { ui, audio, ctx } = setup(() => enabled.value);
+  ui.openGarage();
   ui.play();
   gesture();
   enabled.value = true;
@@ -129,25 +130,21 @@ it('unlocks sandbox ambience on the toggle click itself', () => {
   expect(ctx.createBufferSource).toHaveBeenCalledOnce();
 });
 
-it.each([true, false])('mixes optional wind and rain and respects pause, distance=%s', (distance) => {
+it('mixes optional wind and rain and respects pause', () => {
   const enabled = signal(true);
   const { ui, audio, ctx, play } = setup(() => enabled.value);
-  if (distance) play();
-  else {
-    ui.play();
-    gesture();
-  }
+  play();
   audio.environment(50, 0);
   expect(ctx.createBufferSource).toHaveBeenCalledOnce();
   const wind = ctx.createBufferSource.mock.results[0]!.value;
   expect(wind.loop).toBe(true);
   audio.environment(250, 1);
   expect(ctx.createBufferSource).toHaveBeenCalledTimes(2);
-  if (distance) audio.update(flight);
+  audio.update(flight);
   enabled.value = false;
   audio.environment(50, 1);
   expect(wind.stop).toHaveBeenCalledOnce();
-  if (distance) expect(ctx.createBufferSource.mock.results[2]!.value.stop).not.toHaveBeenCalled();
+  expect(ctx.createBufferSource.mock.results[2]!.value.stop).not.toHaveBeenCalled();
   enabled.value = true;
   audio.environment(30, 0);
   ui.pause();
@@ -156,9 +153,6 @@ it.each([true, false])('mixes optional wind and rain and respects pause, distanc
 
 it('waits for a gesture, respects mute and leaves the pad silent', () => {
   const { ui, audio, ctx, ctor, settings } = setup();
-  ui.play();
-  ui.pause();
-  ui.toMenu();
   ui.openGarage();
   ui.play();
   audio.update(flight);
@@ -443,6 +437,7 @@ it('keeps the session usable without Web Audio', () => {
 
 it('anchors ignition and impact, follows the camera and moves the audible engine through a coast', () => {
   const { audio, ctx, ui } = setup();
+  ui.openGarage();
   ui.play();
   gesture();
   const camera = new PerspectiveCamera();
@@ -450,7 +445,7 @@ it('anchors ignition and impact, follows the camera and moves the audible engine
   audio.scene(camera, subject, 0);
   audio.launch(subject);
   audio.launch(subject);
-  audio.engine(1);
+  audio.update({ ...flight, throttle: 1 });
   const sources = () => ctx.createBufferSource.mock.results.map((s) => s.value);
   const roll = sources().find((s) => s.loop && s.buffer.numberOfChannels === 2);
   const startRate = roll.playbackRate.value;
@@ -469,11 +464,11 @@ it('anchors ignition and impact, follows the camera and moves the audible engine
   expect(roll.playbackRate.value).toBeGreaterThan(startRate);
   expect(emitters.map((p) => p.positionX.value)).toEqual(expect.arrayContaining([4, 12]));
   expect(cutoffs().some((hz, i) => hz > 1200 && hz < (near[i] ?? 0))).toBe(true);
-  audio.engine(0);
+  audio.update({ ...flight, engineOn: false });
   audio.scene(camera, subject, 240);
   expect(sources().filter((s) => s.loop)).toHaveLength(3);
-  audio.impact(subject, 'water');
-  audio.impact(subject, 'water');
+  audio.update({ ...crash, position: subject, cause: 'water' });
+  audio.update({ ...crash, position: subject, cause: 'water' });
   subject.x = 33;
   audio.scene(camera, subject, 0);
   expect(emitters.map((p) => p.positionX.value)).toEqual(expect.arrayContaining([4, 12]));

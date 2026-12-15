@@ -13,7 +13,6 @@ export const mapKeyboard = (pressed: ReadonlySet<string>, b: KeyBindings): Devic
   throttleRate: axis(pressed, b.throttleDown, b.throttleUp),
   throttleSet: null,
   launch: false,
-  boost: false,
 });
 
 /** Pause is consumed by the screen controller, never by the simulation. */

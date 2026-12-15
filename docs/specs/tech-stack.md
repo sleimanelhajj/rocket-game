@@ -17,8 +17,8 @@ Adding/removing a dependency requires updating this file first.
 | Language | TypeScript (strict) | **6.0.3 (pinned)** — TS 7 rejected `baseUrl` and is unsupported by typescript-eslint (<6.1) | Type safety, AI-friendly |
 | Build / dev server | Vite | 8.4.2 | Fast, standard |
 | 3D engine | Three.js, `WebGPURenderer` (`three/webgpu`) + TSL shaders, auto WebGL2 fallback | three 0.187.0 (r187) | Largest ecosystem, small, one codebase for WebGPU + WebGL2 |
-| Game architecture | ECS with `koota` + custom fixed-timestep loop (60 Hz sim, interpolated render) | koota 0.6.6 | Clean separation sim ↔ render, scales to many entities |
-| Flight model | **Custom** arcade model | — | Gameplay feel needs full control; see `flight-model.md` |
+| Game architecture | Custom fixed-timestep loop (60 Hz sim, interpolated render) | In project | Clean separation sim ↔ render, scales to many entities |
+| Flight model | **Custom** arcade model | — | Gameplay feel needs full control; see `arc-run.md` |
 | Gameplay collision | **Custom** swept tests: terrain heightmap, analytic water plane, simple hitboxes | — | Cheap, deterministic, no WASM |
 | Rigid-body physics | Rapier (`@dimforge/rapier3d-compat`), **lazy-loaded, cosmetic debris only**, not before Stage 2+ | 0.21.x | Maintained, deterministic build available |
 | Menus / UI | Preact + `@preact/signals` DOM overlay | 11.3 | Small, reactive |
@@ -43,7 +43,7 @@ Adding/removing a dependency requires updating this file first.
 ## 3. Package vs custom (summary)
 | Use a package | Build custom |
 |---|---|
-| Rendering (three), ECS (koota), UI (preact), saves (idb-keyval), touch stick, asset optimization (gltf-transform), tests, debris physics (Rapier, later) | Flight model, collision, terrain, ocean shader, missile trail & explosions, audio wrapper, game loop, air-defense AI, procedural missile models |
+| Rendering (three), UI (preact), saves (idb-keyval), touch stick, asset optimization (gltf-transform), tests, debris physics (Rapier, later) | Flight model, collision, terrain, ocean shader, missile trail & explosions, audio wrapper, game loop, air-defense AI, procedural missile models |
 
 ## 4. Performance budget (mobile "low")
 | Item | Budget |

@@ -3,8 +3,8 @@ import type { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { getGraphicsSettings } from '@/config/graphics';
 import { rainAtHeight, skyAt } from '@/config/sky-weather';
-import { createSandboxWorld } from '@/sim/world';
-import { createSandboxEnvironment } from './sandbox-environment';
+import { createIslandWorld } from '@/sim/world';
+import { createIslandEnvironment } from './island-environment';
 import { createRain } from './weather-effects';
 
 it('loops the sun and weather independently without a jump and holds manual choices', () => {
@@ -63,10 +63,10 @@ it('reuses the rain buffer on pause and adjusts the streak count on quality chan
 
 it('keeps the sky, sun, rain, shadow culling and live quality changes in sync', () => {
   const scene = new Scene();
-  const field = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
+  const field = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
   field.heightfield.heights.fill(20);
   const high = getGraphicsSettings('high', { vegetation: 'off' });
-  const env = createSandboxEnvironment(scene, field, high);
+  const env = createIslandEnvironment(scene, field, high);
   const camera = new PerspectiveCamera();
   camera.position.set(1, 705, 2);
   const frame = () => env.update(camera.position, camera);

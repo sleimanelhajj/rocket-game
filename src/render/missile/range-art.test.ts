@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { padInView } from './apron';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { readArtwork } from './asset-fixture';
 import { VEHICLE_MODELS } from '@/config/missile-visuals';
 
 it('drops the distant yard behind the chase view and restores its shadows on a reverse shot', () => {
@@ -15,14 +15,52 @@ it('drops the distant yard behind the chase view and restores its shadows on a r
 });
 
 async function model(file: string) {
-  const data = readFileSync('public/assets/models/' + file + '.glb');
-  return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene;
+  return (await readArtwork('assets/models/' + file + '.glb')).scene;
 }
-it('retains the shared animation hierarchy under the decorative livery', async () => {
+it('retains the animation hierarchy and maps every surface of the Distance Run hero', async () => {
   const art = await model('tomahawk');
   for (const id of VEHICLE_MODELS.missile.requiredNodes) expect(art.getObjectByName(id)).toBeTruthy();
-  expect(art.getObjectByName('racing_07')).toBeTruthy();
+  let mapped = 0;
+  art.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const g = o.geometry;
+    expect(g.getAttribute('uv')?.count, o.name).toBe(g.getAttribute('position').count);
+    expect(g.getAttribute('tangent')?.count, o.name).toBe(g.getAttribute('position').count);
+    const m = o.material as MeshStandardMaterial;
+    expect([m.map, m.normalMap, m.aoMap, m.roughnessMap, m.metalnessMap].every(Boolean), o.name).toBe(true);
+    if (m.map && m.normalMap) {
+      expect(m.map.colorSpace).toBe('srgb');
+      expect(m.normalMap.colorSpace).toBe('');
+      expect(m.roughnessMap).toBe(m.metalnessMap);
+      mapped++;
+    }
+  });
+  expect(mapped).toBeGreaterThan(0);
 });
+it('embeds three different full-resolution PNGs and keeps the source masks editable', () => {
+  const data = readFileSync('public/' + VEHICLE_MODELS.missile.url);
+  const end = 20 + data.readUInt32LE(12);
+  const gltf = JSON.parse(data.toString('utf8', 20, end));
+  expect(gltf.images).toHaveLength(3);
+  const embedded: Buffer[] = [];
+  function checkImage(image: Buffer) {
+    expect(image.toString('ascii', 1, 4)).toBe('PNG');
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([4096, 4096]);
+  }
+  for (const { bufferView } of gltf.images) {
+    const { byteOffset = 0, byteLength } = gltf.bufferViews[bufferView];
+    const start = end + 8 + byteOffset;
+    embedded.push(data.subarray(start, start + byteLength));
+  }
+  const source = (name: string) => readFileSync('assets-src/textures/distance-hero/' + name + '.png');
+  for (const name of ['base-color', 'normal', 'orm']) {
+    const png = source(name);
+    checkImage(png);
+    expect(embedded.some((bytes) => bytes.equals(png)), name + ' is stale in the GLB').toBe(true);
+  }
+  for (const name of ['detail', 'markings']) checkImage(source(name));
+});
+
 it('ships standalone apron art and distinct rubber, paint and metal surfaces', async () => {
   const cart = await model('launcher-01');
   for (const id of VEHICLE_MODELS.launcher.requiredNodes) expect(cart.getObjectByName(id)).toBeTruthy();

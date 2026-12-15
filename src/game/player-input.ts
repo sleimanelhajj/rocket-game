@@ -54,16 +54,10 @@ function releasedButtons(read: PadReader) {
   };
 }
 
-function flightDevices(
-  root: HTMLElement,
-  canvas: HTMLCanvasElement,
-  s: Settings,
-  read: PadReader,
-  distanceMode: boolean,
-) {
-  const touch = new TouchSource(root, { launchEnabled: !distanceMode });
+function flightDevices(root: HTMLElement, canvas: HTMLCanvasElement, s: Settings, read: PadReader) {
+  const touch = new TouchSource(root);
   const manager = new InputManager([
-    new KeyboardSource(window, keyboardCodes(s.keyboard), { preserveRangeKeys: distanceMode }),
+    new KeyboardSource(window, keyboardCodes(s.keyboard)),
     new GamepadSource({
       config: { ...CONTROLS_CONFIG.gamepad, buttons: s.gamepad },
       getGamepads: releasedButtons(read),
@@ -104,10 +98,8 @@ export function createPlayerInput(
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code !== settings.value.keyboard.pause && e.code !== 'Escape') return;
     if (isButtonNavigation(e.target, e.code)) return;
-    if (ui.distanceMode.value) {
-      if (isRangeAdjustment(e.target, e.code)) return;
-      if (ui.screen.value === 'paused' && DIALOG_KEYS.has(e.code)) return;
-    }
+    if (isRangeAdjustment(e.target, e.code)) return;
+    if (ui.screen.value === 'paused' && DIALOG_KEYS.has(e.code)) return;
     e.preventDefault();
     e.stopPropagation();
     toggle();
@@ -132,7 +124,7 @@ export function createPlayerInput(
     const s = settings.value;
     pauseHeld = read()?.buttons[s.gamepad.pause]?.pressed ?? false;
     if (screen !== 'flight') return;
-    const active = flightDevices(root, canvas, s, read, ui.distanceMode.value);
+    const active = flightDevices(root, canvas, s, read);
     active.manager.resetThrottle(throttle);
     devices = active;
     if (s.mouseEnabled) canvas.addEventListener('click', lock);
@@ -162,8 +154,7 @@ export function createPlayerInput(
       throttle = CONTROLS_CONFIG.initialThrottle;
       devices?.manager.resetThrottle(throttle);
     },
-    getVisual: () =>
-      devices?.touch.getVisual() ?? { stick: null, throttleActive: false, launchPressed: false },
+    getVisual: () => devices?.touch.getVisual() ?? { stick: null, throttleActive: false },
     dispose() {
       stop();
       window.removeEventListener('keydown', pauseKey, true);

@@ -3,7 +3,7 @@ import type { EnvironmentConfig } from '@/config/environment';
 import { createNoise2D, fbm01 } from './noise';
 
 /**
- * Regular square height grid centred on the origin. Spec: docs/specs/environment-sandbox.md §2.1.
+ * Regular square height grid centred on the origin. Spec: docs/specs/island-environment.md §2.1.
  * Vertex (i, j) is at x = -halfExtentM + i·cellSizeM, z = -halfExtentM + j·cellSizeM;
  * heights are row-major by z: heights[j · verticesPerSide + i].
  */
@@ -13,7 +13,7 @@ export interface Heightfield {
   readonly cellSizeM: number;
   readonly halfExtentM: number;
   readonly heights: Float32Array;
-  /** Play defaults to bilinear. Distance Run samples the two faces of each terrain cell. */
+  /** Base terrain defaults to bilinear. Distance Run samples the two faces of each terrain cell. */
   readonly interpolation?: 'bilinear' | 'triangles';
 }
 
@@ -58,7 +58,7 @@ function createHeightFunction(
   };
 }
 
-/** Deterministically generates the sandbox heightfield for (config, seed). */
+/** Deterministically generates the island heightfield for (config, seed). */
 export function generateHeightfield(cfg: EnvironmentConfig, seed: number): Heightfield {
   const n = cfg.cellsPerSide;
   const verts = n + 1;

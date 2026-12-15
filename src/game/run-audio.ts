@@ -123,7 +123,7 @@ export function createRunAudio(
   }
 
   const stop = effect(sync);
-  // A click can enter a new mode or turn on the environmental channel after pointerup.
+  // A click can begin a run or turn on the environmental channel after pointerup.
   window.addEventListener('click', activate);
   for (const gesture of GESTURES) window.addEventListener(gesture, activate, true);
   document.addEventListener('visibilitychange', sync);
@@ -139,12 +139,8 @@ export function createRunAudio(
       launched = true;
       effects()?.launch(p, variation());
     },
-    engine(power: number) {
-      effects()?.engine(crashed ? 0 : power);
-    },
-    impact,
     propBurst() {
-      if (burst || !crashed || !ui.distanceMode.peek()) return;
+      if (burst || !crashed) return;
       burst = true;
       effects()?.propBurst(masonry);
     },

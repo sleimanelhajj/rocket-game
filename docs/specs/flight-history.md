@@ -11,7 +11,7 @@
 
 Show peak statistics after the Distance Run impact animation. Let the player race
 their own best recorded run in the same world. This feature has no effect on simulation,
-scoring, purchases, targets or the sandbox.
+scoring, purchases or targets.
 
 ## 2. Behaviour
 

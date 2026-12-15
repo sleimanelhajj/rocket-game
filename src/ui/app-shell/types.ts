@@ -44,7 +44,6 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   readonly ghostEnabled: ReadonlySignal<boolean>;
   readonly hasGhost: ReadonlySignal<boolean>;
   setGhostEnabled(enabled: boolean): void;
-  readonly active: ReadonlySignal<boolean>;
   openGarage(): void;
   /** Effective equipment for the next run. The wallet always retains the owned levels. */
   readonly career: ReadonlySignal<Career>;
@@ -69,7 +68,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   buy(track: Track): boolean;
 }
 
-export type ScreenId = 'drive' | 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
+export type ScreenId = 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
 
 /** Known causes get dedicated text; any other string shows a generic message. */
 export type CrashCause = 'terrain' | 'water' | 'fuel' | 'bounds' | (string & {});
@@ -82,7 +81,6 @@ export interface UiStateView {
 }
 
 export interface UiActions {
-  drive?(): void;
   play(): void;
   pause(): void;
   resume(): void;

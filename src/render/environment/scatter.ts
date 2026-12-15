@@ -8,7 +8,7 @@ import { SCATTER_CONFIG, SCATTER_LEVELS, type ScatterConfig, type ScatterKind } 
 import { VEGETATION_CONFIG, VEGETATION_LEVELS } from '@/config/vegetation';
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
-import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import type { IslandWorld } from '@/sim/world/island-world';
 import { onCourseSite } from '@/sim/world/target-course';
 import { onCivilianSite } from './civilian-plots';
 import {
@@ -86,7 +86,7 @@ function fillDesign(
 export interface ScatterLayer {
   readonly group: Group;
   setQuality(g: GraphicsQualitySettings): void;
-  setWorld(world: SandboxWorld, focus: FocusPoint): void;
+  setWorld(world: IslandWorld, focus: FocusPoint): void;
   update(focus: FocusPoint): void;
   /** Instances currently drawn (all kinds). */
   instanceCount(): number;
@@ -94,7 +94,7 @@ export interface ScatterLayer {
 }
 
 export function createScatterLayer(
-  world: SandboxWorld,
+  world: IslandWorld,
   initialFocus: FocusPoint,
   loadModels: () => Promise<VegetationModels>,
   cfg: ScatterConfig = SCATTER_CONFIG,

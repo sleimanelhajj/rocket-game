@@ -1,3 +1,3 @@
 export * from './flight';
-export * from './missile';
+export type { CrashCause } from './missile/types';
 export * from './world';

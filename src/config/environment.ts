@@ -1,6 +1,6 @@
 /**
- * Sandbox environment tuning values.
- * Spec: docs/specs/environment-sandbox.md (§3 Parameters) — keep in sync.
+ * Island environment tuning values.
+ * Spec: docs/specs/island-environment.md (§3 Parameters) — keep in sync.
  */
 
 export interface NoiseConfig {

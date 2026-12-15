@@ -9,7 +9,7 @@ import { controlStage, MACH_ONE } from '@/config/progression';
 import { hasMachShield, structureLimit } from '@/config/career';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { Button, Gauge, IconBack, IconButton, IconPause, StatReadout } from '@/ui/components';
-import { formatAltitude, formatGLoad, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
+import { formatAltitude, formatGLoad, formatSpeed, fuelTone, phaseLabel } from './format';
 import type { HudView } from './types';
 import type { CareerView, PresentationView } from '@/ui/app-shell/types';
 import { FlightOptions, Instrument } from './flight-options';
@@ -19,7 +19,7 @@ import './hud.css';
 
 export interface HudProps {
   readonly presentation?: PresentationView;
-  readonly career?: CareerView;
+  readonly career: CareerView;
   readonly launchKey?: string;
   readonly hud: HudView;
   readonly units: ReadonlySignal<UnitSystem>;
@@ -37,12 +37,12 @@ function SpeedReadout({
   units,
   career,
   cockpit,
-}: { hud: HudView; career?: CareerView; cockpit?: boolean } & Units) {
+}: { hud: HudView; career: CareerView; cockpit?: boolean } & Units) {
   const speed = hud.speedMps.value;
   const f = formatSpeed(speed, units.value);
   const mach = speed / MACH_ONE;
   const displayMach = mach < 1 ? Math.min(mach, 0.99) : mach;
-  const warn = career && mach >= 0.85 && mach < 1 && !hasMachShield(career.career.value.levels.structure);
+  const warn = mach >= 0.85 && mach < 1 && !hasMachShield(career.career.value.levels.structure);
   return (
     <>
       {cockpit ? (
@@ -52,7 +52,7 @@ function SpeedReadout({
       )}
       <div class="hud__pace">
         <span>{Number.isFinite(speed) ? Math.round(speed) : '—'} m/s</span>
-        {career && <strong class={warn ? 'hud__warning--warning' : ''}>Mach {displayMach.toFixed(2)}</strong>}
+        <strong class={warn ? 'hud__warning--warning' : ''}>Mach {displayMach.toFixed(2)}</strong>
       </div>
       {warn && (
         <strong class="hud__warning--warning" role="status">
@@ -72,41 +72,36 @@ function AltitudeReadout({ hud, units, cockpit }: { hud: HudView; cockpit?: bool
   );
 }
 
-function GLoadReadout({ hud, limit }: { hud: HudView; limit?: number }) {
+function GLoadReadout({ hud, limit }: { hud: HudView; limit: number }) {
   const g = hud.gLoad.value;
   const f = formatGLoad(g);
-  if (limit !== undefined) {
-    // Compare the shown tenth so a rounded 7.0 / 7 never flashes an overload.
-    const high = Number(f.value) > limit;
-    return (
-      <>
-        <StatReadout
-          label="G-load"
-          value={f.value}
-          unit={'/ ' + limit + ' G'}
-          size="sm"
-          tone={high ? 'danger' : 'normal'}
-          align="end"
-        />
-        {high && (
-          <strong class="hud__warning--danger" role="status">
-            OVER LIMIT
-          </strong>
-        )}
-      </>
-    );
-  }
+  // Compare the shown tenth so a rounded 7.0 / 7 never flashes an overload.
+  const high = Number(f.value) > limit;
   return (
-    <StatReadout label="G-load" value={f.value} unit={f.unit} size="sm" tone={gLoadTone(g)} align="end" />
+    <>
+      <StatReadout
+        label="G-load"
+        value={f.value}
+        unit={'/ ' + limit + ' G'}
+        size="sm"
+        tone={high ? 'danger' : 'normal'}
+        align="end"
+      />
+      {high && (
+        <strong class="hud__warning--danger" role="status">
+          OVER LIMIT
+        </strong>
+      )}
+    </>
   );
 }
 
-function remainingFuel(hud: HudView, career?: CareerView) {
-  return career?.unlimitedFuel.value ? 1 : hud.fuelFraction.value;
+function remainingFuel(hud: HudView, career: CareerView) {
+  return career.unlimitedFuel.value ? 1 : hud.fuelFraction.value;
 }
 
-function FuelGauge({ hud, career }: { hud: HudView; career?: CareerView }) {
-  if (career?.unlimitedFuel.value) {
+function FuelGauge({ hud, career }: { hud: HudView; career: CareerView }) {
+  if (career.unlimitedFuel.value) {
     return <Gauge label="Unlimited fuel" value={1} valueText="∞" class="hud__unlimited" />;
   }
   const v = hud.fuelFraction.value;
@@ -128,10 +123,10 @@ function ThrottleGauge({ hud }: { hud: HudView }) {
   return <Gauge label="Throttle" value={hud.throttle.value} />;
 }
 
-function StatusLine({ hud, career }: { hud: HudView; career?: CareerView }) {
+function StatusLine({ hud, career }: { hud: HudView; career: CareerView }) {
   const phase = hud.phase.value;
-  const hasPriority = !!career && (phase === 'damaged' || phase === 'crashed');
-  const controlsLevel = phase === 'damaged' ? career?.career.value.levels.controls : undefined;
+  const hasPriority = phase === 'damaged' || phase === 'crashed';
+  const controlsLevel = phase === 'damaged' ? career.career.value.levels.controls : undefined;
   const tone = fuelTone(remainingFuel(hud, career));
   const warning = tone === 'danger' ? 'FUEL CRITICAL' : tone === 'warning' ? 'LOW FUEL' : null;
   return (
@@ -161,13 +156,11 @@ export function Hud({
   presentation,
 }: HudProps) {
   const cockpit = presentation?.options.value.cockpit;
-  const onPad = career && launchKey && hud.phase.value === 'prelaunch';
+  const onPad = launchKey && hud.phase.value === 'prelaunch';
   return (
-    <div class={career ? (onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance') : 'hud'}>
+    <div class={onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance'}>
       {controlsSlot !== undefined && <div class="hud__controls">{controlsSlot}</div>}
-      {career && launchKey && hud.phase.value !== 'crashed' && (
-        <TargetMarker view={career} units={units.value} />
-      )}
+      {launchKey && hud.phase.value !== 'crashed' && <TargetMarker view={career} units={units.value} />}
       <div class="hud__top">
         <div class="hud__navigation">
           {onMainMenu && hud.phase.value === 'prelaunch' && (
@@ -184,7 +177,7 @@ export function Hud({
           )}
           <StatusLine hud={hud} career={career} />
         </div>
-        {career && <RunReadout view={career} units={units.value} />}
+        <RunReadout view={career} units={units.value} />
         <div class="hud__top-right" onPointerDown={(e) => e.stopPropagation()}>
           <FpsReadout hud={hud} showFps={showFps} />
           {presentation && hud.phase.value !== 'crashed' && <FlightOptions view={presentation} />}
@@ -202,14 +195,11 @@ export function Hud({
       </div>
       <div class="hud__right">
         <AltitudeReadout hud={hud} units={units} cockpit={cockpit} />
-        <GLoadReadout
-          hud={hud}
-          limit={career ? structureLimit(career.career.value.levels.structure) : undefined}
-        />
+        <GLoadReadout hud={hud} limit={structureLimit(career.career.value.levels.structure)} />
       </div>
       <div class="hud__bottom-left">
         <ThrottleGauge hud={hud} />
-        {career && <HoldHint hud={hud} career={career} />}
+        <HoldHint hud={hud} career={career} />
       </div>
       <div class="hud__bottom-right">
         <FuelGauge hud={hud} career={career} />

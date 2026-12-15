@@ -1,5 +1,4 @@
 import { CONTROLS_CONFIG, type ControlsConfig } from '@/config/controls';
-import { PressLatch } from '../mapping/edge';
 import {
   hitTestTouchZone,
   stickFromDrag,
@@ -16,8 +15,6 @@ export interface ViewportRect {
 }
 
 export interface TouchSourceOptions {
-  /** Disable the legacy launch hit area when the UI provides a native button. */
-  readonly launchEnabled?: boolean;
   readonly config?: ControlsConfig['touch'];
   /** Rect the normalized zones refer to. Defaults to the target's bounding rect, else the window. */
   readonly getViewport?: () => ViewportRect;
@@ -29,7 +26,6 @@ export interface TouchSourceOptions {
 export interface TouchVisualState {
   readonly stick: { originX: number; originY: number; knobX: number; knobY: number; radius: number } | null;
   readonly throttleActive: boolean;
-  readonly launchPressed: boolean;
 }
 
 interface PointerLike {
@@ -57,15 +53,13 @@ const POINTER_EVENTS = [
   'lostpointercapture',
 ] as const;
 
-/** Custom multi-touch controls: floating stick, absolute throttle slider, launch button. */
+/** Custom multi-touch controls: floating stick and absolute throttle slider. */
 export class TouchSource implements InputSource {
   readonly id = 'touch';
   private readonly config: ControlsConfig['touch'];
   private readonly getViewport: () => ViewportRect;
   private readonly pointerTypes: readonly string[];
-  private readonly launchEnabled: boolean;
   private readonly pointers = new Map<number, TrackedPointer>();
-  private readonly launchLatch = new PressLatch();
 
   constructor(
     private readonly target: EventTarget,
@@ -74,7 +68,6 @@ export class TouchSource implements InputSource {
     this.config = opts.config ?? CONTROLS_CONFIG.touch;
     this.getViewport = opts.getViewport ?? (() => defaultViewport(target));
     this.pointerTypes = opts.pointerTypes ?? ['touch', 'pen'];
-    this.launchEnabled = opts.launchEnabled ?? true;
     POINTER_EVENTS.forEach((t) => target.addEventListener(t, this.onPointer));
   }
 
@@ -96,8 +89,7 @@ export class TouchSource implements InputSource {
       roll: 0,
       throttleRate: 0,
       throttleSet,
-      launch: this.launchLatch.consume(),
-      boost: false,
+      launch: false,
     };
   }
 
@@ -107,14 +99,12 @@ export class TouchSource implements InputSource {
     return {
       stick: s ? { originX: s.originX, originY: s.originY, knobX: s.x, knobY: s.y, radius: s.radius } : null,
       throttleActive: all.some((p) => p.zone === 'throttle'),
-      launchPressed: all.some((p) => p.zone === 'launch'),
     };
   }
 
   dispose(): void {
     POINTER_EVENTS.forEach((t) => this.target.removeEventListener(t, this.onPointer));
     this.pointers.clear();
-    this.launchLatch.reset();
   }
 
   private normY(clientY: number): number {
@@ -137,7 +127,7 @@ export class TouchSource implements InputSource {
       (p.clientY - v.top) / v.height,
       this.config.zones,
     );
-    if (!zone || (zone === 'launch' && !this.launchEnabled)) return;
+    if (!zone) return;
     p.preventDefault();
     // One stick at a time: a second finger in the stick zone is ignored.
     if (zone === 'stick' && [...this.pointers.values()].some((t) => t.zone === 'stick')) return;
@@ -161,7 +151,6 @@ export class TouchSource implements InputSource {
         /* Contact already ended. */
       }
     }
-    if (zone === 'launch') this.launchLatch.press();
   }
 
   private move(p: PointerLike): void {
@@ -184,8 +173,6 @@ export class TouchSource implements InputSource {
     const t = this.pointers.get(p.pointerId);
     if (!t) return;
     this.pointers.delete(p.pointerId);
-    if (t.zone === 'launch' && ![...this.pointers.values()].some((o) => o.zone === 'launch'))
-      this.launchLatch.release();
   }
 }
 

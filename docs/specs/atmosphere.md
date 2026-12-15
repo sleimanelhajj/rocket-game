@@ -4,8 +4,8 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [environment-sandbox](environment-sandbox.md), [renderer](renderer.md) |
-| Owner files | `src/config/atmosphere.ts`, `src/render/environment/atmosphere-math.ts`, `src/render/environment/atmosphere-math.test.ts`, `src/render/environment/atmosphere.ts`, `src/render/environment/lighting.ts` (sun colour), `src/render/environment/sandbox-environment.ts` (`applyFog`, `applySky`), `src/config/clouds.ts`, `src/config/clouds.test.ts`, `src/render/environment/sky-water-pad.ts` (`applyClouds`), `src/render/environment/{sky-weather,weather-effects}.ts` |
+| Depends on | [island-environment](island-environment.md), [renderer](renderer.md) |
+| Owner files | `src/config/atmosphere.ts`, `src/render/environment/atmosphere-math.ts`, `src/render/environment/atmosphere-math.test.ts`, `src/render/environment/atmosphere.ts`, `src/render/environment/lighting.ts` (sun colour), `src/render/environment/island-environment.ts` (`applyFog`, `applySky`), `src/config/clouds.ts`, `src/config/clouds.test.ts`, `src/render/environment/sky-water-pad.ts` (`applyClouds`), `src/render/environment/{sky-weather,weather-effects}.ts` |
 
 ## 1. Purpose
 Distant terrain should fade into the sky the way real air does (aerial perspective): bluer and lighter with
@@ -21,7 +21,7 @@ come from the same function, so lighting and haze agree.
    - `f ≤ maxHaze` before the far-plane term.
 3. **Haze colour**: `hazeColor` (matches the physical sky's horizon) mixed towards the sun colour by `sunGlow · max(0, dot(viewDir, sunDir))^sunGlowExponent`.
 4. Applied with `scene.fogNode` (all fog-enabled materials, including other systems' meshes). The sky mesh has fog off.
-5. **Quality**: `graphics.fog = false` → no fog at all. Otherwise `skyQuality = 'gradient'` (when clouds and fog are both off) keeps the cheap linear `Fog` (environment-sandbox §2.2.6); `'physical'` uses the aerial haze node. `scene.background` = `hazeColor` always.
+5. **Quality**: `graphics.fog = false` → no fog at all. Otherwise `skyQuality = 'gradient'` (when clouds and fog are both off) keeps the cheap linear `Fog` (island-environment §2.2.6); `'physical'` uses the aerial haze node. `scene.background` = `hazeColor` always.
 6. **Clouds** (player option `graphics.clouds`): the physical sky's built-in procedural cloud layer (three `SkyMesh`: fbm clouds projected on a sky plane, drifting). On → `CLOUDS_CONFIG.on`, or `CLOUDS_CONFIG.rich` at `viewDistance = 'max'` (ultra preset; clouds is only on/off, so richness follows the view distance); off → coverage and density 0, which skips the cloud branch in the sky shader (no cost). Applied on every quality change (`applyClouds`, mapping `cloudLookFor`, pure, tested). Needs the physical sky: with `skyQuality = 'gradient'` (low preset) there are no clouds.
 
 ## 3. Parameters

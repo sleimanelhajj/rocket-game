@@ -150,14 +150,3 @@ export function explosionParticles(rng: Rng, cause: CrashCause, o: Point3, cfg: 
   }
   return { fire, smoke, flash: true };
 }
-
-/** Booster separation: a small grey puff around the separation point. */
-export function separationParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
-  const c = cfg.separation;
-  const smoke: ParticleSpec[] = [];
-  for (let i = 0; i < c.puffs; i++) {
-    const v = scale(dir(rng, -1), c.speedMps * rng.range(0.3, 1));
-    smoke.push(puff(o, v, c.lifeS * rng.range(0.7, 1.2), c.sizeM, SMOKE1, DUST1, 0.5, 0.3, 1.5));
-  }
-  return { fire: [], smoke, flash: false };
-}

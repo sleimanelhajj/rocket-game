@@ -4,8 +4,8 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [asset-pipeline](asset-pipeline.md), [flight-model](flight-model.md) |
-| Owner files | `src/render/missile/**` including `pad-art.ts`, `pad-art.test.ts` and `career-cosmetics.ts`, `src/config/missile-visuals.ts`, models `public/assets/models/{mk1-dart,launcher-01}.glb`, sources `assets-src/`, `src/render/missile/{missile-view,vehicle-models.test}.ts` |
+| Depends on | [asset-pipeline](asset-pipeline.md), [Distance Run](arc-run.md) |
+| Owner files | `src/render/missile/**` including `pad-art.ts`, `pad-art.test.ts` and `career-cosmetics.ts`, `src/config/missile-visuals.ts`, models `public/assets/models/{tomahawk,launcher-01}.glb`, sources `assets-src/`, `src/render/missile/{missile-view,vehicle-models.test}.ts` |
 
 ## 1. Purpose
 Draws the missile (with engine flame) and the launcher from sim state.
@@ -13,9 +13,9 @@ Draws the missile (with engine flame) and the launcher from sim state.
 > Models are designed in Blender (asset-pipeline.md) and loaded as GLB (`tomahawk.glb`, `launcher-01.glb`; `mk1-dart.glb` is no longer loaded). The code-built placeholder is kept only as a fallback if loading fails.
 
 ## 2. Interfaces
-- `MissileView { object, debris, update({ snapshot, throttle, engineOn, visible, timeS, propulsion?, boosterAttached? }), exhaust(), setEffectsTier(), reset(), dispose() }` — staging: [missile-tomahawk](missile-tomahawk.md) §2
+- `MissileView { object, debris, update({ snapshot, throttle, engineOn, visible, timeS, propulsion?, boosterAttached? }), exhaust(), setEffectsTier(), reset(), dispose() }` — staging: [hero artwork](distance-hero.md)
 - `LauncherView { object, dispose() }` — rail aligned with the launch pose.
-- GLB version must provide: forward +Z, origin at centre of mass, empty `socket_exhaust` at the cruise nozzle and `socket_booster` at the booster nozzle, separate named part meshes. Required nodes (Tomahawk): `nose, body, tailcone, nozzle, wings, fins, intake, booster, socket_exhaust, socket_booster`.
+- GLB version must provide: forward +Z, origin at centre of mass, empty `socket_exhaust` at the cruise nozzle and `socket_booster` at the booster nozzle, separate named part meshes. Required WX-17 nodes: `nose, body, tailcone, nozzle, wings, fins, intake, booster, socket_exhaust, socket_booster`.
 
 ## 4. Placeholder (fallback) parameters
 | Name | Value | Unit |
@@ -38,7 +38,7 @@ Draws the missile (with engine flame) and the launcher from sim state.
 Only the Distance Run copy of the Blender scene receives changes. The selected angle rotates the
 upper platform artwork and player together, leaving the base planted. Use a shared visual transform,
 always relative to the authored pose. Preserve it on departure and keep the platform still during flight.
-Keep the default garage and sandbox staging, with no accumulated offsets across retries. Blend out
+Keep the default garage staging, with no accumulated offsets across retries. Blend out
 the visual shift over 0.65 seconds as the character departs. The pivot on the supplied Blender
 artwork is offset from the scene marker by (0, −1.24, −0.75) in model space. These display transforms must never add to scoring.
 Show the purchased cosmetic layers per [career cosmetics](career-cosmetics.md).

@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { Group, Mesh, Vector2, Vector3 } from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { readArtwork } from './asset-fixture';
 import { VEHICLE_MODELS } from '@/config/missile-visuals';
 import { createGlbMissileView } from './missile-view';
 import { createCareerCosmetics } from './career-cosmetics';
 
 async function instance() {
-  const data = readFileSync('public/' + VEHICLE_MODELS.missile.url);
-  const asset = await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '');
+  const asset = await readArtwork(VEHICLE_MODELS.missile.url);
   const view = createGlbMissileView(asset.scene);
   const mesh = (name: string): Mesh => {
     const part = view.object.getObjectByName(name);
@@ -117,7 +115,7 @@ it('applies bounded animation to unlocked layers and resets with neutral input',
   view.dispose();
 });
 
-it('restores the exact scene on sandbox entry and disposal, releasing only owned geometry', async () => {
+it('restores the exact scene after reverting the pose and on disposal, releasing only owned geometry', async () => {
   const { view, mesh, cosmetics } = await instance();
   const source = mesh('fins');
   const shared = vi.spyOn(source.geometry, 'dispose');
@@ -156,7 +154,7 @@ it('does not invent replacement art for a fallback view', () => {
   cosmetics.dispose();
 });
 
-it('keeps the starter silhouette bare on the pad and restores the original trim', async () => {
+it('hides only the optional trim and upgrades on the pad and restores the original trim', async () => {
   const { view, mesh, cosmetics } = await instance();
   const trim = view.object.getObjectByName('intake');
   for (const level of [0, 1, 0]) {

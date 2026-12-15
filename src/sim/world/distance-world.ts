@@ -1,16 +1,16 @@
-/** Horizontal island scale for Distance Run. Spec: environment-sandbox.md §2.3. */
+/** Horizontal island scale for Distance Run. Spec: island-environment.md §2.3. */
 import { sampleHeight, type Heightfield } from './heightfield';
 import { distanceRelief } from './distance-relief';
-import type { SandboxWorld } from './sandbox-world';
+import type { IslandWorld } from './island-world';
 import { prepareTargets } from './target-course';
 
 export const HORIZONTAL_SCALE = 20;
 
-/** Share the erosion and depth data while keeping Play's heightfield immutable. */
+/** Share the erosion and depth data while keeping the base heightfield immutable. */
 export function createDistanceWorld(
-  world: SandboxWorld,
+  world: IslandWorld,
   heights = distanceRelief(world, HORIZONTAL_SCALE),
-): SandboxWorld {
+): IslandWorld {
   const pad = world.launchPad;
   const halfExtent = world.halfExtent * HORIZONTAL_SCALE;
   const heightfield: Heightfield = {
@@ -20,7 +20,7 @@ export function createDistanceWorld(
     halfExtentM: halfExtent,
     cellSizeM: world.heightfield.cellSizeM * HORIZONTAL_SCALE,
   };
-  const course: SandboxWorld = {
+  const course: IslandWorld = {
     ...world,
     halfExtent,
     heightfield,

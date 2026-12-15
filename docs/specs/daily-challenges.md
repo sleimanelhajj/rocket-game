@@ -23,8 +23,8 @@ and advanced players receive goals worth pursuing with their existing upgrades.
    completed flight.
 2. Determine the difficulty from owned Fuel and Propulsion levels. Keep the board fixed
    for the day across purchases, reloads after earning progress, reset and undo.
-3. Count only completed career flights. Skipping a run, closing the page, restarting,
-   sandbox play and practice do not advance the goals. Track whole metres and count
+3. Count only completed career flights. Skipping a run, closing the page, restarting or
+   playing in practice mode does not advance the goals. Track whole metres and count
    flights that travelled at least one metre. A positive target bonus counts as a hit.
 4. Cap each progress counter at its goal. Pay each newly completed goal once on the
    same transaction as the run's target award. There is no claim action.

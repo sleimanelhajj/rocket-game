@@ -6,7 +6,6 @@ export {
   formatGLoad,
   formatPercent,
   fuelTone,
-  gLoadTone,
   phaseLabel,
   NO_VALUE,
   type Formatted,

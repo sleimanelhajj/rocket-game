@@ -3,12 +3,12 @@
  */
 import { packedResponse } from '@/core/packed-asset';
 import {
-  createSandboxWorld,
+  createIslandWorld,
   createWorldFromHeightmap,
   parseHeightmapAsset,
   parseTerrainMasks,
   type HeightmapMeta,
-  type SandboxWorld,
+  type IslandWorld,
   type TerrainMasks,
   type TerrainMasksMeta,
 } from '@/sim';
@@ -41,7 +41,7 @@ export async function loadTerrainWorld(
     return fetch(url);
   },
   onFallback: (err: unknown) => void = (err) => console.warn('Using procedural terrain:', err),
-): Promise<SandboxWorld> {
+): Promise<IslandWorld> {
   try {
     const metadata = get(fetchFn, TERRAIN_ASSET.metaUrl).then((r) => r.json() as Promise<HeightmapMeta>);
     const [meta, bytes, masks] = await Promise.all([
@@ -53,7 +53,7 @@ export async function loadTerrainWorld(
     return createWorldFromHeightmap(meta, heightfield, masks);
   } catch (err) {
     onFallback(err);
-    return createSandboxWorld();
+    return createIslandWorld();
   }
 }
 

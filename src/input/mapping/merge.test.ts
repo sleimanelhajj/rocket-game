@@ -21,7 +21,7 @@ describe('mergeControls', () => {
   });
   it('returns neutral axes and keeps throttle with no input', () => {
     const s = mergeControls([], 0.7, settings, RATE, 1 / 60);
-    expect(s).toMatchObject({ pitch: 0, yaw: 0, roll: 0, throttle: 0.7, launch: false, boost: false });
+    expect(s).toMatchObject({ pitch: 0, yaw: 0, roll: 0, throttle: 0.7, launch: false });
   });
 
   it('picks the largest magnitude per axis (keyboard vs touch)', () => {
@@ -70,10 +70,9 @@ describe('mergeControls', () => {
     expect(s.throttle).toBeCloseTo(0.3);
   });
 
-  it('ORs launch and boost across sources', () => {
-    const s = mergeControls([frame({}), frame({ launch: true, boost: true })], 1, settings, RATE, 0);
+  it('ORs launch across sources', () => {
+    const s = mergeControls([frame({}), frame({ launch: true })], 1, settings, RATE, 0);
     expect(s.launch).toBe(true);
-    expect(s.boost).toBe(true);
   });
 
   it('returns a frozen object', () => {

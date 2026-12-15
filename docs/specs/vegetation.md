@@ -166,7 +166,6 @@ Feather detail from 32 to 57 m off the centre of the working pad. Avoid an obvio
   weather clock for vegetation wind and reduce transmitted light in overcast conditions.
   Check spacing, repeatability and the Medium pad view in `ground-cover.test.ts`.
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Cleared authored [civilian plots](civilian-scenery.md) of trees and ground cover only on the Distance Run course.
 - 2026-12-13 — linked foliage backlight to live sun direction without rebuilding vegetation.
 - 2026-12-13 — Excluded [Distance Run sites](target-course.md) from ground cover and scattered vegetation.

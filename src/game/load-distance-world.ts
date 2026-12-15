@@ -1,10 +1,10 @@
 import { createDistanceWorld } from '@/sim/world/distance-world';
 import type { DistanceReliefSource } from '@/sim/world/distance-relief';
-import type { SandboxWorld } from '@/sim/world/sandbox-world';
+import type { IslandWorld } from '@/sim/world/island-world';
 
 const TIMEOUT_MS = 5000;
 
-async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: SandboxWorld) {
+async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: IslandWorld) {
   const worker = new Worker(new URL('./distance-relief.worker.ts', import.meta.url), { type: 'module' });
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -19,7 +19,7 @@ async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: Sa
         if (data instanceof Float32Array && data.length === heightfield.heights.length) resolve(data);
         else reject(new Error('Invalid terrain worker result'));
       };
-      // Keep Play's buffers attached. The deposit mask and ground query stay on this thread.
+      // Keep the base buffers attached. The deposit mask and ground query stay on this thread.
       const source: DistanceReliefSource = {
         heightfield,
         launchPad,
@@ -36,7 +36,7 @@ async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: Sa
 }
 
 /** Missing or failed worker jobs use the synchronous generator. Spec: terrain-authoring.md §2.1. */
-export async function loadDistanceWorld(world: SandboxWorld): Promise<SandboxWorld> {
+export async function loadDistanceWorld(world: IslandWorld): Promise<IslandWorld> {
   const heights = await loadHeights(world).catch(() => undefined);
   return createDistanceWorld(world, heights);
 }

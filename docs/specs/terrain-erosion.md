@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [terrain-authoring](terrain-authoring.md), [terrain-material](terrain-material.md), [environment-sandbox](environment-sandbox.md) |
+| Depends on | [terrain-authoring](terrain-authoring.md), [terrain-material](terrain-material.md), [island-environment](island-environment.md) |
 | Owner files | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-erosion.test.ts`, `src/sim/world/terrain-masks.ts`, `src/sim/world/terrain-masks.test.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts`, `assets-src/terrain/island-01.base.{json,u16}`, `public/assets/terrain/island-01.masks.u8`, mask use in `src/render/environment/terrain-layers.ts` + `terrain-smooth-geometry.ts`, loading in `src/game/load-terrain.ts` |
 
 ## 1. Purpose
@@ -116,7 +116,7 @@ The weights are baked into the `splat` vertex attribute as before — no extra s
 - `erodeTerrain(grid, params) → { heights, flow, deposit }` (pure, `src/sim/world/terrain-erosion.ts`).
 - `TerrainMasks = { verticesPerSide, flow: Float32Array, deposit: Float32Array }`;
   `parseTerrainMasks(meta, buffer)`, `encodeTerrainMasks(masks)`, `maskAtVertex(masks, i, j)` (`terrain-masks.ts`).
-- `SandboxWorld.masks: TerrainMasks | null`.
+- `IslandWorld.masks: TerrainMasks | null`.
 - `buildSmoothTerrainGeometryData(hf, { …, masks? })`.
 
 ## 8. Out of scope (this step)

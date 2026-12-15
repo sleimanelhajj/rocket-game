@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatAltitude, formatDistance, formatGLoad, formatPercent, formatSpeed, fuelTone, gLoadTone, phaseLabel } from './format';
-import { CRITICAL_FUEL_FRACTION, HIGH_G_WARNING, LOW_FUEL_FRACTION } from './hud-config';
+import { formatAltitude, formatDistance, formatGLoad, formatPercent, formatSpeed, fuelTone, phaseLabel } from './format';
+import { CRITICAL_FUEL_FRACTION, LOW_FUEL_FRACTION } from './hud-config';
 
 describe('formatSpeed', () => {
   it('shows km/h in metric', () => {
@@ -53,11 +53,6 @@ describe('tones and labels', () => {
     expect(fuelTone(LOW_FUEL_FRACTION + 0.01)).toBe('normal');
     expect(fuelTone(LOW_FUEL_FRACTION)).toBe('warning');
     expect(fuelTone(CRITICAL_FUEL_FRACTION)).toBe('danger');
-  });
-  it('g tone warns at high |g|', () => {
-    expect(gLoadTone(HIGH_G_WARNING)).toBe('warning');
-    expect(gLoadTone(-HIGH_G_WARNING)).toBe('warning');
-    expect(gLoadTone(1)).toBe('normal');
   });
   it('maps known phases and upper-cases unknown ones', () => {
     expect(phaseLabel('prelaunch')).toBe('READY');

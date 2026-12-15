@@ -24,7 +24,7 @@ export function setTreeClearance(camera: Camera, target: Vector3 | null) {
   sphere.set((eye.x + target.x) / 2, (eye.y + target.y) / 2, (eye.z + target.z) / 2, radius * radius);
 }
 
-// Shadow cameras and sandbox renders keep the whole tree. No per-instance CPU scan.
+// Shadow cameras and menu renders keep the whole tree. No per-instance CPU scan.
 const sphere = uniform(disabled).onRenderUpdate(({ camera }) => treeClearance(camera));
 const offset = positionWorld.sub(sphere.xyz);
 export const visibleTree = offset.dot(offset).greaterThanEqual(sphere.w);

@@ -4,8 +4,8 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Depends on | [terrain-authoring](terrain-authoring.md), [environment-sandbox](environment-sandbox.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/terrain-pebbles.test.ts`, `src/render/environment/sandbox-environment.ts`, `src/render/environment/deferred-terrain.test.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/`, `src/sim/world/target-course.ts` |
+| Depends on | [terrain-authoring](terrain-authoring.md), [island-environment](island-environment.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
+| Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/terrain-pebbles.test.ts`, `src/render/environment/island-environment.ts`, `src/render/environment/deferred-terrain.test.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/`, `src/sim/world/target-course.ts` |
 
 ## 1. Purpose
 Replace the flat-colour ground with **real photo textures** (sand, grass, rock, snow) blended by height and slope,
@@ -134,7 +134,6 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - 2026-12-15 — Implemented native gradients, normalized layer blending and upland tints. Checked the shared-vertex test and the flight view.
 - 2026-12-15 — Specified coherent LOD gradients and material transitions across uplands.
 
-- 2026-12-14 · See [Highland Drive and sky rings](highland-drive.md) for the driving mode, optional arcade objectives and graphics updates.
 - 2026-12-13 — Kept pebbles off the roads, runway and [course sites](target-course.md).
 - 2026-12-13 — Defer all eight map requests on Low terrain detail. Verified the first upgrade
   in the browser and covered late disposal, fallback geometry and rapid changes with tests.

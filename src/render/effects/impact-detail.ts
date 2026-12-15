@@ -20,6 +20,7 @@ import { createSurfaceResponse } from './surface-response';
 import { createRng } from '@/core';
 import type { Point3 } from './emitters';
 const counts = { low: 0, medium: 10, high: 22, ultra: 36 };
+const GROUP_SIZE = 8;
 export function impactDetail(tier: EffectsLevel, t: number) {
   return {
     sparks: counts[tier],
@@ -78,23 +79,32 @@ export function createImpactDetail(
       transparent: true,
       depthWrite: false,
     }),
-    counts.ultra,
+    counts.ultra * GROUP_SIZE,
   );
   sparks.frustumCulled = false;
   sparks.name = 'impact-fragments';
   sparks.renderOrder = 14;
   const rng = createRng(2946);
-  const streaks = Array.from({ length: counts.ultra }, () => {
+  const streaks = Array.from({ length: counts.ultra }, (_, i) => {
     const a = rng.range(0, 2 * Math.PI);
-    const speed = rng.range(6, 25);
-    return {
-      x: speed * Math.sin(a),
-      y: rng.range(3, 15),
-      z: speed * Math.cos(a),
-      life: rng.range(0.45, 1.28),
-      width: rng.range(0.018, 0.05),
-    };
-  });
+    const speed = rng.range(12, 33);
+    const lift = rng.range(5, 18);
+    return Array.from({ length: GROUP_SIZE }, (_, j) => {
+      const angle = a + rng.range(-0.13, 0.13);
+      const reach = speed * rng.range(0.72, 1.14);
+      return {
+        lingering: j === GROUP_SIZE - 1 && i % 3 !== 0,
+        x: reach * Math.sin(angle),
+        y: lift + rng.range(-2.7, 2.7),
+        z: reach * Math.cos(angle),
+        life: rng.range(0.39, 1.25),
+        delay: j ? rng.range(0, 0.18) : 0,
+        width: rng.range(0.01, 0.022) * (j ? 0.76 : 1.54),
+        chip: i % 4 === 0 && j < 3,
+        length: j ? rng.range(0.0015, 0.006) : rng.range(0.008, 0.016),
+      };
+    });
+  }).flat();
   group.add(foam, sparks);
   group.visible = false;
   const axis = new Vector3(0, 1, 0),
@@ -119,27 +129,33 @@ export function createImpactDetail(
     }
     const state = impactDetail(tier, age);
     patch.update(age, state.radius, state.alpha * (tier === 'low' ? 0.4 : 0.87));
-    if (age >= 1.35) {
+    if (age >= 1.83) {
       group.visible = false;
       sparks.visible = false;
       return;
     }
     sparks.count = 0;
-    const drag = Math.exp(-age * 1.85),
-      d = (1 - drag) / 1.85;
-    for (let i = 0; i < state.sparks; i++) {
-      const p = streaks[i]!,
-        f = 1 - age / p.life;
-      pos.set(d * p.x, 0.26 + age * (p.y - 11 * age), d * p.z);
+    for (let i = 0; i < state.sparks * GROUP_SIZE; i++) {
+      const p = streaks[i];
+      if (!p || age < p.delay) continue;
+      const t = age - p.delay;
+      const drift = p.lingering;
+      const dragRate = drift ? 2.75 : 1.85;
+      const drag = Math.exp(-t * dragRate);
+      const d = (1 - drag) / dragRate;
+      const f = 1 - t / (drift ? 1.65 : p.life);
+      const roll = drift ? t * 0.64 * Math.sin(t * 6 + i) : 0;
+      const y = drift ? d * p.y + 1.4 * t - 1.35 * t * t : t * (p.y - 11 * t);
+      pos.set(d * p.x + roll, 0.26 + y, d * p.z);
       if (f <= 0 || pos.y < floor + 0.04) continue;
-      dir.set(drag * p.x, p.y - 22 * age, drag * p.z);
-      const chip = i % 3 === 0;
-      const width = p.width * (chip ? 2.2 : 1);
-      scale.set(width, chip ? width * 1.6 : 0.065 + dir.length() * 0.029 * f, width);
+      dir.set(drag * p.x, p.y - 22 * t, drag * p.z);
+      const { chip } = p;
+      const width = p.width * (chip ? 1.9 : drift ? 1.54 : 1);
+      scale.set(width, chip ? width * 1.74 : 0.016 + dir.length() * p.length * f, width);
       rotation.setFromUnitVectors(axis, dir.normalize());
       sparks.setMatrixAt(sparks.count, mat.compose(pos, rotation, scale));
       if (chip) tint.setRGB(0.14 * f, 0.09 * f, 0.055 * f);
-      else tint.setRGB(4 * f, 1.55 * f * f, 0.4 * f ** 4);
+      else tint.setRGB(6.5 * f, 1.19 * f * f, 0.09 * f ** 4);
       sparks.setColorAt(sparks.count++, tint);
     }
     sparks.visible = sparks.count > 0;

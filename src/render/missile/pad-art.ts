@@ -9,7 +9,7 @@ export function createPadArt(root: Object3D, restDegrees: number) {
   const anchor = root.getObjectByName('socket_rail');
   const original = upper?.position.clone();
   const rest = upper?.quaternion.clone();
-  // Local display pivot, relative to the Blender artwork. No impact on scoring or the sandbox.
+  // Local display pivot, relative to the Blender artwork. No impact on scoring.
   const pivot = new Vector3(0, -1.24, -0.75);
   if (anchor) pivot.add(anchor.position);
   const tilt = new Quaternion();

@@ -1,21 +1,21 @@
 import { Mesh, MeshStandardNodeMaterial, Scene } from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
-import { createSandboxWorld } from '@/sim/world';
-import { createSandboxEnvironment } from './sandbox-environment';
+import { createIslandWorld } from '@/sim/world';
+import { createIslandEnvironment } from './island-environment';
 import * as terrain from './terrain-material';
 
 afterEach(() => vi.restoreAllMocks());
 
 function setup() {
-  const world = createSandboxWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
   const textures = {} as terrain.TerrainTextures;
   const load = vi.fn(async (): Promise<terrain.TerrainTextures | null> => textures);
   const material = vi.spyOn(terrain, 'createTexturedTerrainMaterial').mockReturnValue(new MeshStandardNodeMaterial());
   const dispose = vi.spyOn(terrain, 'disposeTerrainTextures').mockImplementation(() => {});
   const low = getGraphicsSettings('low');
   const high = getGraphicsSettings('low', { terrainDetail: 'high' });
-  const env = createSandboxEnvironment(new Scene(), world, low, undefined, { terrainTextures: load });
+  const env = createIslandEnvironment(new Scene(), world, low, undefined, { terrainTextures: load });
   return { env, load, dispose, material, textures, low, high };
 }
 

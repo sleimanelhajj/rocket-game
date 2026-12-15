@@ -29,15 +29,15 @@ describe('rocket effects', () => {
     expect(fx.counts().smoke).toBeGreaterThan(0);
     fx.crashed('ground', { x: 0, y: 20, z: 300 });
     fx.update({ ...burning(0), engineOn: false }, 1 / 60);
-    expect(fx.counts().fire).toBeGreaterThan(0);
+    expect(fx.root.getObjectByName('ground-impact')?.visible).toBe(true);
     fx.reset();
     expect(fx.counts()).toEqual({ smoke: 0, fire: 0 });
     fx.dispose();
   });
 
-  it('keeps the current impact meshes when only bloom changes', () => {
+  it('keeps the midair particles when only bloom changes', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
-    fx.crashed('ground', new Vector3());
+    fx.crashed('shockwave', new Vector3());
     fx.update({ ...burning(0), engineOn: false }, 0.12);
     const fire = fx.root.getObjectByName('particles_fire');
     fx.setTier({ ...EFFECTS_TIERS.high, bloom: false });
@@ -45,10 +45,10 @@ describe('rocket effects', () => {
     fx.dispose();
   });
 
-  it('keeps the impact visible immediately when switching tiers while paused', () => {
+  it('keeps the midair burst visible immediately when switching tiers while paused', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
     const off = { ...burning(0), engineOn: false };
-    fx.crashed('ground', new Vector3());
+    fx.crashed('shockwave', new Vector3());
     fx.update(off, 0.12);
     const before = fx.counts();
     expect(before.fire).toBeGreaterThan(0);
@@ -87,11 +87,4 @@ describe('rocket effects: propulsion modes', () => {
     expect(run('cruise').smoke).toBeGreaterThan(0);
   });
 
-  it('booster separation adds a puff', () => {
-    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium);
-    fx.boosterSeparated({ x: 0, y: 300, z: 0 });
-    fx.update({ ...burning(0), engineOn: false }, 1 / 60);
-    expect(fx.counts().smoke).toBe(EFFECTS_CONFIG.separation.puffs);
-    fx.dispose();
-  });
 });

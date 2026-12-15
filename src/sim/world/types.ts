@@ -1,6 +1,6 @@
 /**
  * Read-only world queries the simulation needs. Implemented by src/sim/world (heightfield).
- * Spec: docs/specs/environment-sandbox.md
+ * Spec: docs/specs/island-environment.md
  */
 export interface WorldQuery {
   /** Terrain surface height (m, world Y) at world x/z. Outside the map returns the map's edge/floor height. */

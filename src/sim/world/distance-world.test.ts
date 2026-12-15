@@ -1,5 +1,5 @@
 import { createDistanceWorld } from './distance-world';
-import { createSandboxWorld, createWorldFromHeightmap } from './sandbox-world';
+import { createIslandWorld, createWorldFromHeightmap } from './island-world';
 
 it('preserves shoreline vertices and masks while sampling the visible triangles at the new scale', () => {
   const heights = new Float32Array([0, 10, 20, 5, 10, 15, 2, 12, 6]);
@@ -36,7 +36,7 @@ it('preserves shoreline vertices and masks while sampling the visible triangles 
 });
 
 it('uses the same scale and seed on the procedural fallback, preserving pad altitude', () => {
-  const base = createSandboxWorld();
+  const base = createIslandWorld();
   const wide = createDistanceWorld(base);
   expect(wide.source).toBe('procedural');
   expect(wide.masks).toBeNull();

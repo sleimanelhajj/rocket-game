@@ -3,7 +3,6 @@ import type { UnitSystem } from '@/config/settings-defaults';
 import type { Tone } from '@/ui/components';
 import {
   CRITICAL_FUEL_FRACTION,
-  HIGH_G_WARNING,
   LOW_FUEL_FRACTION,
   MPS_TO_KMH,
   MPS_TO_MPH,
@@ -59,10 +58,6 @@ export function fuelTone(fraction: number): Tone {
   if (fraction <= CRITICAL_FUEL_FRACTION) return 'danger';
   if (fraction <= LOW_FUEL_FRACTION) return 'warning';
   return 'normal';
-}
-
-export function gLoadTone(g: number): Tone {
-  return Math.abs(g) >= HIGH_G_WARNING ? 'warning' : 'normal';
 }
 
 export function lossLabel(controlsLevel: number): string {

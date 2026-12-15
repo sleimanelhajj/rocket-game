@@ -15,11 +15,8 @@ export interface NormalizedRect {
 export interface TouchControlsVisual {
   readonly stick: { originX: number; originY: number; knobX: number; knobY: number; radius?: number } | null;
   readonly throttleActive: boolean;
-  readonly launchPressed: boolean;
   /** 0..1 current throttle, shown as slider fill */
   readonly throttle: number;
-  /** launch zone only before launch */
-  readonly showLaunch: boolean;
 }
 
 export interface TouchControlsProps {
@@ -27,7 +24,6 @@ export interface TouchControlsProps {
   readonly zones: {
     readonly stick: NormalizedRect;
     readonly throttle: NormalizedRect;
-    readonly launch: NormalizedRect;
   };
 }
 
@@ -51,11 +47,6 @@ export function TouchControls({ visual, zones }: TouchControlsProps) {
           {Math.round(v.throttle * 100)}%
         </span>
       </div>
-      {v.showLaunch && (
-        <div class={`touch__launch${v.launchPressed ? ' is-active' : ''}`} style={rectStyle(zones.launch)}>
-          <span class="touch__label">LAUNCH</span>
-        </div>
-      )}
       {!v.stick && (
         <div class="touch__hint" style={rectStyle(zones.stick)}>
           <span>Drag</span>
