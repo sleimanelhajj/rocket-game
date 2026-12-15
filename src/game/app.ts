@@ -4,7 +4,8 @@
  */
 import { effect, signal } from '@preact/signals';
 import { createElement } from 'preact';
-import { Vector3 } from 'three/webgpu';
+import { assetUrl, setAssetTier, releaseAssetDetails } from '@/core/runtime-assets';
+import { DefaultLoadingManager, Vector3 } from 'three/webgpu';
 import { warmScene } from '@/render/effects/warm-scene';
 import { eventMotion } from '@/render/camera/event-motion';
 import { apron } from '@/render/missile/apron';
@@ -92,6 +93,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   }
   progress('Loading artwork and terrain…', 28);
 
+  DefaultLoadingManager.setURLModifier(assetUrl);
   // --- state stores
   // first run (nothing saved): device-suggested tier — desktops start on high (renderer.md rule 9)
   const suggested = suggestQualityTier({
@@ -121,6 +123,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   let graphics =
     benchmark?.graphics ??
     getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
+  setAssetTier(graphics.tier);
+  if (benchmark) releaseAssetDetails();
   const loadTextures = () => loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
   const [ctx, vehicleModels, { world, course, streamed }] = await Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
@@ -188,6 +192,12 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     bloom: effectsTier.bloom,
     ambientOcclusion: graphics.ambientOcclusion,
   });
+  // Upload the decoded flipbook before it fills the frame for the first time.
+  void fx.ready.then(() => {
+    requestAnimationFrame(() => {
+      if (!surfaces.signal.aborted) ctx.renderer.initTexture(fx.sheet);
+    });
+  });
   const nozzle = new Vector3();
   const exhaustDir = new Vector3();
   let effectsTimeS = 0;
@@ -235,16 +245,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     return { dispose: () => undefined };
   }
 
-  progress('Preparing lighting and effects…', 86);
-  rig.updateLaunch(launcherPose, 1 / 60);
-  try {
-    await warmScene([fx.root, missileView.object], presenter.prepare);
-  } catch (e) {
-    console.warn('Preparing effects on first use', e);
-  } finally {
-    finishWarmup();
-  }
-
   // Workshop, flight and replay share a single course and session.
   const presentation = createFlightPresentation(() => reduce.matches);
   const distance = createArcSession(course, ui, hud.publish, presentation);
@@ -282,6 +282,23 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       ? createElement(TouchControls, { visual: touchVisual, zones: CONTROLS_CONFIG.touch.zones })
       : undefined,
   });
+
+  // The workshop and preferences can be used while Three compiles. Defer the
+  // scene reactions until compileAsync releases its render objects (WebGL2).
+  const loading = document.getElementById('loading');
+  loading?.classList.add('compact');
+  canvasLayer.classList.add('preparing');
+  performance.mark('highland-menu');
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  progress('Preparing lighting and effects…', 86);
+  rig.updateLaunch(launcherPose, 1 / 60);
+  try {
+    await warmScene([fx.root, missileView.object], presenter.prepare);
+  } catch (e) {
+    console.warn('Preparing effects on first use', e);
+  } finally {
+    finishWarmup();
+  }
 
   // --- reactions
   const disposers = [
@@ -322,6 +339,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const next = getGraphicsSettings(s.graphicsQuality, s.graphicsOverrides);
       if (!sameGraphics(next, graphics)) {
         graphics = next;
+        setAssetTier(next.tier);
         rig.setViewDistance(graphics.viewDistanceM);
         ctx.setQuality(graphics);
         env.setQuality(graphics);
@@ -341,7 +359,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   // --- loop
   const departureS = 0.72;
   let flightTime = 0;
-  let menuSeconds = 0;
+  let menuSeconds = 1 / 24;
   let clearedAtLaunch: readonly number[] = [];
   function drawReplay(sample: NonNullable<ReturnType<typeof presentation.advance>>) {
     const run = distance.run;
@@ -410,9 +428,9 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       }
     },
     onRender(alpha, frameS) {
+      if (document.hidden) return;
       const menu = ui.screen.peek() === 'menu';
       if (menu) {
-        if (document.hidden) return;
         menuSeconds += frameS;
         if (menuSeconds < 1 / 24) return;
         frameS = menuSeconds;
@@ -443,7 +461,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const crashed = !!playingRun && run.phase === 'crashed';
       const engineOn = !!playingRun && run.engineOn;
       const throttle = playingRun?.throttle ?? 1;
-      ctx.updateResolution(frameS, !document.hidden && ui.screen.value === 'flight' && !onPad && !crashed);
+      ctx.updateResolution(frameS, ui.screen.value === 'flight');
       const { propulsion, boosterAttached } = toPropulsionVisual(onPad, run.ageS < departureS, engineOn);
       missileView.update({
         snapshot: snap,
@@ -548,11 +566,22 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       if (!surfaces.signal.aborted) env.surfaceReady();
     });
   }
-  const stopRefinement = vehicleModels && refineHeroFinish(vehicleModels.missile);
+  let stopRefinement: (() => void) | undefined;
+  // Leave a paint between the first usable frame and the optional artwork queue.
+  let upgrade = requestAnimationFrame(() => {
+    canvasLayer.classList.remove('preparing');
+    upgrade = requestAnimationFrame(refine);
+  });
+  function refine() {
+    if (surfaces.signal.aborted) return;
+    releaseAssetDetails();
+    if (vehicleModels && graphics.tier !== 'low') stopRefinement = refineHeroFinish(vehicleModels.missile);
+  }
 
   return {
     dispose() {
       stopDriver();
+      cancelAnimationFrame(upgrade);
       stopRefinement?.();
       document.removeEventListener('visibilitychange', hudPublisher.resetFrameRate);
       disposers.forEach((d) => d());

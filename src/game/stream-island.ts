@@ -1,5 +1,6 @@
 import { createWorldFromHeightmap, parseHeightmapAsset, type HeightmapMeta, type IslandWorld } from '@/sim';
 import { loadTerrainWorld } from './load-terrain';
+import { assetUrl } from '@/core/runtime-assets';
 
 const island = '/assets/terrain/island-01-';
 const radii = [-1, 80, 220, 420, Infinity] as const;
@@ -75,7 +76,7 @@ export async function loadOuterSurfaces(world: IslandWorld, signal: AbortSignal)
     const band = queue[i]!;
     try {
       const timeout = AbortSignal.timeout(i < 3 ? 12000 : 45000);
-      const response = await fetch(island + 'surface-' + band + '.gzbin', {
+      const response = await fetch(assetUrl(island + 'surface-' + band + '.gzbin'), {
         signal: AbortSignal.any([signal, timeout]),
         priority: 'low',
       });

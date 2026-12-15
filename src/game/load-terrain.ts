@@ -2,6 +2,7 @@
  * Loads the Blender-authored island (terrain-authoring.md); falls back to the procedural island on any failure.
  */
 import { packedResponse } from '@/core/packed-asset';
+import { assetUrl } from '@/core/runtime-assets';
 import {
   createIslandWorld,
   createWorldFromHeightmap,
@@ -38,7 +39,7 @@ export async function loadTerrainWorld(
       const response = await packedResponse(url);
       if (response) return response;
     }
-    return fetch(url);
+    return fetch(assetUrl(url));
   },
   onFallback: (err: unknown) => void = (err) => console.warn('Using procedural terrain:', err),
 ): Promise<IslandWorld> {

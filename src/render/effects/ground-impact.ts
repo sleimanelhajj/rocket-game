@@ -142,6 +142,7 @@ export function createGroundImpact() {
     mesh,
     tile,
     ready: atlas.ready,
+    get sheet() { return atlas.sheet.value; },
     get age() {
       return time.value;
     },

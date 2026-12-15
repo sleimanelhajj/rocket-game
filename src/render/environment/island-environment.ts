@@ -96,6 +96,9 @@ export function createIslandEnvironment(
   root.name = 'island-environment';
   let current = graphics;
   let activeWorld = world;
+  let shadowTime = -Infinity;
+  const shadowFocus = new Vector3(Infinity, Infinity, Infinity);
+  const shadowDir = new Vector3();
 
   const lighting = createLighting(cfg, graphics);
   const probe = createSkyProbe(scene, cfg.lighting);
@@ -300,14 +303,29 @@ export function createIslandEnvironment(
       water.position.x = focus.x;
       water.position.z = focus.z;
       lighting.follow(focus, padFocus);
+      // Reuse the map for a stationary scene. Refit immediately on movement,
+      // a time-of-day change or a recreated map. Refresh wind and streamed props at 8 Hz.
+      const shadow = lighting.sun.shadow;
+      if (shadow.autoUpdate) {
+        const now = performance.now();
+        if (shadow.map && now - shadowTime < 125 &&
+            shadowFocus.distanceToSquared(focus) < 0.0025 &&
+            shadowDir.distanceToSquared(lighting.sunDir) < 0.000001) {
+          shadow.autoUpdate = false;
+        } else {
+          shadowTime = now;
+          shadowFocus.copy(focus);
+          shadowDir.copy(lighting.sunDir);
+        }
+      }
       const radius = camera && activeWorld !== world
         ? clipRadius(camera, focus)
         : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
       terrain.update(focus, radius);
-      scatter.update(focus);
-      groundCover.update(focus);
+      scatter.update(focus, camera);
+      groundCover.update(focus, camera);
       pebbles.update(focus, current, vegModels);
-      verge.update(activeWorld, focus, current.vegetation !== 'off');
+      verge.update(activeWorld, focus, current.vegetation !== 'off', camera);
     },
     setWorld(next) {
       if (next === activeWorld) return;

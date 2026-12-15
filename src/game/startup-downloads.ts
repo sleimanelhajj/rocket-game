@@ -1,4 +1,5 @@
 import { packedResponse } from '@/core/packed-asset';
+import { assetUrl } from '@/core/runtime-assets';
 
 // The contact field and two animated models share a deadline, including fallback requests.
 // Give stalled transfers a short grace period and cap the whole batch, including GLB decode.
@@ -12,15 +13,19 @@ export function createStartupDownloads(report: (bytes: number, completed: number
   let completed = 0;
   let closed = false;
 
-  async function transfer(path: string, controller: AbortController) {
+  async function request(path: string) {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    batch.signal.throwIfAborted();
+    batch.signal.addEventListener('abort', cancel);
     let idle: ReturnType<typeof setTimeout>;
     function activity() {
       clearTimeout(idle);
       idle = setTimeout(() => controller.abort(), IDLE_MS);
     }
-    activity();
-    try {
-      const response = await fetch(path, { signal: controller.signal });
+    async function download(url: string) {
+      activity();
+      const response = await fetch(url, { signal: controller.signal, priority: 'high' });
       if (!response.ok || !response.body) return response;
       const length = Number(response.headers.get('content-length'));
       let offset = 0;
@@ -35,27 +40,24 @@ export function createStartupDownloads(report: (bytes: number, completed: number
           },
         }),
       );
-      return new Response(await new Response(body).arrayBuffer());
-    } finally {
-      clearTimeout(idle!);
+      // Keep the compressed stream live so native inflation overlaps the remaining network transfer.
+      return new Response(body);
     }
-  }
-
-  async function request(path: string) {
-    const controller = new AbortController();
-    const cancel = () => controller.abort();
-    batch.signal.throwIfAborted();
-    batch.signal.addEventListener('abort', cancel);
-    const download = (url: string) => transfer(url, controller);
     try {
-      const packed =
-        import.meta.env.PROD && !path.endsWith('.json') && !path.endsWith('.gzbin') ? await packedResponse(path, download) : null;
+      let response =
+        import.meta.env.PROD && !path.endsWith('.json') && !path.endsWith('.gzbin')
+          ? await packedResponse(path, download)
+          : null;
       controller.signal.throwIfAborted();
-      const response = packed ?? (await download(path));
+      if (!response) {
+        const raw = await download(assetUrl(path));
+        response = raw.ok && raw.body ? new Response(await raw.arrayBuffer()) : raw;
+      }
       completed++;
       if (!closed) report(bytes, completed);
       return response;
     } finally {
+      clearTimeout(idle!);
       batch.signal.removeEventListener('abort', cancel);
     }
   }

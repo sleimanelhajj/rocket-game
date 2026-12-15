@@ -1,6 +1,7 @@
 /** Playback for the local volume bake in assets-src/textures/impact/bake.mjs. */
-import { DataTexture, ImageLoader, Texture } from 'three/webgpu';
+import { DataTexture, LinearFilter, Texture } from 'three/webgpu';
 import { uniform, uniformTexture } from 'three/tsl';
+import { assetDetailsReady, assetUrl } from '@/core/runtime-assets';
 
 export const PLUME_COLUMNS = 16;
 const CLIP_FRAMES = 64;
@@ -26,14 +27,21 @@ export function createPlumeAtlas() {
   async function load() {
     if (typeof document === 'undefined') return;
     try {
-      const url = import.meta.env.BASE_URL + 'assets/textures/impact/plumes.webp';
-      const image = await new ImageLoader().setPriority('low').loadAsync(url);
-      await image.decode();
+      if (import.meta.env.PROD) await assetDetailsReady();
       if (disposed) return;
+      const url = import.meta.env.BASE_URL + 'assets/textures/impact/plumes.webp';
+      const file = await fetch(assetUrl(url), { priority: 'low' });
+      if (!file.ok || disposed) return;
+      const image = await createImageBitmap(await file.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      if (disposed) return image.close();
       const atlas = new Texture(image);
+      atlas.addEventListener('dispose', () => image.close());
       atlas.name = 'plume-density-light-fire';
       // Packed linear data. The first cell occupies the top left of the image.
       atlas.flipY = false;
+      // Keep adjacent flipbook cells out of the footprint at small sizes.
+      atlas.generateMipmaps = false;
+      atlas.minFilter = LinearFilter;
       atlas.needsUpdate = true;
       sheet.value = atlas;
     } catch {

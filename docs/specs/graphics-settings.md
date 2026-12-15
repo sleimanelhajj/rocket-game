@@ -270,8 +270,7 @@ optimizations than the separate 550 m runs.
 
 ## 9. Adaptive resolution
 
-During visible flight, aim for 60 fps by changing only the 3D buffer in 10% steps between
-70% and 100% of the selected, device-capped ratio. Use consecutive half-second windows.
+During the visible flight screen, including the platform and the impact animation, aim for 60 fps by changing only the 3D buffer in 10% steps. Bound the final multiplier at 90–100% for Low and 80–100% for Medium through Ultra. Use consecutive half-second windows.
 Require two overloaded windows before reducing and eight smooth windows before increasing.
 An overloaded window has at least two frames over 20 ms and at least 20% over that limit.
 A smooth window averages under 18 ms with at most one frame over 20 ms.
@@ -281,6 +280,8 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+
+- Phase 2.5 · Use a single HDR colour resolve for Medium and High, with a four-tap edge filter when anti-aliasing is enabled. Ultra keeps separate emissive bloom and GTAO. The opt-out and quality controls remain available.
 
 - 2026-12-15 · Reserve default GTAO for Ultra and preserve explicit overrides. See the [range review](range-presentation.md).
 

@@ -134,7 +134,10 @@ export async function createRenderContext(
       if (renderer.getPixelRatio() !== maxRatio) renderer.setDrawingBufferSize(width, height, maxRatio);
     },
     updateResolution(frameS, flying) {
-      const ratio = maxRatio * adaptive.update(frameS, flying && current.adaptiveResolution);
+      // Keep the previous budget across an impact, replay or retry. Menus can recover
+      // the native cap, but never feed deliberately paced frames into the controller.
+      const scale = adaptive.update(frameS, flying && current.adaptiveResolution);
+      const ratio = maxRatio * Math.max(current.tier === 'low' ? 0.9 : 0.8, scale);
       if (ratio !== renderer.getPixelRatio()) renderer.setDrawingBufferSize(width, height, ratio);
     },
     onResize(listener) {

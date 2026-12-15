@@ -223,7 +223,7 @@ it('follows the agricultural parcel seams while keeping trees off roads and hous
   }
 });
 
-it('retains every bush at the same transform across the kilometre transition', async () => {
+it('retains every bush at the same transform across the hedge transition', async () => {
   const gltf = await art();
   const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
   const scene = new Scene();
@@ -255,7 +255,7 @@ it('retains every bush at the same transform across the kilometre transition', a
       if (!a.equals(b)) throw new Error('Hedge moved during LOD');
     }
     for (const fraction of [0, 0.25, 0.5, 0.75, 1, 0]) {
-      layer.update(true, { ...focus, x: focus.x + 1000 + 180 * fraction }, 2);
+      layer.update(true, { ...focus, x: focus.x + 460 + 180 * fraction }, 2);
       expect(proxy.count).toBe(Math.round(fraction * total));
       expect(full.count + proxy.count).toBe(total);
       expect(full.visible).toBe(fraction < 1);

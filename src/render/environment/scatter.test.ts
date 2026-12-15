@@ -25,6 +25,16 @@ it('shrinks the tile footprint, sleeps during high travel and budgets every tile
   try {
     layer.setQuality(getGraphicsSettings('high'));
     await models;
+    expect(generate).toHaveBeenCalledTimes(cfg.tilesPerFrame);
+    expect(layer.instanceCount()).toBeGreaterThan(0);
+    // A detailed library can arrive before the preview has settled. The
+    // existing roots stay in place, and only the next four tiles are new.
+    const previewRects = generate.mock.calls.map(([, o]) => o.rect);
+    generate.mockClear();
+    layer.replaceModels(await models);
+    expect(generate).toHaveBeenCalledTimes(cfg.tilesPerFrame);
+    for (const [, o] of generate.mock.calls) expect(previewRects).not.toContainEqual(o.rect);
+    for (let i = 0; i < 80; i++) layer.update(focus);
     const rock = layer.group.children[0] as InstancedMesh;
     const initial = layer.instanceCount();
     expect(initial).toBeGreaterThan(0);
@@ -74,6 +84,41 @@ it('shrinks the tile footprint, sleeps during high travel and budgets every tile
     material.dispose();
     generate.mockRestore();
     scan.mockRestore();
+  }
+});
+
+it('skips missing outer tiles only when their nearest possible roots cannot displace the budget', async () => {
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 3500, cellsPerSide: 50 });
+  const focus = { x: 0, y: 31, z: 0 };
+  const generate = vi.spyOn(placement, 'scatterPlacements').mockImplementation((_, { rect }) =>
+    Array.from({ length: SCATTER_LEVELS.low.maxInstances / 4 }, (_, i) => ({
+      kind: 'rock' as const,
+      x: rect!.x0 + 114 + i % 22, y: 30, z: rect!.z0 + 114 + Math.floor(i / 22),
+      scale: 1, shade: 0, keep: 0, yawRad: 0,
+    })),
+  );
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
+  const material = new MeshBasicMaterial();
+  const models = Promise.resolve(new Map([['Rock_A', [{ geometry, material }]]]));
+  const layer = createScatterLayer(world, focus, () => models, {
+    ...SCATTER_CONFIG, kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'rock'),
+  });
+  try {
+    // The Low graphics preset disables plants. Exercise the Low vegetation option explicitly.
+    layer.setQuality(getGraphicsSettings('low', { vegetation: 'low' }));
+    await models;
+    layer.update(focus);
+    expect(layer.instanceCount()).toBe(SCATTER_LEVELS.low.maxInstances);
+    expect(generate).toHaveBeenCalledTimes(4);
+    layer.update({ ...focus, x: 250 });
+    expect(generate.mock.calls.length).toBeGreaterThan(4);
+    expect(layer.instanceCount()).toBe(SCATTER_LEVELS.low.maxInstances);
+  } finally {
+    layer.dispose();
+    geometry.dispose();
+    material.dispose();
+    generate.mockRestore();
   }
 });
 
@@ -141,20 +186,22 @@ it('skips completed scans but continues streaming at a stationary point after a 
     layer.setQuality(getGraphicsSettings('medium'));
     await models;
     expect(scan).toHaveBeenCalledOnce();
+    for (let i = 0; i < 80; i++) layer.update(focus);
+    scan.mockClear();
     focus.y += 10;
     layer.update(focus);
-    expect(scan).toHaveBeenCalledOnce();
+    expect(scan).not.toHaveBeenCalled();
     focus.y += 30;
     layer.update(focus);
-    expect(scan).toHaveBeenCalledTimes(2);
+    expect(scan).toHaveBeenCalledOnce();
     focus.x = 2500;
     layer.update(focus);
     layer.update(focus);
-    expect(scan).toHaveBeenCalledTimes(4);
+    expect(scan).toHaveBeenCalledTimes(3);
     for (let i = 0; i < 80; i++) layer.update(focus);
     const settled = scan.mock.calls.length;
     expect(settled).toBeGreaterThan(10);
-    expect(settled).toBeLessThan(84);
+    expect(settled).toBeLessThan(83);
     layer.update(focus);
     expect(scan).toHaveBeenCalledTimes(settled);
     layer.setQuality(getGraphicsSettings('high'));

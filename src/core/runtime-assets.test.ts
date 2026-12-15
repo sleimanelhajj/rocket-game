@@ -1,0 +1,63 @@
+import { detailQueue, resolveAsset, type AssetManifest } from './runtime-assets';
+
+const manifest: AssetManifest = {
+  'textures/test.webp': { original: 'a/test.webp', high: 'b/test.webp', medium: 'c/test.webp' },
+  'textures/orm.webp': { original: 'd/orm.webp', high: 'e/orm.webp' },
+  'models/test.glb.pack': { original: 'f/test.glb.pack' },
+  'models/test.glb': { original: 'g/test.glb' },
+};
+
+it('selects variants per quality while keeping shared artwork and complete raw fallbacks', () => {
+  for (const [quality, hash] of [
+    ['ultra', 'a'],
+    ['high', 'b'],
+    ['medium', 'c'],
+    ['low', 'c'],
+  ] as const) {
+    expect(resolveAsset('/assets/textures/test.webp', '/', manifest, quality)).toBe(
+      '/assets/' + hash + '/test.webp',
+    );
+    expect(resolveAsset('/assets/models/test.glb.pack', '/', manifest, quality)).toBe(
+      '/assets/f/test.glb.pack',
+    );
+    expect(resolveAsset('/assets/models/test.glb', '/', manifest, quality)).toBe('/assets/g/test.glb');
+  }
+  expect(resolveAsset('/assets/textures/orm.webp', '/', manifest, 'medium')).toBe('/assets/e/orm.webp');
+});
+
+it('resolves root or nested asset paths once and leaves embedded and unknown URLs alone', () => {
+  const url = (path: string) => resolveAsset(path, '/game/', manifest, 'high');
+  const result = '/game/assets/b/test.webp';
+  expect(url('/game/assets/textures/test.webp')).toBe(result);
+  expect(url('/assets/textures/test.webp')).toBe(result);
+  for (const path of [
+    result,
+    'blob:https://example.com/file',
+    '/assets/unknown.webp',
+    'https://example.com/assets/textures/test.webp',
+  ]) {
+    expect(url(path)).toBe(path);
+  }
+});
+
+it('admits one optional job per paint window and keeps urgent work ahead of refinements', async () => {
+  const frames: (() => void)[] = [];
+  const queue = detailQueue((next) => frames.push(next));
+  const started: string[] = [];
+  const first = queue.request(3).then(() => started.push('terrain'));
+  const urgent = queue.request(0).then(() => started.push('local'));
+  const last = queue.request(3).then(() => started.push('remote'));
+  expect(frames).toHaveLength(0);
+  queue.release();
+  queue.release();
+  expect(frames).toHaveLength(1);
+  frames.shift()!();
+  await urgent;
+  expect(started).toEqual(['local']);
+  frames.shift()!();
+  await first;
+  frames.shift()!();
+  await last;
+  expect(started).toEqual(['local', 'terrain', 'remote']);
+  expect(frames).toHaveLength(0);
+});

@@ -8,7 +8,9 @@ import {
   InstancedMesh,
   MeshStandardMaterial,
   Object3D,
+  type PerspectiveCamera,
 } from 'three/webgpu';
+import { VegetationView, uploadVegetation } from './vegetation-view';
 import { createRng } from '@/core/math';
 import type { IslandWorld } from '@/sim/world/island-world';
 import { hash01 } from './scatter-placement';
@@ -157,6 +159,31 @@ function bed(coast: boolean) {
   });
   const pose = new Object3D();
   const color = new Color();
+  const view = new VegetationView();
+  // Keep the deterministic generated bed intact. The four GPU draws only need
+  // the prefix visible to this camera, including a guard for the next pan.
+  const source = batches.map(() => ({ matrices: new Float32Array(), colors: new Float32Array() }));
+  function cull(camera?: PerspectiveCamera) {
+    if (!view.update(camera)) return;
+    batches.forEach((mesh, i) => {
+      if (!mesh.instanceColor) return;
+      const { matrices, colors } = source[i]!;
+      const out = mesh.instanceMatrix.array;
+      const tint = mesh.instanceColor.array;
+      mesh.count = 0;
+      for (let j = 0; j < colors.length / 3; j++) {
+        const k = 16 * j;
+        const x = group.position.x + matrices[k + 12]!;
+        const y = matrices[k + 13]!;
+        const z = group.position.z + matrices[k + 14]!;
+        if (!view.visible(x, y, z, i < 2 ? 0.18 : 1.2)) continue;
+        for (let a = 0; a < 16; a++) out[16 * mesh.count + a] = matrices[k + a]!;
+        for (let a = 0; a < 3; a++) tint[3 * mesh.count + a] = colors[j * 3 + a]!;
+        mesh.count++;
+      }
+      uploadVegetation(mesh);
+    });
+  }
   function fill(world: IslandWorld, x: number, z: number, radius: number) {
     for (const m of batches) m.count = 0;
     const rng = createRng(3449 + Math.floor(17 * x + z));
@@ -198,16 +225,20 @@ function bed(coast: boolean) {
         mesh.setColorAt(mesh.count++, color);
       }
     }
-    for (const m of batches) {
-      m.visible = !!m.count;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      m.computeBoundingSphere();
-    }
+    batches.forEach((m, i) => {
+      uploadVegetation(m);
+      if (!coast && m.instanceColor) {
+        source[i] = {
+          matrices: new Float32Array(m.instanceMatrix.array.slice(0, m.count * 16)),
+          colors: new Float32Array(m.instanceColor.array.slice(0, m.count * 3)),
+        };
+      }
+    });
   }
   return {
     group,
     fill,
+    cull,
     dispose: () => {
       group.removeFromParent();
       for (const mesh of batches) {
@@ -228,7 +259,7 @@ export function createVerge(root: Group, radius: number) {
   let shore: ReturnType<typeof bed> | undefined;
   let pad: ReturnType<typeof bed> | undefined;
   return {
-    update(world: IslandWorld, focus: FocusPoint, enabled: boolean) {
+    update(world: IslandWorld, focus: FocusPoint, enabled: boolean, camera?: PerspectiveCamera) {
       const p = world.launchPad;
       const nearby = enabled && Math.hypot(focus.x - p.x, focus.z - p.z, focus.y - p.heightM) < 270;
       if (pad) pad.group.visible = nearby;
@@ -243,6 +274,7 @@ export function createVerge(root: Group, radius: number) {
         pad.fill(world, p.x, p.z, radius);
         root.add(pad.group);
       }
+      if (nearby) pad?.cull(camera);
       const show =
         enabled &&
         focus.y - world.seaLevel < 85 &&

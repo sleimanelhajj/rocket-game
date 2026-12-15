@@ -11,6 +11,7 @@ import { onCivilianSite } from './civilian-plots';
 import { hash01, surfaceNormalY } from './scatter-placement';
 import { woodlandCover } from './terrain-countryside';
 import type { FocusPoint } from './types';
+import { uploadVegetation } from './vegetation-view';
 
 const STRIDE = 32;
 const RADIUS = 4350;
@@ -86,11 +87,7 @@ export function createDistantCanopy(group: Group) {
           mesh.count++;
         }
       }
-      for (const mesh of meshes) {
-        mesh.computeBoundingSphere();
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
+      for (const mesh of meshes) uploadVegetation(mesh);
     },
     dispose() {
       for (const mesh of meshes) {

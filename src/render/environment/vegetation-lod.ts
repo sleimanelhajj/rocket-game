@@ -21,13 +21,15 @@ export function splitByDistance<T extends FocusPoint>(
 }
 
 /** Cells follow the detail radius so draw count stays bounded even at Ultra. */
-export function nearTreeBatches<T extends FocusPoint>(trees: readonly T[], focus: FocusPoint, radiusM: number): T[][] {
-  const cells = Array.from({ length: TREE_GRID_SIDE ** 2 }, (): T[] => []);
+export function nearTreeBatches<T extends FocusPoint>(
+  trees: readonly T[], focus: FocusPoint, radiusM: number, side = TREE_GRID_SIDE,
+): T[][] {
+  const cells = Array.from({ length: side ** 2 }, (): T[] => []);
   if (radiusM <= 0) return cells;
-  const cellM = (2 * radiusM) / TREE_GRID_SIDE;
-  const index = (offset: number) => Math.min(TREE_GRID_SIDE - 1, Math.max(0, Math.floor((offset + radiusM) / cellM)));
+  const cellM = (2 * radiusM) / side;
+  const index = (offset: number) => Math.min(side - 1, Math.max(0, Math.floor((offset + radiusM) / cellM)));
   for (const tree of trees) {
-    const i = index(tree.x - focus.x) + TREE_GRID_SIDE * index(tree.z - focus.z);
+    const i = index(tree.x - focus.x) + side * index(tree.z - focus.z);
     cells[i]?.push(tree);
   }
   return cells;

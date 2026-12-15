@@ -13,6 +13,7 @@ import { dot, float, mix, normalMap as reliefNormal, texture, uv, vec2, vec3, ve
 import { clamp, createRng, inverseLerp, lerp } from '@/core/math';
 import { createNoise2D } from '@/sim/world/noise';
 import { hash01 } from './scatter-placement';
+import { assetDetailsReady } from '@/core/runtime-assets';
 
 const MAP_SIZE = 512;
 const GRAIN_SIZE = 256;
@@ -25,7 +26,7 @@ function surfaceMap(pixels: Uint8ClampedArray, size: number) {
   const map = new DataTexture(new Uint8Array(pixels.buffer), size, size);
   map.minFilter = LinearMipmapLinearFilter;
   map.magFilter = LinearFilter;
-  map.anisotropy = 4;
+  map.anisotropy = 2;
   map.generateMipmaps = true;
   map.needsUpdate = true;
   return map;
@@ -129,14 +130,16 @@ export function createApronMaterial(radius: number, weather?: Node<'vec3'>) {
         return t;
       }
       t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = 8;
+      t.anisotropy = 2;
       if (name === 'aggregate') t.colorSpace = SRGBColorSpace;
       sources.push(t);
       return t;
     };
-    void Promise.all([scan('aggregate'), scan('relief'), scan('weathering')])
-      .then(([albedo, relief, wear]) => {
-        if (released) return;
+    void assetDetailsReady(1)
+      .then(() => released ? undefined : Promise.all([scan('aggregate'), scan('relief'), scan('weathering')]))
+      .then((maps) => {
+        if (!maps || released) return;
+        const [albedo, relief, wear] = maps;
         const p = uv().mul((radius * 2) / 5.5);
         const a = texture(albedo, p);
         const b = texture(

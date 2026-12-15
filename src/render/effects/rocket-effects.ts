@@ -2,7 +2,7 @@
  * Rocket effects composition: smoke trail, nozzle fire, launch blast, impact explosion/splash, flash light.
  * Render-only; driven by app.ts from sim events. Spec: docs/specs/rocket-effects.md
  */
-import { DirectionalLight, Group, PointLight, Vector3, type Scene } from 'three/webgpu';
+import { DirectionalLight, Group, PointLight, Vector3, type Scene, type Texture } from 'three/webgpu';
 import { createRng, type Rng } from '@/core';
 import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CourseTarget } from '@/config/target-course';
@@ -44,6 +44,7 @@ export interface RocketEffects {
   readonly root: Group;
   /** Resolves after decoding the local plume sheet or selecting the fallback. */
   readonly ready: Promise<void>;
+  readonly sheet: Texture;
   readonly heat: HeatState | undefined;
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
@@ -175,6 +176,7 @@ export function createRocketEffects(
   return {
     root,
     ready: groundImpact.ready,
+    get sheet() { return groundImpact.sheet; },
     get heat() {
       return tier.shimmer ? heat : undefined;
     },

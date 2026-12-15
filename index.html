@@ -11,6 +11,9 @@
       #loading i{display:block;margin:20px auto 14px;width:100%;height:2px;background:#324954}
       #loading i::after{content:"";display:block;background:#ffb000;height:100%;width:var(--loaded,12%);transition:width .35s ease}
       #loading button{margin-top:16px;background:#ffb000;color:#071116;border:0;padding:10px 24px;font:700 14px system-ui;cursor:pointer;border-radius:4px}
+      #loading.compact{inset:auto 12px 10px auto;padding:6px 10px;pointer-events:none;background:#091116b8;border-radius:5px}
+      #loading.compact strong{display:none}
+      #loading.compact i{margin:0 0 4px}
       #loading.ready{opacity:0;pointer-events:none}
       @media(prefers-reduced-motion:reduce){#loading,#loading i::after{transition:none}}
     </style>

@@ -19,6 +19,7 @@ startup
     });
   })
   .catch((err: unknown) => {
+    loading?.classList.remove('compact');
     console.error(err);
     const status = loading?.querySelector('output');
     if (status)

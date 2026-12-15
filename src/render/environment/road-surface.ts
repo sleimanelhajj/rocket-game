@@ -17,7 +17,7 @@ export function roadTexture() {
       ? new Texture()
       : new TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/rural/lane-color.webp');
   map.wrapT = RepeatWrapping;
-  map.anisotropy = 8;
+  map.anisotropy = 2;
   map.colorSpace = SRGBColorSpace;
   return map;
 }

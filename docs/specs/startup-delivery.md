@@ -1,5 +1,11 @@
 # Startup delivery
 
+## Phase 2.5
+
+Preload the three content-addressed gameplay files alongside the module graph. Publish the real menu and workshop as soon as their stores and world exist. Display an island landscape captured from the game behind them until the first live frame. The status becomes a small progress indicator and failure restores the full retry panel. A menu interaction can finish before the 3D renderer is ready.
+
+Give visual upgrades their own queue after the first render. Keep the full collision field, menu actions and saved settings independent of the refinements. See [runtime assets](../runtime-delivery.md) for texture sizes, packaging, compatibility and fallback decisions.
+
 ## Phase 2 change · 2026-12-15
 
 [Environment delivery and coverage](../highland-environment.md#loading-and-coverage) describes the combined contact grid, starter textures, temporary overview, incremental model swaps and delayed patch retry. An environment material stays alive until asynchronous shader preparation has completed on both renderers.

@@ -1,3 +1,4 @@
+import { assetDetailsReady } from '@/core/runtime-assets';
 import { Mesh, MeshStandardMaterial, TextureLoader, type Object3D, type Texture } from 'three/webgpu';
 
 // Meshes, progression layers and breakaway copies all share the template material.
@@ -20,6 +21,8 @@ export function refineHeroFinish(
     orm: ['aoMap', 'roughnessMap', 'metalnessMap'],
   } as const;
   async function install(name: keyof typeof channels) {
+    if (import.meta.env.PROD) await assetDetailsReady(4);
+    if (stopped) return;
     const next = await load(import.meta.env.BASE_URL + 'assets/textures/wx17/' + name + '.webp');
     if (stopped) {
       next.dispose();

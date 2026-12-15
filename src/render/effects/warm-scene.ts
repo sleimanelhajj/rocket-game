@@ -10,7 +10,8 @@ export async function warmScene(groups: readonly Object3D[], compile: () => Prom
           const cull = o.frustumCulled,
             count = o.count;
           o.frustumCulled = false;
-          if (count === 0) o.count = 1;
+          // Three keys instanced pipelines on count > 1 even for a plain Mesh.
+          if (count === 0) o.count = 2;
           restore.push(() => {
             o.frustumCulled = cull;
             o.count = count;

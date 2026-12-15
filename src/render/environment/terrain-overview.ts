@@ -35,13 +35,14 @@ export function buildOverview(
   mesh.receiveShadow = true;
   group.add(mesh);
   const side = cells / stride;
-  const source = geometry.index?.array.slice();
-  const indices = new BufferAttribute(new Uint32Array(6 * side * side), 1);
+  const source = geometry.index?.array;
+  // At most 100 × 100 cells, including the non-indexed fallback's 60k vertices.
+  const indices = new BufferAttribute(new Uint16Array(6 * side * side), 1);
   geometry.setIndex(indices);
   const width = cells / chunkCells;
   const covered = new Uint8Array(width * width);
   return {
-    reveal(chunks: readonly { chunk: TerrainChunk; mesh: Mesh | null }[]) {
+    reveal(chunks: Iterable<{ chunk: TerrainChunk; mesh: Mesh | null }>) {
       covered.fill(0);
       for (const { chunk, mesh: tile } of chunks) {
         if (!tile?.parent) continue;
@@ -57,7 +58,11 @@ export function buildOverview(
           for (let k = start; k < start + 6; k++) indices.array[n++] = source?.[k] ?? k;
         }
       }
-      indices.needsUpdate = true;
+      indices.clearUpdateRanges();
+      if (n) {
+        indices.addUpdateRange(0, n);
+        indices.needsUpdate = true;
+      }
       geometry.setDrawRange(0, n);
     },
     dispose() {

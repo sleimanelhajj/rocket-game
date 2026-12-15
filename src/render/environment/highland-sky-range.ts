@@ -7,6 +7,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   RepeatWrapping,
+  type Camera,
   type Color,
   type Node,
   type Vector3,
@@ -27,17 +28,17 @@ import {
 import { imagePanels } from './terrain-atlas';
 const SIDE = 1536;
 const PERIOD = 24576;
-let preview: Promise<Uint8Array> | undefined;
-let full: Promise<Uint8Array> | undefined;
+let shared: ReturnType<typeof openCirques> | undefined;
+let users = 0;
 
-async function reliefData(starter: boolean) {
+async function reliefData(starter: boolean, signal?: AbortSignal) {
   const side = starter ? 192 : SIDE;
   const path = starter ? 'cirques-starter.webp' : 'cirques.webp';
   const source = await imagePanels(
     '/assets/textures/terrain/highlands/' + path,
     side * 2,
     side * 2,
-    undefined,
+    signal,
     SIDE / side,
   );
   const data = new Uint8Array(SIDE * SIDE * 4);
@@ -56,33 +57,39 @@ async function reliefData(starter: boolean) {
   return data;
 }
 
-/** The range and surface own separate GPU samplers but share both downloads.
- * The preview has the same dimensions as the upgrade to preserve bindings. */
-export async function loadCirques() {
-  preview ??= reliefData(true).catch((error: unknown) => {
-    preview = undefined;
-    throw error;
-  });
-  const map = new DataTexture(await preview, SIDE, SIDE);
-  let disposed = false;
-  map.addEventListener('dispose', () => {
-    disposed = true;
-  });
-  full ??= reliefData(false);
-  const ready = full
+async function openCirques() {
+  const map = new DataTexture(await reliefData(true), SIDE, SIDE);
+  configureCirques(map);
+  const stop = new AbortController();
+  map.addEventListener('dispose', () => stop.abort());
+  const ready = reliefData(false, stop.signal)
     .then((bytes) => {
-      preview = Promise.resolve(bytes);
-      if (disposed || map.image.data === bytes) return;
+      if (stop.signal.aborted) return;
       map.image.data = bytes;
       map.needsUpdate = true;
     })
     .catch((error: unknown) => {
-      full = undefined;
-      console.warn('Using the starter relief', error);
+      if (!stop.signal.aborted) console.warn('Using the starter relief', error);
     });
   return Object.assign(map, { ready });
 }
-export function configureCirques(map: DataTexture) {
+/** One texture including mipmaps for both the range and the ground. */
+export function loadCirques() {
+  shared ??= openCirques().catch((error: unknown) => {
+    shared = undefined;
+    users = 0;
+    throw error;
+  });
+  users++;
+  return shared;
+}
+
+export function releaseCirques(map: DataTexture) {
+  if (--users > 0) return;
+  shared = undefined;
+  map.dispose();
+}
+function configureCirques(map: DataTexture) {
   map.name = 'limestone-cirques';
   map.generateMipmaps = true;
   map.wrapS = map.wrapT = RepeatWrapping;
@@ -95,10 +102,18 @@ export function configureCirques(map: DataTexture) {
  * Distant geometry only. Traverse from outside in for painter's order, leaving
  * the depth buffer free for all terrain, even at maximum view distance.
  */
-export function rangeMeshData(rays = 1280, rings = 128) {
+const RAYS = 1024;
+const RINGS = 96;
+const SECTORS = 64;
+const PER_SECTOR = (RAYS / SECTORS) * RINGS * 6;
+
+export function rangeMeshData(rays = RAYS, rings = RINGS, sectors = 1) {
   const position = new Float32Array(rays * (rings + 1) * 3);
-  const indices = new Uint32Array(rays * rings * 6);
-  let t = 0;
+  // At most half a revolution can wrap. Duplicate only indices so even
+  // through north the visible sectors are a single contiguous GPU draw.
+  const count = rays * rings * 6;
+  const indices = new Uint32Array(sectors === 1 ? count : count + count / 2);
+  const width = rays / sectors;
   for (let j = 0; j <= rings; j++) {
     const radius = 4350 * Math.pow(4.75, 1 - j / rings);
     for (let i = 0; i < rays; i++) {
@@ -108,6 +123,7 @@ export function rangeMeshData(rays = 1280, rings = 128) {
       position[a * 3 + 2] = radius * Math.sin(angle);
       if (j === rings) continue;
       const b = j * rays + ((i + 1) % rays);
+      let t = (Math.floor(i / width) * width * rings + j * width + (i % width)) * 6;
       indices[t++] = a;
       indices[t++] = a + rays;
       indices[t++] = b;
@@ -116,14 +132,40 @@ export function rangeMeshData(rays = 1280, rings = 128) {
       indices[t++] = b + rays;
     }
   }
-  return new BufferGeometry()
+  if (sectors !== 1) indices.copyWithin(count, 0, count / 2);
+  const geometry = new BufferGeometry()
     .setAttribute('position', new BufferAttribute(position, 3))
     .setIndex(new BufferAttribute(indices, 1));
+  geometry.setDrawRange(0, count);
+  return geometry;
+}
+
+/** Enclose all four corners with a cone. Its azimuth interval includes
+ * projected slopes regardless of relief, film offset, pitch or camera roll. */
+export function cullRange(geometry: BufferGeometry, camera: Camera) {
+  const m = camera.projectionMatrix.elements;
+  const w = camera.matrixWorld.elements;
+  const tangent = Math.hypot((1 + Math.abs(m[8])) / m[0], (1 + Math.abs(m[9])) / m[5]);
+  const horizontal = Math.hypot(w[8], w[10]);
+  const sine = tangent / Math.hypot(1, tangent);
+  const all = PER_SECTOR * SECTORS;
+  if (m[15] !== 0 || horizontal <= sine) {
+    geometry.setDrawRange(0, all);
+    return;
+  }
+  const axis = Math.atan2(-w[10], -w[8]);
+  const half = Math.asin(sine / horizontal);
+  const scale = SECTORS / (2 * Math.PI);
+  const first = Math.floor((axis - half) * scale);
+  const n = Math.ceil((axis + half) * scale) - first;
+  if (n > SECTORS / 2) geometry.setDrawRange(0, all);
+  else geometry.setDrawRange(((first + SECTORS) % SECTORS) * PER_SECTOR, n * PER_SECTOR);
 }
 
 export function createHighlandRange(horizon: Color, sun: Vector3, weather: Node<'vec3'>) {
   const material = new MeshBasicNodeMaterial({ fog: false, depthWrite: false, depthTest: false });
-  const mesh = new Mesh(rangeMeshData(), material);
+  const mesh = new Mesh(rangeMeshData(RAYS, RINGS, SECTORS), material);
+  mesh.onBeforeRender = (_, __, camera) => cullRange(mesh.geometry, camera);
   mesh.name = 'outer-limestone-range';
   mesh.renderOrder = -199;
   mesh.frustumCulled = false;
@@ -136,9 +178,8 @@ export function createHighlandRange(horizon: Color, sun: Vector3, weather: Node<
   if (typeof window === 'undefined' || typeof window.fetch !== 'function') return mesh;
   void loadCirques()
     .then((map) => {
-      if (disposed) return map.dispose();
-      configureCirques(map);
-      material.addEventListener('dispose', () => map.dispose());
+      if (disposed) return releaseCirques(map);
+      material.addEventListener('dispose', () => releaseCirques(map));
       // Follow the eye with a radial mesh. The height and normals always sample
       // fixed world coordinates, so near buttresses move faster than far peaks.
       const offset = positionGeometry.xz;

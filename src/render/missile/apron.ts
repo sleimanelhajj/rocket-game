@@ -10,7 +10,7 @@ import {
   type Material,
   type BufferGeometry,
 } from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from '../environment/packed-model';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import type { QualityTier } from '@/config/graphics';
 
@@ -61,7 +61,7 @@ export function apron(scene: Scene) {
   async function load() {
     loaded = true;
     try {
-      const { scene: model } = await new GLTFLoader().loadAsync(
+      const { scene: model } = await loadModel(
         import.meta.env.BASE_URL + 'assets/models/range-apron.glb',
       );
       model.traverse((o) => {

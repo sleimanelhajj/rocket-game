@@ -32,6 +32,7 @@ import {
   uniform,
   uv,
   vec3,
+  vertexStage,
 } from 'three/tsl';
 import type { WindConfig } from '@/config/vegetation';
 
@@ -84,7 +85,7 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     m.normalMap = s.normalMap;
     m.normalScale.copy(s.normalScale);
     m.roughnessMap = s.roughnessMap;
-    if (m.map) m.map.anisotropy = 4;
+    if (m.map) m.map.anisotropy = 1;
   }
   m.side = s.side;
   if (foliage) {
@@ -100,9 +101,13 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const sway = attribute('color', o.swayItemSize === 4 ? 'vec4' : 'vec3');
     const phi = positionLocal.x.add(positionLocal.z.mul(1.3)).mul(w.phasePerM);
     const t = (o.weather?.z ?? time).mul(w.omega);
-    const main = sway.x.mul(o.ampM).mul(sin(t.add(phi)).add(sin(t.mul(2.3).add(phi.mul(1.7))).mul(0.35)));
+    // A baked crown still moves with the wind, but individual leaf flutter
+    // and the secondary branch harmonic no longer resolve at this scale.
+    const primary = sway.x.mul(o.ampM).mul(sin(t.add(phi)));
+    const secondary = sway.x.mul(o.ampM * 0.35).mul(sin(t.mul(2.3).add(phi.mul(1.7))));
     const flutter = sway.y.mul(w.flutterAmpM).mul(sin(t.mul(7).add(phi.mul(3))));
-    m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(main.add(flutter)));
+    const offset = o.standIn ? primary : primary.add(secondary).add(flutter);
+    m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(offset));
   }
   if (foliage && o.translucency > 0 && m.map) {
     const texel = texture(m.map as Texture, uv());
@@ -121,7 +126,10 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const back = pow(max(float(0), dot(view, uniform(o.sunDir))), 4);
     // Lambert foliage skips the reflective environment lookup. Add modest sky scatter.
     const direct = o.weather ? float(1).sub(o.weather.y.pow(2).mul(0.87)) : float(1);
-    m.emissiveNode = albedo.mul(back.mul(o.translucency).mul(direct).add(0.13));
+    // Interpolate the broad backlight across the distant crown instead of
+    // normalising the viewing vector for each layer of overlapping leaves.
+    const backlight = back.mul(o.translucency).mul(direct).add(0.13);
+    m.emissiveNode = albedo.mul(o.standIn ? vertexStage(backlight) : backlight);
   }
   return m;
 }

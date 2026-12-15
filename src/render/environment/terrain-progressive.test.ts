@@ -8,6 +8,37 @@ import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import type { TerrainRegion } from './terrain-smooth-geometry';
 import type { Heightfield } from '@/sim/world/heightfield';
 
+it('retains unmodified contact geometry when a remote sediment patch arrives', () => {
+  const hf: Heightfield = {
+    cellsPerSide: 100,
+    verticesPerSide: 101,
+    heights: new Float32Array(101 ** 2),
+    halfExtentM: 500,
+    cellSizeM: 10,
+  };
+  const masks = { verticesPerSide: 101, flow: hf.heights.slice(), deposit: hf.heights.slice() };
+  const build = vi.fn((r: TerrainRegion, s: number, skirt: number, f: Heightfield) =>
+    createSmoothTerrainGeometry(f, s, 0, TERRAIN_MATERIAL_CONFIG, r, skirt, masks),
+  );
+  const focus = { x: 0, y: 1, z: 0 };
+  const lod = createTerrainLod(hf, 0, build, new MeshBasicMaterial(), cfg.levels.high, focus, cfg, true);
+  expect(build).toHaveBeenCalledTimes(4);
+  const before = (lod.group.children as Mesh[]).map((m) => m.geometry);
+  masks.deposit[0] = 0.5;
+  lod.refreshSurface();
+  lod.update(focus, 8000);
+  const after = (lod.group.children as Mesh[]).map((m) => m.geometry);
+  expect(after.filter((g) => before.includes(g))).toHaveLength(3);
+  expect(build).toHaveBeenCalledTimes(5);
+  expect(
+    after
+      .find((g) => !before.includes(g))!
+      .getAttribute('drainage')
+      .getY(0),
+  ).toBe(0.5);
+  lod.dispose();
+});
+
 it.each([false, true])(
   'fills from the pad out with one gap-free temporary overview (indexed %s)',
   (indexed) => {
@@ -29,10 +60,19 @@ it.each([false, true])(
     const overview = lod.group.getObjectByName('terrain-overview') as Mesh;
     expect(overview.geometry.drawRange.count).toBe((101 - count()) * 5 * 5 * 6);
     const old = count();
-    lod.update(focus, 8000);
-    expect(count() - old).toBe(cfg.maxRebuildsPerFrame);
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    try {
+      lod.update(focus, 8000);
+      expect(count() - old).toBe(cfg.maxRebuildsPerFrame);
+      const afterBatch = count();
+      clock.mockReturnValueOnce(0).mockReturnValue(20);
+      lod.update(focus, 8000);
+      expect(count() - afterBatch).toBe(1);
+    } finally {
+      clock.mockRestore();
+    }
     expect(overview.geometry.drawRange.count).toBe((101 - count()) * 5 * 5 * 6);
-    for (let i = 0; i < 30; i++) lod.update(focus, 8000);
+    for (let i = 0; i < 100; i++) lod.update(focus, 8000);
     expect(count()).toBe(100);
     expect(overview.parent).toBeNull();
     lod.setField({ ...hf, cellSizeM: 200, halfExtentM: 50000 });

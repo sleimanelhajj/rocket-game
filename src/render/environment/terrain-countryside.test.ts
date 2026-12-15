@@ -1,5 +1,42 @@
 import { sampleField, woodlandCover } from './terrain-countryside';
-import { rangeMeshData } from './highland-sky-range';
+import { BufferGeometry, PerspectiveCamera } from 'three/webgpu';
+import { cullRange, rangeMeshData } from './highland-sky-range';
+import { civilianPlots } from './civilian-plots';
+import { plotBins } from './terrain-land-use';
+
+it('keeps the exact district centres throughout every clearing', () => {
+  const bins = plotBins();
+  const { data, width, height } = bins.image;
+  for (const { x, z, bend, kind } of civilianPlots) {
+    if (kind === 'wind') continue;
+    for (const dx of [-191, 0, 191])
+      for (const dz of [-255, 0, 255]) {
+        const i = Math.floor((x + dx) / 1024) + width / 2;
+        const j = Math.floor((z + dz) / 1024) + height / 2;
+        const k = (j * width + i) * 4;
+        expect(Array.from(data!.slice(k, k + 4))).toEqual([x, z, bend, 1]);
+      }
+  }
+  bins.dispose();
+});
+
+it('culls unseen sectors without gaps through the azimuth seam, and restores the full overhead view', () => {
+  const mesh = new BufferGeometry();
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 30000);
+  const total = 1024 * 96 * 6;
+  camera.lookAt(1, 0, 0);
+  camera.updateMatrixWorld();
+  cullRange(mesh, camera);
+  expect(mesh.drawRange.count).toBeLessThan(total / 3);
+  expect(mesh.drawRange.start).toBeLessThan(total);
+  expect(mesh.drawRange.start + mesh.drawRange.count).toBeGreaterThan(total);
+  expect(mesh.drawRange.start + mesh.drawRange.count).toBeLessThanOrEqual(1.5 * total);
+  camera.lookAt(0, -1, 0);
+  camera.updateMatrixWorld();
+  cullRange(mesh, camera);
+  expect(mesh.drawRange).toEqual({ start: 0, count: total });
+  mesh.dispose();
+});
 
 it('separates connected woodland and farm clearings throughout Distance Run', () => {
   let interior = 0;

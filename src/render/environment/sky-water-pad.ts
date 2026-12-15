@@ -71,6 +71,7 @@ export function createWater(
   geometry.rotateX(-Math.PI / 2);
   const water = new Mesh(geometry, createWaterMaterial(graphics.waterQuality, ocean));
   water.name = 'water';
+  water.renderOrder = 10;
   water.position.y = cfg.seaLevelM;
   water.receiveShadow = true;
   return water;
@@ -90,6 +91,9 @@ export function createLaunchPadMarker(pad: LaunchPad, cfg: EnvironmentConfig, we
     createApronMaterial(r, weather),
   );
   disc.position.set(pad.x, top - PAD_THICKNESS_M / 2, pad.z);
+  // The slab covers most of the first camera. Populate depth before the
+  // terrain and ocean shaders so hidden fragments can be rejected early.
+  disc.renderOrder = -100;
   disc.receiveShadow = true;
 
   group.add(disc);

@@ -111,7 +111,16 @@ it('switches native terrain fields in place, retaining material, water and veget
     expect(grass.count).toBeGreaterThan(0);
     grass.getMatrixAt(0, transform);
     expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(51000);
+    // New worlds stream foreground cells first. Wait for the stationary
+    // outer cells to settle before checking that setWorld is a no-op.
+    const first = grass.instanceMatrix.version;
+    for (let i = 0; i < 12; i++) {
+      const previous = grass.instanceMatrix.version;
+      env.update({ ...focus, z: 52000 });
+      if (grass.instanceMatrix.version === previous) break;
+    }
     const stamp = grass.instanceMatrix.version;
+    expect(stamp).toBeGreaterThan(first);
     env.setWorld(wide);
     env.update({ ...focus, z: 52000 });
     expect(grass.instanceMatrix.version).toBe(stamp);

@@ -2,7 +2,8 @@
  * Grass tufts and bushes around the focus (camera-centred 32 m cells, placed lazily). Spec: docs/specs/vegetation.md §3.5.
  * Placement is pure (ground-cover-placement.ts); models come from the shared vegetation GLB.
  */
-import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type PerspectiveCamera } from 'three/webgpu';
+import { VegetationView, uploadVegetation } from './vegetation-view';
 import {
   VEGETATION_CONFIG,
   VEGETATION_LEVELS,
@@ -30,12 +31,12 @@ export interface GroundCoverLayer {
   setQuality(g: GraphicsQualitySettings): void;
   replaceModels(models: VegetationModels): void;
   setWorld(world: IslandWorld): void;
-  update(focus: FocusPoint): void;
+  update(focus: FocusPoint, camera?: PerspectiveCamera): void;
   instanceCount(): number;
   dispose(): void;
 }
 
-/** Cells computed per frame after the first fill (each ≈ 0.3 ms). */
+/** Also applies to cold starts, model refinements and world switches. */
 const CELLS_PER_FRAME = 6;
 const COLOR_JITTER = 0.15;
 const STRAW_RGB = [1.62, 1.13, 0.89] as const;
@@ -44,6 +45,27 @@ const BUSH_WIDTH = 1.08;
 const BUSH_SINK_M = 0.16;
 const GRASS_SPACING_M = 0.74;
 const GRASS_GRID = 3;
+
+/** Blender's undergrowth() appends fourteen fine blades after the curved
+ * fronds. At a distance each frond fits on one quad. Keep its UVs, exposure,
+ * normals and sway, dropping just its middle bend and the subpixel blades. */
+export function distantSward(source: BufferGeometry) {
+  const index = source.index;
+  if (!index) return;
+  const cards = (index.count - 14 * 9) / 12;
+  if (!Number.isInteger(cards) || cards < 3 || cards > 12) return;
+  const indices: number[] = [];
+  for (let card = 0; card < cards; card++) {
+    const i = card * 12;
+    if (index.getX(i + 2) !== index.getX(i + 7) || index.getX(i + 5) !== index.getX(i + 6)) return;
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 8);
+    const d = index.getX(i + 11);
+    indices.push(a, b, c, a, c, d);
+  }
+  return source.clone().setIndex(indices);
+}
 
 function grassBatch(dx: number, dz: number, radius: number) {
   const cell = (d: number) => Math.min(GRASS_GRID - 1, Math.max(0, Math.floor((d / radius + 1) * (GRASS_GRID / 2))));
@@ -100,11 +122,14 @@ export function createGroundCoverLayer(
   let focus: FocusPoint | null = null;
   let filledAt: FocusPoint | null = null;
   let coveredAt: FocusPoint | null = null;
-  let firstFill = true;
   let drawn = 0;
   const cells = new Map<string, PlantCell>();
+  let denseGrid = false;
   const meshes = new Map<string, InstancedMesh[][]>();
   const batches: InstancedMesh[] = [];
+  const view = new VegetationView();
+  const distant = new Map<string, InstancedMesh>();
+  let readyCells: PlantCell[] = [];
   // Main sway, secondary harmonic and flutter displace vertices after instancing.
   const windMargin = 1.35 * cfg.wind.grassAmpM + cfg.wind.flutterAmpM;
   const plantKinds = gc.kinds.map((k) => k.kind === 'grass'
@@ -118,6 +143,9 @@ export function createGroundCoverLayer(
   const maxRadius = (): number => Math.max(...gc.kinds.map((k) => radius(k.kind)));
 
   const clearMeshes = (): void => {
+    for (const mesh of distant.values()) mesh.geometry.dispose();
+    distant.clear();
+    readyCells = [];
     for (const mesh of batches) mesh.dispose();
     batches.length = 0;
     meshes.clear();
@@ -125,9 +153,12 @@ export function createGroundCoverLayer(
     drawn = 0;
   };
   const build = (): void => {
+    // Placement is independent of quality. Only the detailed library changes
+    // the jitter grid and pad margin, so it needs a new set of plant cells.
+    const nextGrid = !!models?.has('Grass_B');
     clearMeshes();
-    cells.clear();
-    firstFill = true;
+    if (denseGrid !== nextGrid) cells.clear();
+    denseGrid = nextGrid;
     filledAt = null;
     coveredAt = null;
     if (!models || maxRadius() <= 0) return;
@@ -153,6 +184,17 @@ export function createGroundCoverLayer(
         }),
       );
       meshes.set(name, cells);
+      if (tiled && parts.length === 1) {
+        const geometry = distantSward(parts[0]!.geometry);
+        if (!geometry) continue;
+        const mesh = new InstancedMesh(geometry, parts[0]!.material, gc.maxInstances);
+        mesh.count = 0;
+        mesh.visible = false;
+        mesh.name = 'ground-cover';
+        batches.push(mesh);
+        group.add(mesh);
+        distant.set(name, mesh);
+      }
     }
   };
   const cell = (ci: number, cj: number): PlantCell => {
@@ -164,12 +206,12 @@ export function createGroundCoverLayer(
         seaLevelM: world.seaLevel,
         launchPad: world.launchPad,
         markerRadiusM,
-        padClearanceM: meshes.has('Grass_B') ? 0.48 : gc.padClearanceM,
-        kinds: meshes.has('Grass_B') ? plantKinds : gc.kinds,
+        padClearanceM: denseGrid ? 0.48 : gc.padClearanceM,
+        kinds: denseGrid ? plantKinds : gc.kinds,
         layers: TERRAIN_MATERIAL_CONFIG,
         masks: world.masks,
       })
-        .filter((p) => p.kind !== 'bush' || !meshes.has('Grass_B') || (
+        .filter((p) => p.kind !== 'bush' || !denseGrid || (
           Math.hypot(p.x - world.launchPad.x, p.z - world.launchPad.z) > markerRadiusM + 8 && shrubBank(p)
         ))
         .map(preparePlant);
@@ -190,7 +232,7 @@ export function createGroundCoverLayer(
     filledAt = null;
     coveredAt = null;
   };
-  const refresh = (): void => {
+  const refresh = (changedView = false): void => {
     if (!models || !focus || meshes.size === 0) return;
     const f = focus;
     // Placement uses zero jitter. Above rockHeightM no ground can have a positive grass weight.
@@ -198,13 +240,14 @@ export function createGroundCoverLayer(
       f.y > world.seaLevel + TERRAIN_MATERIAL_CONFIG.rockHeightM + gc.maxFocusHeightM ||
       f.y - world.groundHeightAt(f.x, f.z) > gc.maxFocusHeightM
     ) {
-      // Returning at a distant location is a streaming refill, even if hide clears filledAt.
-      firstFill = false;
       if (group.visible) hide();
       return;
     }
     group.visible = true;
-    if (coveredAt && f.x === coveredAt.x && f.z === coveredAt.z) return;
+    if (coveredAt && filledAt && Math.hypot(f.x - filledAt.x, f.z - filledAt.z) < gc.refreshMoveM) {
+      if (changedView) fill(readyCells, filledAt);
+      return;
+    }
     const R = maxRadius();
     const around = groundCoverCellsAround(f.x, f.z, R, gc.cellM);
     let computed = 0;
@@ -213,12 +256,11 @@ export function createGroundCoverLayer(
       const key = `${c.ci},${c.cj}`;
       const have = cells.get(key);
       if (have) ready.push(have);
-      else if (firstFill || computed < CELLS_PER_FRAME) {
+      else if (computed < CELLS_PER_FRAME) {
         ready.push(cell(c.ci, c.cj));
         computed++;
       }
     }
-    firstFill = false;
     coveredAt = ready.length === around.length ? { ...f } : null;
     if (cells.size > around.length * 2) {
       const keep = new Set(around.map((c) => `${c.ci},${c.cj}`));
@@ -226,7 +268,8 @@ export function createGroundCoverLayer(
     }
     const moved = filledAt ? Math.hypot(f.x - filledAt.x, f.z - filledAt.z) : Infinity;
     // refill when moved far enough, or when new cells arrived (missing ones come in the next frames)
-    if (moved < gc.refreshMoveM && computed === 0) return;
+    if (moved < gc.refreshMoveM && computed === 0 && !changedView) return;
+    readyCells = ready;
     fill(ready, f);
     filledAt = { ...f };
   };
@@ -241,8 +284,9 @@ export function createGroundCoverLayer(
     for (const k of gc.kinds) {
       const R = radius(k.kind);
       const outerSq = R * R;
-      const patchy = meshes.has('Grass_B');
+      const patchy = denseGrid;
       const fade = k.kind === 'grass' ? (patchy ? 0.65 : 0.5) : gc.fadeFraction;
+      const detail = level === 'ultra' ? 26 : level === 'high' ? 16 : 12;
       let n = 0;
       for (const plants of ready) {
         if (n >= gc.maxInstances) break;
@@ -263,6 +307,9 @@ export function createGroundCoverLayer(
           const design = meshes.get(p.model) ?? meshes.get(k.node);
           const list = design?.[design.length === 1 ? 0 : grassBatch(dx, dz, R)];
           if (!list?.length) continue;
+          // Charge the budget before camera culling to keep roots stable when panning.
+          n++;
+          if (meadow && !view.visible(p.x, p.y, p.z, 2.5)) continue;
           if (p.dry && !meshes.has('Grass_C')) {
             tint.setRGB(...STRAW_RGB);
             scl.set(...STRAW_SCALE);
@@ -289,29 +336,20 @@ export function createGroundCoverLayer(
             q.set(0, p.rotationY, 0, p.rotationW),
             scl.multiplyScalar(p.scale * (meadow ? Math.sqrt(s) : s)),
           );
-          for (const mesh of list) {
+          const proxy = meadow && view.distanceSq(p.x, p.y, p.z) > (detail + 8 * p.persistence) ** 2
+            ? distant.get(p.model) : undefined;
+          if (proxy) {
+            proxy.setMatrixAt(proxy.count, m4);
+            proxy.setColorAt(proxy.count++, tint);
+          } else for (const mesh of list) {
             mesh.setMatrixAt(mesh.count, m4);
-            mesh.setColorAt(mesh.count, tint);
-            mesh.count++;
+            mesh.setColorAt(mesh.count++, tint);
           }
-          n++;
+          drawn++;
         }
       }
-      drawn += n;
     }
-    for (const mesh of batches) {
-      mesh.visible = mesh.count > 0;
-      if (!mesh.visible) continue;
-      mesh.computeBoundingSphere();
-      if (mesh.boundingSphere) mesh.boundingSphere.radius += windMargin;
-      // Replace any pending ranges on a culled cell. Upload only the active prefix.
-      for (const buffer of [mesh.instanceMatrix, mesh.instanceColor]) {
-        if (!buffer) continue;
-        buffer.clearUpdateRanges();
-        buffer.addUpdateRange(0, mesh.count * buffer.itemSize);
-        buffer.needsUpdate = true;
-      }
-    }
+    for (const mesh of batches) uploadVegetation(mesh, windMargin);
   };
   const ensureLoaded = (): void => {
     if (models || loading) return;
@@ -335,8 +373,8 @@ export function createGroundCoverLayer(
     },
     setWorld(next) {
       world = next;
+      readyCells = [];
       focus = null;
-      firstFill = true;
       cells.clear();
       hide();
     },
@@ -347,9 +385,9 @@ export function createGroundCoverLayer(
       build();
       refresh();
     },
-    update(f) {
+    update(f, camera) {
       focus = f;
-      refresh();
+      refresh(view.update(camera));
     },
     instanceCount: () => drawn,
     dispose() {

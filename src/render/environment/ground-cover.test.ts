@@ -28,7 +28,7 @@ it('grows grass in the flat meadow visible on Medium while keeping the service m
   try {
     layer.setQuality(getGraphicsSettings('medium'));
     await models;
-    layer.update({ x: 0, y: 12, z: 0 });
+    for (let i = 0; i < 12; i++) layer.update({ x: 0, y: 12, z: 0 });
     const grass = layer.group.children[0] as InstancedMesh;
     expect(grass.count).toBeGreaterThan(200);
     expect(grass.count).toBeLessThan(1800);
@@ -102,7 +102,7 @@ describe('groundCoverFade', () => {
   });
 });
 
-it('fills the initial pad immediately but budgets every new cell after a long flight', async () => {
+it('budgets cells on the first frame, model upgrade, world switch and return from altitude', async () => {
   const generate = vi
     .spyOn(placement, 'groundCoverPlacements')
     .mockImplementation((_, { rect }) => [
@@ -125,7 +125,20 @@ it('fills the initial pad immediately but budgets every new cell after a long fl
     layer.setQuality(getGraphicsSettings('ultra'));
     at(52000);
     await models;
-    expect(generate.mock.calls.length).toBe(placement.groundCoverCellsAround(0, 52000, 180, 32).length);
+    expect(generate).toHaveBeenCalledTimes(6);
+    expect(layer.instanceCount()).toBeGreaterThan(0);
+    const first = generate.mock.calls.map(([, o]) => o.rect);
+    generate.mockClear();
+    const detailed = new Map(await models);
+    detailed.set('Grass_B', part);
+    layer.replaceModels(detailed);
+    expect(generate).toHaveBeenCalledTimes(6);
+    expect(generate.mock.calls.map(([, o]) => o.rect)).toEqual(first);
+    expect(layer.instanceCount()).toBeGreaterThan(0);
+    generate.mockClear();
+    layer.setWorld(world);
+    at(52000);
+    expect(generate).toHaveBeenCalledTimes(6);
     const target = placement.groundCoverCellsAround(0, -15000, 180, 32);
     at(-15000, 500);
     let remaining = target.length;
@@ -165,11 +178,13 @@ it('keeps streamed grass correct with a mutable focus and skips stationary scans
     layer.setQuality(settings);
     layer.update(focus);
     await models;
+    for (let i = 0; i < 12; i++) layer.update(focus);
+    const stable = scan.mock.calls.length;
     const grass = layer.group.children[0] as InstancedMesh;
     const initialVersion = grass.instanceMatrix.version;
     expect(layer.instanceCount()).toBeGreaterThan(0);
     layer.update(focus);
-    expect(scan).toHaveBeenCalledOnce();
+    expect(scan).toHaveBeenCalledTimes(stable);
     focus.x += 6;
     layer.update(focus);
     expect(grass.instanceMatrix.version).toBeGreaterThan(initialVersion);
@@ -217,7 +232,7 @@ it('culls dense swards in reusable 3 by 3 batches with conservative animated bou
     const arrays = batches.map((mesh) => mesh.instanceMatrix.array);
     const matrix = new Matrix4();
     for (const x of [300, 313]) {
-      layer.update({ x, y: 31, z: -270 });
+      for (let i = 0; i < 20; i++) layer.update({ x, y: 31, z: -270 });
       const active = batches.filter((mesh) => mesh.visible);
       expect(active.length).toBeGreaterThan(8);
       const roots = new Set<string>();

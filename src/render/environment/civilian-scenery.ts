@@ -57,6 +57,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     treeBatches: [] as InstancedMesh[],
     plantsFrom: undefined as PlantLibrary | undefined,
     rotor: null as InstancedMesh | null,
+    rotorTime: Number.NaN,
   }));
   const resources = new Set<{ dispose(): void }>();
   let disposed = false,
@@ -78,7 +79,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
             return;
           }
           resources.add(texture);
-          texture.anisotropy = 8;
+          texture.anisotropy = 2;
           if (strip) texture.wrapT = RepeatWrapping;
           else texture.flipY = false;
           if (channel === 'map') {
@@ -268,7 +269,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     for (const site of plots) {
       const { plot, group } = site;
       const d2 = (plot.x - focus.x) ** 2 + (plot.z - focus.z) ** 2 + (site.y - focus.y) ** 2;
-      site.meadow.visible = d2 < 620 ** 2;
+      site.meadow.visible = d2 < 350 ** 2;
       group.visible = d2 < 3800 ** 2;
       if (!group.visible) continue;
       if (!requested) {
@@ -281,7 +282,8 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
       for (const hedge of site.hedges) setHedgeDistance(hedge, site.distance);
       plant(site);
       const rotor = site.rotor;
-      if (!rotor) continue;
+      if (!rotor || site.rotorTime === seconds) continue;
+      site.rotorTime = seconds;
       for (let i = 0; i < rotor.count; i++) {
         rotor.getMatrixAt(i, matrix);
         hub.setFromMatrixPosition(matrix);
@@ -340,7 +342,7 @@ function utilityLines(props: Ornament[], ox: number, oz: number, world: IslandWo
 type HedgeBatches = { detail: InstancedMesh[]; proxy: InstancedMesh; total: number };
 
 function setHedgeDistance({ detail, proxy, total }: HedgeBatches, distance: number) {
-  const far = Math.round(total * Math.max(0, Math.min(1, (distance - 1000) / 180)));
+  const far = Math.round(total * Math.max(0, Math.min(1, (distance - 460) / 180)));
   proxy.count = far;
   proxy.visible = far > 0;
   for (const batch of detail) {

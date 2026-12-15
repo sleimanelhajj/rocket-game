@@ -13,7 +13,7 @@ it('makes the actual dormant draws compilable without firing an event and restor
   let seen = false;
   await expect(
     warmScene([parent], async () => {
-      seen = m.visible && parent.visible && m.count > 0 && !m.frustumCulled && !light.visible;
+      seen = m.visible && parent.visible && m.count === 2 && !m.frustumCulled && !light.visible;
       throw Error('test');
     }),
   ).rejects.toThrow('test');

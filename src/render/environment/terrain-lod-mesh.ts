@@ -5,6 +5,7 @@ import type { Heightfield } from '@/sim/world/heightfield';
 import { buildTerrainChunks, chooseLodStride, distanceToChunk, type TerrainChunk } from './terrain-lod';
 import type { TerrainRegion } from './terrain-smooth-geometry';
 import { buildOverview } from './terrain-overview';
+import { surfaceChanged } from './terrain-surface';
 import type { FocusPoint } from './types';
 
 export type ChunkGeometryBuilder = (
@@ -36,6 +37,10 @@ interface ChunkState {
   /** At most current and previous geometries. */
   readonly cache: Map<number, BufferGeometry>;
 }
+
+// Keep a hard count cap as well as a soft clock budget. Always allow one
+// queued build to progress, and never defer missing contact geometry.
+export const TILE_WORK_MS = 1.5;
 
 function release(s: ChunkState) {
   s.mesh?.removeFromParent();
@@ -74,7 +79,10 @@ export function createTerrainLod(
       dirty: false,
       cache: new Map(),
     }));
-    return { field, chunks, maxHeightM, layout };
+    const side = field.cellsPerSide / layout.chunkCells;
+    const grid = new Array<ChunkState | undefined>(side * side);
+    for (const s of chunks) grid[s.chunk.cj * side + s.chunk.ci] = s;
+    return { field, chunks, grid, side, live: new Set<ChunkState>(), maxHeightM, layout };
   };
   const play = prepare(hf);
   let course: typeof play | undefined;
@@ -86,8 +94,11 @@ export function createTerrainLod(
 
   function setStride(s: ChunkState, stride: number) {
     if (s.dirty) {
-      for (const old of s.cache.values()) old.dispose();
-      s.cache.clear();
+      for (const [key, old] of s.cache) {
+        if (!surfaceChanged(old, s.chunk, key, active.field)) continue;
+        old.dispose();
+        s.cache.delete(key);
+      }
       s.dirty = false;
     }
     let geometry = s.cache.get(stride);
@@ -98,6 +109,7 @@ export function createTerrainLod(
     }
     if (!s.mesh) {
       s.mesh = new Mesh(geometry, material);
+      active.live.add(s);
       s.mesh.receiveShadow = s.mesh.castShadow = true;
       s.mesh.matrixAutoUpdate = false;
     } else {
@@ -128,34 +140,56 @@ export function createTerrainLod(
     previous.z = z;
     previous.radius = radius;
     const streaming = active !== play;
-    for (const s of active.chunks) {
-      const d = distanceToChunk(s.chunk, x, y, z);
-      if (streaming && d > radius + cfg.preloadM) {
-        if (s.mesh && d > radius + cfg.evictionM) release(s);
-        continue;
+    if (streaming) {
+      for (const s of active.live) {
+        if (distanceToChunk(s.chunk, x, y, z) <= radius + cfg.evictionM) continue;
+        active.live.delete(s);
+        release(s);
       }
-      const near = cfg.distanceNearM * (s.stride === 1 ? 1 + cfg.hysteresis : 1);
-      const stride =
-        streaming && d <= near
-          ? 1
-          : chooseLodStride(
-              d,
-              active.field.cellSizeM,
-              active.layout.strides,
-              level,
-              s.stride || undefined,
-              cfg.hysteresis,
-            );
-      if (s.dirty || stride !== s.stride || !s.mesh?.parent) pending.push({ s, stride, d });
+    }
+    // Only visit the cells under the preload disc. The course has >4,000
+    // non-empty tiles, but only a few hundred can be visible at any one time.
+    const { grid, side, field, layout } = active;
+    const extent = streaming ? radius + cfg.preloadM : Infinity;
+    const bin = field.cellSizeM * layout.chunkCells;
+    const first = (p: number) => Math.max(0, Math.ceil((p - extent + field.halfExtentM) / bin) - 1);
+    const last = (p: number) => Math.min(side - 1, Math.floor((p + extent + field.halfExtentM) / bin));
+    const i0 = first(x),
+      i1 = last(x),
+      j1 = last(z);
+    for (let j = first(z); j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const s = grid[j * side + i];
+        if (!s) continue;
+        const d = distanceToChunk(s.chunk, x, y, z);
+        if (d > extent) continue;
+        const near = cfg.distanceNearM * (s.stride === 1 ? 1 + cfg.hysteresis : 1);
+        const stride =
+          streaming && d <= near
+            ? 1
+            : chooseLodStride(
+                d,
+                active.field.cellSizeM,
+                active.layout.strides,
+                level,
+                s.stride || undefined,
+                cfg.hysteresis,
+              );
+        if (s.dirty || stride !== s.stride || !s.mesh?.parent) pending.push({ s, stride, d });
+      }
     }
     pending.sort((a, b) => a.d - b.d);
     let builds = 0;
+    const deadline = progressive && pending.length ? performance.now() + TILE_WORK_MS : Infinity;
     settled = true;
     for (const { s, stride, d } of pending) {
       if (s.dirty || !s.cache.has(stride)) {
         // Guarantee native contact geometry immediately, even on teleport/retry.
         const immediate = progressive ? d <= (streaming ? cfg.distanceNearM : 500) : refill;
-        if (!immediate && builds >= cfg.maxRebuildsPerFrame) {
+        if (
+          !immediate &&
+          (builds >= cfg.maxRebuildsPerFrame || (progressive && builds > 0 && performance.now() >= deadline))
+        ) {
           settled = false;
           continue;
         }
@@ -167,15 +201,17 @@ export function createTerrainLod(
       overview = buildOverview(active.field, { x, y, z }, active.layout.chunkCells, material, build, group);
     }
     if (settled) closeOverview();
-    else overview?.reveal(active.chunks);
+    else overview?.reveal(active.live);
     pending.length = 0;
     refill = false;
   }
 
   function clearCaches() {
     closeOverview();
-    play.chunks.forEach(release);
-    course?.chunks.forEach(release);
+    for (const set of [play, course]) {
+      set?.live.forEach(release);
+      set?.live.clear();
+    }
   }
 
   update(initialFocus, Infinity);
@@ -192,7 +228,7 @@ export function createTerrainLod(
       if (next === play.field) active = play;
       else {
         if (course?.field !== next) {
-          course?.chunks.forEach(release);
+          course?.live.forEach(release);
           course = prepare(next);
         }
         active = course;
@@ -209,7 +245,7 @@ export function createTerrainLod(
     },
     refreshSurface() {
       for (const set of [play, course]) {
-        if (set) for (const s of set.chunks) s.dirty = s.cache.size !== 0;
+        if (set) for (const s of set.live) s.dirty = s.cache.size !== 0;
       }
       settled = false;
     },

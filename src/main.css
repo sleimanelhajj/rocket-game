@@ -4,3 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; oversc
 .game-root__canvas canvas { display: block; width: 100%; height: 100%; }
 .game-root__ui { pointer-events: none; }
 .game-root__ui > * { pointer-events: auto; }
+
+/* A captured frame of our own island stays behind the interactive menu during shader preparation. */
+.game-root__canvas.preparing { background: #405763 url('./game/highland-horizon.jpg') center center / cover; }
+.game-root__canvas.preparing canvas { opacity: 0; }

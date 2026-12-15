@@ -1,3 +1,5 @@
+import { assetDetailsReady, assetUrl } from '@/core/runtime-assets';
+
 /** Each data channel is stored in a separate opaque monochrome WebP panel.
  * This avoids losing normals and heights to chroma subsampling and alpha
  * premultiplication. The RGB albedo panel is already in sRGB. */
@@ -8,7 +10,9 @@ export async function imagePanels(
   signal?: AbortSignal,
   scale = 1,
 ) {
-  const response = await fetch(url, { signal });
+  const detail = !url.endsWith('starter.webp');
+  if (detail) await assetDetailsReady(url.includes('cirques') ? 1 : 3);
+  const response = await fetch(assetUrl(url), { signal, priority: detail ? 'low' : 'auto' });
   if (!response.ok) throw Error('Missing terrain scan: ' + url);
   const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
   try {

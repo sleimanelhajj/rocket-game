@@ -81,6 +81,8 @@ export function createImpactDetail(
     }),
     counts.ultra * GROUP_SIZE,
   );
+  // Allocate the colour buffer before compileAsync, not on the first visible frame.
+  sparks.setColorAt(0, new Color(1, 1, 1));
   sparks.frustumCulled = false;
   sparks.name = 'impact-fragments';
   sparks.renderOrder = 14;

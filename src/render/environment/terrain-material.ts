@@ -17,7 +17,11 @@ import {
   cameraPosition,
   cameraViewMatrix,
   dot,
+  dFdx,
+  dFdy,
   float,
+  Fn,
+  If,
   int,
   mix,
   mx_noise_float,
@@ -33,11 +37,12 @@ import { SURFACE_DETAIL, type DetailNormalMode, type TerrainMaterialConfig } fro
 import type { Heightfield } from '@/sim/world/heightfield';
 import type { TerrainMasks } from '@/sim/world/terrain-masks';
 import { buildSmoothTerrainGeometryData, type TerrainRegion } from './terrain-smooth-geometry';
-import { configureCirques, loadCirques } from './highland-sky-range';
+import { loadCirques, releaseCirques } from './highland-sky-range';
 import { landUse } from './terrain-land-use';
 import { createStrataTexture, terrainDetail } from './terrain-detail';
 
 import { imagePanels, unpackScan } from './terrain-atlas';
+import { depositSource } from './terrain-surface';
 export interface TerrainTextures {
   readonly ready?: Promise<void>;
   readonly tint: DataArrayTexture;
@@ -66,6 +71,7 @@ export function createSmoothTerrainGeometry(
   g.setAttribute('normal', new BufferAttribute(d.normals, 3));
   g.setAttribute('splat', new BufferAttribute(d.splat, 4));
   g.setAttribute('drainage', new BufferAttribute(d.drainage, 2));
+  if (masks) depositSource.set(g, masks.deposit);
   g.setIndex(new BufferAttribute(d.indices, 1));
   g.computeBoundingSphere();
   return g;
@@ -96,7 +102,8 @@ function readArray(data: Uint8Array, color: boolean) {
   array.generateMipmaps = true;
   array.minFilter = LinearMipmapLinearFilter;
   array.magFilter = LinearFilter;
-  array.anisotropy = 4;
+  // The rotated scan already contributes two trilinear footprints on most surfaces.
+  array.anisotropy = 1;
   array.needsUpdate = true;
   return array;
 }
@@ -108,7 +115,7 @@ export async function loadTerrainTextures(layers: TerrainMaterialConfig): Promis
     loadCirques(),
   ]);
   if (starter.status !== 'fulfilled' || relief.status !== 'fulfilled') {
-    if (relief.status === 'fulfilled') relief.value.dispose();
+    if (relief.status === 'fulfilled') releaseCirques(relief.value);
     for (const result of [starter, relief]) {
       if (result.status === 'rejected')
         console.warn('Terrain scans unavailable, using vertex colours:', result.reason);
@@ -120,7 +127,14 @@ export async function loadTerrainTextures(layers: TerrainMaterialConfig): Promis
   for (let i = 0; i < SETS.length; i++) unpackScan(starter.value, colors, normals, SIZE, i, true);
   const tint = readArray(colors, true);
   const detail = readArray(normals, false);
-  configureCirques(relief.value);
+  const changed: number[] = [];
+  // An array's first upload must include every starter layer, even if a decode
+  // completes before the first draw. Later uploads only transfer changed layers.
+  const resident = new Set<DataArrayTexture>();
+  for (const map of [tint, detail])
+    map.onUpdate = () => {
+      resident.add(map);
+    };
   const stop = new AbortController();
   tint.addEventListener('dispose', () => stop.abort());
   // Two decodes at a time bound temporary memory. Publish an early upgrade for
@@ -128,7 +142,10 @@ export async function loadTerrainTextures(layers: TerrainMaterialConfig): Promis
   const upgrade = async (i: number) => {
     try {
       const data = await imagePanels(directory + 'stratum-' + i + '.webp', SIZE * 3, SIZE * 2, stop.signal);
-      if (!stop.signal.aborted) unpackScan(data, colors, normals, SIZE, i);
+      if (!stop.signal.aborted) {
+        unpackScan(data, colors, normals, SIZE, i);
+        changed.push(i);
+      }
     } catch (error) {
       if (!stop.signal.aborted) console.warn('Retaining starter terrain scan', SETS[i], error);
     }
@@ -143,9 +160,12 @@ export async function loadTerrainTextures(layers: TerrainMaterialConfig): Promis
     ] as const) {
       if (stop.signal.aborted) return;
       await Promise.all([upgrade(a), upgrade(b)]);
-      if ((a === 0 || a === 6) && !stop.signal.aborted) {
-        tint.needsUpdate = true;
-        detail.needsUpdate = true;
+      if ((a === 0 || a === 6) && !stop.signal.aborted && changed.length > 0) {
+        for (const map of resident) {
+          for (const layer of changed) map.addLayerUpdate(layer);
+          map.needsUpdate = true;
+        }
+        changed.length = 0;
       }
     }
     await relief.value.ready;
@@ -155,7 +175,7 @@ export async function loadTerrainTextures(layers: TerrainMaterialConfig): Promis
 export function disposeTerrainTextures(tex: TerrainTextures) {
   tex.tint.dispose();
   tex.detail.dispose();
-  tex.relief.dispose();
+  releaseCirques(tex.relief);
 }
 
 type F = Node<'float'>;
@@ -182,22 +202,67 @@ function dyed(a: Surface, rgb: V3): Surface {
   return { tint: vec4(a.tint.rgb.mul(rgb), a.tint.a), detail: a.detail };
 }
 
-function samples(maps: TerrainTextures, layers: TerrainMaterialConfig, antiTiling: boolean, noise: F) {
+// Linear colour and roughness from the calibrated scans, followed by AO and
+// displacement. At range the footprint covers most of a small scan, while
+// the 116–189 m aerial maps, field edges and mountain relief remain resolved.
+const AVERAGE = {
+  grass: [0.097, 0.15, 0.039, 0.936, 0.798, 0.462],
+  straw: [0.168, 0.144, 0.048, 0.943, 0.855, 0.427],
+  leaves: [0.078, 0.049, 0.021, 0.785, 0.688, 0.491],
+  tilth: [0.118, 0.072, 0.039, 0.975, 0.766, 0.526],
+  shingle: [0.174, 0.151, 0.119, 0.838, 0.725, 0.566],
+  limestone: [0.243, 0.239, 0.214, 0.834, 0.97, 0.507],
+  moss: [0.094, 0.111, 0.049, 0.806, 0.85, 0.538],
+  snow: [0.66, 0.71, 0.79, 0.801, 0.55, 0.535],
+} as const;
+
+function samples(
+  maps: TerrainTextures,
+  layers: TerrainMaterialConfig,
+  antiTiling: boolean,
+  noise: F,
+  mode: DetailNormalMode,
+  near: F,
+) {
   const cfg = layers.antiTiling;
   const r = (cfg.rotationDeg * Math.PI) / 180;
   const c = Math.cos(r),
     s = Math.sin(r);
-  const scan = (name: Scan, uv: V2): Surface => {
+  const scan = (name: Scan, uv: V2, coverage: F = float(1)): Surface => {
     const index = int(SETS.indexOf(name));
-    return { tint: texture(maps.tint, uv).depth(index), detail: texture(maps.detail, uv).depth(index) };
+    if (mode === 'ultra' || name === 'pasture' || name === 'scree') {
+      return { tint: texture(maps.tint, uv).depth(index), detail: texture(maps.detail, uv).depth(index) };
+    }
+    const [r, g, b, roughness, ao, height] = AVERAGE[name];
+    const read = (map: DataArrayTexture, average: V4) =>
+      Fn(() => {
+        // Compute explicit derivatives outside divergent control flow for both APIs.
+        const dx = dFdx(uv).toVar();
+        const dy = dFdy(uv).toVar();
+        const result = average.toVar();
+        If(near.greaterThan(0).and(coverage.greaterThan(0.001)), () => {
+          result.assign(mix(average, texture(map, uv).depth(index).grad(dx, dy), near));
+        });
+        return result;
+      })();
+    const detail = vec4(0.5, 0.5, ao, height);
+    const normal =
+      name === 'grass' ||
+      name === 'limestone' ||
+      name === 'shingle' ||
+      (mode === 'full' && name === 'leaves');
+    return {
+      tint: read(maps.tint, vec4(r, g, b, roughness)),
+      detail: normal ? read(maps.detail, detail) : detail,
+    };
   };
-  const tiled = (name: Scan, uv: V2): Surface => {
-    const a = scan(name, uv);
-    if (!antiTiling) return a;
+  const tiled = (name: Scan, uv: V2, coverage?: F): Surface => {
+    const a = scan(name, uv, coverage);
+    if (!antiTiling || (mode !== 'ultra' && name !== 'grass' && name !== 'shingle')) return a;
     const rotated = vec2(uv.x.mul(c).sub(uv.y.mul(s)), uv.x.mul(s).add(uv.y.mul(c)))
       .mul(cfg.scale)
       .add(vec2(...cfg.offset));
-    const b = scan(name, rotated);
+    const b = scan(name, rotated, coverage);
     // The inverse rotation puts tangent-space normal XY back in the first basis.
     const x = b.detail.x.sub(0.5);
     const y = b.detail.y.sub(0.5);
@@ -212,7 +277,20 @@ function samples(maps: TerrainTextures, layers: TerrainMaterialConfig, antiTilin
 }
 
 /** Blend colour, roughness, occlusion and the projected normal together. */
-function cliffStone(material: MeshStandardNodeMaterial, source: ReturnType<typeof samples>, full: boolean) {
+function cliffStone(
+  material: MeshStandardNodeMaterial,
+  source: ReturnType<typeof samples>,
+  full: boolean,
+  face: F,
+  ultra: boolean,
+) {
+  if (!ultra) {
+    // A projection across the bedding avoids stretching the vertical axis.
+    const uv = positionWorld.xz.add(vec2(0.56, -0.67).mul(positionWorld.y)).div(4.6);
+    const stone = source.scan('limestone', uv, face);
+    const offset = vec3(stone.detail.x.sub(0.5), 0, stone.detail.y.sub(0.5)).mul(2);
+    return { stone, offset };
+  }
   const top = source.tiled('limestone', positionWorld.xz.div(4.6));
   const normal = normalWorldGeometry;
   const c = SURFACE_DETAIL.cliffs;
@@ -268,7 +346,9 @@ export function createTexturedTerrainMaterial(
   const land = landUse(material, h, slope, grain, distance);
   const { field, woods, hedge, value } = land;
   const noise = value(p, layers.antiTiling.noiseTiles * 2.8).add(grain.mul(0.16));
-  const source = samples(textures, layers, antiTiling, noise);
+  const ultra = normalMode === 'ultra';
+  const near = float(1).sub(smoothstep(layers.normalFadeStartM, layers.normalFadeEndM, distance));
+  const source = samples(textures, layers, antiTiling, noise, normalMode, near);
   const { scan, tiled } = source;
   const detail = terrainDetail(normalMode);
   const pasture = value(p, layers.grassVariationScaleM);
@@ -281,14 +361,9 @@ export function createTexturedTerrainMaterial(
     .clamp(0, 1);
   const dry = smoothstep(0.56, 0.96, float(0.75).sub(moisture).add(grain.mul(0.3)).add(fault));
   const meadow = tiled('grass', p.div(2.74));
-  const straw = scan('straw', p.div(3.2));
+  const straw = scan('straw', p.div(3.2), dry);
   const grass = settle(meadow, straw, dry.mul(0.46).mul(float(1).sub(field)));
-  const tilth = scan('tilth', p.div(2.32));
-  const leaves = tiled('leaves', p.div(2.39));
-  const moss = scan('moss', p.div(3.7));
-  const chips = tiled('shingle', p.div(3.12));
-  const { stone, offset } = cliffStone(material, source, detail.cliff);
-  const snow = scan('snow', p.div(7));
+  const snow = scan('snow', p.div(7), splat.w);
   const large = tiled('pasture', p.div(116));
 
   // Alternating beds across the fall line interrupt the long slopes of the
@@ -299,8 +374,12 @@ export function createTexturedTerrainMaterial(
   const cliffs = tiled('scree', p.add(vec2(h.mul(0.56), h.mul(-0.67))).div(189));
 
   const loose = smoothstep(0.58, 0.84, moisture.add(grain.mul(0.31)).add(fault));
-  const earth = settle(grass, tilth, loose.mul(0.37).mul(land.rural).max(land.soil));
+  const tilled = loose.mul(0.37).mul(land.rural).max(land.soil);
+  const tilth = scan('tilth', p.div(2.32), tilled);
+  const earth = settle(grass, tilth, tilled);
   const shade = smoothstep(0.22, 0.93, woods.add(grain.mul(0.4)).add(fault));
+  const leaves = tiled('leaves', p.div(2.39), shade);
+  const moss = scan('moss', p.div(3.7), shade.max(splat.x).max(float(1).sub(smoothstep(0, 10, h))));
   const duff = settle(leaves, moss, smoothstep(0.46, 0.91, moisture.add(grain.mul(0.53))));
   const floor = settle(earth, duff, shade.mul(0.82));
   const understorey = dyed(floor, vec3(1.05, 1.24, 1.04).mul(float(1).add(woods.mul(0.29))));
@@ -321,12 +400,10 @@ export function createTexturedTerrainMaterial(
   const wet = SURFACE_DETAIL.wetSand;
   const waterline = float(1).sub(smoothstep(0, wet.dryAtM, h));
   const bright = mix(vec3(1.6, 1.68, 1.46), vec3(1.17, 1.24, 1.19), smoothstep(-0.29, 0.17, fold.add(fault)));
-  const bank = dyed(chips, bright.mul(mix(float(1), float(wet.diffuse), waterline)));
-  const wrack = smoothstep(0.47, 0.8, moisture.add(fault).add(grain.mul(0.37)));
-  const coastal = settle(bank, moss, wrack.mul(0.62).mul(smoothstep(0.58, 2.8, h)));
   const bench = smoothstep(189, 493, h.add(fracture.mul(140))).mul(0.069);
   const chutes = slope.add(bench).add(fold.mul(0.09)).add(fault.mul(0.095)).add(fracture.mul(0.21));
   const face = smoothstep(0.113, 0.224, chutes).max(splat.z.mul(smoothstep(0.019, 0.136, chutes)));
+  const { stone, offset } = cliffStone(material, source, detail.cliff, face, ultra);
   const treeline = h.add(fault.mul(143)).add(grain.mul(53)).add(fold.mul(121));
   const pine = smoothstep(147, 248, treeline)
     .mul(float(1).sub(smoothstep(353, 462, treeline)))
@@ -354,6 +431,10 @@ export function createTexturedTerrainMaterial(
   );
   const outcrop = settle(fans, granite, face);
   const fringe = float(1).sub(smoothstep(1.15, 5.9, h.add(grain.mul(1.8)).add(fault.mul(4.7))));
+  const chips = tiled('shingle', p.div(3.12), bed.max(fringe));
+  const bank = dyed(chips, bright.mul(mix(float(1), float(wet.diffuse), waterline)));
+  const wrack = smoothstep(0.47, 0.8, moisture.add(fault).add(grain.mul(0.37)));
+  const coastal = settle(bank, moss, wrack.mul(0.62).mul(smoothstep(0.58, 2.8, h)));
   const base = settle(
     outcrop,
     coastal,
@@ -398,7 +479,6 @@ export function createTexturedTerrainMaterial(
 
   if (normalMode !== 'off') {
     const micro = layers.microNormal;
-    const near = float(1).sub(smoothstep(layers.normalFadeStartM, layers.normalFadeEndM, distance));
     const planar = (uv: V2) => vec3(uv.x.sub(0.5), 0, uv.y.sub(0.5)).mul(2);
     const detailOffset = mix(planar(surface.detail.xy), offset, face.mul(float(1).sub(bed)));
     let n = detailOffset.mul(near);
