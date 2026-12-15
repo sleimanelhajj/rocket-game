@@ -21,6 +21,9 @@ import { setTreeClearance } from '@/render/environment/tree-clearance';
 import { createCareerCosmetics } from '@/render/missile/career-cosmetics';
 import { createPadArt } from '@/render/missile/pad-art';
 import { controlStage } from '@/config/progression';
+import { refineHeroFinish } from '@/render/missile/hero-finish';
+import { loadStartupModels } from '@/render/missile/vehicle-models';
+import { createStartupDownloads } from './startup-downloads';
 import { loadDistanceWorld } from './load-distance-world';
 import { createSpeedEffects } from '@/render/effects/speed-effects';
 import { createRunAudio } from './run-audio';
@@ -44,7 +47,6 @@ import {
   createScenePresenter,
   loadTerrainTextures,
   createVehicleViews,
-  loadVehicleModels,
   type VehicleModels,
 } from '@/render';
 import { mountAppShell, TouchControls, type TouchControlsVisual } from '@/ui';
@@ -69,9 +71,11 @@ function createLayers(root: HTMLElement): { canvasLayer: HTMLElement; uiLayer: H
 }
 
 /** Loads the GLB vehicle models; on any failure the game falls back to placeholders (missile-view.md §2). */
-async function tryLoadVehicleModels(): Promise<VehicleModels | null> {
+async function tryLoadVehicleModels(
+  downloads: ReturnType<typeof createStartupDownloads>,
+): Promise<VehicleModels | null> {
   try {
-    return await loadVehicleModels();
+    return await loadStartupModels(downloads.request, downloads.signal);
   } catch (err) {
     console.warn('[missile-view] GLB models failed to load, using placeholders:', err);
     return null;
@@ -97,13 +101,17 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const settingsStore = createSettingsStore(createIdbSettingsStorage(), {
     defaults: { ...DEFAULT_SETTINGS, graphicsQuality: suggested },
   });
-  const worlds = loadTerrainWorld().then(async (world) => ({
+  let peak = 0;
+  const downloads = createStartupDownloads((bytes, files) => {
+    peak = Math.max(peak, files);
+    progress(`Loading island and artwork · ${(bytes / 1e6).toFixed(1)} MB`, 28 + 9 * peak);
+  });
+  const worlds = loadTerrainWorld(downloads.request).then(async (world) => ({
     world,
     course: await loadDistanceWorld(world),
   }));
-  const models = tryLoadVehicleModels();
+  const models = tryLoadVehicleModels(downloads);
   await settingsStore.load();
-  progress('Preparing the island…', 48);
   const ui = createUiStateStore();
   const hud = createHudStore();
   const hudPublisher = createHudPublisher(hud);
@@ -114,12 +122,13 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     benchmark?.graphics ??
     getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
   const loadTextures = () => loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
-  const [ctx, vehicleModels, { world, course }, terrainTextures] = await Promise.all([
+  const [ctx, vehicleModels, { world, course }] = await Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
     models,
     worlds,
-    graphics.terrainTextures ? loadTextures() : loadTextures,
-  ]);
+  ]).finally(downloads.finish);
+  // Only the benchmark must wait for every optional terrain texture.
+  const terrainTextures = benchmark && graphics.terrainTextures ? await loadTextures() : loadTextures;
   let site = world;
   progress('Setting up the scene…', 78);
   const env = createIslandEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
@@ -221,8 +230,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   progress('Preparing lighting and effects…', 86);
   rig.updateLaunch(launcherPose, 1 / 60);
   try {
-    // Compile against the final texture. Missing artwork falls back to the procedural tile.
-    await fx.ready;
     await warmScene([fx.root, missileView.object], presenter.prepare);
   } catch (e) {
     console.warn('Preparing effects on first use', e);
@@ -526,10 +533,12 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   });
   progress('Preparing first frame…', 92);
   const stopDriver = startRafDriver(loop);
+  const stopRefinement = vehicleModels && refineHeroFinish(vehicleModels.missile);
 
   return {
     dispose() {
       stopDriver();
+      stopRefinement?.();
       document.removeEventListener('visibilitychange', hudPublisher.resetFrameRate);
       disposers.forEach((d) => d());
       unmountUi();

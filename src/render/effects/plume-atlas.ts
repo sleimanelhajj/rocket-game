@@ -1,6 +1,6 @@
 /** Playback for the local volume bake in assets-src/textures/impact/bake.mjs. */
-import { ImageLoader, Texture } from 'three/webgpu';
-import { uniform } from 'three/tsl';
+import { DataTexture, ImageLoader, Texture } from 'three/webgpu';
+import { uniform, uniformTexture } from 'three/tsl';
 
 export const PLUME_COLUMNS = 16;
 const CLIP_FRAMES = 64;
@@ -17,29 +17,42 @@ export function plumeFrame(t: number, seed: number) {
 
 export function createPlumeAtlas() {
   const active = uniform(0);
-  const sheet = new Texture();
-  const ready =
-    typeof document === 'undefined'
-      ? Promise.resolve()
-      : new ImageLoader().loadAsync(import.meta.env.BASE_URL + 'assets/textures/impact/plumes.png').then(
-          (image) => {
-            sheet.image = image;
-            sheet.needsUpdate = true;
-          },
-          () => {
-            // On failure the shader keeps using its seeded procedural fallback.
-          },
-        );
-  sheet.name = 'plume-density-light-fire';
-  // Packed linear data. The first cell occupies the top left of the image.
-  sheet.flipY = false;
+  // Both frame samples share one binding. WebGPU can't resize an uploaded texture.
+  const pixel = new DataTexture(new Uint8Array(4), 1, 1);
+  pixel.needsUpdate = true;
+  const sheet = uniformTexture(pixel);
+  let disposed = false;
+
+  async function load() {
+    if (typeof document === 'undefined') return;
+    try {
+      const url = import.meta.env.BASE_URL + 'assets/textures/impact/plumes.webp';
+      const image = await new ImageLoader().setPriority('low').loadAsync(url);
+      await image.decode();
+      if (disposed) return;
+      const atlas = new Texture(image);
+      atlas.name = 'plume-density-light-fire';
+      // Packed linear data. The first cell occupies the top left of the image.
+      atlas.flipY = false;
+      atlas.needsUpdate = true;
+      sheet.value = atlas;
+    } catch {
+      // A failed request or decode leaves the seeded procedural fallback available.
+    }
+  }
+
   return {
     sheet,
     active,
-    ready,
+    ready: load(),
     start() {
       // A late decode or missing file must never swap art midway through a paused effect.
-      active.value = sheet.image ? 1 : 0;
+      active.value = sheet.value === pixel ? 0 : 1;
+    },
+    dispose() {
+      disposed = true;
+      if (sheet.value !== pixel) sheet.value.dispose();
+      pixel.dispose();
     },
   };
 }

@@ -13,6 +13,8 @@ export default defineConfig({
         for (const file of [
           'terrain/island-01.u16',
           'terrain/island-01.masks.u8',
+          'models/wx17-start.glb',
+          'models/launcher-01.glb',
           'models/vegetation-01.glb',
           'models/course-01.glb',
           'models/civilian-01.glb',

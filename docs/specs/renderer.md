@@ -18,6 +18,9 @@ quality tiers (low / medium / high) every render module reads. One codebase for 
    WebGL2 backend otherwise.
 2. URL flag `?webgl=1` (also `true`) forces the WebGL2 backend (`forceWebGL: true`) — for A/B testing on devices.
 3. `createRenderContext` is **async**: it awaits `renderer.init()` so the chosen backend (`'webgpu' | 'webgl2'`) is known.
+   If initialization stalls for five seconds, retry once on a fresh WebGL2 renderer with the same graphics settings.
+   Forced WebGL2 gets one five-second attempt. A WebGL2 timeout reports a startup error. Only the active renderer
+   attaches its canvas. An abandoned renderer is disposed if initialization completes later.
 4. The canvas fills its parent element. A `ResizeObserver` on the parent (plus `window` `resize`) updates the renderer
    size and notifies `onResize(width, height)` listeners (the camera module updates its aspect there).
 5. The maximum pixel ratio is `min(devicePixelRatio, tier.pixelRatioCap)`. The optional

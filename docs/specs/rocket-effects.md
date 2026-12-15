@@ -165,7 +165,11 @@ On Medium and higher, each existing ground streak releases up to seven smaller
 companions. Reuse the same instanced draw and clear them on retry. Let a few
 grains drift as the outer wisps break up. Dissipate foreground trail particles
 more quickly after ground contact, keeping splash and flight presentation unchanged.
-Resolve `ready` at startup after loading or selecting the procedural fallback.
+Fetch and decode the sheet in the background at low priority. Startup never waits for
+the effects `ready` promise. Keep a valid 1 × 1 texture bound until the sheet is ready.
+An impact that starts before decode completes uses procedural smoke for its full
+duration, including pauses. Only the next impact can switch to the baked sheet.
+Resolve `ready` on successful decode or failure so tests can wait for a stable choice.
 
 ## 3. Parameters (`src/config/effects.ts`)
 | Name | Value | Unit | Notes |
@@ -238,6 +242,12 @@ Run `node assets-src/textures/impact/bake.mjs` from the repository root with Nod
 to regenerate `public/assets/textures/impact/plumes.png`. The script uses four workers
 to render animated noise volumes, each 96 slices deep. Red stores coverage. Green and
 blue store directional scattering and internal glow, both weighted by coverage.
+Generate the 3584² runtime WebP from that PNG with Pillow 11.3.0 offline.
+
+```sh
+python -c "from PIL import Image; p='public/assets/textures/impact/plumes'; Image.open(p+'.png').save(p+'.webp', quality=95, method=4)"
+```
+
 Sample the sheet as linear data and blend neighbouring frames before recovering
 the two light channels. The sprites follow world-space trajectories. Directional
 shading is baked into the frames, so it cannot track a moving sun.
@@ -271,6 +281,12 @@ Sound, physical debris, changes to terrain data, wind from settings.
 
 ## Verification of Distance Run impacts
 
+With the atlas request held open, Chrome rendered the procedural fallback on both
+WebGPU and WebGL2. Releasing the request left the paused frame pixel-identical.
+The next impact used the baked texture. Compared with the PNG at 0.32 s in the
+same 480 × 320 scene, the WebP differed by less than 0.4 levels out of 255 on
+average in each channel. The transfer fell from 14,506,557 to 2,419,718 bytes.
+
 The 2026-12-15 studio pass covered four visual iterations. The first showed
 flat dust ovals. The second improved contrast but left rigid spokes of smoke.
 The third shortened the spokes, dispersed the foreground trail and kept a few
@@ -293,6 +309,8 @@ The same production preview showed the impact from a higher-speed run at 40,991 
 The separate Ground Impact suite checks sorting, fading, eye height, pause, resets and event isolation.
 
 ## Changelog
+
+- 2026-12-15 — Load the full-resolution WebP in the background and keep procedural smoke for impacts that begin before decode.
 
 - 2026-12-15 — Implemented §2.16. Verified the in-game effect on both backends and ran 69 effects tests.
 

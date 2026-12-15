@@ -79,8 +79,8 @@ export function createGroundImpact() {
   const warp = turbulence.mul(dust.mul(0.19).add(0.155).add(strand.mul(0.18)));
   const warped = uv().add(warp).add(curl).clamp(0.01, 0.99);
   const sprite = vec2(warped.x, warped.y.oneMinus());
-  const first = texture(atlas.sheet, sprite.add(index).div(PLUME_COLUMNS));
-  const second = texture(atlas.sheet, sprite.add(adjacent).div(PLUME_COLUMNS));
+  const first = atlas.sheet.sample(sprite.add(index).div(PLUME_COLUMNS));
+  const second = atlas.sheet.sample(sprite.add(adjacent).div(PLUME_COLUMNS));
   const baked = mix(first.rgb, second.rgb, frame.fract());
   const fallback = smoothstep(0.32, 0.93, radius.sub(folds.mul(0.75))).oneMinus();
   const unpack = baked.gb.div(baked.r.max(0.035)).clamp();
@@ -182,7 +182,7 @@ export function createGroundImpact() {
       reset();
       mesh.geometry.dispose();
       material.dispose();
-      atlas.sheet.dispose();
+      atlas.dispose();
       tile.dispose();
     },
   };

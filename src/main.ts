@@ -19,7 +19,12 @@ startup
     });
   })
   .catch((err: unknown) => {
-    loading?.remove();
     console.error(err);
-    root.textContent = 'Failed to start the game. Your browser may not support WebGL2/WebGPU.';
+    const status = loading?.querySelector('output');
+    if (status)
+      status.textContent = 'Could not start the game. Check your connection and browser graphics support.';
+    const retry = document.createElement('button');
+    retry.textContent = 'Retry';
+    retry.onclick = () => location.reload();
+    (loading ?? root).append(retry);
   });

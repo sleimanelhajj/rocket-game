@@ -49,15 +49,38 @@ function invalidateMaterials(scene: Scene): void {
   });
 }
 
+const INIT_TIMEOUT_MS = 5000;
+
+async function initRenderer(
+  antialias: boolean,
+  forceWebGL: boolean,
+  powerPreference?: RenderContextOptions['powerPreference'],
+): Promise<WebGPURenderer> {
+  const renderer = new WebGPURenderer({ antialias, forceWebGL, powerPreference });
+  const ready = Promise.resolve(renderer.init()).then(() => renderer);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), INIT_TIMEOUT_MS);
+    });
+    if (await Promise.race([ready, timeout])) return renderer;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  // Three handles backend rejection itself. A pending adapter request cannot be cancelled.
+  void ready.then(() => renderer.dispose()).catch(() => {});
+  if (forceWebGL) throw new Error('WebGL2 initialization timed out. Please retry or check hardware acceleration.');
+  return initRenderer(antialias, true, powerPreference);
+}
+
 export async function createRenderContext(
   canvasParent: HTMLElement,
   graphics: GraphicsQualitySettings,
   options: RenderContextOptions = {},
 ): Promise<RenderContext> {
   const forceWebGL = options.forceWebGL ?? shouldForceWebGL(window.location.search);
-  const params = { antialias: graphics.antialias, forceWebGL, powerPreference: options.powerPreference };
-  const renderer = new WebGPURenderer(params);
-  await renderer.init();
+  const renderer = await initRenderer(graphics.antialias, forceWebGL, options.powerPreference);
 
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;

@@ -51,6 +51,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | implemented | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
 | [PBR authoring](specs/hero-materials.md) | implemented | 1 | `assets-src/textures/distance-hero/` |
+| [Startup delivery](specs/startup-delivery.md) | implemented | 1 | `src/game/startup-downloads.ts`, `scripts/build-startup.mjs` |
 | [Visual review](specs/distance-art-review.md) | implemented | 1 | `scripts/hero-review.mjs`, `scripts/round-check.mjs` |
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
 | [Spatial flight sound, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |

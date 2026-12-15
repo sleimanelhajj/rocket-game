@@ -3,6 +3,7 @@
  * code-built placeholders when no models are available. Spec: docs/specs/missile-view.md §2–3
  */
 import type { Object3D } from 'three/webgpu';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Pose } from '@/core';
 import { VEHICLE_MODELS, type VehicleModelsConfig } from '@/config/missile-visuals';
@@ -40,6 +41,23 @@ export async function loadVehicleModels(
   return { missile, launcher };
 }
 
+/** Same scene and pivots as the master export, with small embedded first-frame maps. */
+export function loadStartupModels(request: (url: string) => Promise<Response>, signal: AbortSignal) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const base = import.meta.env.BASE_URL;
+  const load: ModelLoadFn = async (url) => {
+    const file = await request(
+      url === base + VEHICLE_MODELS.missile.url ? base + 'assets/models/wx17-start.glb' : url,
+    );
+    if (!file.ok) throw Error('Startup model unavailable');
+    return (await loader.parseAsync(await file.arrayBuffer(), '')).scene;
+  };
+  const cancelled = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+  return Promise.race([loadVehicleModels(VEHICLE_MODELS, load, base), cancelled]);
+}
+
 export interface VehicleViews {
   readonly missile: MissileView;
   readonly launcher: LauncherView;
@@ -47,7 +65,11 @@ export interface VehicleViews {
 }
 
 /** GLB views when models are given, otherwise the placeholder views. */
-export function createVehicleViews(models: VehicleModels | null, launchPose: Pose, groundY: number): VehicleViews {
+export function createVehicleViews(
+  models: VehicleModels | null,
+  launchPose: Pose,
+  groundY: number,
+): VehicleViews {
   if (models) {
     return {
       missile: createGlbMissileView(models.missile),
