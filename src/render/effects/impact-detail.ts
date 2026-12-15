@@ -17,6 +17,8 @@ import {
 import type { EffectsLevel } from '@/config/graphics';
 import type { EffectsConfig } from '@/config/effects';
 import { createSurfaceResponse } from './surface-response';
+import type { ImpactLight } from './impact-light';
+import { VEGETATION_CONFIG } from '@/config/vegetation';
 import { createRng } from '@/core';
 import type { Point3 } from './emitters';
 const counts = { low: 0, medium: 10, high: 22, ultra: 36 };
@@ -52,6 +54,7 @@ function wake() {
 export function createImpactDetail(
   cfg: EffectsConfig['surface'],
   tile: DataTexture,
+  lighting: ImpactLight,
   ground?: (x: number, z: number) => number,
 ) {
   const group = new Group();
@@ -130,7 +133,7 @@ export function createImpactDetail(
       return;
     }
     const state = impactDetail(tier, age);
-    patch.update(age, state.radius, state.alpha * (tier === 'low' ? 0.4 : 0.87));
+    patch.update(age, state.radius, state.alpha * lighting.dust * (tier === 'low' ? 0.4 : 0.87));
     if (age >= 1.83) {
       group.visible = false;
       sparks.visible = false;
@@ -147,17 +150,27 @@ export function createImpactDetail(
       const d = (1 - drag) / dragRate;
       const f = 1 - t / (drift ? 1.65 : p.life);
       const roll = drift ? t * 0.64 * Math.sin(t * 6 + i) : 0;
+      const gust = drift ? lighting.wind * 2.7 * t * t : 0;
+      const { dirX, dirZ } = VEGETATION_CONFIG.wind;
       const y = drift ? d * p.y + 1.4 * t - 1.35 * t * t : t * (p.y - 11 * t);
-      pos.set(d * p.x + roll, 0.26 + y, d * p.z);
+      pos.set(d * p.x + roll + dirX * gust, 0.26 + y, d * p.z + dirZ * gust);
       if (f <= 0 || pos.y < floor + 0.04) continue;
       dir.set(drag * p.x, p.y - 22 * t, drag * p.z);
       const { chip } = p;
-      const width = p.width * (chip ? 1.9 : drift ? 1.54 : 1);
-      scale.set(width, chip ? width * 1.74 : 0.016 + dir.length() * p.length * f, width);
+      const width = p.width * (chip ? 1.8 : drift ? 1.85 : 0.92) * Math.min(1, f * 5);
+      scale.set(
+        width,
+        chip ? width * 1.74 : drift ? width * 1.4 : width + dir.length() * p.length * f,
+        width,
+      );
       rotation.setFromUnitVectors(axis, dir.normalize());
       sparks.setMatrixAt(sparks.count, mat.compose(pos, rotation, scale));
       if (chip) tint.setRGB(0.14 * f, 0.09 * f, 0.055 * f);
-      else tint.setRGB(6.5 * f, 1.19 * f * f, 0.09 * f ** 4);
+      else {
+        const pulse = drift ? 1 + 0.37 * Math.sin(i + 17 * age) : 1;
+        const glow = f * pulse * (1 - lighting.rain * (drift ? 0.67 : 0.18));
+        tint.setRGB(5.6 * glow, 1.2 * glow * f, 0.088 * glow * f ** 3);
+      }
       sparks.setColorAt(sparks.count++, tint);
     }
     sparks.visible = sparks.count > 0;
@@ -167,6 +180,7 @@ export function createImpactDetail(
   return {
     group,
     mark: patch.mesh,
+    groundPlane: patch.groundPlane,
     update,
     start(at: Point3, water: boolean, floorOffset = 0) {
       age = 0;

@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Highland survey · Distance Run</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141614'/%3E%3Cpath d='M3 23 13 8 23 23M13 23 22 12 29 23' fill='none' stroke='%23ffc16e' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root {
+  --ground:#101311; --paper:#f2f1e9; --muted:#abb2aa; --accent:#ffc16e;
+  --well:#1b201e; --rule:#343b36; --line:#4d554f;
+  --mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  --gap:clamp(14px,1.8vw,30px);
+  color-scheme:dark;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+html { scroll-behavior:smooth; scroll-padding-top:18px }
+html:has(dialog[open]) { overflow:hidden }
+body { background:var(--ground); color:var(--paper); margin:0; font:400 15px/1.45 'Segoe UI',system-ui,sans-serif; -webkit-font-smoothing:antialiased }
+main,header,footer { width:min(92%,1580px,max(1040px,calc(235vh - 535px))); margin:auto }
+h1,h2,p,figure { margin:0 }
+h1,h2 { font:400 clamp(43px,4.6vw,74px)/1.03 Georgia,'Times New Roman',serif; letter-spacing:-.045em; text-wrap:balance }
+button,select,a { color:inherit; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent }
+button { background:none; border:0; padding:0 }
+a { text-decoration:none }
+button,a { transition:color .15s,background-color .15s,border-color .15s }
+button:hover,a:hover { color:var(--accent) }
+:focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex:none }
+.symbols { position:absolute; width:0; height:0 }
+img,video { display:block; width:100%; height:auto }
+.bar,.row,.group,.control,.part,.mast,nav,footer { display:flex; align-items:center }
+.bar,footer { justify-content:space-between }
+.row { gap:12px }
+.group { gap:6px }
+.mono,.number,.side { font:500 11px/1.3 var(--mono); text-transform:uppercase; letter-spacing:.12em }
+header { padding:19px 0; border-bottom:1px solid var(--rule); gap:10px }
+.mast { gap:12px }
+.peak { width:39px; height:29px; color:var(--accent); stroke-width:2.2 }
+.mast strong { font-size:19px; font-weight:650; letter-spacing:-.035em; white-space:nowrap }
+.mast .mono { border-left:1px solid var(--line); padding:2px 0 2px 15px; color:var(--muted); margin-left:4px }
+nav { gap:clamp(15px,2.5vw,42px); color:var(--muted); font-size:14px }
+nav a { padding:5px 0 }
+nav a[aria-current] { color:var(--accent) }
+.heading { margin:clamp(22px,2vw,36px) 0 22px; gap:18px; align-items:center }
+.heading .counter { letter-spacing:.04em; color:var(--muted); margin-top:9px; font:400 13px var(--mono) }
+.counter b { color:var(--accent); font-weight:500 }
+.heading .row { gap:clamp(12px,1.4vw,23px) }
+.controls { display:flex; gap:6px; align-items:center }
+.select { display:flex; align-items:center; position:relative; border:1px solid var(--line); border-radius:5px; background:var(--well) }
+.select:hover { border-color:var(--muted) }
+.select .side { position:absolute; left:13px; color:var(--muted); font-size:10px; pointer-events:none }
+.select svg { position:absolute; right:10px; pointer-events:none; width:16px }
+.select select { border:0; background:transparent; padding:0 31px 0 58px; height:44px; min-width:164px; font-weight:550; appearance:none; border-radius:5px }
+.select:last-child select { color:var(--accent) }
+option { color:var(--paper); background:var(--well) }
+.icon,.control { justify-content:center; min-width:40px; min-height:40px; border-radius:4px; display:inline-flex; align-items:center }
+.icon:hover,.control:hover { background:#262b27 }
+.icon[disabled] { opacity:.4 }
+.control { gap:8px; padding:0 12px; font-size:14px }
+#swap { color:var(--muted) }
+#swap:hover { color:var(--accent) }
+.stage { display:grid; grid-template-columns:minmax(0,1fr) 21%; gap:var(--gap) }
+.viewer {
+  position:relative; width:100%; min-width:0; aspect-ratio:16/9; isolation:isolate; overflow:hidden;
+  --cut:46%; background:var(--well); border-radius:5px; user-select:none;
+}
+.viewer img,.frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.viewer img { pointer-events:none; background:var(--well) }
+#left-photo { clip-path:inset(0 calc(100% - var(--cut)) 0 0) }
+#divider {
+  position:absolute; inset:0; width:100%; height:100%; cursor:ew-resize;
+  appearance:none; margin:0; opacity:0; touch-action:pan-y; z-index:3;
+}
+#divider::-webkit-slider-thumb { appearance:none; width:1px; height:100% }
+#divider::-moz-range-thumb { border:0; width:1px; height:100% }
+.viewer:has(#divider:focus-visible) { outline:3px solid var(--accent); outline-offset:3px }
+.seam { position:absolute; left:var(--cut); top:0; bottom:0; border-left:2px solid var(--paper); transform:translateX(-1px); filter:drop-shadow(0 0 3px #0005); pointer-events:none }
+.handle { position:absolute; top:50%; left:-1px; transform:translate(-50%,-50%); background:var(--paper); border-radius:50%; color:#141815; display:grid; place-items:center; width:44px; height:44px; transition:background .15s }
+.handle svg { width:26px; height:26px; stroke-width:1.8 }
+#divider:is(:hover,:focus-visible,:active) + .seam .handle { background:var(--accent) }
+#scene-list { display:grid; grid-template-rows:repeat(6,minmax(0,1fr)); gap:clamp(6px,.7vw,14px); min-width:0; min-height:0 }
+.scene { display:grid; grid-template-columns:47% minmax(0,1fr); text-align:left; align-items:center; gap:clamp(10px,1.2vw,20px); min-height:0; color:#d3d6d0; border-radius:4px }
+.frame { display:block; width:100%; overflow:hidden; background:var(--well); border-radius:4px; position:relative; aspect-ratio:16/9 }
+.frame img { object-fit:cover; transition:transform .3s,opacity .2s }
+.scene .frame img { opacity:.75 }
+.scene:hover .frame img,.scene[aria-pressed=true] .frame img { opacity:1 }
+.scene[aria-pressed=true] { color:var(--accent) }
+.scene[aria-pressed=true] .frame::after { content:''; position:absolute; inset:0; border-radius:inherit; border:2px solid var(--accent) }
+.scene:hover img,.study:hover img { transform:scale(1.045) }
+.scene-name { font-size:clamp(13px,1.1vw,17px); font-weight:550; line-height:1.25; letter-spacing:-.01em }
+.number { display:block; color:var(--muted); margin:0 0 6px; font-size:11px }
+.scene[aria-pressed=true] .number { color:var(--accent) }
+.bottom { gap:8px; margin-top:15px; min-height:42px }
+.bottom p { display:flex; gap:10px; align-items:center; font-size:14px; color:var(--muted) }
+.bottom p svg { color:var(--paper) }
+.switch { border:1px solid var(--rule); border-radius:5px; padding:3px; gap:2px; background:#141815 }
+.switch button { min-height:34px; padding:0 13px; display:flex; justify-content:center; align-items:center; gap:8px; font-size:13px; color:#c5ccc5; border-radius:3px; white-space:nowrap }
+.switch button[aria-pressed=true] { color:var(--paper); background:#2c332e }
+.switch button:hover { color:var(--accent) }
+.switch i { display:inline-block; height:12px; width:16px; border:1px solid currentColor; border-radius:2px }
+.switch [data-cut="100"] i { background:var(--paper); border-color:var(--paper) }
+.switch [data-cut="50"] i { background:linear-gradient(to right, var(--paper) 48%, transparent 48% 54%,var(--accent) 54%); border:0 }
+.switch [data-cut="0"] i { background:var(--accent); border-color:var(--accent) }
+.controls-bottom { gap:12px }
+.readings { margin:21px 0 0; border-top:1px solid var(--rule); padding-top:18px; display:grid; gap:10px; grid-template-columns:1fr auto 1fr; align-items:center; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
+.readings > :last-child { text-align:right }
+.readings b { color:var(--paper); font-weight:600 }
+.readings > :last-child b { color:var(--accent) }
+.readings span { display:block; margin-top:4px }
+.readings small { text-align:center; line-height:1.5; font-size:12px }
+#enlarged .readings { display:none }
+@media(max-width:700px) {
+  .readings { grid-template-columns:1fr 1fr; font-size:12px }
+  .readings small { order:3; grid-column:1/-1 }
+}
+.arrows { gap:0; border:1px solid var(--rule); border-radius:5px }
+.section { margin-top:clamp(50px,6vw,96px); padding-top:28px; border-top:1px solid var(--rule) }
+.section-title { margin-bottom:24px; display:flex; align-items:baseline; gap:18px }
+.section-title .mono { color:var(--accent); letter-spacing:.04em; font-size:13px }
+h2 { font-size:clamp(36px,3.6vw,55px) }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(22px,2.4vw,40px) var(--gap) }
+.study { text-align:left; display:block }
+.study .frame,.film video { border-radius:5px }
+.study .bar,.film figcaption { padding:12px 0 0; gap:9px; font-size:clamp(15px,1.25vw,20px); letter-spacing:-.02em; font-weight:500 }
+.study .bar svg,.film figcaption svg { width:16px; height:16px; color:var(--muted) }
+.study:hover .bar svg,.film a:hover svg { color:var(--accent) }
+.film video { aspect-ratio:16/9; background:#070908; object-fit:contain }
+.film figcaption a { display:flex; align-items:center; justify-content:space-between; gap:12px }
+footer { margin-top:clamp(50px,5vw,88px); border-top:1px solid var(--rule); padding:22px 0 30px; font-size:14px; color:var(--muted) }
+footer .row { gap:8px }
+footer .peak { width:31px }
+dialog { border:none; padding:0; margin:auto; max-width:none; max-height:100dvh; color:var(--paper); background:transparent; overscroll-behavior:contain }
+dialog::backdrop { background:#0b0d0cf7 }
+#enlarged { width:min(96vw, max(760px,calc(177.778dvh - 316px))) }
+#enlarged #scene-list { display:none }
+#enlarged .stage { display:block }
+#enlarged .heading { margin:12px 0 16px }
+#enlarged h1 { font-size:clamp(30px,3vw,48px) }
+#enlarged .bottom { margin-bottom:12px }
+#study-dialog { width:min(96vw, max(640px,calc(177.778dvh - 190px))) }
+#study-dialog .bar { min-height:65px }
+#study-dialog img { width:100%; max-height:calc(100dvh - 94px); object-fit:contain; background:#0a0c0a; border-radius:4px }
+#study-title { font:400 clamp(23px,2.3vw,38px)/1.2 Georgia,serif; letter-spacing:-.025em }
+#still-open { margin-right:12px }
+@media(max-width:1020px) {
+  .stage { grid-template-columns:minmax(0,1fr) 22% }
+  .scene { gap:8px; grid-template-columns:43% 1fr }
+  .scene-name { font-size:13px }
+  .number { margin-bottom:2px; font-size:10px }
+  .heading { margin:19px 0 }
+  .select select { min-width:145px; padding-left:49px; font-size:14px }
+  .select .side { left:10px }
+  .bottom p { font-size:13px; gap:6px }
+  .controls-bottom { gap:7px }
+  .switch button { padding:0 10px }
+  .control { padding:0 8px }
+}
+@media(max-width:850px) {
+  main,header,footer { width:93% }
+  .mast .mono { display:none }
+  .stage { display:flex; flex-direction:column; gap:15px }
+  .viewer { order:0; flex:none }
+  #scene-list { grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:auto; gap:9px }
+  .scene { display:block; text-align:center }
+  .scene-name { display:block; margin-top:7px; font-size:12px }
+  .number,.bottom p { display:none }
+  .controls-bottom { gap:6px }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .study:first-child,.film:first-child { grid-column:1/-1 }
+  .section { padding-top:23px }
+  .section-title { margin-bottom:18px }
+}
+@media(max-width:680px) {
+  .heading { align-items:stretch; flex-direction:column; gap:16px; margin:23px 0 14px }
+  .heading .row { flex-direction:row-reverse; justify-content:space-between }
+  .heading .counter { font-size:12px }
+  .controls { justify-content:center; gap:4px }
+  .select { flex:1; min-width:0 }
+  .select select { width:100%; min-width:0; padding-left:54px }
+  .handle { width:35px; height:35px }
+  .handle svg { width:21px; height:21px }
+  #scene-list { grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px 10px }
+  .scene-name { margin-top:5px; font-size:13px }
+  #still-open { margin-right:0 }
+  .control span,#study-count { display:none }
+  .film-grid { grid-template-columns:1fr }
+  footer .mono { font-size:10px }
+}
+@media(max-width:510px) {
+  main,header,footer { width:92% }
+  header { padding:13px 0 }
+  .mast { gap:7px }
+  .mast strong { font-size:16px }
+  .mast .peak { width:27px }
+  nav { gap:13px; font-size:13px }
+  .switch button { gap:5px; padding:0 7px; font-size:12px }
+  .switch i { width:11px; height:10px }
+  .select .side { left:8px; font-size:9px }
+  .select select { padding:0 22px 0 42px; font-size:13px }
+  .select svg { right:6px; width:13px }
+  .section-title { gap:12px }
+  .study .bar { padding-top:7px; font-size:14px }
+  .bottom,.controls-bottom { gap:3px }
+  .arrows .icon { min-width:36px }
+  .bottom .control { min-width:34px; padding:0 }
+  #study-dialog .row { gap:4px }
+  #study-dialog .icon { min-width:34px }
+}
+@media(max-width:385px) {
+  .side,.switch i,.mast .peak { display:none }
+  .select select { padding-left:12px }
+  .switch button { padding:0 6px }
+  nav { gap:10px; font-size:12px }
+  #study-title { font-size:20px }
+}
+@media(prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto }
+  * { transition:none!important }
+}
+</style>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 43 28"><path d="m1 24 15-21 6 9m-12 12 6-9 3 4m-3 5 13-18 13 18m-18 0 5-7 5 7"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="swap-icon" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="open" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  <symbol id="launch" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="drag" viewBox="0 0 24 24"><path d="m7 8-4 4 4 4m10-8 4 4-4 4M12 5v14"/></symbol>
+</svg>
+<header class="bar">
+  <a class="mast" href="#top">
+    <svg class="peak" aria-hidden="true"><use href="#mark"/></svg>
+    <strong>Distance Run</strong><span class="mono">Highland survey</span>
+  </a>
+  <nav aria-label="Gallery"><a href="#compare" aria-current="location">Compare</a><a href="#weather">Weather</a><a href="#films">Films</a></nav>
+</header>
+<main>
+  <section id="compare" aria-label="Scene comparison">
+    <div id="compare-panel">
+      <div class="bar heading">
+        <div class="row">
+          <span class="counter"><b id="scene-count">01</b> / 06</span>
+          <h1 id="scene-title" aria-live="polite">Village</h1>
+        </div>
+        <div class="controls" role="group" aria-label="Choose phases">
+          <label class="select">
+            <span class="side">Left</span>
+            <select id="phase-left" aria-label="Left phase">
+              <option value="p2" selected>Phase 2</option>
+              <option value="p25">Phase 2.5</option>
+              <option value="p3">Phase 3</option>
+            </select>
+            <svg aria-hidden="true"><use href="#chevron"/></svg>
+          </label>
+          <button type="button" id="swap" class="icon" title="Swap sides" aria-label="Swap sides">
+            <svg aria-hidden="true"><use href="#swap-icon"/></svg>
+          </button>
+          <label class="select">
+            <span class="side">Right</span>
+            <select id="phase-right" aria-label="Right phase">
+              <option value="p2">Phase 2</option>
+              <option value="p25">Phase 2.5</option>
+              <option value="p3" selected>Phase 3</option>
+            </select>
+            <svg aria-hidden="true"><use href="#chevron"/></svg>
+          </label>
+        </div>
+      </div>
+      <div class="stage">
+        <div id="viewer" class="viewer">
+          <img id="right-photo" alt="Village, Phase 3" src="./p3/village.jpg" fetchpriority="high">
+          <img id="left-photo" alt="Village, Phase 2" src="./p2/village.jpg" fetchpriority="high">
+          <input id="divider" type="range" min="0" max="100" value="46" aria-label="Image comparison divider" aria-describedby="hint">
+          <span id="seam" class="seam" aria-hidden="true">
+            <span class="handle"><svg><use href="#drag"/></svg></span>
+          </span>
+        </div>
+        <div id="scene-list" role="group" aria-label="Choose a scene"></div>
+      </div>
+      <div class="bar bottom">
+        <div class="group switch" role="group" aria-label="Comparison layout">
+          <button type="button" data-cut="100"><i></i><span>Phase 2</span></button>
+          <button type="button" data-cut="50" title="Center the divider"><i></i><span>Split</span></button>
+          <button type="button" data-cut="0"><i></i><span>Phase 3</span></button>
+        </div>
+        <p id="hint"><svg aria-hidden="true"><use href="#drag"/></svg>Drag the divider to compare</p>
+        <div class="group controls-bottom">
+          <button type="button" class="control" id="expand" title="Expand view" aria-label="Expand view">
+            <svg aria-hidden="true"><use href="#open"/></svg><span>Expand</span>
+          </button>
+          <div class="group arrows">
+            <button type="button" id="prev-scene" class="icon" title="Previous scene" aria-label="Previous scene"><svg aria-hidden="true"><use href="#left"/></svg></button>
+            <button type="button" id="next-scene" class="icon" title="Next scene" aria-label="Next scene"><svg aria-hidden="true"><use href="#right"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="readings" aria-live="polite">
+    <div id="left-reading"></div>
+    <small>WebGPU High · 1920×1080 display<br>Single tour sample · Adaptive rendering</small>
+    <div id="right-reading"></div>
+  </div>
+  <section id="weather" class="section" aria-labelledby="weather-title">
+    <div class="section-title"><span class="mono">02</span><h2 id="weather-title">Light &amp; weather</h2></div>
+    <div id="weather-list" class="grid"></div>
+  </section>
+
+  <section id="films" class="section" aria-labelledby="films-title">
+    <div class="section-title"><span class="mono">03</span><h2 id="films-title">In motion</h2></div>
+    <div class="grid film-grid">
+      <figure class="film">
+        <video aria-label="Distance Run gameplay" controls playsinline preload="metadata" poster="./p3/pad.jpg" src="./gameplay.mp4"></video>
+        <figcaption><a href="./gameplay.mp4" target="_blank" rel="noopener">Distance Run gameplay<svg aria-hidden="true"><use href="#launch"/></svg></a></figcaption>
+      </figure>
+      <figure class="film">
+        <video aria-label="Weather over the valley" controls playsinline preload="metadata" poster="./weather/golden.jpg" src="./weather.mp4"></video>
+        <figcaption><a href="./weather.mp4" target="_blank" rel="noopener">Weather over the valley<svg aria-hidden="true"><use href="#launch"/></svg></a></figcaption>
+      </figure>
+      <figure class="film">
+        <video aria-label="Impact comparison" controls playsinline preload="metadata" poster="./weather/impact.jpg" src="./impact.mp4"></video>
+        <figcaption><a href="./impact.mp4" target="_blank" rel="noopener">Impact comparison<svg aria-hidden="true"><use href="#launch"/></svg></a></figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+<footer>
+  <span class="row mono"><svg class="peak" aria-hidden="true"><use href="#mark"/></svg>Highland survey</span>
+  <a href="#top">Back to top ↑</a>
+</footer>
+
+<dialog id="enlarged" aria-label="Expanded scene comparison"></dialog>
+<dialog id="study-dialog" aria-labelledby="study-title">
+  <div class="bar">
+    <div class="row"><span class="counter" id="study-count"></span><h2 id="study-title" aria-live="polite"></h2></div>
+    <div class="group">
+      <a class="control" id="still-open" title="Open original image" aria-label="Open original image" target="_blank" rel="noopener">
+        <span>Original</span><svg aria-hidden="true"><use href="#launch"/></svg>
+      </a>
+      <button type="button" class="icon" id="prev-still" title="Previous still" aria-label="Previous still"><svg aria-hidden="true"><use href="#left"/></svg></button>
+      <button type="button" class="icon" id="next-still" title="Next still" aria-label="Next still"><svg aria-hidden="true"><use href="#right"/></svg></button>
+      <button type="button" class="icon" id="close-still" aria-label="Close image" title="Close image" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+  </div>
+  <img id="study-photo" alt="">
+</dialog>
+<script>
+'use strict';
+const scenes = [
+  ['village', 'Village'], ['woodland', 'Woodland'], ['aerial', 'Aerial view'],
+  ['pad', 'Launch pad'], ['menu', 'Main menu'], ['workshop', 'Workshop']
+];
+const readings = /*READINGS*/{};
+const weather = [
+  ['clear', 'Clear skies'], ['golden', 'Golden hour'], ['overcast', 'Overcast'],
+  ['downpour', 'Downpour'], ['concrete', 'Concrete detail'], ['puddles', 'Puddles'],
+  ['after', 'After the rain'], ['mountains', 'Mountain light'], ['partly', 'Broken cloud'],
+  ['mist', 'Valley mist'], ['forestrain', 'Forest in rain'], ['wetroad', 'Wet road'],
+  ['seashore', 'Coastline'], ['drizzle', 'Drizzle'], ['impact', 'Impact']
+];
+const id = name => document.getElementById(name);
+const two = n => String(n).padStart(2, '0');
+const photo = (folder, key) => './' + folder + '/' + key + '.jpg';
+const left = id('phase-left'), right = id('phase-right'), slider = id('divider');
+const label = el => el.selectedOptions[0].text;
+const stage = id('compare-panel'), expanded = id('enlarged'), still = id('study-dialog');
+const layouts = Array.from(document.querySelectorAll('[data-cut]'));
+const clips = Array.from(document.querySelectorAll('video'));
+let scene = 0, study = 0;
+
+function compare(value) {
+  slider.value = value;
+  const cut = Number(slider.value);
+  id('viewer').style.setProperty('--cut', cut + '%');
+  id('seam').hidden = cut === 0 || cut === 100;
+  slider.setAttribute('aria-valuetext', label(left) + ' ' + cut + '%, ' + label(right) + ' ' + (100 - cut) + '%');
+  const active = cut === 100 ? 0 : cut === 0 ? 2 : 1;
+  layouts.forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
+}
+slider.oninput = () => compare(slider.value);
+for (const button of layouts) button.onclick = () => compare(button.dataset.cut);
+id('viewer').ondblclick = () => compare(50);
+
+function showScene(index) {
+  scene = (index + scenes.length) % scenes.length;
+  left.dataset.previous = left.value;
+  right.dataset.previous = right.value;
+  const [key, name] = scenes[scene];
+  id('scene-title').textContent = name;
+  id('scene-count').textContent = two(scene + 1);
+  for (const [select, img] of [[left, id('left-photo')], [right, id('right-photo')]]) {
+    img.alt = name + ', ' + label(select);
+    const out = id(select === left ? 'left-reading' : 'right-reading');
+    const sample = readings[select.value]?.[key];
+    out.replaceChildren();
+    if (sample) {
+      const rate = document.createElement('b'), detail = document.createElement('span');
+      rate.textContent = label(select) + ' · ' + sample.fps + ' FPS';
+      detail.textContent = sample.size + ' · ' + sample.n + ' frames';
+      out.append(rate, detail);
+    }
+    const path = photo(select.value, key);
+    if (img.getAttribute('src') !== path) img.src = path;
+  }
+  Array.from(id('scene-list').children).forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === scene));
+    const img = button.querySelector('img');
+    const path = photo(right.value, scenes[i][0]);
+    if (img.getAttribute('src') !== path) img.src = path;
+  });
+  layouts[0].querySelector('span').textContent = label(left);
+  layouts[2].querySelector('span').textContent = label(right);
+  compare(slider.value);
+}
+scenes.forEach(([,name], i) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'scene';
+  button.innerHTML = '<span class="frame"><img alt="" decoding="async"></span>' +
+    '<span class="scene-name"><span class="number" aria-hidden="true">' + two(i+1) + '</span>' + name + '</span>';
+  button.onclick = () => showScene(i);
+  id('scene-list').appendChild(button);
+});
+function swap() {
+  const previous = left.value;
+  left.value = right.value;
+  right.value = previous;
+  showScene(scene);
+}
+id('swap').onclick = swap;
+for (const [select, other] of [[left, right], [right, left]]) {
+  select.onchange = () => {
+    if (select.value === other.value) other.value = select.dataset.previous;
+    showScene(scene);
+  };
+}
+id('prev-scene').onclick = () => showScene(scene - 1);
+id('next-scene').onclick = () => showScene(scene + 1);
+showScene(0);
+
+function modalButton(open) {
+  const button = id('expand');
+  button.title = open ? 'Close expanded view' : 'Expand view';
+  button.setAttribute('aria-label',button.title);
+  button.querySelector('span').textContent = open ? 'Close' : 'Expand';
+  button.querySelector('use').setAttribute('href',open ? '#close' : '#open');
+}
+function stopFilms(except) {
+  for (const clip of clips) if (clip !== except && !clip.paused) clip.pause();
+}
+for (const clip of clips) clip.addEventListener('play',() => stopFilms(clip));
+id('expand').onclick = () => {
+  if (expanded.open) return expanded.close();
+  stopFilms();
+  id('compare').style.height = id('compare').offsetHeight + 'px';
+  expanded.appendChild(stage);
+  modalButton(true);
+  expanded.showModal();
+  slider.focus({preventScroll:true});
+};
+expanded.onclose = () => {
+  id('compare').appendChild(stage);
+  id('compare').style.height = '';
+  modalButton(false);
+  id('expand').focus({preventScroll:true});
+};
+
+function showStudy(index) {
+  study = (index + weather.length) % weather.length;
+  const [key,name] = weather[study];
+  id('study-title').textContent = name;
+  id('study-count').textContent = two(study+1) + ' / ' + two(weather.length);
+  id('study-photo').alt = name + ', Highland valley';
+  id('study-photo').src = id('still-open').href = photo('weather', key);
+  if (!still.open) {
+    stopFilms();
+    still.showModal();
+  }
+}
+weather.forEach(([key, name], i) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'study';
+  button.innerHTML = '<span class="frame"><img alt="" loading="lazy" decoding="async" src="' + photo('weather', key) + '"></span>' +
+    '<span class="bar">' + name + '<svg aria-hidden="true"><use href="#open"/></svg></span>';
+  button.onclick = () => showStudy(i);
+  id('weather-list').appendChild(button);
+});
+id('prev-still').onclick = () => showStudy(study-1);
+id('next-still').onclick = () => showStudy(study+1);
+id('close-still').onclick = () => still.close();
+for (const dialog of [expanded,still]) {
+  dialog.addEventListener('click',event => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+  });
+}
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input,select,video')) return;
+  const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+  if (!step) return;
+  if (still.open) showStudy(study + step);
+  else if (expanded.open || stage.getBoundingClientRect().bottom > innerHeight/2) showScene(scene + step);
+  else return;
+  event.preventDefault();
+});
+const links = Array.from(document.querySelectorAll('nav a'));
+function updateNavigation() {
+  const nearEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 12;
+  const active = nearEnd || id('films').getBoundingClientRect().top < innerHeight * .35 ? '#films' :
+    id('weather').getBoundingClientRect().top < innerHeight * .35 ? '#weather' : '#compare';
+  for (const link of links) {
+    if (link.hash === active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll',updateNavigation,{passive:true});
+updateNavigation();
+</script>
+</body>
+</html>

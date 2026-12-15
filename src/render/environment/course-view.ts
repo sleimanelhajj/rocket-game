@@ -16,7 +16,7 @@ import { nearRoad } from '@/sim/world/course-roads';
 import { targetPose } from '@/sim/world/target-course';
 import { courseBurstFor } from '@/config/effects';
 import { prepareBreakup, type BuildingBreakup } from './building-breakup';
-import { roadGeometry, roadTexture } from './road-surface';
+import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
 
 const SURFACE_Y = 0.12;
 const SIGN_LIFT = 0.04;
@@ -118,7 +118,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
 
   function begin() {
     const surface = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94 });
-    let asphalt: MeshStandardMaterial | undefined;
+    let asphalt: ReturnType<typeof roadMaterial> | undefined;
     const sign = groundSign();
     resources.add(sign);
     resources.add(surface);
@@ -134,7 +134,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       if (target.route) {
         if (!asphalt) {
           const map = roadTexture();
-          asphalt = new MeshStandardMaterial({ map, roughness: 0.97 });
+          asphalt = roadMaterial(scene, 'asphalt', map);
           resources.add(map);
           resources.add(asphalt);
         }

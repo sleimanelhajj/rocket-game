@@ -204,7 +204,7 @@ table(
   'Pad comparison',
   ['Build and tier', 'Runs', ...timingHeader],
   pad,
-  'Each matrix run requests 50 frames after a 15-frame warmup. Background placement may still be active. The matrix uses the tier’s capped buffer size with adaptive reductions disabled.',
+  'Each matrix run requests 50 frames after a 15-frame warmup. Background placement may still be active. Standard matrix rows use the original capped buffer size with adaptive reductions disabled. The -native rows disable the preset pixel cap too. The -scheduled rows use the updated Phase 2.5 delivery queue. The -fallback row ran on a different backend and is excluded from the WebGPU average.',
 );
 table(
   'Pad memory and repeatability',
@@ -388,6 +388,8 @@ table(
 );
 
 const rounds = [],
+  retained = [],
+  transitions = [],
   phasesPlayed = [],
   trace = [];
 for (const { label, id, mode, data: d } of runs) {
@@ -400,6 +402,17 @@ for (const { label, id, mode, data: d } of runs) {
       const dt = sorted(frames.map((f) => f.dt));
       const end = r.end;
       const counts = r.counts;
+      if (r.retained) {
+        retained.push([
+          tag,
+          i + 1,
+          mib(r.retained.JSHeapUsedSize),
+          r.retained.Nodes,
+          r.retained.JSEventListeners,
+          end?.particles?.smoke,
+          end?.particles?.fire,
+        ]);
+      }
       rounds.push([
         tag,
         i + 1,
@@ -416,6 +429,27 @@ for (const { label, id, mode, data: d } of runs) {
         end?.programs,
         counts?.Nodes,
         counts?.JSEventListeners,
+      ]);
+    }
+    for (const flat of [false, true]) {
+      const attempts = d.rounds.filter((r) => finite(r.resultsAt) && r.cutBlur === flat);
+      if (!attempts.length) continue;
+      const peak = (list) => max(list.map((f) => f.dt));
+      const before = [],
+        after = [];
+      for (const r of attempts) {
+        before.push(peak(r.frames.filter((f) => f.t < r.resultsAt)));
+        after.push(peak(r.frames.filter((f) => f.t >= r.resultsAt)));
+      }
+      transitions.push([
+        tag,
+        flat ? 'Off' : '6px',
+        attempts.length,
+        fmt(median(before)),
+        fmt(max(before)),
+        after.filter(finite).length,
+        fmt(median(after)),
+        fmt(max(after)),
       ]);
     }
     for (const phase of ['ignition', 'flight', 'impact', 'smoke']) {
@@ -459,6 +493,27 @@ table(
   ],
   rounds,
   'Timing covers the recorded run through results. Resource counts and browser heap samples come from the end of the retry window. CDP reports a separate heap measurement after retry.',
+);
+table(
+  'Results transition',
+  [
+    'Run',
+    'Panel blur',
+    'Rounds',
+    'Median peak before',
+    'Worst before',
+    'Observed after',
+    'Median peak after',
+    'Worst after',
+  ],
+  transitions,
+  'For each round the longest frame interval in ms is grouped by whether the frame started before or after the results panel entered the DOM. The panel is observed only until the automated click target is available. The extended session alternates two blurred and two unblurred panels, starting in the middle of a blurred pair. The final CSS uses the unblurred results panel. Other benchmark captures predate this change.',
+);
+table(
+  'Retry retention',
+  ['Run', 'Round', 'CDP JS MiB', 'DOM nodes', 'Listeners', 'Smoke', 'Fire'],
+  retained,
+  'Chrome heap and DOM counters after explicit collection outside the timed run. Particle counts come from the preceding retry frame. Traces for these sessions include the requested collections. The lab itself retains frame, pipeline and timing data.',
 );
 table(
   'Repeated rounds by phase',
@@ -532,7 +587,7 @@ table(
     '≥750 ms',
   ],
   cuts,
-  'The initial pad updates normally. Subsequent windows hold the scene and vary the named feature. GPU shows the median positive timestamp reading in milliseconds. Asynchronous readings can repeat across frames. The last column counts unusually long frame intervals.',
+  'The initial pad updates normally. Subsequent windows hold the scene and vary the named feature. GPU shows the median positive timestamp reading in milliseconds. Asynchronous readings can repeat across frames. The last column counts unusually long frame intervals. The initial Phase 2 capture entered a 1 Hz cadence. Keep the affected rows for diagnosis and exclude them from cost comparisons.',
 );
 if (notes.size) lines.push('## Capture notes', '', ...[...notes].map((s) => '- ' + escape(s)), '');
 if (!runs.length) lines.push('No matching captures were available.', '');

@@ -24,7 +24,6 @@ import {
   If,
   int,
   mix,
-  mx_noise_float,
   normalWorldGeometry,
   positionWorld,
   smoothstep,
@@ -38,6 +37,7 @@ import type { Heightfield } from '@/sim/world/heightfield';
 import type { TerrainMasks } from '@/sim/world/terrain-masks';
 import { buildSmoothTerrainGeometryData, type TerrainRegion } from './terrain-smooth-geometry';
 import { loadCirques, releaseCirques } from './highland-sky-range';
+import { wetFor } from './wet-uniforms';
 import { landUse } from './terrain-land-use';
 import { createStrataTexture, terrainDetail } from './terrain-detail';
 
@@ -457,11 +457,34 @@ export function createTexturedTerrainMaterial(
     .div(seaLevelM - seaFloorM)
     .clamp(0, 1);
   const rain = weather ? weather.x.mul(float(1).sub(frost)) : float(0);
+  const wetSurface = wetFor(weather);
   let clouds: F = float(1);
-  if (weather && detail.cliff) {
-    const shadowUV = p.div(310).sub(vec2(0.016, 0.012).mul(weather.z));
-    clouds = clouds.sub(smoothstep(-0.21, 0.28, mx_noise_float(shadowUV)).mul(weather.y).mul(0.36));
+  if (weather && wetSurface) {
+    const shadowUV = p.sub(vec2(8.8, 6.6).mul(weather.z)).div(650);
+    const shade = texture(wetSurface.atlas, shadowUV.div(6)).r;
+    const cover = smoothstep(0.71, 1.05, shade.add(weather.y.mul(0.63)));
+    // Direct lighting already softens as the cloud deck closes.
+    const relief = weather.y.mul(float(1.39).sub(weather.y)).mul(detail.cliff ? 0.62 : 0.43);
+    clouds = clouds.sub(cover.mul(relief));
   }
+
+  // Water follows the same erosion channels, height scans and land use as
+  // the dry terrain. Broad discolouration outlasts the shallow standing film.
+  const earthOrStone = bed.max(tilled).max(fringe).max(face).max(talus);
+  const permeable = float(1).sub(earthOrStone);
+  const darkening = earthOrStone.mul(0.21).add(0.155).add(moisture.mul(0.089));
+  const hollow = moisture
+    .mul(0.33)
+    .add(drainage.x.mul(0.35))
+    .add(float(1).sub(surface.detail.w).mul(0.49))
+    .sub(grain.mul(0.26));
+  const sealed = bed.max(tilled).max(fringe).max(drainage.x.mul(0.48));
+  const pool = smoothstep(0.86, 1.01, hollow.add(rain.mul(0.52)))
+    .mul(smoothstep(0.41, 0.99, rain))
+    .mul(float(1).sub(smoothstep(0.0004, 0.004, slope)))
+    .mul(sealed)
+    .mul(near)
+    .mul(smoothstep(0.03, 0.3, h));
   const exposure = folded.a.mul(0.71).add(0.45).mul(veins.a.mul(0.55).add(0.57));
   const ao = surface.detail.z.mul(0.76).add(0.24);
   material.colorNode = surface.tint.rgb
@@ -470,11 +493,12 @@ export function createTexturedTerrainMaterial(
     .mul(exposure)
     .mul(float(1).sub(depth.mul(layers.underwaterDarken)))
     .mul(float(1).sub(moisture.mul(0.14)))
-    .mul(float(1).sub(rain.mul(0.39)));
+    .mul(float(1).sub(rain.mul(darkening)).sub(pool.mul(0.16)));
   material.aoNode = ao;
   const diffuse = surface.tint.a.mul(0.83).add(0.165).sub(moisture.mul(0.105)).clamp(0.39, 1);
   const shore = mix(diffuse, float(wet.roughness), waterline.mul(bed));
-  material.roughnessNode = mix(shore, float(0.36), rain.mul(float(0.53).add(face.mul(0.47))));
+  const soaked = shore.mul(permeable.mul(0.45).add(0.39)).add(tilled.mul(0.12));
+  material.roughnessNode = mix(mix(shore, soaked, rain), float(0.13), pool);
   material.metalness = 0;
 
   if (normalMode !== 'off') {
@@ -497,7 +521,9 @@ export function createTexturedTerrainMaterial(
       .add(planar(grit.gb).mul(0.43));
     const chipsOffset = planar(ledges.gb).mul(face.add(talus.mul(0.35)).mul(0.47));
     const world = normalWorldGeometry.add(n).add(contour.mul(strength)).add(chipsOffset).normalize();
-    material.normalNode = cameraViewMatrix.mul(vec4(world, 0)).xyz.normalize();
+    material.normalNode = cameraViewMatrix
+      .mul(vec4(mix(world, vec3(0, 1, 0), pool.mul(0.94)), 0))
+      .xyz.normalize();
   }
   return material;
 }

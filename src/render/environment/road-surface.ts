@@ -1,12 +1,18 @@
 /** An open, terrain-conforming strip per approach. Spec: course-art.md §3. */
 import {
   BufferGeometry,
+  MaterialNode,
+  MeshStandardNodeMaterial,
+  type Scene,
   Texture,
   TextureLoader,
   Float32BufferAttribute,
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three/webgpu';
+import { float, materialNormal, materialRoughness, vec4 } from 'three/tsl';
+import { wetPavement } from './wet-pavement';
+import { roadWeather } from './wet-uniforms';
 import { lerp } from '@/core';
 import type { CourseTarget, RoadRoute } from '@/config/target-course';
 
@@ -20,6 +26,20 @@ export function roadTexture() {
   map.anisotropy = 2;
   map.colorSpace = SRGBColorSpace;
   return map;
+}
+
+/** Follow the existing asynchronous road scans as they replace their fallback colours. */
+export function roadMaterial(scene: Scene, kind: 'asphalt' | 'gravel', map?: Texture) {
+  const color = map ? 0xffffff : kind === 'asphalt' ? 0x575852 : 0xb5a385;
+  const material = new MeshStandardNodeMaterial({ map: map ?? null, color, roughness: map ? 0.97 : 1 });
+  const wet = roadWeather(scene);
+  if (wet) {
+    // MaterialNode returns RGBA once the strip texture supplies the feathered edges.
+    const albedo = vec4(new MaterialNode<'vec4'>(MaterialNode.COLOR));
+    const pores = float(0.85).sub(materialRoughness).mul(0.14).add(float(0.12).sub(albedo.g).mul(0.23));
+    wetPavement(material, wet, kind, albedo, materialRoughness, materialNormal, pores);
+  }
+  return material;
 }
 
 interface Vertex {

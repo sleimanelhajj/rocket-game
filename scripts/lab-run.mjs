@@ -152,6 +152,8 @@ async function run(tier, repeat) {
   await page.addInitScript(
     ({ tier, useGpu, opts, weather, time, fixed, film }) => {
       window.auditFixed = fixed;
+      window.auditCut = opts.auditCut || '';
+      delete opts.auditCut;
       if (film) {
         const raf = window.requestAnimationFrame.bind(window);
         let clock = 0,
@@ -205,7 +207,7 @@ async function run(tier, repeat) {
     },
     {
       tier,
-      fixed: ['matrix', 'experiment', 'series'].includes(mode),
+      fixed: ['matrix', 'experiment', 'series', 'weather', 'layers', 'film', 'isolate'].includes(mode),
       film: mode === 'film',
       useGpu: mode === 'experiment',
       opts: JSON.parse(process.env.OVERRIDES || '{}'),
@@ -336,6 +338,94 @@ async function run(tier, repeat) {
   );
   await measure('pad', mode === 'matrix' ? 50 : 30, 15);
   await shot('pad');
+  if (mode === 'weather' || mode === 'layers' || mode === 'isolate') {
+    const village = [-347, 17, 51305, -406, 4, 51246, 55];
+    const mountain = [43, 180, 51139, -820, 100, 47639, 40];
+    const concrete = [2, 1.4, 52006, 7, 0, 52000, 62];
+    const lowSun = [-4.4, 0.88, 52009, -6, 1.7, 51992, 61];
+    const forest = [-215, 2.2, 51710, -268, 3, 51616, 68];
+    const edge = [-131, 5, 51820, -255, 6, 51740, 60];
+    const shots = {
+      clear: ['day', 'clear', village],
+      partly: ['day', 'partly', village],
+      golden: ['sunset', 'partly', [-335, 28, 51348, -392, 27, 51094, 57]],
+      overcast: ['day', 'cloudy', village],
+      drizzle: ['day', 'drizzle', forest],
+      mist: ['morning', 'mist', edge],
+      downpour: ['day', 'rain', village],
+      concrete: ['day', 'rain', concrete],
+      puddles: ['sunset', 'after', lowSun],
+      after: ['day', 'after', [2, 1.02, 52006, 7, 0.52, 52000, 60]],
+      mountains: ['morning', 'partly', mountain],
+      seashore: ['sunset', 'after', [-44739, 1.9, 48002, -44793, 0.6, 47942, 64]],
+      wetpad: ['day', 'after', null],
+      forestrain: ['day', 'rain', edge],
+      wetroad: ['day', 'after', [-363, 1.7, 51293, -389, 1.4, 51251, 62]],
+    };
+    const isolation = {
+      clear: ['day', 'clear', village],
+      cloudy: ['day', 'partly', village],
+      mist: ['morning', 'mist', village],
+      storm: ['day', 'rain', village],
+      dry: ['day', 'clear', concrete],
+      reflective: ['day', 'after', concrete],
+      combined: ['day', 'rain', concrete],
+    };
+    if (mode === 'isolate') {
+      const cut = await page.evaluate(() => window.auditCut);
+      const graph = cut === 'reflect' || cut === 'wet' || cut === 'surface';
+      const pairs = graph
+        ? [
+            ['apron', 'rain', concrete],
+            ['gloss', 'after', concrete],
+            ['dry', 'clear', concrete],
+          ]
+        : [
+            ['light', 'partly', village],
+            ['cloud', 'partly', village],
+            ['banks', 'mist', village],
+            ['streaks', 'rain', village],
+          ];
+      for (const [key, weather, pose] of pairs) {
+        await page.evaluate(
+          ([w, p]) => {
+            lab.animate = true;
+            lab.pose = p;
+            lab.sky('day', w, true);
+          },
+          [weather, pose],
+        );
+        for (let i = 0; i < 3; i++) {
+          for (const off of graph ? [false] : i === 1 ? [true, false] : [false, true]) {
+            if (!graph) await page.evaluate((value) => (window.auditCut = value), off ? key : '');
+            await measure(key + (off ? '-off' : '-on') + i, 34, i === 0 && !off ? 36 : 7);
+          }
+        }
+      }
+      data.end = await dump();
+      save();
+      await page.close();
+      return;
+    }
+    const poses = process.env.POSES ? JSON.parse(process.env.POSES) : mode === 'layers' ? isolation : shots;
+    await page.addStyleTag({ content: '.game-root__ui{visibility:hidden}' });
+    for (const [key, [time, weather, pose]] of Object.entries(poses)) {
+      await page.evaluate(
+        ([t, w, p]) => {
+          lab.animate = true;
+          lab.pose = p;
+          lab.sky(t, w, true);
+        },
+        [time, weather, pose],
+      );
+      if (mode === 'layers') {
+        for (let i = 0; i < 3; i++) await measure(key + i, 36, i === 0 ? 40 : 6);
+      } else {
+        await measure(key, 16, 30);
+        await shot(key);
+      }
+    }
+  }
   if (mode === 'film') {
     await page.addStyleTag({ content: '.game-root__ui {visibility:hidden}' });
     await page.evaluate(() => (window.stepping = true));
@@ -371,6 +461,33 @@ async function run(tier, repeat) {
   if (mode === 'movie' || mode === 'weatherfilm') {
     const captures = [];
     let count = 0;
+    const estate = [-347, 17, 51305, -406, 4, 51246, 55];
+    const slab = [2, 1.09, 52006, 7, 0.15, 52000, 62];
+    const sunset = [-4.4, 0.88, 52009, -6, 1.7, 51992, 61];
+    const fronts = [
+      ['day', 'clear', estate, 'Clear daylight'],
+      ['day', 'partly', estate, 'Passing clouds'],
+      ['day', 'cloudy', estate, 'Overcast'],
+      ['day', 'rain', estate, 'Heavy rain'],
+      ['day', 'rain', slab, 'Rain on the apron'],
+      ['day', 'after', slab, 'After rain'],
+      ['sunset', 'after', sunset, 'Golden hour'],
+    ];
+    if (mode === 'weatherfilm') {
+      await page.addStyleTag({ content: '.game-root__ui{visibility:hidden} #fps-clock{display:none}' });
+      await page.evaluate((p) => {
+        lab.animate = true;
+        lab.pose = p;
+        lab.sky('day', 'clear', true);
+        const title = document.createElement('div');
+        title.id = 'conditions';
+        title.textContent = 'Clear daylight';
+        title.style.cssText =
+          'position:fixed;left:3%;bottom:6%;color:#fff;background:rgba(8,20,26,.74);border-left:4px solid #ffbd50;letter-spacing:.07em;padding:.55em .95em;font:500 26px system-ui';
+        document.body.appendChild(title);
+      }, estate);
+      await measure('camera', 14, 36);
+    }
     await page.evaluate(() => {
       const badge = document.createElement('div');
       badge.id = 'fps-clock';
@@ -398,16 +515,17 @@ async function run(tier, repeat) {
       await page.getByRole('button', { name: 'Retry', exact: true }).first().waitFor();
       await pause(1250);
     } else {
-      await page.addStyleTag({ content: '.game-root__ui {visibility:hidden}' });
-      for (const [t, w, pose] of JSON.parse(process.env.FRONT)) {
+      for (const [t, w, pose, title] of fronts) {
         await page.evaluate(
-          ([t, w, p]) => {
+          ([t, w, p, title]) => {
+            document.querySelector('#conditions').textContent = title;
+            lab.animate = true;
             lab.sky(t, w);
             lab.pose = p;
           },
-          [t, w, pose],
+          [t, w, pose, title],
         );
-        await pause(4300);
+        await pause(3500);
       }
     }
     await cdp.send('Page.stopScreencast');
@@ -419,10 +537,10 @@ async function run(tier, repeat) {
           ([f, t], i) =>
             "file '" +
             f +
-            "'\\nduration " +
+            "'\noption framerate 1000\nduration " +
             (captures[i + 1] ? Math.max(0.001, captures[i + 1][1] - t) : 0.05),
         )
-        .join('\\n'),
+        .join('\n'),
     );
     data.capture = { frames: count, timing: captures };
     data.actual = summary(await page.evaluate(() => lab.frames.slice()));
@@ -450,8 +568,17 @@ async function run(tier, repeat) {
       await measure(key, 18, 7);
     }
   }
-  if (mode === 'tour' || mode === 'stability' || mode === 'retention' || mode === 'nofx' || mode === 'round') {
-    if (mode === 'nofx') await page.evaluate(() => lab.off('particles'));
+  if (
+    mode === 'tour' ||
+    mode === 'stability' ||
+    mode === 'retention' ||
+    mode === 'nofx' ||
+    mode === 'round'
+  ) {
+    if (mode === 'nofx') {
+      await page.evaluate(() => lab.off('particles'));
+      await measure('no-particles', 18, 16);
+    }
     if (mode === 'tour') {
       for (const [name, pose] of Object.entries({
         woodland: [-215, 2.2, 51710, -268, 3, 51616, 68],
@@ -466,8 +593,33 @@ async function run(tier, repeat) {
       await measure('return', 10, 12);
     }
     data.rounds = [];
-    for (let q = 0; q < (mode === 'stability' ? 10 : mode === 'retention' ? 4 : 1); q++) {
-      await page.evaluate(() => (lab.frames.length = 0));
+    const rounds = mode === 'stability' ? Number(process.env.ROUNDS ?? 10) : mode === 'retention' ? 4 : 1;
+    if (!Number.isSafeInteger(rounds) || rounds < 1) throw Error('Invalid round count');
+    const testBlur = mode === 'stability' && process.env.TEST_RESULTS_BLUR === '1';
+    if (testBlur) {
+      await page.addStyleTag({
+        content:
+          'html:not(.flat-results) .garage--results .garage__sheet { backdrop-filter: blur(var(--blur-panel)) }',
+      });
+    }
+    for (let q = 0; q < rounds; q++) {
+      const cutBlur = testBlur && (q % 4 === 1 || q % 4 === 2);
+      await page.evaluate(
+        (flat) => {
+          lab.frames.length = 0;
+          if (flat == null) return;
+          document.documentElement.classList.toggle('flat-results', flat);
+          if (lab.resultsObserver) lab.resultsObserver.disconnect();
+          lab.resultsAt = null;
+          lab.resultsObserver = new MutationObserver(() => {
+            if (!document.querySelector('.garage--results')) return;
+            lab.resultsAt = performance.now();
+            lab.resultsObserver.disconnect();
+          });
+          lab.resultsObserver.observe(document.body, { childList: true, subtree: true });
+        },
+        testBlur ? cutBlur : null,
+      );
       await page.keyboard.press('Space');
       await page.getByRole('button', { name: 'Retry', exact: true }).first().waitFor();
       const result = (await page.locator('body').innerText()).slice(0, 350);
@@ -491,12 +643,21 @@ async function run(tier, repeat) {
       await measure('retry', 15, 4);
       const counts = await metrics();
       let retained;
-      if (mode === 'retention' || (mode === 'stability' && (q === 0 || q === 9))) {
+      if (mode === 'retention' || (mode === 'stability' && (q === 0 || q === rounds - 1))) {
         // Outside the timed flight and retry. DOM counters include dead nodes until a major collection.
         await cdp.send('HeapProfiler.collectGarbage');
         retained = await metrics();
       }
-      data.rounds.push({ result, frames, counts, retained, end: rows.retry.frames.at(-1), stats: summary(frames) });
+      data.rounds.push({
+        result,
+        cutBlur,
+        resultsAt: await page.evaluate(() => lab.resultsAt),
+        frames,
+        counts,
+        retained,
+        end: rows.retry.frames.at(-1),
+        stats: summary(frames),
+      });
       save();
     }
   }

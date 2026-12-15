@@ -41,7 +41,7 @@ export function detailQueue(schedule: (next: () => void) => void) {
     pending = true;
     schedule(() => {
       pending = false;
-      waiting.sort((a,b) => a.priority - b.priority);
+      waiting.sort((a, b) => a.priority - b.priority);
       waiting.shift()!.run();
       dispatch();
     });
@@ -63,7 +63,6 @@ export function detailQueue(schedule: (next: () => void) => void) {
 const details = detailQueue((next) => {
   requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(next), 80));
 });
-export const assetDetailsReady = (priority = 2) => import.meta.env.PROD
-  ? details.request(priority)
-  : Promise.resolve();
+export const assetDetailsReady = (priority = 2) =>
+  import.meta.env.PROD ? details.request(priority) : Promise.resolve();
 export const releaseAssetDetails = () => details.release();

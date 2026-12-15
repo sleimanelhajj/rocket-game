@@ -9,9 +9,22 @@ import {
   type Texture,
   type Node,
 } from 'three/webgpu';
-import { dot, float, mix, normalMap as reliefNormal, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
+import {
+  dot,
+  float,
+  materialNormal,
+  mix,
+  normalMap as reliefNormal,
+  texture,
+  uv,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import { clamp, createRng, inverseLerp, lerp } from '@/core/math';
 import { createNoise2D } from '@/sim/world/noise';
+import { wetFor } from './wet-uniforms';
+import { wetPavement } from './wet-pavement';
 import { hash01 } from './scatter-placement';
 import { assetDetailsReady } from '@/core/runtime-assets';
 
@@ -118,6 +131,11 @@ export function createApronMaterial(radius: number, weather?: Node<'vec3'>) {
   const rain = weather?.x ?? float(0);
   mat.colorNode = vec4(paving.rgb.mul(grain.mul(0.52).add(0.74)).mul(rain.mul(-0.29).add(1)), 1);
   mat.roughnessNode = mix(paving.a, paving.a.mul(0.45), rain);
+  const wet = wetFor(weather);
+  if (wet) {
+    const base = paving.rgb.mul(grain.mul(0.52).add(0.74));
+    wetPavement(mat, wet, 'concrete', vec4(base, 1), paving.a, materialNormal, grain.sub(0.5).mul(-0.17));
+  }
   let released = false;
   const sources: Texture[] = [];
   // Background upgrades. The worn lane markings and roughness exist on the very first frame.
@@ -136,7 +154,9 @@ export function createApronMaterial(radius: number, weather?: Node<'vec3'>) {
       return t;
     };
     void assetDetailsReady(1)
-      .then(() => released ? undefined : Promise.all([scan('aggregate'), scan('relief'), scan('weathering')]))
+      .then(() =>
+        released ? undefined : Promise.all([scan('aggregate'), scan('relief'), scan('weathering')]),
+      )
       .then((maps) => {
         if (!maps || released) return;
         const [albedo, relief, wear] = maps;
@@ -160,12 +180,21 @@ export function createApronMaterial(radius: number, weather?: Node<'vec3'>) {
           .mul(float(1).sub(chip.mul(1.7)).max(0.52));
         mat.colorNode = vec4(pavingShade.mul(rain.mul(-0.31).add(1)), 1);
         const xy = grain.rg.mul(2).sub(1);
-        mat.normalNode = reliefNormal(
+        const scanNormal = reliefNormal(
           vec3(grain.rg, float(1).sub(dot(xy, xy)).max(0.02).sqrt().mul(0.5).add(0.5)),
           vec2(0.64),
         );
+        mat.normalNode = scanNormal;
         const dry = mix(paving.a, grain.b, 0.48).mul(fracture.g.mul(0.5).add(0.52));
         mat.roughnessNode = mix(dry, dry.mul(0.44), rain);
+        if (wet) {
+          const pores = float(1)
+            .sub(fracture.r)
+            .mul(0.22)
+            .add(float(0.81).sub(grain.b).mul(0.09))
+            .sub(chip.mul(0.68));
+          wetPavement(mat, wet, 'concrete', vec4(pavingShade, 1), dry, scanNormal, pores);
+        }
         mat.needsUpdate = true;
       })
       .catch(() => {

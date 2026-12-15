@@ -11,10 +11,11 @@
 
 Both game modes share one presentation clock. Changing weather, graphics quality, world or time of day leaves physics, terrain, progression, visibility of HUD markers and the clock untouched. Advance by active presentation seconds only. A paused clock still responds immediately to manual selections.
 
-- **Time of day** offers Auto, Morning, Day and Sunset. Auto starts at the existing daylight setting and traces an eight-minute loop with a warm low sun, without going dark. Day preserves the original lighting direction and energy under clear skies. Keep shadow culling, foliage backlight, sky disc and haze glare aligned to the moving sun.
-- **Weather** offers Auto, Clear, Cloudy and Rain. Auto starts partly cloudy and gradually clears, clouds over, rains and recovers in three minutes. Manual weather is independent of the selected light. Haze thickens, the sun dims and shadows soften perceptually under cloud cover. Return to clear without accumulating tint.
-- **Clouds** use the built-in moving low deck and a second, thinner layer of wind-stretched high cloud drifting independently. Respect Clouds off and retain the cheap background when the physical sky is disabled. No extra sky draw, ray marching or external assets. The existing [Three.js SkyMesh](https://threejs.org/docs/pages/SkyMesh.html) supplies cloud and sun uniforms.
-- **Rain** uses one depth-tested batch of short windblown streaks near the viewer on Medium or better effects. Use 320, 560 or 768 streaks on Medium, High or Ultra respectively. Reuse the position buffer while paused. Fade rain between 1,200 m and 1,800 m above sea level. Stop drawing when dry or above that band. Low keeps the light and haze changes. Fog off remains off.
+- **Time of day** offers Auto, Morning, Day and Golden hour. Auto traces an eight-minute daylight loop. Day preserves the original clear-sky direction and energy. Golden hour uses the original `sunset` save key.
+- **Weather** offers Auto, Clear, Partly cloudy, Overcast, Valley mist, Drizzle, Heavy rain and After rain. Overcast and Heavy rain retain the `cloudy` and `rain` save keys. Auto starts partly cloudy, clears, clouds over, rains and recovers in three minutes. The ground stays wet after a shower. After rain holds a sunlit, wet scene without precipitation.
+- **Transitions** blend for 1.65 seconds during play, starting from the current appearance even if interrupted. Startup and paused previews apply immediately. Cloud cover reduces direct sunlight, increases diffuse fill and broadens the shadow filter. Reflected light from damp ground is cooler.
+- **Clouds** combine the [Three.js SkyMesh](https://threejs.org/docs/pages/SkyMesh.html) low deck with a drifting upper layer. A 128×128 single-channel texture supplies density, fine wisps and a sample towards the sun for edge lighting. Both layers share one sky draw and respect Clouds off.
+- **Rain** uses one depth-tested batch of short windblown streaks near the viewer. Use 128, 464, 896 or 1344 streaks on Low, Medium, High or Ultra respectively. Reuse the position buffer while paused. Fade rain between 1,200 m and 1,800 m above sea level. Stop drawing when dry or above that band. Low retains a small sample of near-camera drops. Fog off remains off.
 
 ### Highland light and horizon
 
@@ -37,9 +38,9 @@ in `highland-sky.test.ts`. Owners include `src/render/environment/{sky-probe,hig
 
 ## API and verification
 
-Call `env.updateSky(timeOfDay, weather, deltaSeconds)` before `env.update(focus, camera)`. Returns normalized `daylight`, `cloud` and `rain` for the presentation and sound systems. `rainAtHeight(rain, altitudeM)` applies the same falloff for sound and visuals. Defaults are Auto for both.
+Call `env.updateSky(timeOfDay, weather, deltaSeconds)` before `env.update(focus, camera)`. It returns sun angles in degrees and normalized `daylight`, `cloud`, `rain`, `wetness`, `mist` and `wind`. Use `rain` for active precipitation and `wetness` for lingering surface water. `rainAtHeight(rain, altitudeM)` applies the same falloff for sound and visuals. Both selectors default to Auto.
 
-Automated checks cover periodicity, monotonic rain onset, channel independence, pause, altitude limits, buffer reuse, quality changes, matching sun and shadow coverage, and effect teardown. For manual checks, switch between Day with Clear weather and Sunset with Rain. Check the sky, haze and ground lighting together. Select Clouds off to check both layers disappear, and return to Auto to follow the clock again. Both layers are projected onto the sky. The existing low deck retains the renderer’s wind animation even while the daylight and weather cycle is paused.
+Automated checks cover the saved choices, rain onset and recovery, interrupted transitions, pause, altitude limits, camera motion, cloud texture generation, buffer reuse, quality changes, matching sun and shadow coverage, and effect teardown. Compare Day with Clear weather against Golden hour with Heavy rain. Select Clouds off to check both layers disappear, then return to Auto. The built-in low deck retains the renderer’s wind animation even while the daylight and weather cycle is paused.
 
 ## Changelog
 - 2026-12-15 — Implemented the skyline, probe and Near fallback. Checked the daytime WebGPU and rainy WebGL2 views. The horizon is a scenic sky layer with altitude falloff and no horizontal parallax.

@@ -1,15 +1,39 @@
 /** One reusable grid. Fit the vertices once at contact, animate dust and soot in the same draw. */
-import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture } from 'three/webgpu';
+import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type DataTexture, type Vector3 } from 'three/webgpu';
 import { float, mix, smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
+import { clamp, lerp } from '@/core';
 import type { EffectsConfig } from '@/config/effects';
 import type { Point3 } from './emitters';
 
 type Height = (x: number, z: number) => number;
+export type GroundPlane = (x: number, z: number, out: Vector3) => void;
 
 export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataTexture, ground?: Height) {
   const outer = cfg.radiusM * 3.6;
   const geometry = new PlaneGeometry(outer * 2, outer * 2, cfg.segments, cfg.segments);
   geometry.rotateX(-Math.PI / 2);
+  const vertices = geometry.getAttribute('position');
+  const step = (outer * 2) / cfg.segments;
+  const stride = cfg.segments + 1;
+  // Reuse the fitted grid for contact feathering. No terrain queries after start().
+  const groundPlane: GroundPlane = (x, z, out) => {
+    const u = clamp((x + outer) / step, 0, cfg.segments);
+    const v = clamp((z + outer) / step, 0, cfg.segments);
+    const col = Math.min(Math.floor(u), cfg.segments - 1);
+    const row = Math.min(Math.floor(v), cfg.segments - 1);
+    const i = row * stride + col;
+    const a = vertices.getY(i),
+      b = vertices.getY(i + 1);
+    const c = vertices.getY(i + stride),
+      d = vertices.getY(i + stride + 1);
+    const top = lerp(a, b, u - col);
+    const bottom = lerp(c, d, u - col);
+    out.set(
+      lerp(b - a, d - c, v - row) / step,
+      lerp(top, bottom, v - row) - cfg.liftM,
+      (bottom - top) / step,
+    );
+  };
   const material = new MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -20,7 +44,8 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
   });
   const sweep = uniform(0),
     alpha = uniform(0),
-    soot = uniform(0);
+    soot = uniform(0),
+    shade = uniform(0);
   const xy = uv()
     .sub(0.5)
     .mul(2 * outer);
@@ -42,7 +67,8 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
     .mul(smoothstep(0.1, 0.73, fine.r.add(variation)))
     .mul(float(1).sub(smoothstep(0.78, 0.99, xy.length().div(outer))));
   material.colorNode = mix(char, vec3(0.44, 0.32, 0.19), wave.div(wave.add(stain).max(0.001)));
-  material.opacityNode = stain.add(wave).clamp();
+  const softShadow = smoothstep(0.41, 1.63, r).oneMinus().mul(shade);
+  material.opacityNode = stain.add(wave).add(softShadow).clamp();
   const mesh = new Mesh(geometry, material);
   mesh.name = 'surface-scorch';
   mesh.renderOrder = 9;
@@ -51,8 +77,8 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
 
   return {
     mesh,
+    groundPlane,
     start(at: Point3) {
-      const vertices = geometry.getAttribute('position');
       mesh.position.copy(at);
       for (let i = 0; i < vertices.count; i++) {
         const x = at.x + vertices.getX(i),
@@ -62,12 +88,13 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
       }
       vertices.needsUpdate = true;
       mesh.visible = true;
-      soot.value = alpha.value = 0;
+      soot.value = alpha.value = shade.value = 0;
     },
     update(t: number, radius: number, opacity: number) {
       sweep.value = radius * 0.81;
       alpha.value = opacity;
       soot.value = Math.min(1, t * 4.5);
+      shade.value = 0.39 * Math.min(1, t * 3.8) * clamp(1.8 - t, 0, 1);
     },
     dispose() {
       geometry.dispose();

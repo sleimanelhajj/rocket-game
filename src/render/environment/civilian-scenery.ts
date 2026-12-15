@@ -16,6 +16,7 @@ import {
   type Scene,
 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { roadMaterial } from './road-surface';
 import { loadModel } from './packed-model';
 import type { IslandWorld } from '@/sim/world';
 import {
@@ -63,11 +64,15 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
   let disposed = false,
     requested = false;
   let source: Group | undefined;
-  let asphalt: MeshStandardMaterial;
+  let asphalt: ReturnType<typeof roadMaterial>;
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
-  const gravel = new MeshStandardMaterial({ color: 0xb5a385, roughness: 1 });
+  const gravel = roadMaterial(scene, 'gravel');
   resources.add(walls);
-  function surface(material: MeshStandardMaterial, name: string, strip = false) {
+  function surface(
+    material: MeshStandardMaterial | ReturnType<typeof roadMaterial>,
+    name: string,
+    strip = false,
+  ) {
     if (typeof document === 'undefined') return;
     const loader = new TextureLoader();
     function apply(channel: 'map' | 'normalMap' | 'roughnessMap', suffix: string) {
@@ -201,7 +206,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
         source = undefined;
         return release();
       }
-      asphalt = new MeshStandardMaterial({ color: 0x575852, roughness: 1 });
+      asphalt = roadMaterial(scene, 'asphalt');
       surface(walls, 'village');
       surface(asphalt, 'lane', true);
       surface(gravel, 'track', true);

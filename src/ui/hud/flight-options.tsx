@@ -4,14 +4,34 @@ import type { PresentationView } from '@/ui/app-shell/types';
 import type { Formatted } from './format';
 import './flight-options.css';
 
+const timeLabels: Record<(typeof TIMES)[number], string> = {
+  auto: 'Auto',
+  morning: 'Morning',
+  day: 'Day',
+  sunset: 'Golden hour',
+};
+
+const weatherLabels: Record<(typeof WEATHER)[number], string> = {
+  auto: 'Auto',
+  clear: 'Clear',
+  partly: 'Partly cloudy',
+  cloudy: 'Overcast',
+  mist: 'Valley mist',
+  drizzle: 'Drizzle',
+  rain: 'Heavy rain',
+  after: 'After rain',
+};
+
 function Choices<T extends string>({
   label,
   list,
+  labels,
   value,
   choose,
 }: {
   label: string;
   list: readonly T[];
+  labels?: Record<T, string>;
   value: T;
   choose: (v: T) => void;
 }) {
@@ -19,7 +39,7 @@ function Choices<T extends string>({
     <div class="view-choices" role="group" aria-label={label}>
       {list.map((v) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => choose(v)}>
-          {v[0]!.toUpperCase() + v.slice(1)}
+          {labels?.[v] ?? v[0]!.toUpperCase() + v.slice(1)}
         </button>
       ))}
     </div>
@@ -72,11 +92,18 @@ export function FlightOptions({ view }: { view: Pick<PresentationView, 'options'
             choose={(camera) => view.update({ camera })}
           />
           <h3>Time of day</h3>
-          <Choices label="Time of day" list={TIMES} value={o.time} choose={(time) => view.update({ time })} />
+          <Choices
+            label="Time of day"
+            list={TIMES}
+            labels={timeLabels}
+            value={o.time}
+            choose={(time) => view.update({ time })}
+          />
           <h3>Weather</h3>
           <Choices
             label="Weather"
             list={WEATHER}
+            labels={weatherLabels}
             value={o.weather}
             choose={(weather) => view.update({ weather })}
           />

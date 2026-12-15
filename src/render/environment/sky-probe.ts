@@ -59,7 +59,10 @@ export function createSkyProbe(scene: Scene, lighting: LightingConfig) {
     state = next;
     if (!probe || scene.environment !== probe) return;
     scene.environmentRotation.set(0, state.azimuthDeg * DEG2RAD, 0);
-    scene.environmentIntensity = (0.31 + 0.36 * state.daylight) * (1 - 0.28 * state.cloud ** 2);
+    // A passing shower dims distant reflections. Once it clears, wet surfaces
+    // pick up the bright sky again, without rebuilding the filtered environment.
+    scene.environmentIntensity =
+      (0.34 + 0.34 * state.daylight) * (1 - 0.16 * state.cloud ** 2 - 0.16 * state.rain - 0.07 * state.mist);
   }
   return {
     update,

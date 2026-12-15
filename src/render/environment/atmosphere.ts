@@ -4,6 +4,8 @@
  */
 import { Color, SRGBColorSpace, type Node, type Vector3 } from 'three/webgpu';
 import {
+  Fn,
+  If,
   cameraPosition,
   dot,
   exp,
@@ -11,8 +13,10 @@ import {
   fog,
   mix,
   positionWorld,
+  sin,
   smoothstep,
   uniform,
+  vec2,
 } from 'three/tsl';
 import type { AtmosphereConfig } from '@/config/atmosphere';
 import type { Rgb } from './atmosphere-math';
@@ -23,6 +27,7 @@ export interface AtmosphereFog {
   setViewDistance(m: number): void;
   /** Multiplier on densityPerM (atmosphere.md §2.2). */
   setDensityScale(s: number): void;
+  setMist(amount: number, seconds: number): void;
   setLight(horizon: Color, sunlight: Color, strength: number): void;
   setDetail(valley: boolean, glare: boolean): void;
 }
@@ -41,7 +46,24 @@ export function createAtmosphereFog(
   const valleyDensity = uniform(0);
   const glareStrength = uniform(0);
   const rise = cameraPosition.y.sub(positionWorld.y).abs().div(cfg.valley.riseM).add(1);
-  const valley = valleyDensity.mul(exp(positionWorld.y.max(0).div(-cfg.valley.heightM))).div(rise);
+  const moisture = uniform(0);
+  let mist = 0;
+  const drift = uniform(0);
+  const valley = Fn(() => {
+    const low = valleyDensity
+      .mul(exp(positionWorld.y.max(0).div(-cfg.valley.heightM)))
+      .div(rise)
+      .toVar();
+    // Two broad, intersecting banks in world space. Keep the height and
+    // camera-rise falloff, so a view down through a gap still reveals ridges.
+    If(moisture.greaterThan(0.001), () => {
+      const p = positionWorld.xz.sub(vec2(0.8, 0.6).mul(drift));
+      const bend = sin(dot(p, vec2(0.005, 0.009)));
+      const bank = sin(dot(p, vec2(0.011, -0.003)).add(bend.mul(1.9)));
+      low.mulAssign(bank.mul(2.7).add(bend.mul(1.4)).add(6.6).mul(moisture).add(1));
+    });
+    return low;
+  })();
   const optical = d.mul(
     densityScale
       .mul(cfg.densityPerM)
@@ -70,6 +92,12 @@ export function createAtmosphereFog(
     setDetail(valley, glare) {
       valleyDensity.value = valley ? cfg.valley.densityPerM : 0;
       glareStrength.value = glare ? cfg.glare.strength : 0;
+      moisture.value = valley ? mist : 0;
+    },
+    setMist(amount, seconds) {
+      mist = amount;
+      moisture.value = valleyDensity.value > 0 ? amount : 0;
+      drift.value = seconds * 2.2;
     },
     setViewDistance(m) {
       viewDistance.value = m;

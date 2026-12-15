@@ -6,18 +6,14 @@ import { DirectionalLight, Group, PointLight, Vector3, type Scene, type Texture 
 import { createRng, type Rng } from '@/core';
 import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CourseTarget } from '@/config/target-course';
+import type { SkyState } from '@/config/sky-weather';
 import type { CrashCause } from '@/sim/missile/types';
-import {
-  blastParticles,
-  explosionParticles,
-  padDust,
-  type Burst,
-  type Point3,
-} from './emitters';
+import { blastParticles, explosionParticles, padDust, type Burst, type Point3 } from './emitters';
 import { createTrail } from './trail';
 import { createRadiance } from './exhaust-radiance';
 import { createImpactDetail } from './impact-detail';
 import { createGroundImpact } from './ground-impact';
+import { createImpactLight } from './impact-light';
 import { secondaryPulse } from './impact-billows';
 import { createHeat, updateHeat, type HeatState } from './heat-shimmer';
 import {
@@ -49,12 +45,9 @@ export interface RocketEffects {
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
   launched(groundPoint: Point3): void;
-  crashed(
-    cause: CrashCause | 'shockwave',
-    at: Point3,
-    hit?: CourseTarget | null,
-  ): void;
+  crashed(cause: CrashCause | 'shockwave', at: Point3, hit?: CourseTarget | null): void;
   reset(): void;
+  setWeather(state: SkyState): void;
   setTier(tier: EffectsTierSettings): void;
   /** Live particle counts (debug/tests). */
   counts(): { smoke: number; fire: number };
@@ -102,14 +95,19 @@ export function createRocketEffects(
   const root = new Group();
   root.name = 'rocket-effects';
   const heat = createHeat();
-  const groundImpact = createGroundImpact();
-  const detail = createImpactDetail(cfg.surface, groundImpact.tile, groundHeightAt);
-  const radiance = createRadiance(groundImpact.tile, cfg.radiance);
   const sun = scene.getObjectByName('sun');
   const lightDirection = new Vector3(0, 1, 0);
+  const lighting = createImpactLight(sun instanceof DirectionalLight ? sun : undefined);
+  const groundImpact = createGroundImpact(lighting, lightDirection);
+  const detail = createImpactDetail(cfg.surface, groundImpact.tile, lighting, groundHeightAt);
+  const radiance = createRadiance(groundImpact.tile, cfg.radiance);
   const look = {
-    tile: groundImpact.tile, lightDirection, low: tier.level === 'low',
-    get groundAge() { return groundImpact.age; },
+    tile: groundImpact.tile,
+    lightDirection,
+    low: tier.level === 'low',
+    get groundAge() {
+      return groundImpact.age;
+    },
   };
   let layers = makeLayers(tier, cfg, look);
   let level = tier.level ?? 'medium';
@@ -176,15 +174,20 @@ export function createRocketEffects(
   return {
     root,
     ready: groundImpact.ready,
-    get sheet() { return groundImpact.sheet; },
+    get sheet() {
+      return groundImpact.sheet;
+    },
     get heat() {
       return tier.shimmer ? heat : undefined;
+    },
+    setWeather(sky) {
+      lighting.setWeather(sky);
     },
     update(s, dt, eye) {
       if (eye) lastEye.copy(eye);
       if (sun instanceof DirectionalLight)
         lightDirection.subVectors(sun.position, sun.target.position).normalize();
-      groundImpact.update(dt, eye, level === 'low');
+      groundImpact.update(dt, eye, level, detail.groundPlane);
       detail.update(dt, level);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);

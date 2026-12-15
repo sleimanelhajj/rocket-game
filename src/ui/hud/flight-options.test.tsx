@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, cleanup } from '@testing-library/preact';
+import { fireEvent, render, screen, cleanup, within } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { FlightOptions, ReplayBar, Instrument } from './flight-options';
 import { sanitizeOptions } from '@/config/flight-options';
@@ -23,7 +23,7 @@ it('switches individual options and dismisses the menu', () => {
   expect(fireEvent.mouseDown(viewButton)).toBe(false);
   fireEvent.click(viewButton);
   fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Rain' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Heavy rain' }));
   fireEvent.click(screen.getByRole('button', { name: 'Morning' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cockpit instruments' }));
   fireEvent.click(screen.getByRole('button', { name: 'Environmental audio' }));
@@ -36,6 +36,33 @@ it('switches individual options and dismisses the menu', () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(screen.queryByText('Profile')).toBeNull();
+});
+
+it('round-trips all eight weather choices and the saved sunset key under their display names', () => {
+  const options = signal(sanitizeOptions({ weather: 'cloudy', time: 'sunset' }));
+  const update = (patch: Partial<typeof options.value>) => {
+    options.value = sanitizeOptions({ ...options.value, ...patch });
+  };
+  render(<FlightOptions view={{ options, update }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'View' }));
+  expect(screen.getByRole('button', { name: 'Golden hour', pressed: true })).toBeTruthy();
+  const weather = within(screen.getByRole('group', { name: 'Weather' }));
+  expect(weather.getByRole('button', { name: 'Overcast', pressed: true })).toBeTruthy();
+  expect(weather.getAllByRole('button')).toHaveLength(8);
+  for (const [name, key] of Object.entries({
+    Auto: 'auto',
+    Clear: 'clear',
+    'Partly cloudy': 'partly',
+    Overcast: 'cloudy',
+    'Valley mist': 'mist',
+    Drizzle: 'drizzle',
+    'Heavy rain': 'rain',
+    'After rain': 'after',
+  })) {
+    fireEvent.click(weather.getByRole('button', { name }));
+    expect(options.value.weather).toBe(key);
+    expect(options.value.time).toBe('sunset');
+  }
 });
 
 it('keeps a digital value on each instrument', () => {

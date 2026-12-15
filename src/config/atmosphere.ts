@@ -34,5 +34,5 @@ export const ATMOSPHERE_CONFIG: AtmosphereConfig = Object.freeze({
   sunLowColor: 0xffa860,
   sunHighColor: 0xfff6ea,
   lowElevationDeg: 5,
-  highElevationDeg: 65,
+  highElevationDeg: 37,
 });

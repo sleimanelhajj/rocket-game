@@ -37,17 +37,17 @@ Mirrored in `src/config/atmosphere.ts`.
 | fadeStartFraction | 0.8 | × viewDistance | |
 | sunGlow / sunGlowExponent | 0.55 / 8 | — | |
 | sunLowColor / sunHighColor | 0xffa860 / 0xfff6ea | sRGB | |
-| lowElevationDeg / highElevationDeg | 5 / 65 | ° | |
-| clouds on: coverage / density / scale / speed / elevation | 0.42 / 0.55 / 0.0002 / 0.00002 / 0.5 | — | `src/config/clouds.ts`; SkyMesh uniforms |
-| clouds rich (viewDistance max) | 0.52 / 0.75 / 0.00016 / 0.000025 / 0.45 | — | more, denser, larger clouds |
+| lowElevationDeg / highElevationDeg | 5 / 37 | ° | |
+| cloud coverage / density / scale / speed / elevation | 0.44 / 0.6 / 0.00085 / −0.000011 / 0.49 | — | SkyMesh uniforms in `src/config/clouds.ts` |
+| clouds rich (viewDistance max) | 0.48 / 0.75 / 0.00079 / −0.000011 / 0.45 | — | more, denser, larger clouds |
 
 ## 4. Interfaces
 - `sunColorForElevation(deg) → [r,g,b]` sRGB 0…1; `hazeFactor(distanceM, cameraHeightM, pointHeightM, viewDistanceM, cfg)` (pure, `src/render/environment/atmosphere-math.ts`).
-- `createAtmosphereFog(cfg, sunDir, sunColorSrgb, viewDistanceM) → { node, setViewDistance, setDetail, setDensityScale, setLight }` (TSL, `src/render/environment/atmosphere.ts`). View distance, sun direction and the colour and strength of the glow use uniforms so weather changes reuse the shader.
+- `createAtmosphereFog(cfg, sunDir, sunColorSrgb, viewDistanceM) → { node, setViewDistance, setDetail, setDensityScale, setLight, setMist }` (TSL, `src/render/environment/atmosphere.ts`). View distance, sun direction, the colour and strength of the glow, and mist use uniforms so weather changes reuse the shader.
 - Which settings get the haze: `graphics.fog && graphics.skyQuality === 'physical'`; no new graphics setting.
 
 ## 6. Out of scope
-Volumetric 3D clouds and cloud shadows on the ground, light shafts. [Sky and weather](sky-weather.md) governs daylight, the second cloud layer and precipitation. The values in §3 are baselines that change with weather and time.
+Volumetric 3D clouds and light shafts remain out of scope. Terrain materials approximate passing cloud shadows. [Sky and weather](sky-weather.md) governs daylight, the second cloud layer and precipitation. The values in §3 are baselines that change with weather and time.
 
 ## 7. Acceptance criteria
 - [x] Sun colour is warmer at low elevation, whiter at high (tests)
@@ -58,8 +58,9 @@ Volumetric 3D clouds and cloud shadows on the ground, light shafts. [Sky and wea
 ### 7.1 Valley fog and glare
 The view distance override selects detail (near, medium, far, max). Medium and above, when fog is enabled, add optical depth equal to distance × 0.00016/m ×
 exp(−max(0, fragment height)/85 m) × 1/(1+abs(camera height−fragment height)/300 m).
-This keeps nearby ground clear and separates low valleys from high ridges. Increase the far-haze
-density multiplier at max distance from 0.6 to 0.82. Low keeps the original base haze without valley fog.
+Mist increases this low-altitude optical depth in two drifting bands. Both bands use world coordinates
+and move at 2.2 m/s. The Near setting adjusts base haze density and skips the bands.
+Max view distance uses a base haze density multiplier of 0.82.
 High and Ultra add a sun-facing core of 0.4 × max(0,view·sun)^96 to the existing glow,
 and use Mie g = 0.88 in the sky (base 0.8). Keep sky visible when fog is disabled.
 Verify diminishing valley haze with elevation, peak glare toward sun only, and live toggle.

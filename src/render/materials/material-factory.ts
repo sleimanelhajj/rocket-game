@@ -74,6 +74,9 @@ export interface OceanMaterialOptions {
   readonly mapHalfExtentM: number | Node<'float'>;
   /** sRGB colour mirrored at grazing angles (atmosphere haze / sky horizon). */
   readonly skyColor: number;
+  readonly horizon?: Node<'vec3'>;
+  /** Current rain, wind and daylight, independent of water geometry. */
+  readonly weather?: Node<'vec3'>;
   readonly cfg?: OceanConfig;
 }
 
@@ -162,7 +165,8 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
     smoothstep(shelfM, cfg.deepAtM, depthM),
   );
   const { dx, dz } = waveSlopeNode(cfg, tierCfg.waveCount, tierCfg.chopOctaves);
-  const nWorld = vec3(dx.negate(), 1, dz.negate()).normalize();
+  const breeze = o.weather ? o.weather.y.mul(0.64).add(0.83) : float(1);
+  const nWorld = vec3(dx.negate().mul(breeze), 1, dz.negate().mul(breeze)).normalize();
   mat.normalNode = cameraViewMatrix.mul(vec4(nWorld, 0)).xyz.normalize();
   const view = cameraPosition.sub(positionWorld).normalize();
   const fresnel = float(cfg.fresnelF0).add(
@@ -173,8 +177,16 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
   const reflectance = fresnel.mul(0.53).add(0.035);
   const shallows = water.mul(ribbons.mul(0.22).add(1));
   mat.colorNode = mix(shallows.mul(float(1).sub(reflectance)), vec3(0.79, 0.88, 0.84), foam);
-  mat.roughnessNode = mix(float(tierCfg.roughness), float(cfg.foamRoughness), foam);
-  const reflection = mix(color(0x315968), color(o.skyColor), nWorld.z.mul(0.52).add(0.34).clamp(0.12, 0.66));
+  // Rain broadens the reflected point light. The horizon follows the same
+  // linear sky colour as distant terrain, without updating a second probe.
+  const roughness = o.weather ? o.weather.x.mul(0.11).add(tierCfg.roughness) : float(tierCfg.roughness);
+  mat.roughnessNode = mix(roughness, float(cfg.foamRoughness), foam);
+  const openSky = o.weather ? color(0x315968).mul(o.weather.z.mul(0.5).add(0.5)) : color(0x315968);
+  const reflection = mix(
+    openSky,
+    o.horizon ?? color(o.skyColor),
+    nWorld.z.mul(0.52).add(0.34).clamp(0.12, 0.66),
+  );
   mat.emissiveNode = reflection.mul(reflectance.mul(cfg.skyReflection)).mul(float(1).sub(foam));
   return mat;
 }

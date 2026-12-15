@@ -204,7 +204,13 @@ export function createHighlandRange(horizon: Color, sun: Vector3, weather: Node<
         .add(fractures.gb.sub(0.5).mul(0.23));
       const up = float(1).sub(dot(gradient, gradient)).max(0.045).sqrt();
       const n = vec3(gradient.x, up, gradient.y).normalize();
-      const sunlit = dot(n, uniform(sun)).max(0);
+      const sunVector = uniform(sun);
+      const sunlit = dot(n, sunVector).max(0);
+      // Cool skylight remains in the shadowed gullies while low sun warms
+      // the exposed ridges. Keep the distant limit equal to the haze colour.
+      const lowSun = float(1).sub(smoothstep(0.09, 0.46, sunVector.y));
+      const cool = mix(vec3(0.2, 0.3, 0.41), vec3(0.12, 0.2, 0.32), lowSun);
+      const key = mix(vec3(1, 0.96, 0.89), vec3(1.15, 0.68, 0.38), lowSun);
       const scree = smoothstep(890, 1460, height.add(crags.r.mul(490)).sub(up.mul(350)));
       const cliff = smoothstep(0.14, 0.37, float(1).sub(up));
       const stone = mix(vec3(0.36, 0.4, 0.43), vec3(0.73, 0.69, 0.6), crags.r);
@@ -216,7 +222,7 @@ export function createHighlandRange(horizon: Color, sun: Vector3, weather: Node<
       const rock = mix(mountain, vec3(1.04, 1.1, 1.18), snow)
         .mul(layer.a)
         .mul(crags.a.mul(0.59).add(0.57))
-        .mul(vec3(0.23, 0.32, 0.43).add(vec3(1, 0.96, 0.89).mul(sunlit)));
+        .mul(cool.add(key.mul(sunlit)));
       const range = varying(radius);
       // When looking down on the valley, match the background colour
       // before the distant terrain or ocean can cut through this layer.
@@ -226,8 +232,9 @@ export function createHighlandRange(horizon: Color, sun: Vector3, weather: Node<
         .sub(smoothstep(6800, 21500, range).mul(0.68))
         .mul(altitude)
         .mul(float(1).sub(weather.y.mul(0.66)));
-      const tint = mix(vec3(1), vec3(0.32, 0.42, 0.49), clarity);
-      material.colorNode = uniform(horizon).rgb.mul(tint.add(rock.mul(clarity).mul(0.82)));
+      const air = uniform(horizon).rgb;
+      const shade = mix(air.mul(vec3(0.28, 0.36, 0.45)), vec3(0.092, 0.125, 0.18), lowSun);
+      material.colorNode = mix(air, shade.add(rock.mul(0.64)), clarity);
       material.visible = true;
       material.needsUpdate = true;
     })

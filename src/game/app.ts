@@ -109,7 +109,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     progress(`Loading island and artwork · ${(bytes / 1e6).toFixed(1)} MB`, 28 + 15 * Math.min(3, peak));
   });
   const worlds = loadIsland(downloads.request).then(async ({ world, streamed }) => ({
-    world, streamed,
+    world,
+    streamed,
     course: await loadDistanceWorld(world),
   }));
   const models = tryLoadVehicleModels(downloads);
@@ -136,9 +137,13 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   // Download in parallel, but don't dispose the startup material while WebGL
   // is still polling its shader program through KHR_parallel_shader_compile.
   let finishWarmup!: () => void;
-  const warmup = new Promise<void>((resolve) => { finishWarmup = resolve; });
+  const warmup = new Promise<void>((resolve) => {
+    finishWarmup = resolve;
+  });
   const terrainTextures = benchmark
-    ? graphics.terrainTextures ? await loadTextures() : loadTextures
+    ? graphics.terrainTextures
+      ? await loadTextures()
+      : loadTextures
     : async () => (await Promise.all([loadTextures(), warmup]))[0];
   let site = world;
   progress('Setting up the scene…', 78);
@@ -494,6 +499,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       } else if (rig.camera.view?.enabled) rig.camera.clearViewOffset();
       launcherView.object.visible = dressing.update(rig.camera, graphics.tier);
       if (ui.screen.peek() === 'flight') audio.scene(rig.camera, snap.position, snap.velocity.length());
+      const screen = ui.screen.peek();
+      const moving = screen === 'flight' || screen === 'garage' || screen === 'menu';
+      const sky = env.updateSky(prefs.time, prefs.weather, moving ? fxDt : 0);
+      fx.setWeather(sky);
       const propBurst = fx.update(
         {
           engineOn,
@@ -508,10 +517,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       );
       if (propBurst) audio.propBurst();
       setTreeClearance(rig.camera, playingRun && !onPad ? snap.position : null);
-      const moving =
-        !document.hidden &&
-        (ui.screen.peek() === 'flight' || ui.screen.peek() === 'garage' || ui.screen.peek() === 'menu');
-      const sky = env.updateSky(prefs.time, prefs.weather, moving ? fxDt : 0);
       if (prefs.ambient && ui.screen.peek() === 'flight' && !crashed) {
         audio.environment(snap.velocity.length(), rainAtHeight(sky.rain, rig.camera.position.y));
       }

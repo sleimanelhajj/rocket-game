@@ -65,7 +65,10 @@ function connect(
     raw: false,
     list: () => scene.children.map((v) => [v.name, v.children.map((o) => o.name).slice(0, 18)]),
     site: () => getSite().launchPad,
-    sky: (t, w) => (presentation.options.value = { ...presentation.options.peek(), time: t, weather: w }),
+    sky(t, w, instant = false) {
+      presentation.options.value = { ...presentation.options.peek(), time: t, weather: w };
+      if (instant) env.updateSky(t, w, 0);
+    },
     camera: () => [cam.position.toArray(), cam.quaternion.toArray(), cam.fov],
     setTier: (t) => settings.update({ graphicsQuality: t, graphicsOverrides: {} }),
     stage: () => [ui.screen.peek(), distance.run.phase],
@@ -238,6 +241,53 @@ await build({
             'new WebGPURenderer({ antialias,',
             'new WebGPURenderer({ trackTimestamp: !!window.auditGpu, antialias,',
           );
+        // Experimental cuts are confined to this build. Lighting, precipitation
+        // and clouds can switch within a run. Material graph cuts require a fresh context.
+        if (file.endsWith('/src/render/environment/sky-weather.ts')) {
+          return code
+            .replace(
+              'updateDaylight(lights, config, graphics, state, seconds);',
+              `
+              if(window.auditCut === 'light'){
+                const overcast = state.cloud * state.cloud;
+                lights.sun.color.setHex(0xfff4e4);
+                lights.sun.intensity=config.lighting.sunIntensity*(.55+.45*daylight)*(1-.87*overcast);
+                lights.sun.shadow.radius=1;
+                lights.hemi.color.setHex(0xcbe2ff);
+                lights.hemi.groundColor.setHex(0xb1a283);
+                lights.hemi.intensity=config.lighting.hemiIntensity*(.65+.35*daylight+.5*overcast);
+              }else updateDaylight(lights, config, graphics, state, seconds);`,
+            )
+            .replace(
+              'haze.setMist(state.mist, seconds);',
+              "haze.setMist(window.auditCut === 'banks' ? 0 : state.mist, seconds);",
+            )
+            .replace(
+              'dome.cloudCoverage.value = ',
+              "dome.cloudCoverage.value = window.auditCut === 'cloud' ? 0 : ",
+            );
+        }
+        if (file.endsWith('/src/render/environment/island-environment.ts')) {
+          return code
+            .replace(
+              'weather.elapsed, weather.precipitation,',
+              "weather.elapsed, window.auditCut === 'streaks'?0:weather.precipitation,",
+            )
+            .replace(
+              'const wet = createWetSurfaces(scene, surfaceWeather);',
+              "const wet = window.auditCut==='wet'?{update(){},focus(){},dispose(){}}:createWetSurfaces(scene, surfaceWeather);",
+            )
+            .replace(
+              'surfaceWeather.value.set(state.wetness,',
+              "surfaceWeather.value.set(window.auditCut==='wet'?0:state.wetness,",
+            );
+        }
+        if (file.endsWith('/src/render/environment/wet-pavement.ts')) {
+          return code.replace(
+            'material.emissiveNode = reflectedSky(',
+            "material.emissiveNode = window.auditCut==='reflect'?vec3(0):reflectedSky(",
+          );
+        }
         if (!file.endsWith('/src/game/app.ts')) return;
         if (!code.includes(anchor)) throw Error('Driver hook missing');
         return code

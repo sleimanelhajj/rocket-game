@@ -3,6 +3,7 @@
  * Vertex colour `sway` (glTF COLOR_0): R = bend weight, G = leaf flutter weight, B = canopy exposure (baked in Blender).
  */
 import {
+  ClampToEdgeWrapping,
   MeshLambertNodeMaterial,
   MeshStandardNodeMaterial,
   type Material,
@@ -90,6 +91,17 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
   m.side = s.side;
   if (foliage) {
     m.alphaTest = s.alphaTest;
+    if (o.standIn && m.map) {
+      // Each orthographic bake fills its own image. Repeating the bottom
+      // texels across the transparent upper edge leaves dots over the trees.
+      m.map.wrapS = m.map.wrapT = ClampToEdgeWrapping;
+      if (s.name.startsWith('veg_top_')) {
+        // The horizontal crown fills the gap between vertical cards from
+        // above. Fade it out at grazing angles before it becomes a thin bar.
+        const elevation = cameraPosition.sub(positionWorld).normalize().y;
+        m.opacityNode = vertexStage(smoothstep(0.2, 0.53, elevation));
+      }
+    }
     // foliage cards carry outward "crown" normals: keep them on back faces too (no flip)
     const sky = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
     const lift = o.grass ? 0.68 : o.standIn ? 0.61 : 0.21;
@@ -107,15 +119,21 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const secondary = sway.x.mul(o.ampM * 0.35).mul(sin(t.mul(2.3).add(phi.mul(1.7))));
     const flutter = sway.y.mul(w.flutterAmpM).mul(sin(t.mul(7).add(phi.mul(3))));
     const offset = o.standIn ? primary : primary.add(secondary).add(flutter);
-    m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(offset));
+    // Darker, denser cloud fronts share the same gust envelope across LODs.
+    // Preserve the authored root weights so the trunks stay planted.
+    const bend = o.weather ? offset.mul(o.weather.y.mul(0.56).add(0.89)) : offset;
+    m.positionNode = positionLocal.add(vec3(w.dirX / len, 0, w.dirZ / len).mul(bend));
   }
   if (foliage && o.translucency > 0 && m.map) {
     const texel = texture(m.map as Texture, uv());
     const tint = vec3(m.color.r, m.color.g, m.color.b);
     const exposure = o.swayItemSize
-      ? attribute('color', o.swayItemSize === 4 ? 'vec4' : 'vec3').z.mul(0.83).add(0.34)
+      ? attribute('color', o.swayItemSize === 4 ? 'vec4' : 'vec3')
+          .z.mul(0.83)
+          .add(0.34)
       : float(1);
-    const albedo = texel.rgb.mul(tint).mul(exposure);
+    const damp = o.weather ? o.weather.x.mul(o.grass ? -0.12 : -0.19).add(1) : float(1);
+    const albedo = texel.rgb.mul(tint).mul(exposure.mul(damp));
     // Darker roots and sunlit tips keep small cutouts grounded without a second map.
     const height = smoothstep(0, o.crownHeight ?? 0.56, positionGeometry.y);
     const colour = o.grass
@@ -128,7 +146,8 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const direct = o.weather ? float(1).sub(o.weather.y.pow(2).mul(0.87)) : float(1);
     // Interpolate the broad backlight across the distant crown instead of
     // normalising the viewing vector for each layer of overlapping leaves.
-    const backlight = back.mul(o.translucency).mul(direct).add(0.13);
+    const fill = o.weather ? direct.mul(0.073).add(0.063) : float(0.13);
+    const backlight = back.mul(o.translucency).mul(direct).add(fill);
     m.emissiveNode = albedo.mul(o.standIn ? vertexStage(backlight) : backlight);
   }
   return m;

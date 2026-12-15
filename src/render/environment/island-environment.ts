@@ -16,12 +16,20 @@ import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from '@/config/environment
 import { GAME_CONFIG } from '@/config/game';
 import type { GraphicsQualitySettings } from '@/config/graphics';
 import type { SkyState, TimeOfDay, Weather } from '@/config/sky-weather';
+import { createWetSurfaces } from './wet-uniforms';
 import { createWeather } from './sky-weather';
 import type { IslandWorld } from '@/sim/world/island-world';
 import { createTerrainMaterial, createWaterMaterial } from '../materials/material-factory';
 import { createLighting } from './lighting';
 import { createSkyProbe } from './sky-probe';
-import { applyClouds, createLaunchPadMarker, createSky, createWater, createWaterDepthTexture, waterPlaneSizeM } from './sky-water-pad';
+import {
+  applyClouds,
+  createLaunchPadMarker,
+  createSky,
+  createWater,
+  createWaterDepthTexture,
+  waterPlaneSizeM,
+} from './sky-water-pad';
 import { ATMOSPHERE_CONFIG } from '@/config/atmosphere';
 import { cloudLookFor } from '@/config/clouds';
 import { OCEAN_CONFIG } from '@/config/ocean';
@@ -103,10 +111,11 @@ export function createIslandEnvironment(
   const lighting = createLighting(cfg, graphics);
   const probe = createSkyProbe(scene, cfg.lighting);
   const surfaceWeather = uniform(new Vector3());
+  const wet = createWetSurfaces(scene, surfaceWeather);
   const hf = world.heightfield;
   const source = opts.terrainTextures;
   // undefined while deferred, null if unavailable, otherwise owned by this scene.
-  let textures = typeof source === 'function' ? undefined : source ?? null;
+  let textures = typeof source === 'function' ? undefined : (source ?? null);
   let pending: Promise<void> | undefined;
   let disposed = false;
   // Chunked LOD terrain (terrain-lod.md): textured builder on medium+, vertex colours on low.
@@ -158,12 +167,17 @@ export function createIslandEnvironment(
   updateShadowBounds();
   const depthTexture = createWaterDepthTexture(world.heightfield, world.seaLevel, OCEAN_CONFIG.deepAtM);
   const mapHalfExtentM = uniform(hf.halfExtentM);
+  const fogColor = new Color(ATMOSPHERE_CONFIG.hazeColor);
+  const horizon = uniform(fogColor);
+  const seaWeather = uniform(new Vector3());
   const oceanFor = (g: GraphicsQualitySettings): OceanMaterialOptions => ({
     detail: g.waterDetail,
     depthTexture,
     depthTexels: world.heightfield.verticesPerSide,
     mapHalfExtentM,
     skyColor: ATMOSPHERE_CONFIG.hazeColor,
+    horizon: horizon.rgb,
+    weather: seaWeather,
   });
   const water = createWater(cfg, graphics, oceanFor(graphics));
   const pad = createLaunchPadMarker(world.launchPad, cfg, surfaceWeather);
@@ -182,12 +196,13 @@ export function createIslandEnvironment(
     groundCover.replaceModels(models);
   });
   let pendingVeg: Promise<VegetationModels> | undefined;
-  const loadVeg = () => pendingVeg ??= loadVegOnce().then((models) => {
-    if (disposed) disposeVegetationModels(models);
-    else if (!vegModels) vegModels = models;
-    else if (models !== vegModels) nursery = models;
-    return models;
-  });
+  const loadVeg = () =>
+    (pendingVeg ??= loadVegOnce().then((models) => {
+      if (disposed) disposeVegetationModels(models);
+      else if (!vegModels) vegModels = models;
+      else if (models !== vegModels) nursery = models;
+      return models;
+    }));
   registerVillagePlants(scene, async () => vegModels ?? (await loadVeg()));
   const scatter = createScatterLayer(world, padFocus, loadVeg);
   const groundCover = createGroundCoverLayer(world, loadVeg, undefined, cfg.launchPad.markerRadiusM);
@@ -198,7 +213,6 @@ export function createIslandEnvironment(
   root.add(terrain.group, water, pad, scatter.group, groundCover.group, ...lighting.objects);
 
   // Haze colour = background on every tier; low keeps cheap linear fog, medium/high get aerial haze (atmosphere.md).
-  const fogColor = new Color(ATMOSPHERE_CONFIG.hazeColor);
   const range = createHighlandRange(fogColor, lighting.sunDir, surfaceWeather);
   root.add(range);
   const haze = createAtmosphereFog(
@@ -211,8 +225,8 @@ export function createIslandEnvironment(
   root.add(weather.rain.lines);
   const applyFog = (g: GraphicsQualitySettings): void => {
     scene.fog = g.fog ? new Fog(fogColor, g.viewDistanceM * cfg.fog.nearFraction, g.viewDistanceM) : null;
-    const {valley,glare}=atmosphereDetail(g.viewDistance);
-    haze.setDetail(valley,glare);
+    const { valley, glare } = atmosphereDetail(g.viewDistance);
+    haze.setDetail(valley, glare);
     haze.setViewDistance(g.viewDistanceM);
     scene.fogNode = g.fog && g.skyQuality === 'physical' ? haze.node : null;
     scene.background = fogColor;
@@ -231,8 +245,10 @@ export function createIslandEnvironment(
       sky.material.dispose();
       sky = null;
     }
-    if (sky) sky.mieDirectionalG.value = atmosphereDetail(g.viewDistance).glare
-      ? ATMOSPHERE_CONFIG.glare.mieG : cfg.sky.mieDirectionalG;
+    if (sky)
+      sky.mieDirectionalG.value = atmosphereDetail(g.viewDistance).glare
+        ? ATMOSPHERE_CONFIG.glare.mieG
+        : cfg.sky.mieDirectionalG;
     if (sky) applyClouds(sky, cloudLookFor(g.clouds, g.viewDistance));
     weather.attach(sky, g);
   };
@@ -284,7 +300,9 @@ export function createIslandEnvironment(
     updateSky(time, skyWeather, deltaSeconds) {
       const state = weather.advance(time, skyWeather, deltaSeconds, current);
       probe.update(state);
-      surfaceWeather.value.set(state.rain, current.clouds ? state.cloud : 0, weather.elapsed);
+      surfaceWeather.value.set(state.wetness, current.clouds ? state.cloud : 0, weather.elapsed);
+      seaWeather.value.set(state.rain, state.wind, state.daylight);
+      wet.update(state, lighting.sunDir, fogColor, current.effects);
       scene.fog?.color.copy(fogColor);
       return state;
     },
@@ -297,7 +315,8 @@ export function createIslandEnvironment(
       if (current.vegetation !== 'off') await loadVeg();
     },
     update(focus, camera) {
-      if (camera) weather.rain.update(camera.position, weather.elapsed, weather.precipitation, current.effects);
+      if (camera)
+        weather.rain.update(camera.position, weather.elapsed, weather.precipitation, current.effects);
       else weather.rain.lines.visible = false;
       if (sky && activeWorld !== world) sky.position.set(focus.x, focus.y, focus.z);
       water.position.x = focus.x;
@@ -308,9 +327,12 @@ export function createIslandEnvironment(
       const shadow = lighting.sun.shadow;
       if (shadow.autoUpdate) {
         const now = performance.now();
-        if (shadow.map && now - shadowTime < 125 &&
-            shadowFocus.distanceToSquared(focus) < 0.0025 &&
-            shadowDir.distanceToSquared(lighting.sunDir) < 0.000001) {
+        if (
+          shadow.map &&
+          now - shadowTime < 125 &&
+          shadowFocus.distanceToSquared(focus) < 0.0025 &&
+          shadowDir.distanceToSquared(lighting.sunDir) < 0.000001
+        ) {
           shadow.autoUpdate = false;
         } else {
           shadowTime = now;
@@ -318,11 +340,13 @@ export function createIslandEnvironment(
           shadowDir.copy(lighting.sunDir);
         }
       }
-      const radius = camera && activeWorld !== world
-        ? clipRadius(camera, focus)
-        : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
+      const radius =
+        camera && activeWorld !== world
+          ? clipRadius(camera, focus)
+          : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
       terrain.update(focus, radius);
       scatter.update(focus, camera);
+      if (camera) wet.focus(camera.position);
       groundCover.update(focus, camera);
       pebbles.update(focus, current, vegModels);
       verge.update(activeWorld, focus, current.vegetation !== 'off', camera);
@@ -366,6 +390,7 @@ export function createIslandEnvironment(
       if (nursery && nursery !== vegModels) disposeVegetationModels(nursery);
       terrain.dispose();
       weather.rain.dispose();
+      wet.dispose();
       depthTexture.dispose();
       disposeTree(root);
       lighting.dispose();

@@ -54,7 +54,7 @@
 .view-panel {
   top: calc(var(--safe-top) + 64px);
   right: calc(var(--safe-right) + 12px);
-  width: min(354px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  width: min(414px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
   max-height: calc(100dvh - 74px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
   touch-action: pan-y;
@@ -93,6 +93,13 @@
 .view-choices button {
   padding-inline: 1px;
   font-size: 13px;
+  text-wrap: balance;
+}
+@media (max-width: 385px) {
+  .view-panel .view-choices[aria-label='Weather'],
+  .view-panel .view-choices[aria-label='Time of day'] {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .view-toggles {
   display: grid;

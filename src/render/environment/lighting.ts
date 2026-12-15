@@ -4,9 +4,51 @@ import { sunColorForElevation } from './atmosphere-math';
 import { APRON_SHADOW, type EnvironmentConfig } from '@/config/environment';
 import { inverseLerp, lerp } from '@/core/math';
 import type { GraphicsQualitySettings } from '@/config/graphics';
+import type { SkyState } from '@/config/sky-weather';
 import { PALETTE } from '../materials/palette';
 import { sunDirection } from './sun-direction';
 import type { FocusPoint } from './types';
+
+const amber = new Color(0xffb174);
+const diffuseCloud = new Color(0xe0e7eb);
+const dampGround = new Color(0x919e9f);
+
+/** Share the sun's energy between the direct beam and diffuse sky as the cloud deck closes. */
+export function updateDaylight(
+  lights: EnvironmentLighting,
+  config: EnvironmentConfig,
+  graphics: GraphicsQualitySettings,
+  state: SkyState,
+  seconds: number,
+) {
+  const { sun, hemi } = lights;
+  const { daylight, cloud, elevationDeg, mist, wetness, rain } = state;
+  const overcast = cloud * cloud;
+  // Broken cloud is the only case with alternating bright and shaded patches.
+  // The two slow periods avoid a conspicuous repeating flash.
+  const banks = graphics.clouds
+    ? cloud * (1 - cloud) * (0.26 + 0.17 * Math.sin(seconds * 0.21) + 0.09 * Math.sin(seconds * 0.49))
+    : 0;
+  const transmission = (1 - 0.89 * overcast - banks) * (1 - 0.27 * mist);
+  sun.color.setRGB(...sunColorForElevation(elevationDeg, ATMOSPHERE_CONFIG), SRGBColorSpace);
+  sun.color.lerp(diffuseCloud, 0.62 * overcast);
+  sun.intensity = config.lighting.sunIntensity * (0.63 + 0.37 * daylight) * transmission;
+  sun.shadow.radius = 1.1 + 1.65 * overcast + 0.3 * (1 - daylight);
+
+  hemi.color
+    .setHex(0xc2deff)
+    .lerp(amber, 0.3 * (1 - daylight))
+    .lerp(diffuseCloud, 0.76 * overcast);
+  // Warm rock and grasses bounce light into undersides. Damp ground reflects
+  // less diffuse light and the remaining bounce takes on the colour of the sky.
+  hemi.groundColor
+    .setHex(0xcab990)
+    .lerp(amber, 0.58 * (1 - daylight))
+    .lerp(dampGround, 0.44 * overcast + 0.34 * wetness);
+  const fill = graphics.viewDistance === 'near' ? 1.8 : 1;
+  hemi.intensity =
+    config.lighting.hemiIntensity * fill * (0.76 + 0.24 * daylight + (1 - transmission) * 0.67 - 0.3 * rain);
+}
 
 /** Sun (directional, optional shadows following the focus point) + hemisphere fill light. */
 export interface EnvironmentLighting {
