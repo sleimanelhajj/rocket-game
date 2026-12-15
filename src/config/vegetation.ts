@@ -53,7 +53,7 @@ export interface VegetationConfig {
 }
 
 export const VEGETATION_CONFIG: VegetationConfig = Object.freeze({
-  modelUrl: '/assets/models/vegetation-01.glb',
+  modelUrl: '/assets/models/vegetation-02.glb',
   translucency: 0.35,
   wind: { dirX: 0.8, dirZ: 0.6, omega: 0.9, treeAmpM: 0.35, flutterAmpM: 0.04, grassAmpM: 0.12, phasePerM: 0.07 },
   groundCover: {

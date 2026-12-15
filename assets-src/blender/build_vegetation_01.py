@@ -18,7 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-REPO = os.path.normpath(os.path.join(P, "..", ".."))
+REPO = os.path.normpath(os.path.join(globals().get("P") or os.path.dirname(__file__), "..", ".."))
 GLB = os.path.join(REPO, "public", "assets", "models", "vegetation-01.glb")
 BLEND = os.path.join(REPO, "assets-src", "vegetation-01.blend")
 TEX = os.path.join(REPO, "assets-src", "textures", "vegetation")
@@ -491,7 +491,7 @@ def build_rock(mats):
 
 
 # ======================================================================================= stand-ins
-def render_standin(scene, ob, name, width_m, height_m, res):
+def render_standin(scene, ob, name, width_m, height_m, res, samples=24, overhead=False):
     """Albedo × soft AO render of `ob` from the side (orthographic, transparent) → PNG."""
     cam_data = bpy.data.cameras.new(name + "_cam")
     cam_data.type = "ORTHO"
@@ -500,6 +500,9 @@ def render_standin(scene, ob, name, width_m, height_m, res):
     scene.collection.objects.link(cam)
     cam.location = (ob.location.x, -60.0, height_m / 2 - 0.3)
     cam.rotation_euler = (math.radians(90), 0, 0)
+    if overhead:
+        cam.location = (ob.location.x, 0, 60)
+        cam.rotation_euler = (0, 0, 0)
     scene.camera = cam
     for o in scene.objects:
         o.hide_render = o not in (ob, cam)
@@ -511,7 +514,7 @@ def render_standin(scene, ob, name, width_m, height_m, res):
     r.image_settings.color_mode = "RGBA"
     scene.view_settings.view_transform = "Standard"
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 24
+    scene.cycles.samples = samples
     scene.cycles.device = "CPU"
     # temporary emission-only materials: albedo × (0.55 + 0.45·AO), alpha-clipped
     saved = []
@@ -523,6 +526,8 @@ def render_standin(scene, ob, name, width_m, height_m, res):
         tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
         emit = nt.nodes.new("ShaderNodeEmission")
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        if samples < 8:
+            ao.samples = 3
         ao.inputs["Distance"].default_value = 1.6
         lift = nt.nodes.new("ShaderNodeMapRange")
         lift.inputs[3].default_value, lift.inputs[4].default_value = 0.55, 1.0
@@ -538,7 +543,7 @@ def render_standin(scene, ob, name, width_m, height_m, res):
         nt.links.new(lift.outputs[0], mul.inputs["B"])
         nt.links.new(mul.outputs["Result"], emit.inputs["Color"])
         final = emit
-        if tex and tex.image and src.name in ("veg_needles", "veg_leaves"):
+        if tex and tex.image and src.name in ("veg_needles", "veg_leaves", "veg_crown"):
             transp = nt.nodes.new("ShaderNodeBsdfTransparent")
             clip = nt.nodes.new("ShaderNodeMath")
             clip.operation = "GREATER_THAN"
@@ -627,34 +632,35 @@ def run():
     return [pine, oak, pine_far, oak_far, bush, grass, rock, pine_b, oak_b, pine_b_far, oak_b_far]
 
 
-win = bpy.context.window                     # None when run headless
-prev_scene = win.scene if win else None
-scene = bpy.data.scenes.new("vegetation_01_build")
-if win:
-    win.scene = scene
-try:
-    with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
-        objs = run()
-        for ob in scene.objects:
-            ob.select_set(False)
-        for ob in objs:
-            ob.select_set(True)
-        bpy.context.view_layer.objects.active = objs[0]
-        props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
-        opts = dict(export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True, export_yup=True,
-                    export_cameras=False, export_lights=False, export_animations=False, export_normals=True,
-                    export_vertex_color="NAME", export_vertex_color_name="sway", export_all_vertex_colors=False, export_image_format="AUTO")
-        bpy.ops.export_scene.gltf(filepath=GLB, **{k: v for k, v in opts.items() if k in props})
-        print("exported", GLB, os.path.getsize(GLB), "bytes")
-        bpy.data.libraries.write(BLEND, set(objs), fake_user=True)
-        print("saved", BLEND)
-finally:
-    if not globals().get("KEEP_SCENE", False):
-        for ob in list(scene.objects):
-            me = ob.data
-            bpy.data.objects.remove(ob, do_unlink=True)
-            if me and getattr(me, "users", 1) == 0 and isinstance(me, bpy.types.Mesh):
-                bpy.data.meshes.remove(me)
-        if win:
-            win.scene = prev_scene
-        bpy.data.scenes.remove(scene)
+if __name__ == "__main__":
+    win = bpy.context.window                     # None when run headless
+    prev_scene = win.scene if win else None
+    scene = bpy.data.scenes.new("vegetation_01_build")
+    if win:
+        win.scene = scene
+    try:
+        with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
+            objs = run()
+            for ob in scene.objects:
+                ob.select_set(False)
+            for ob in objs:
+                ob.select_set(True)
+            bpy.context.view_layer.objects.active = objs[0]
+            props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+            opts = dict(export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True, export_yup=True,
+                        export_cameras=False, export_lights=False, export_animations=False, export_normals=True,
+                        export_vertex_color="NAME", export_vertex_color_name="sway", export_all_vertex_colors=False, export_image_format="AUTO")
+            bpy.ops.export_scene.gltf(filepath=GLB, **{k: v for k, v in opts.items() if k in props})
+            print("exported", GLB, os.path.getsize(GLB), "bytes")
+            bpy.data.libraries.write(BLEND, set(objs), fake_user=True)
+            print("saved", BLEND)
+    finally:
+        if not globals().get("KEEP_SCENE", False):
+            for ob in list(scene.objects):
+                me = ob.data
+                bpy.data.objects.remove(ob, do_unlink=True)
+                if me and getattr(me, "users", 1) == 0 and isinstance(me, bpy.types.Mesh):
+                    bpy.data.meshes.remove(me)
+            if win:
+                win.scene = prev_scene
+            bpy.data.scenes.remove(scene)

@@ -1,11 +1,41 @@
 /** Visual-only settlements. See docs/specs/civilian-scenery.md. */
-import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3, type Scene } from 'three/webgpu';
+import {
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  LineSegments,
+  LineBasicMaterial,
+  Float32BufferAttribute,
+  BufferGeometry,
+  Vector3,
+  TextureLoader,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Scene,
+} from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadModel } from './packed-model';
 import type { IslandWorld } from '@/sim/world';
-import { civilianPlots, plotBuildings, plotSurfaces } from './civilian-plots';
-import { roadTexture } from './road-surface';
+import {
+  civilianPlots,
+  dressVillage,
+  fieldHedges,
+  type Ornament,
+  plotBuildings,
+  plotSurfaces,
+} from './civilian-plots';
 import type { FocusPoint } from './types';
+
+import type { VegetationModels } from './vegetation-models';
+
+type PlantLibrary = () => Promise<VegetationModels>;
+const gardens = new WeakMap<Scene, PlantLibrary>();
+/** Borrow the island's models. Their owner handles materials, geometry and wind. */
+export function registerVillagePlants(scene: Scene, models: PlantLibrary) {
+  gardens.set(scene, models);
+}
 
 export function createCivilianScenery(scene: Scene, world: IslandWorld) {
   if (world.source !== 'authored' || !world.targets?.length)
@@ -18,6 +48,14 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     plot,
     y: world.groundHeightAt(plot.x, plot.z),
     group: new Group(),
+    meadow: new Group(),
+    hedges: [] as HedgeBatches[],
+    distance: 0,
+    trees: [] as Ornament[],
+    pendingPlants: undefined as Ornament[] | undefined,
+    nearGarden: false,
+    treeBatches: [] as InstancedMesh[],
+    plantsFrom: undefined as PlantLibrary | undefined,
     rotor: null as InstancedMesh | null,
   }));
   const resources = new Set<{ dispose(): void }>();
@@ -25,7 +63,129 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     requested = false;
   let source: Group | undefined;
   let asphalt: MeshStandardMaterial;
+  const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.87 });
   const gravel = new MeshStandardMaterial({ color: 0xb5a385, roughness: 1 });
+  resources.add(walls);
+  function surface(material: MeshStandardMaterial, name: string, strip = false) {
+    if (typeof document === 'undefined') return;
+    const loader = new TextureLoader();
+    function apply(channel: 'map' | 'normalMap' | 'roughnessMap', suffix: string) {
+      loader.load(
+        import.meta.env.BASE_URL + 'assets/textures/rural/' + name + '-' + suffix + '.webp',
+        (texture) => {
+          if (disposed) {
+            texture.dispose();
+            return;
+          }
+          resources.add(texture);
+          texture.anisotropy = 8;
+          if (strip) texture.wrapT = RepeatWrapping;
+          else texture.flipY = false;
+          if (channel === 'map') {
+            texture.colorSpace = SRGBColorSpace;
+            material.color.set(0xffffff);
+          }
+          if (channel === 'roughnessMap') {
+            material.roughness = 1;
+            material.aoMap = texture;
+            if (!strip) {
+              material.metalness = 1;
+              material.metalnessMap = texture;
+            }
+          }
+          material[channel] = texture;
+          material.needsUpdate = true;
+        },
+      );
+    }
+    apply('map', 'color');
+    apply('normalMap', 'normal');
+    apply('roughnessMap', 'arm');
+    if (strip) material.alphaTest = 0.42;
+  }
+  type Site = (typeof plots)[number];
+  const hedgeCrowns = new Map<BufferGeometry, BufferGeometry>();
+  // Only the garden trees need a second set of instances when high
+  // detail arrives. The island owns the source meshes, this layer owns the distant crowns.
+  function plant(site: Site) {
+    const getModels = gardens.get(scene);
+    if (!getModels) return;
+    const near = site.meadow.visible;
+    if (site.plantsFrom === getModels && site.nearGarden === near) return;
+    site.nearGarden = near;
+    site.plantsFrom = getModels;
+    void getModels()
+      .then((library) => {
+        if (disposed || getModels !== site.plantsFrom || near !== site.nearGarden) return;
+        const ornaments = site.pendingPlants;
+        site.pendingPlants = undefined;
+        const all = ornaments ? [...ornaments, ...fieldHedges(site.plot, world)] : site.trees;
+        for (const old of site.treeBatches) {
+          old.removeFromParent();
+          old.dispose();
+          resources.delete(old);
+        }
+        site.treeBatches.length = 0;
+        for (const key of new Set(all.map((o) => o.model))) {
+          const group = all.filter((o) => o.model === key);
+          const model = !near && key.startsWith('Garden_') ? 'Tree_Broadleaf_' + key.slice(-1) + '_Far' : key;
+          const parts = library.get(model) ?? [];
+          // Stable random order lets us split a prefix/suffix pair using
+          // only instance counts without moving any of the actual plants.
+          const foliage = key.startsWith('Bush_') ? parts.find((p) => p.material.alphaTest > 0) : undefined;
+          const detail: InstancedMesh[] = [];
+          if (foliage) group.sort((a, b) => a.yaw - b.yaw);
+          for (const part of parts) {
+            const batch = new InstancedMesh(part.geometry, part.material, group.length);
+            batch.name = 'Garden ' + key;
+            if (key.startsWith('Garden_')) site.treeBatches.push(batch);
+            const grass = key.startsWith('Grass');
+            batch.receiveShadow = true;
+            batch.castShadow = !grass;
+            resources.add(batch);
+            group.forEach(({ x, z, yaw, scale = 1 }, i) => {
+              batch.setMatrixAt(
+                i,
+                new Matrix4()
+                  .makeRotationY(yaw)
+                  .scale(new Vector3(scale, scale, scale))
+                  .setPosition(x - site.plot.x, world.groundHeightAt(x, z) - 0.09, z - site.plot.z),
+              );
+            });
+            (grass ? site.meadow : site.group).add(batch);
+            if (foliage) {
+              batch.computeBoundingSphere();
+              detail.push(batch);
+            }
+          }
+          if (foliage) {
+            let crown = hedgeCrowns.get(foliage.geometry);
+            if (!crown) {
+              crown = hedgeCrown(foliage.geometry);
+              hedgeCrowns.set(foliage.geometry, crown);
+              resources.add(crown);
+            }
+            const proxy = new InstancedMesh(crown, foliage.material, group.length);
+            proxy.name = 'Hedge ' + key;
+            proxy.receiveShadow = true;
+            const m = new Matrix4();
+            for (let i = 0; i < group.length; i++) {
+              detail[0]!.getMatrixAt(i, m);
+              proxy.setMatrixAt(group.length - 1 - i, m);
+            }
+            proxy.computeBoundingSphere();
+            site.group.add(proxy);
+            resources.add(proxy);
+            const hedge = { detail, proxy, total: group.length };
+            site.hedges.push(hedge);
+            setHedgeDistance(hedge, site.distance);
+          }
+        }
+      })
+      .catch(() => {
+        /* Optional vegetation may be unavailable. */
+      });
+  }
   resources.add(gravel);
   async function load() {
     try {
@@ -40,10 +200,11 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
         source = undefined;
         return release();
       }
-      const map = roadTexture();
-      asphalt = new MeshStandardMaterial({ map, roughness: 1 });
+      asphalt = new MeshStandardMaterial({ color: 0x575852, roughness: 1 });
+      surface(walls, 'village');
+      surface(asphalt, 'lane', true);
+      surface(gravel, 'track', true);
       resources.add(asphalt);
-      resources.add(map);
     } catch {
       // Optional scenery must never block flight.
       source = undefined;
@@ -54,6 +215,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     const { plot, group } = site;
     group.position.set(plot.x, 0, plot.z);
     root.add(group);
+    group.add(site.meadow);
     const surfaces = plotSurfaces(plot, world);
     const yards = surfaces.slice(1);
     const apron = mergeGeometries(yards);
@@ -61,25 +223,34 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     [surfaces[0]!, apron].forEach((geometry, i) => {
       resources.add(geometry);
       const mesh = new Mesh(geometry, i ? gravel : asphalt);
-      mesh.position.y = i ? 0.1 : 0.14;
+      mesh.position.y = i ? 0.17 : 0.22;
       mesh.receiveShadow = true;
       group.add(mesh);
     });
-    const buildings = plotBuildings(plot);
+    const dressing = dressVillage(plot, world);
+    site.trees = dressing.plants.filter((p) => p.model.startsWith('Garden_'));
+    site.pendingPlants = dressing.plants;
+    const spans = utilityLines(dressing.props, plot.x, plot.z, world);
+    group.add(spans);
+    resources.add(spans.geometry);
+    resources.add(spans.material);
+    const buildings: Ornament[] = [...plotBuildings(plot), ...dressing.props];
     for (const name of new Set(buildings.map((item) => item.model))) {
       const part = source?.getObjectByName(name);
       if (!(part instanceof Mesh)) continue;
       const items = buildings.filter((item) => item.model === name);
-      const mesh = new InstancedMesh(part.geometry, part.material, items.length);
+      const mesh = new InstancedMesh(part.geometry, walls, items.length);
       resources.add(mesh);
       mesh.name = name;
       mesh.castShadow = mesh.receiveShadow = true;
-      items.forEach(({ x, z, yaw }, i) => {
+      items.forEach(({ x, z, yaw, lift = 0, pitch, slope }, i) => {
         const matrix = new Matrix4().makeRotationY(yaw);
+        if (pitch) matrix.multiply(new Matrix4().makeRotationZ(pitch));
+        if (slope) matrix.multiply(new Matrix4().makeRotationX(slope));
         const rotor = name === 'Rotor';
         matrix.setPosition(
           x - plot.x,
-          world.groundHeightAt(x, z) + (rotor ? 84 : 0),
+          world.groundHeightAt(x, z) + (rotor ? 84 : lift),
           z - plot.z + (rotor ? 5 : 0),
         );
         mesh.setMatrixAt(i, matrix);
@@ -97,6 +268,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     for (const site of plots) {
       const { plot, group } = site;
       const d2 = (plot.x - focus.x) ** 2 + (plot.z - focus.z) ** 2 + (site.y - focus.y) ** 2;
+      site.meadow.visible = d2 < 620 ** 2;
       group.visible = d2 < 3800 ** 2;
       if (!group.visible) continue;
       if (!requested) {
@@ -105,6 +277,9 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
       }
       if (!source) continue;
       if (!group.parent) build(site);
+      site.distance = Math.sqrt(d2);
+      for (const hedge of site.hedges) setHedgeDistance(hedge, site.distance);
+      plant(site);
       const rotor = site.rotor;
       if (!rotor) continue;
       for (let i = 0; i < rotor.count; i++) {
@@ -128,4 +303,102 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     source = undefined;
   }
   return { update, dispose };
+}
+
+/** Three modest spans droop between crossarms, anchored to each ground height. */
+function utilityLines(props: Ornament[], ox: number, oz: number, world: IslandWorld) {
+  const poles = props.filter((p) => p.model === 'Utility');
+  const positions: number[] = [];
+  function end(p: Ornament, d: number) {
+    return new Vector3(
+      p.x - ox + Math.sin(p.yaw) * d,
+      world.groundHeightAt(p.x, p.z) + 7.83,
+      p.z - oz + Math.cos(p.yaw) * d,
+    );
+  }
+  for (let i = 1; i < poles.length; i++)
+    for (const offset of [-1.17, 0, 1.17]) {
+      const a = end(poles[i - 1]!, offset),
+        b = end(poles[i]!, offset);
+      let prev = a;
+      for (let j = 1; j <= 12; j++) {
+        const t = j / 12;
+        const next = a.clone().lerp(b, t);
+        next.y -= 4 * t * (1 - t) * a.distanceTo(b) * 0.025;
+        positions.push(...prev.toArray(), ...next.toArray());
+        prev = next;
+      }
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  return new LineSegments(
+    geometry,
+    new LineBasicMaterial({ color: 0x262a29, transparent: true, opacity: 0.44 }),
+  );
+}
+
+type HedgeBatches = { detail: InstancedMesh[]; proxy: InstancedMesh; total: number };
+
+function setHedgeDistance({ detail, proxy, total }: HedgeBatches, distance: number) {
+  const far = Math.round(total * Math.max(0, Math.min(1, (distance - 1000) / 180)));
+  proxy.count = far;
+  proxy.visible = far > 0;
+  for (const batch of detail) {
+    batch.count = total - far;
+    batch.visible = far < total;
+  }
+}
+
+/** Twelve broad sprays sample the same leaf atlas and retain the shape,
+ * height and off-centre growth of each species at small screen sizes. */
+function hedgeCrown(source: BufferGeometry) {
+  const tex = source.getAttribute('uv');
+  const colorSize = source.getAttribute('color').itemSize;
+  const box = source.boundingBox!;
+  const centre = box.getCenter(new Vector3());
+  const half = box.getSize(new Vector3()).multiplyScalar(0.5);
+  const pos: number[] = [],
+    normals: number[] = [],
+    colors: number[] = [],
+    uv: number[] = [],
+    index: number[] = [];
+  let left = 1,
+    right = 0,
+    top = 1,
+    bottom = 0;
+  for (let i = 0; i < tex.count; i++) {
+    left = Math.min(left, tex.getX(i));
+    right = Math.max(right, tex.getX(i));
+    top = Math.min(top, tex.getY(i));
+    bottom = Math.max(bottom, tex.getY(i));
+  }
+  const n = new Vector3();
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.39996,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    const overhead = i >= 9;
+    const start = pos.length / 3;
+    for (const t of [0, 1])
+      for (const k of [-1, 1]) {
+        const radius = overhead ? (t - 0.5) * 1.58 : 0.08 + t * 0.69;
+        const y = overhead ? 0.45 - 0.23 * t : (2 - 0.13 * (i % 3)) * t - 1;
+        const x = radius * c - k * s * 0.62,
+          z = radius * s + k * c * 0.62;
+        pos.push(centre.x + x * half.x, centre.y + y * half.y, centre.z + z * half.z);
+        n.set(x, y * 0.5 + 0.68, z).normalize();
+        normals.push(n.x, n.y, n.z);
+        colors.push(0.26 * t, 0.8 * t, 0.46 + 0.22 * t);
+        if (colorSize === 4) colors.push(1);
+        uv.push(k < 0 ? left : right, t ? top : bottom);
+      }
+    index.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new Float32BufferAttribute(colors, colorSize));
+  g.setIndex(index);
+  return g;
 }

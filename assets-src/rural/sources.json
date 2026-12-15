@@ -1,0 +1,221 @@
+[
+  {
+    "id": "roof_09",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_09/roof_09_diff_2k.jpg",
+    "md5": "2a6c442ba9675851adf0bab8fad7c55c"
+  },
+  {
+    "id": "roof_09",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_09/roof_09_nor_gl_2k.jpg",
+    "md5": "53809b74f6ad5a6633c9c44af3482f15"
+  },
+  {
+    "id": "roof_09",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_09/roof_09_arm_2k.jpg",
+    "md5": "a2f1328d0ad5e066ff2ce264b5bae090"
+  },
+  {
+    "id": "roof_slates_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_02/roof_slates_02_diff_2k.jpg",
+    "md5": "2bd2c8593d8cbaea04878203be4bc7ad"
+  },
+  {
+    "id": "roof_slates_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_02/roof_slates_02_nor_gl_2k.jpg",
+    "md5": "1256041f95f300753b867934324c7b91"
+  },
+  {
+    "id": "roof_slates_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_02/roof_slates_02_arm_2k.jpg",
+    "md5": "956eb0bc1bea3356195f298b8458ef4c"
+  },
+  {
+    "id": "rustic_stone_wall",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_diff_2k.jpg",
+    "md5": "c4975d0dbac510e746710050fcc8c955"
+  },
+  {
+    "id": "rustic_stone_wall",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_nor_gl_2k.jpg",
+    "md5": "31c42224b560df2ef4db780686fb15ce"
+  },
+  {
+    "id": "rustic_stone_wall",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall/rustic_stone_wall_arm_2k.jpg",
+    "md5": "cb6b9f58df3602f0d6a2266d2ca7fe88"
+  },
+  {
+    "id": "white_plaster_rough_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_rough_02/white_plaster_rough_02_diff_2k.jpg",
+    "md5": "5f076802ccd2f49f3a9f5a50a64de306"
+  },
+  {
+    "id": "white_plaster_rough_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_rough_02/white_plaster_rough_02_nor_gl_2k.jpg",
+    "md5": "91968e258c3bf5ebdfcc6cdf854d958d"
+  },
+  {
+    "id": "white_plaster_rough_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/white_plaster_rough_02/white_plaster_rough_02_arm_2k.jpg",
+    "md5": "03f65a766d1391a794a33896f708c2c8"
+  },
+  {
+    "id": "brown_planks_05",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_diff_2k.jpg",
+    "md5": "b08d56fd6d43e482405f2b8c09d4b531"
+  },
+  {
+    "id": "brown_planks_05",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_nor_gl_2k.jpg",
+    "md5": "c9670fe441928f8ee2260afe82034d7e"
+  },
+  {
+    "id": "brown_planks_05",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_arm_2k.jpg",
+    "md5": "bb60e244ec47d2095dbfc40f7606da9c"
+  },
+  {
+    "id": "brick_wall_001",
+    "authors": {
+      "Rob Tuytel": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_diffuse_2k.jpg",
+    "md5": "0f478f67d252a1fa7b351460a19965bd"
+  },
+  {
+    "id": "brick_wall_001",
+    "authors": {
+      "Rob Tuytel": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_nor_gl_2k.jpg",
+    "md5": "b3c77c1e0dbbe0788d11b993296bb822"
+  },
+  {
+    "id": "brick_wall_001",
+    "authors": {
+      "Rob Tuytel": "Processing",
+      "Dimitrios Savva": "Photography"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brick_wall_001/brick_wall_001_arm_2k.jpg",
+    "md5": "0f0ba5357b1c62fd76945e63d2a6e58e"
+  },
+  {
+    "id": "worn_asphalt",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/worn_asphalt/worn_asphalt_diff_4k.jpg",
+    "md5": "4023b07eaec36156dd32be79c772072b"
+  },
+  {
+    "id": "worn_asphalt",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_nor_gl_2k.jpg",
+    "md5": "e5e67ff8533fba07858b7efaa0bf29f0"
+  },
+  {
+    "id": "worn_asphalt",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_arm_2k.jpg",
+    "md5": "5d954d45765f22b143f8fd3daa81f977"
+  },
+  {
+    "id": "gravel_road",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "Diffuse",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_diff_2k.jpg",
+    "md5": "5d024d27bc8ffa9decad93e4743de749"
+  },
+  {
+    "id": "gravel_road",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_nor_gl_2k.jpg",
+    "md5": "7c25211b3cf395df072ffad97c6c2550"
+  },
+  {
+    "id": "gravel_road",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "map": "arm",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_road/gravel_road_arm_2k.jpg",
+    "md5": "afb7736abaf96c1ae54b856d0624f4de"
+  }
+]

@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Highland Survey · Distance Run</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --paper: #f3f3e9;
+      --light: #c5db8f;
+      --mute: #b0bbb4;
+      --line: #354440;
+    }
+    body {
+      margin: 0;
+      background: #0e1919;
+      color: var(--paper);
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1500px;
+      width: 94%;
+      margin: auto;
+      padding: 22px 0 54px;
+    }
+    header,
+    .row,
+    nav,
+    .footer {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 17px;
+    }
+    .eyebrow,
+    .count,
+    .eyebrow a {
+      font:
+        bold 12px/1.5 ui-monospace,
+        Consolas,
+        monospace;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--light);
+    }
+    h1 {
+      font:
+        normal clamp(32px, 4.25vw, 63px)/1.12 Georgia,
+        serif;
+      letter-spacing: -0.035em;
+      margin: 17px 0;
+    }
+    h2 {
+      font:
+        normal 28px Georgia,
+        serif;
+    }
+    button,
+    a {
+      font: inherit;
+      border: 0;
+      background: none;
+      text-decoration: none;
+      color: var(--paper);
+      cursor: pointer;
+      padding: 0;
+    }
+    header a:hover,
+    button:hover {
+      color: var(--light);
+    }
+    nav {
+      gap: 23px;
+    }
+    header a:last-child {
+      color: #0e1919;
+      background: var(--light);
+      border-radius: 4px;
+      padding: 7px 14px;
+      font-weight: 600;
+    }
+    #layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 238px;
+      gap: 24px;
+    }
+    #canvas {
+      position: relative;
+      aspect-ratio: 16/9;
+      overflow: hidden;
+      background: #162222;
+      border-radius: 5px;
+      --cut: 31%;
+      isolation: isolate;
+      touch-action: pan-y;
+    }
+    #canvas img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+    #prev {
+      clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+    }
+    #slider {
+      z-index: 3;
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    #slider:focus-visible ~ .rule {
+      box-shadow: 0 0 0 2px #77cbff;
+    }
+    .rule {
+      position: absolute;
+      left: var(--cut);
+      width: 2px;
+      background: var(--paper);
+      height: 100%;
+      box-shadow: 0 1px 4px #1229;
+    }
+    .rule::after {
+      content: '‹  ›';
+      position: absolute;
+      display: grid;
+      place-items: center;
+      white-space: pre;
+      font: bold 18px system-ui;
+      border-radius: 100%;
+      background: var(--paper);
+      color: #13211c;
+      width: 37px;
+      height: 37px;
+      left: 1px;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .tag {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font: 600 12px system-ui;
+      letter-spacing: 0.03em;
+      padding: 5px 9px;
+      background: #0b1415d9;
+      border: 1px solid #ffffff30;
+      border-radius: 4px;
+    }
+    .tag.now {
+      right: 14px;
+      left: auto;
+      color: var(--light);
+    }
+    #choices {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #576b5b transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: absolute;
+      inset: 0;
+    }
+    aside {
+      position: relative;
+    }
+    #choices button {
+      display: grid;
+      grid-template-columns: 69px auto;
+      text-align: left;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 5px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    button[aria-current='true'] {
+      background: #293c32;
+      color: var(--light);
+      outline: 1px solid #829469;
+      outline-offset: -1px;
+    }
+    #choices img {
+      width: 69px;
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      border-radius: 2px;
+    }
+    .tools {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .tools button,
+    .tools a {
+      border: 1px solid #506257;
+      border-radius: 4px;
+      padding: 6px 11px;
+      font-size: 14px;
+    }
+    p {
+      color: var(--mute);
+      margin: 0;
+    }
+    .count {
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .footer {
+      padding: 15px 0;
+    }
+    .footer p {
+      max-width: 61%;
+    }
+    section {
+      margin-top: 24px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .films {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    video {
+      width: 100%;
+      aspect-ratio: 16/9;
+      border-radius: 5px;
+      background: #071315;
+    }
+    details {
+      margin-top: 25px;
+      color: var(--mute);
+    }
+    summary {
+      cursor: pointer;
+      color: var(--light);
+    }
+    details img {
+      display: block;
+      max-width: 100%;
+      margin: 12px auto;
+    }
+    @media (max-width: 900px) {
+      #layout {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      aside {
+        height: 97px;
+      }
+      #choices {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      #choices button {
+        display: block;
+        min-width: 120px;
+        font-size: 12px;
+        white-space: nowrap;
+        text-align: center;
+      }
+      #choices img {
+        width: 100%;
+        display: block;
+        margin-bottom: 3px;
+      }
+      .footer p {
+        max-width: none;
+      }
+      .films {
+        grid-template-columns: 1fr;
+      }
+      .tag {
+        font-size: 10px;
+        padding: 3px 5px;
+        left: 6px;
+        top: 6px;
+      }
+      .tag.now {
+        right: 6px;
+      }
+      main {
+        padding-top: 14px;
+      }
+      .row {
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      nav {
+        gap: 14px;
+        font-size: 13px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span class="eyebrow">Distance Run &nbsp; / &nbsp; Environment study 02</span>
+      <nav>
+        <a href="#films">Films</a><a href="#reference">Reference</a
+        ><a href="http://127.0.0.1:5188/" target="_blank">Play locally ↗</a>
+      </nav>
+    </header>
+    <div class="row">
+      <h1 id="title">Highland valley</h1>
+      <div class="tools">
+        <span class="count" id="count"></span>&nbsp;<button id="back" aria-label="Previous image">←</button
+        ><button id="next" aria-label="Next image">→</button>
+      </div>
+    </div>
+    <div id="layout">
+      <div id="canvas">
+        <img id="current" alt="Environment rebuild" /><img id="prev" alt="Original environment" /><span
+          class="tag old"
+          >Before</span
+        ><span class="tag now">Highlands</span
+        ><input
+          id="slider"
+          type="range"
+          min="0"
+          max="100"
+          value="31"
+          aria-label="Percentage of original landscape"
+        /><span class="rule"></span>
+      </div>
+      <aside><div id="choices"></div></aside>
+    </div>
+    <div class="footer">
+      <p>
+        Drag across the scene to compare. Both captures use High quality, clear daylight and the same
+        viewpoint.
+      </p>
+      <div class="tools">
+        <button data-width="100">Before</button><button data-width="50">Split</button
+        ><button data-width="0">After</button><a id="full" target="_blank">Full size ↗</a>
+      </div>
+    </div>
+    <section id="films">
+      <div class="eyebrow">Motion studies</div>
+      <div class="films">
+        <div>
+          <h2>Over the valley</h2>
+          <video controls playsinline preload="metadata" poster="final/low.jpg" src="fly.mp4"></video>
+        </div>
+        <div>
+          <h2>Continuous Distance Run</h2>
+          <video controls playsinline preload="metadata" poster="final/pad.jpg" src="run.mp4"></video>
+        </div>
+      </div>
+      <p>
+        Silent captures of the local game at a fixed time step. The valley flight uses a review camera outside
+        the playable build.
+      </p>
+    </section>
+    <section id="reference">
+      <details>
+        <summary>Art direction &nbsp;·&nbsp; Six concept views</summary>
+        <p>
+          Generated reference board for the artists. All comparison images and films above are rendered game
+          scenes.
+        </p>
+        <img loading="lazy" src="reference.png" alt="Six highland concept views" />
+      </details>
+    </section>
+  </main>
+  <script>
+    const shots = [
+      ['geology', 'Mountain slopes'],
+      ['menu', 'Main menu'],
+      ['workshop', 'Workshop'],
+      ['pad', 'Starting area'],
+      ['concrete', 'Concrete detail'],
+      ['verge', 'Meadow verge'],
+      ['woodland', 'Forest interior'],
+      ['edge', 'Woodland edge'],
+      ['village', 'Village'],
+      ['low', 'Low flight'],
+      ['farming', 'Farmland'],
+      ['aerial', 'High altitude'],
+      ['horizon', 'Distant horizon'],
+      ['coastline', 'Shoreline'],
+    ];
+    const $ = (s) => document.querySelector(s),
+      choices = $('#choices'),
+      slider = $('#slider');
+    let i = 0;
+    function show(n, scroll = true) {
+      i = (n + shots.length) % shots.length;
+      const [id, label] = shots[i];
+      $('#title').textContent = label;
+      $('#count').textContent = String(i + 1).padStart(2, '0') + ' / ' + shots.length;
+      $('#prev').src = 'before/' + id + '.jpg';
+      $('#current').src = $('#full').href = 'final/' + id + '.jpg';
+      [...choices.children].forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+      if (scroll) {
+        const b = choices.children[i];
+        if (innerWidth > 900) choices.scrollTop = b.offsetTop - choices.clientHeight / 2 + 25;
+        else choices.scrollLeft = b.offsetLeft - choices.clientWidth / 2 + 60;
+      }
+      history.replaceState(null, '', '#' + id);
+    }
+    shots.forEach(([id, title], k) => {
+      const b = document.createElement('button');
+      b.innerHTML = '<img alt="" src="final/' + id + '.jpg">' + title;
+      b.onclick = () => show(k);
+      choices.appendChild(b);
+    });
+    $('#next').onclick = () => show(i + 1);
+    $('#back').onclick = () => show(i - 1);
+    document.addEventListener('keydown', (e) => {
+      if (e.target === slider) return;
+      if (e.key === 'ArrowLeft') show(i - 1);
+      if (e.key === 'ArrowRight') show(i + 1);
+    });
+    function compare() {
+      const v = Number(slider.value);
+      $('#canvas').style.setProperty('--cut', v + '%');
+      $('.old').hidden = v < 16;
+      $('.now').hidden = v > 84;
+      $('.rule').hidden = !v || v === 100;
+    }
+    slider.oninput = compare;
+    document.querySelectorAll('[data-width]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          slider.value = b.dataset.width;
+          compare();
+        }),
+    );
+    $('#reference').addEventListener('click', () => {});
+    $('a[href="#reference"]').onclick = () => {
+      $('details').open = true;
+    };
+    show(
+      Math.max(
+        0,
+        shots.findIndex(([k]) => location.hash === '#' + k),
+      ),
+      false,
+    );
+  </script>
+</html>

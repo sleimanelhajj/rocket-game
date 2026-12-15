@@ -57,12 +57,12 @@ export function createHighlandSky(horizon: Color) {
       const mask = smoothstep(-0.0015, 0.0015, top.sub(elevation));
       const ridge = float(1).sub(smoothstep(0.002, 0.037, top.sub(elevation)));
       const light = slope.sub(0.5).mul(bearing).mul(ridge).add(0.5);
-      const snow = smoothstep(0.145, 0.18, elevation.add(light.mul(0.019)));
-      const tint = mix(vec3(0.32, 0.42, 0.54), vec3(0.59, 0.67, 0.77), light);
+      const snow = smoothstep(0.174, 0.231, elevation.add(light.mul(0.019)));
+      const tint = mix(vec3(0.26, 0.37, 0.42), vec3(0.51, 0.61, 0.66), light);
       const mountain = haze.mul(mix(tint, vec3(1.13, 1.12, 1.1), snow.mul(light)));
       return mix(back, mountain, mask.mul(air).mul(depth));
     }
-    const far = peak(crests.r, crests.b, 0.215, 0.52, sky);
+    const far = peak(crests.r, crests.b, 0.202, 0.63, sky);
     return peak(crests.g, crests.a, 0.145, 0.8, far);
   }
   return { composite, strength, dispose: () => profile.dispose() };

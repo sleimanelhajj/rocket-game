@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { BufferGeometry, MeshBasicMaterial, InstancedMesh, Matrix4 } from 'three/webgpu';
+import { BoxGeometry, BufferGeometry, MeshBasicMaterial, InstancedMesh, Matrix4 } from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createIslandWorld } from '@/sim/world/island-world';
@@ -195,6 +195,53 @@ it('keeps streamed grass correct with a mutable focus and skips stationary scans
   } finally {
     layer.dispose();
     scan.mockRestore();
+    geometry.dispose();
+    material.dispose();
+  }
+});
+
+
+it('culls dense swards in reusable 3 by 3 batches with conservative animated bounds', async () => {
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+  world.heightfield.heights.fill(28);
+  const geometry = new BoxGeometry(0.8, 1.25, 0.75);
+  const material = new MeshBasicMaterial();
+  const parts = [{ geometry, material }];
+  const models = Promise.resolve(new Map(['Grass_A', 'Grass_B', 'Grass_C', 'Grass_D'].map((name) => [name, parts])));
+  const layer = createGroundCoverLayer(world, () => models);
+  try {
+    layer.setQuality(getGraphicsSettings('high'));
+    await models;
+    const batches = layer.group.children as InstancedMesh[];
+    expect(batches).toHaveLength(4 * 9);
+    const arrays = batches.map((mesh) => mesh.instanceMatrix.array);
+    const matrix = new Matrix4();
+    for (const x of [300, 313]) {
+      layer.update({ x, y: 31, z: -270 });
+      const active = batches.filter((mesh) => mesh.visible);
+      expect(active.length).toBeGreaterThan(8);
+      const roots = new Set<string>();
+      let smallestMargin = Infinity;
+      for (const mesh of active) {
+        expect(mesh.frustumCulled).toBe(true);
+        expect(mesh.count).toBeLessThanOrEqual(mesh.instanceMatrix.count);
+        expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: mesh.count * 16 }]);
+        const sphere = mesh.boundingSphere!;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          const plant = geometry.boundingSphere!.clone().applyMatrix4(matrix);
+          const margin = sphere.radius - sphere.center.distanceTo(plant.center) - plant.radius;
+          smallestMargin = Math.min(margin, smallestMargin);
+          roots.add(matrix.elements[12] + ',' + matrix.elements[14]);
+        }
+      }
+      expect(smallestMargin).toBeGreaterThanOrEqual(0.2019);
+      expect(roots.size).toBe(layer.instanceCount());
+      expect(roots.size).toBeGreaterThan(5000);
+      expect(batches.every((mesh, i) => mesh.instanceMatrix.array === arrays[i])).toBe(true);
+    }
+  } finally {
+    layer.dispose();
     geometry.dispose();
     material.dispose();
   }

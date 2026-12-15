@@ -36,7 +36,7 @@ import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
 import { GAME_CONFIG } from '@/config/game';
 import { effectsSettingsFor } from '@/config/effects';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
-import { loadTerrainWorld } from '@/game/load-terrain';
+import { loadIsland, loadOuterSurfaces } from './stream-island';
 import { GyroSource } from '@/input';
 import { createPlayerInput } from './player-input';
 import {
@@ -104,10 +104,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   let peak = 0;
   const downloads = createStartupDownloads((bytes, files) => {
     peak = Math.max(peak, files);
-    progress(`Loading island and artwork · ${(bytes / 1e6).toFixed(1)} MB`, 28 + 9 * peak);
+    progress(`Loading island and artwork · ${(bytes / 1e6).toFixed(1)} MB`, 28 + 15 * Math.min(3, peak));
   });
-  const worlds = loadTerrainWorld(downloads.request).then(async (world) => ({
-    world,
+  const worlds = loadIsland(downloads.request).then(async ({ world, streamed }) => ({
+    world, streamed,
     course: await loadDistanceWorld(world),
   }));
   const models = tryLoadVehicleModels(downloads);
@@ -122,13 +122,20 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     benchmark?.graphics ??
     getGraphicsSettings(initialSettings.graphicsQuality, initialSettings.graphicsOverrides);
   const loadTextures = () => loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
-  const [ctx, vehicleModels, { world, course }] = await Promise.all([
+  const [ctx, vehicleModels, { world, course, streamed }] = await Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
     models,
     worlds,
   ]).finally(downloads.finish);
-  // Only the benchmark must wait for every optional terrain texture.
-  const terrainTextures = benchmark && graphics.terrainTextures ? await loadTextures() : loadTextures;
+  const surfaces = new AbortController();
+  if (streamed && benchmark) await loadOuterSurfaces(world, surfaces.signal);
+  // Download in parallel, but don't dispose the startup material while WebGL
+  // is still polling its shader program through KHR_parallel_shader_compile.
+  let finishWarmup!: () => void;
+  const warmup = new Promise<void>((resolve) => { finishWarmup = resolve; });
+  const terrainTextures = benchmark
+    ? graphics.terrainTextures ? await loadTextures() : loadTextures
+    : async () => (await Promise.all([loadTextures(), warmup]))[0];
   let site = world;
   progress('Setting up the scene…', 78);
   const env = createIslandEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
@@ -186,6 +193,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   let effectsTimeS = 0;
 
   const disposeScene = () => {
+    surfaces.abort();
     offResize();
     presenter.dispose();
     dressing.dispose();
@@ -233,6 +241,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     await warmScene([fx.root, missileView.object], presenter.prepare);
   } catch (e) {
     console.warn('Preparing effects on first use', e);
+  } finally {
+    finishWarmup();
   }
 
   // Workshop, flight and replay share a single course and session.
@@ -533,6 +543,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   });
   progress('Preparing first frame…', 92);
   const stopDriver = startRafDriver(loop);
+  if (streamed) {
+    void loadOuterSurfaces(world, surfaces.signal).then(() => {
+      if (!surfaces.signal.aborted) env.surfaceReady();
+    });
+  }
   const stopRefinement = vehicleModels && refineHeroFinish(vehicleModels.missile);
 
   return {

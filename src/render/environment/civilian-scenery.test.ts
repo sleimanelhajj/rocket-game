@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Scene, Matrix4, type InstancedMesh, type Mesh } from 'three/webgpu';
+import { BoxGeometry, MeshBasicMaterial, Scene, Matrix4, type InstancedMesh, type Mesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { vi } from 'vitest';
 import {
@@ -10,8 +10,16 @@ import {
   type HeightmapMeta,
 } from '@/sim/world';
 import { onCourseSite } from '@/sim/world/target-course';
-import { civilianPlots, onCivilianSite, plotBuildings, plotSurfaces } from './civilian-plots';
-import { createCivilianScenery } from './civilian-scenery';
+import { sampleField } from './terrain-countryside';
+import {
+  civilianPlots,
+  fieldHedges,
+  dressVillage,
+  onCivilianSite,
+  plotBuildings,
+  plotSurfaces,
+} from './civilian-plots';
+import { registerVillagePlants, createCivilianScenery } from './civilian-scenery';
 
 const bytes = (file: string) => new Uint8Array(readFileSync('public/assets/' + file)).buffer;
 const meta = JSON.parse(readFileSync('public/assets/terrain/island-01.json', 'utf8')) as HeightmapMeta;
@@ -154,6 +162,109 @@ it('loads original art only near active settlements, animates rotors and release
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(scene.children).toHaveLength(0);
   } finally {
+    load.mockRestore();
+  }
+});
+
+it('uses a stable, varied kit with a single padded material atlas for the whole village', async () => {
+  const site = civilianPlots[0]!;
+  const buildings = plotBuildings(site);
+  const dressing = dressVillage(site, world);
+  expect(dressVillage(site, world)).toEqual(dressing);
+  const parts = new Set([...buildings, ...dressing.props].map((b) => b.model));
+  expect(parts.size).toBeGreaterThan(10);
+  for (const name of [
+    'ClockTower',
+    'Cottage',
+    'Farmhouse',
+    'Shop',
+    'Barn',
+    'Shed',
+    'GardenWall',
+    'SplitRail',
+    'Bridge',
+    'Utility',
+    'Lamp',
+  ]) {
+    expect(parts.has(name), name).toBe(true);
+  }
+  const { scene } = await art();
+  let bad = 0;
+  for (const item of scene.children) {
+    const geometry = (item as Mesh).geometry;
+    const uv = geometry.getAttribute('uv');
+    expect(uv.count).toBe(geometry.getAttribute('position').count);
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i) * 3,
+        v = uv.getY(i) * 3;
+      if (
+        !Number.isFinite(u + v) ||
+        u < 0 ||
+        v < 0 ||
+        u > 3 ||
+        v > 3 ||
+        Math.min(Math.abs(u - Math.round(u)), Math.abs(v - Math.round(v))) < 0.045
+      )
+        bad++;
+    }
+  }
+  expect(bad).toBe(0);
+});
+
+it('follows the agricultural parcel seams while keeping trees off roads and house sites', () => {
+  const site = civilianPlots.find((p) => p.kind === 'farm')!;
+  const plants = fieldHedges(site, world);
+  expect(plants.length).toBeGreaterThan(20);
+  expect(fieldHedges(site, world)).toEqual(plants);
+  for (const { x, z } of plants) {
+    expect(sampleField(x, z).edgeM).toBeLessThanOrEqual(2.3);
+    expect(onCivilianSite(x, z)).toBe(false);
+    expect(onCourseSite(world.targets!, x, z)).toBe(false);
+  }
+});
+
+it('retains every bush at the same transform across the kilometre transition', async () => {
+  const gltf = await art();
+  const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const geometry = new BoxGeometry(2, 1.6, 2);
+  geometry.setAttribute('color', geometry.getAttribute('normal').clone());
+  geometry.computeBoundingBox();
+  const material = new MeshBasicMaterial({ alphaTest: 0.32 });
+  const library = new Map([['Bush_A', [{ geometry, material }]]]);
+  registerVillagePlants(scene, async () => library);
+  const layer = createCivilianScenery(scene, world);
+  const site = civilianPlots[0]!;
+  const focus = { x: site.x, y: world.groundHeightAt(site.x, site.z), z: site.z };
+  try {
+    layer.update(true, focus, 0);
+    await Promise.resolve();
+    layer.update(true, focus, 1);
+    await Promise.resolve();
+    const full = scene.getObjectByName('Garden Bush_A') as InstancedMesh;
+    const proxy = scene.getObjectByName('Hedge Bush_A') as InstancedMesh;
+    const total = full.count;
+    expect(total).toBeGreaterThan(0);
+    expect(proxy.visible).toBe(false);
+    expect(proxy.geometry.getIndex()!.count).toBe(24 * 3);
+    const a = new Matrix4(),
+      b = new Matrix4();
+    for (let i = 0; i < total; i++) {
+      full.getMatrixAt(i, a);
+      proxy.getMatrixAt(total - 1 - i, b);
+      if (!a.equals(b)) throw new Error('Hedge moved during LOD');
+    }
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1, 0]) {
+      layer.update(true, { ...focus, x: focus.x + 1000 + 180 * fraction }, 2);
+      expect(proxy.count).toBe(Math.round(fraction * total));
+      expect(full.count + proxy.count).toBe(total);
+      expect(full.visible).toBe(fraction < 1);
+      expect(proxy.visible).toBe(fraction > 0);
+    }
+  } finally {
+    layer.dispose();
+    material.dispose();
+    geometry.dispose();
     load.mockRestore();
   }
 });

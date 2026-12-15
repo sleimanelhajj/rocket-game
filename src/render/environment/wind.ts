@@ -1,6 +1,6 @@
 /**
  * Wind sway + leaf translucency for vegetation materials. Spec: docs/specs/vegetation.md §3.3–3.4.
- * Vertex colour `sway` (glTF COLOR_0): R = bend weight, G = leaf flutter weight (baked in Blender).
+ * Vertex colour `sway` (glTF COLOR_0): R = bend weight, G = leaf flutter weight, B = canopy exposure (baked in Blender).
  */
 import {
   MeshLambertNodeMaterial,
@@ -80,14 +80,18 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
   m.map = s.map ?? null;
   if (m instanceof MeshStandardNodeMaterial) {
     m.roughness = s.roughness ?? 0.9;
-    m.metalness = s.metalness ?? 0;
+    m.metalness = 0;
+    m.normalMap = s.normalMap;
+    m.normalScale.copy(s.normalScale);
+    m.roughnessMap = s.roughnessMap;
+    if (m.map) m.map.anisotropy = 4;
   }
   m.side = s.side;
   if (foliage) {
     m.alphaTest = s.alphaTest;
     // foliage cards carry outward "crown" normals: keep them on back faces too (no flip)
     const sky = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
-    const lift = o.grass ? 0.68 : o.standIn ? 0.76 : 0;
+    const lift = o.grass ? 0.68 : o.standIn ? 0.61 : 0.21;
     m.normalNode = lift > 0 ? mix(normalViewGeometry, sky, lift).normalize() : normalViewGeometry;
   }
   if (o.swayItemSize) {
@@ -103,7 +107,10 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
   if (foliage && o.translucency > 0 && m.map) {
     const texel = texture(m.map as Texture, uv());
     const tint = vec3(m.color.r, m.color.g, m.color.b);
-    const albedo = texel.rgb.mul(tint);
+    const exposure = o.swayItemSize
+      ? attribute('color', o.swayItemSize === 4 ? 'vec4' : 'vec3').z.mul(0.83).add(0.34)
+      : float(1);
+    const albedo = texel.rgb.mul(tint).mul(exposure);
     // Darker roots and sunlit tips keep small cutouts grounded without a second map.
     const height = smoothstep(0, o.crownHeight ?? 0.56, positionGeometry.y);
     const colour = o.grass

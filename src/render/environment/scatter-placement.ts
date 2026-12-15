@@ -5,6 +5,7 @@ import type { ScatterKind, ScatterKindConfig } from '@/config/scatter';
 import type { TerrainMaterialConfig } from '@/config/terrain-material';
 import { sampleHeight, sampleHeightBilinear, sampleTriangleNormalY, type Heightfield } from '@/sim/world/heightfield';
 import { createNoise2D, type Noise2D } from '@/sim/world/noise';
+import { sampleField, woodlandCover } from './terrain-countryside';
 import { terrainLayerWeights } from './terrain-layers';
 
 export interface ScatterInstance {
@@ -39,6 +40,7 @@ export interface ScatterOptions {
   readonly clump: { readonly seed: number; readonly low: number; readonly high: number };
   /** Only cells whose origin is in this rect (a scatter tile); default the whole map. */
   readonly rect?: ScatterRect;
+  readonly countryside?: boolean;
 }
 
 /** Half-step for the finite-difference surface normal (m). */
@@ -73,6 +75,18 @@ function clumpFactor(noise: Noise2D, c: ScatterKindConfig, o: ScatterOptions, x:
   return smoothstep(o.clump.low, o.clump.high, n01);
 }
 
+/** Forest interior, windbreaks along field margins, and very occasional solitary meadow trees. */
+export function standDensity(x: number, z: number, heightM: number, slope: number) {
+  const forest = woodlandCover(x, z);
+  if (forest >= 0.4) return 0.15 + 0.85 * forest;
+  const field = sampleField(x, z);
+  if (heightM >= 12 && heightM <= 290 && slope < 0.07) {
+    if (field.edgeM <= 2.2) return 0.39;
+    if (field.crop > 0.23) return 0;
+  }
+  return 0.016 + 2.15 * forest * forest;
+}
+
 function cellRange(lo: number, hi: number, half: number, spacing: number, cells: number): [number, number] {
   return [Math.max(0, Math.ceil((lo + half) / spacing)), Math.min(cells, Math.ceil((hi + half) / spacing))];
 }
@@ -92,20 +106,27 @@ function placeKind(
   const [j0, j1] = cellRange(r.z0, r.z1, half, c.spacingM, cells);
   const minPadR = o.launchPad.flatRadiusM + o.padClearanceM;
   const salt = (kindIndex + 1) * 8;
-  const accept = c.density * o.tierDensity;
+  const mapped = o.countryside && c.kind !== 'rock';
+  const accept = mapped ? Math.min(1, c.density * o.tierDensity * 2.45) : c.density * o.tierDensity;
   for (let j = j0; j < j1; j++) {
     for (let i = i0; i < i1; i++) {
       const roll = hash01(i, j, salt);
       if (roll >= accept) continue; // cheap early-outs first, terrain sampling last
       const x = -half + (i + hash01(i, j, salt + 1)) * c.spacingM;
       const z = -half + (j + hash01(i, j, salt + 2)) * c.spacingM;
-      if (Math.hypot(x - o.launchPad.x, z - o.launchPad.z) < minPadR) continue;
+      const padDistance = Math.hypot(x - o.launchPad.x, z - o.launchPad.z);
+      if (padDistance < minPadR) continue;
       const ground = sampleHeight(hf, x, z);
       const h = ground - o.seaLevelM;
       if (h < c.minHeightM || h > c.maxHeightM) continue;
-      const clump = clumpFactor(noise, c, o, x, z);
-      if (roll >= accept * clump) continue;
       const ny = surfaceNormalY(hf, x, z);
+      let clump = mapped ? standDensity(x, z, h, 1 - ny) : clumpFactor(noise, c, o, x, z);
+      if (mapped && hf.interpolation !== 'triangles' && padDistance < 300) {
+        // The compact menu hillside has no crop parcels. Grow loose copses behind the clearing.
+        const grove = 0.62 + 0.57 * noise(x / 47, z / 47) + 0.18 * noise(x / 18, z / 18);
+        clump = Math.max(clump, grove * (1 - smoothstep(138, 300, padDistance)));
+      }
+      if (roll >= accept * clump) continue;
       if (1 - ny > c.maxSlope) continue;
       const w = terrainLayerWeights(h, ny, 0, o.layers)[LAYER_INDEX[c.layer]];
       if (roll >= accept * w * clump) continue;

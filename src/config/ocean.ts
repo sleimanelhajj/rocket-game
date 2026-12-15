@@ -52,9 +52,9 @@ export interface OceanConfig {
 }
 
 export const OCEAN_CONFIG: OceanConfig = Object.freeze({
-  shallowColor: 0x5cc6c4,
-  midColor: 0x1d7d9e,
-  deepColor: 0x0b3a5a,
+  shallowColor: 0x79ad91,
+  midColor: 0x266d72,
+  deepColor: 0x153e51,
   midAtM: 4,
   deepAtM: 26,
   waves: [
@@ -75,11 +75,11 @@ export const OCEAN_CONFIG: OceanConfig = Object.freeze({
   fadeStartM: 250,
   fadeEndM: 1600,
   farSlopeKeep: 0.25,
-  foamDepthM: 1.8,
+  foamDepthM: 0.72,
   foamBandsPerM: 0.9,
   foamSpeed: 1.6,
   foamNoiseScale: 0.07,
-  foamStrength: 0.9,
+  foamStrength: 0.64,
   foamRoughness: 0.7,
   fresnelF0: 0.02,
   skyReflection: 0.85,

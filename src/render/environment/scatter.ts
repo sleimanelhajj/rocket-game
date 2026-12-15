@@ -19,9 +19,10 @@ import {
   type ScatterInstance,
 } from './scatter-placement';
 import type { FocusPoint } from './types';
+import { createDistantCanopy } from './vegetation-canopy';
 import { nearTreeBatches, splitByDistance, TREE_GRID_SIDE } from './vegetation-lod';
 import type { ModelPart, VegetationModels } from './vegetation-models';
-import { alternateTree, crownWidth, treeTint } from './vegetation-variation';
+import { alternateTree, crownWidth, treeDesign, treeTint } from './vegetation-variation';
 
 // Wind moves vertices after instancing. Include both sway harmonics and flutter in world space.
 const WIND_MARGIN_M = 1.35 * VEGETATION_CONFIG.wind.treeAmpM + VEGETATION_CONFIG.wind.flutterAmpM;
@@ -86,6 +87,7 @@ function fillDesign(
 export interface ScatterLayer {
   readonly group: Group;
   setQuality(g: GraphicsQualitySettings): void;
+  replaceModels(models: VegetationModels): void;
   setWorld(world: IslandWorld, focus: FocusPoint): void;
   update(focus: FocusPoint): void;
   /** Instances currently drawn (all kinds). */
@@ -110,6 +112,7 @@ export function createScatterLayer(
   let filledAt: FocusPoint | null = null;
   let coveredAt: FocusPoint | null = null;
   let drawn = 0;
+  let canopy: ReturnType<typeof createDistantCanopy> | undefined;
   // All species share a ceiling, even when the layer only draws a subset of the models.
   const maxPlacementM = Math.max(...SCATTER_CONFIG.kinds.map((k) => k.maxHeightM), ...cfg.kinds.map((k) => k.maxHeightM));
   let recovering = false;
@@ -117,10 +120,23 @@ export function createScatterLayer(
   /** Per kind: full-detail meshes and stand-in meshes (empty when the kind has no stand-in). */
   const meshes = new Map<ScatterKind, ScatterDesign[]>();
 
+  // Longer sight lines on the streamed highland course.
+  const profile = () => {
+    const base = SCATTER_LEVELS[level];
+    if (level === 'off' || level === 'low' || !world.targets?.length) return base;
+    return {
+      ...base,
+      nearM: base.nearM * 1.68,
+      farM: base.farM * 1.45,
+      maxInstances: base.maxInstances * 3,
+    };
+  };
   const clearMeshes = (): void => {
     for (const designs of meshes.values()) {
       for (const { near, far } of designs) for (const m of [...near.flat(), ...far]) m.dispose();
     }
+    canopy?.dispose();
+    canopy = undefined;
     meshes.clear();
     group.clear();
     drawn = 0;
@@ -132,6 +148,7 @@ export function createScatterLayer(
       const hf = world.heightfield;
       tile = scatterPlacements(hf, {
         seaLevelM: world.seaLevel,
+        countryside: true,
         launchPad: world.launchPad,
         kinds: cfg.kinds,
         padClearanceM: cfg.padClearanceM,
@@ -152,16 +169,25 @@ export function createScatterLayer(
   };
   /** Initial and near tiles normally fill immediately. A return from altitude always streams. */
   const refresh = (firstFill: boolean): void => {
-    const lv = SCATTER_LEVELS[level];
+    const lv = profile();
     if (!models || lv.density <= 0) return;
     const excess = Math.max(0, focus.y - world.seaLevel - maxPlacementM);
+    const overhead = !!world.targets?.length && level !== 'low' && models.has('Tree_Pine_E')
+      && focus.y > world.seaLevel + 180 && focus.y < world.seaLevel + 6920;
+    if (overhead) {
+      canopy ??= createDistantCanopy(group);
+      canopy.update(world, focus);
+    } else canopy?.reset();
     if (excess >= lv.farM) {
-      if (group.visible) {
-        group.visible = false;
+      if (group.visible && (filledAt || !recovering)) {
+        for (const designs of meshes.values()) {
+          for (const { near, far } of designs) for (const mesh of [...near.flat(), ...far]) mesh.visible = false;
+        }
         filledAt = coveredAt = null;
         drawn = 0;
         recovering = true;
       }
+      group.visible = overhead;
       return;
     }
     group.visible = true;
@@ -199,7 +225,8 @@ export function createScatterLayer(
       const byDesign = designs.map((): ScatterInstance[] => []);
       for (const p of picked) {
         if (p.kind !== k.kind) continue;
-        const index = designs.length > 1 && alternateTree(p) ? 1 : 0;
+        const index = designs.length === 6 ? treeDesign(p, world.seaLevel)
+          : designs.length > 1 && alternateTree(p) ? 1 : 0;
         byDesign[index]?.push(p);
       }
       designs.forEach((design, i) => fillDesign(design, byDesign[i] ?? [], focus, lod, cfg.colorJitter));
@@ -207,29 +234,35 @@ export function createScatterLayer(
     drawn = picked.length;
     filledAt = { ...focus };
   };
-  const rebuild = (): void => {
+  const rebuild = (reuseTiles = false): void => {
     clearMeshes();
-    tiles.clear();
+    if (!reuseTiles) tiles.clear();
+    group.userData.woodlandReady = !!models?.has('Tree_Pine_E');
     filledAt = null;
     coveredAt = null;
-    const lv = SCATTER_LEVELS[level];
+    const lv = profile();
     if (!models || lv.density <= 0) return;
     for (const k of cfg.kinds) {
       const parts = (name: string | undefined): readonly ModelPart[] => (name ? (models?.get(name) ?? []) : []);
       const make = (name: string, standIn?: string): ScatterDesign => {
-        const far = createPartMeshes(parts(standIn), lv.maxInstances, lv.castShadows);
+        const capacityLimit = SCATTER_LEVELS[level].maxInstances * 3;
+        const far = createPartMeshes(parts(standIn), capacityLimit, lv.castShadows);
         const side = far.length ? TREE_GRID_SIDE : 1;
         const cellM = (2 * VEGETATION_LEVELS[level].lodDistanceM) / side;
         // One tree per placement grid square, including a straddling square at either edge.
-        const capacity = far.length ? (Math.ceil(cellM / k.spacingM) + 2) ** 2 : lv.maxInstances;
+        const capacity = far.length ? (Math.ceil(cellM / k.spacingM) + 2) ** 2 : capacityLimit;
         const near = Array.from({ length: side ** 2 }, () => createPartMeshes(parts(name), capacity, lv.castShadows));
         group.add(...near.flat(), ...far);
         return { near, far };
       };
       const designs = [make(k.node, k.farNode)];
-      const alternate = k.node + '_B';
-      if (level !== 'low' && k.farNode && parts(alternate).length && parts(alternate + '_Far').length) {
-        designs.push(make(alternate, alternate + '_Far'));
+      if (level !== 'low' && k.farNode) {
+        for (const suffix of ['_B', '_C', '_D', '_E', '_F']) {
+          const name = k.node + suffix;
+          if (parts(name).length && parts(name + '_Far').length) designs.push(make(name, name + '_Far'));
+        }
+      } else if (k.kind === 'rock' && parts('Rock_B').length) {
+        designs.push(make('Rock_B'));
       }
       meshes.set(k.kind, designs);
     }
@@ -239,7 +272,7 @@ export function createScatterLayer(
     if (models || loading) return;
     loading = loadModels()
       .then((m) => {
-        if (disposed) return;
+        if (disposed || models) return;
         models = m;
         rebuild();
       })
@@ -248,14 +281,20 @@ export function createScatterLayer(
 
   return {
     group,
+    replaceModels(next) {
+      if (disposed) return;
+      models = next;
+      rebuild(true);
+    },
     setWorld(next, f) {
       world = next;
+      canopy?.reset();
       focus = f;
       tiles.clear();
       filledAt = null;
       coveredAt = null;
       // Keep the mesh allocations. The next update streams the new placement tiles.
-      for (const child of group.children) child.visible = false;
+      for (const child of group.children) if (child.name === 'scatter') child.visible = false;
       drawn = 0;
     },
     setQuality(g) {

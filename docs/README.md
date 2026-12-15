@@ -3,6 +3,8 @@
 > **Distance Run** is the sole playable mode. The workshop, optional practice, island course,
 > career and replay share the same fictional WX-17 artwork and arcade simulation.
 
+[Highland environment, streaming and asset register](highland-environment.md) covers Phase 2 artwork, licenses, build steps and review captures.
+
 ## Rule #1: Docs are the source of truth
 
 - Every part of the game (each system, entity, setting, environment, UI screen) has **one MD spec file**.

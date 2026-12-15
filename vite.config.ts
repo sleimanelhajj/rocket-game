@@ -16,6 +16,8 @@ export default defineConfig({
           'models/wx17-start.glb',
           'models/launcher-01.glb',
           'models/vegetation-01.glb',
+          'models/vegetation-02.glb',
+          'models/vegetation-preview.glb',
           'models/course-01.glb',
           'models/civilian-01.glb',
         ]) {

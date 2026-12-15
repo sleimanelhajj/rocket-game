@@ -5,9 +5,11 @@ import {
   MeshStandardNodeMaterial,
   RepeatWrapping,
   SRGBColorSpace,
+  TextureLoader,
+  type Texture,
   type Node,
 } from 'three/webgpu';
-import { float, mix, texture, vec4 } from 'three/tsl';
+import { dot, float, mix, normalMap as reliefNormal, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { clamp, createRng, inverseLerp, lerp } from '@/core/math';
 import { createNoise2D } from '@/sim/world/noise';
 import { hash01 } from './scatter-placement';
@@ -115,7 +117,61 @@ export function createApronMaterial(radius: number, weather?: Node<'vec3'>) {
   const rain = weather?.x ?? float(0);
   mat.colorNode = vec4(paving.rgb.mul(grain.mul(0.52).add(0.74)).mul(rain.mul(-0.29).add(1)), 1);
   mat.roughnessNode = mix(paving.a, paving.a.mul(0.45), rain);
+  let released = false;
+  const sources: Texture[] = [];
+  // Background upgrades. The worn lane markings and roughness exist on the very first frame.
+  if (typeof document !== 'undefined') {
+    const loader = new TextureLoader();
+    const scan = async (name: string) => {
+      const t = await loader.loadAsync(import.meta.env.BASE_URL + 'assets/textures/apron/' + name + '.webp');
+      if (released) {
+        t.dispose();
+        return t;
+      }
+      t.wrapS = t.wrapT = RepeatWrapping;
+      t.anisotropy = 8;
+      if (name === 'aggregate') t.colorSpace = SRGBColorSpace;
+      sources.push(t);
+      return t;
+    };
+    void Promise.all([scan('aggregate'), scan('relief'), scan('weathering')])
+      .then(([albedo, relief, wear]) => {
+        if (released) return;
+        const p = uv().mul((radius * 2) / 5.5);
+        const a = texture(albedo, p);
+        const b = texture(
+          albedo,
+          vec2(p.x.mul(0.74).add(p.y.mul(0.59)), p.y.mul(0.74).sub(p.x.mul(0.59))).add(0.3),
+        );
+        const grain = texture(relief, p);
+        const fracture = texture(wear, uv());
+        const aggregate = mix(a.rgb, b.rgb, 0.26)
+          .mul(vec3(3.65, 3.84, 4.18))
+          .add(0.18);
+        const edge = mix(vec3(0.68, 0.58, 0.33), vec3(1), fracture.b);
+        const chip = dot(grain.rg.sub(0.5), grain.rg.sub(0.5));
+        const pavingShade = paving.rgb
+          .mul(aggregate)
+          .mul(fracture.r)
+          .mul(edge)
+          .mul(float(1).sub(chip.mul(1.7)).max(0.52));
+        mat.colorNode = vec4(pavingShade.mul(rain.mul(-0.31).add(1)), 1);
+        const xy = grain.rg.mul(2).sub(1);
+        mat.normalNode = reliefNormal(
+          vec3(grain.rg, float(1).sub(dot(xy, xy)).max(0.02).sqrt().mul(0.5).add(0.5)),
+          vec2(0.64),
+        );
+        const dry = mix(paving.a, grain.b, 0.48).mul(fracture.g.mul(0.5).add(0.52));
+        mat.roughnessNode = mix(dry, dry.mul(0.44), rain);
+        mat.needsUpdate = true;
+      })
+      .catch(() => {
+        /* retain baked paving and the fallback aggregate */
+      });
+  }
   mat.addEventListener('dispose', () => {
+    released = true;
+    sources.forEach((t) => t.dispose());
     map.dispose();
     normalMap.dispose();
   });

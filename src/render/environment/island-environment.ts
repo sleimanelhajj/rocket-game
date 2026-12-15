@@ -28,6 +28,9 @@ import { OCEAN_CONFIG } from '@/config/ocean';
 import type { OceanMaterialOptions } from '../materials/material-factory';
 import { createAtmosphereFog } from './atmosphere';
 import { atmosphereDetail, sunColorForElevation } from './atmosphere-math';
+import { registerVillagePlants } from './civilian-scenery';
+import { createHighlandRange } from './highland-sky-range';
+import { createVerge } from './verge';
 import { createScatterLayer } from './scatter';
 import { createGroundCoverLayer } from './ground-cover';
 import { createPebbleLayer } from './terrain-pebbles';
@@ -54,6 +57,7 @@ export interface IslandEnvironment {
   /** Group added to the scene; contains terrain, water, pad, lights and (optionally) sky. */
   readonly root: Group;
   ready(): Promise<void>;
+  surfaceReady(): void;
   readonly sun: DirectionalLight;
   updateSky(time: TimeOfDay, weather: Weather, deltaSeconds: number): SkyState;
   /** Call once per render frame with the camera/missile position (water + shadow camera follow it). */
@@ -143,6 +147,8 @@ export function createIslandEnvironment(
     initialLook.material,
     TERRAIN_LOD_CONFIG.levels[graphics.terrainDetail],
     padFocus,
+    TERRAIN_LOD_CONFIG,
+    world.source === 'authored',
   );
   const updateShadowBounds = () =>
     lighting.setSurfaceCeiling(Math.max(terrain.maxHeightM, activeWorld.launchPad.heightM));
@@ -160,15 +166,29 @@ export function createIslandEnvironment(
   const pad = createLaunchPadMarker(world.launchPad, cfg, surfaceWeather);
   // one shared vegetation GLB for trees, rocks, bushes and grass (vegetation.md)
   let vegModels: VegetationModels | null = null;
-  const loadVegOnce = lazyVegetationModels(lighting.sunDir, undefined, surfaceWeather);
+  let nursery: VegetationModels | null = null;
+  const loadVegOnce = lazyVegetationModels(lighting.sunDir, undefined, surfaceWeather, (models) => {
+    if (disposed) {
+      disposeVegetationModels(models);
+      return;
+    }
+    nursery = vegModels;
+    vegModels = models;
+    registerVillagePlants(scene, () => Promise.resolve(models));
+    scatter.replaceModels(models);
+    groundCover.replaceModels(models);
+  });
   let pendingVeg: Promise<VegetationModels> | undefined;
   const loadVeg = () => pendingVeg ??= loadVegOnce().then((models) => {
     if (disposed) disposeVegetationModels(models);
-    else vegModels = models;
+    else if (!vegModels) vegModels = models;
+    else if (models !== vegModels) nursery = models;
     return models;
   });
+  registerVillagePlants(scene, async () => vegModels ?? (await loadVeg()));
   const scatter = createScatterLayer(world, padFocus, loadVeg);
   const groundCover = createGroundCoverLayer(world, loadVeg, undefined, cfg.launchPad.markerRadiusM);
+  const verge = createVerge(root, cfg.launchPad.markerRadiusM);
   const pebbles = createPebbleLayer(world);
   root.add(pebbles.group);
   let sky: SkyMesh | null = null;
@@ -176,6 +196,8 @@ export function createIslandEnvironment(
 
   // Haze colour = background on every tier; low keeps cheap linear fog, medium/high get aerial haze (atmosphere.md).
   const fogColor = new Color(ATMOSPHERE_CONFIG.hazeColor);
+  const range = createHighlandRange(fogColor, lighting.sunDir, surfaceWeather);
+  root.add(range);
   const haze = createAtmosphereFog(
     ATMOSPHERE_CONFIG,
     lighting.sunDir,
@@ -195,8 +217,10 @@ export function createIslandEnvironment(
 
   const applySky = (g: GraphicsQualitySettings): void => {
     const wantSky = g.skyQuality === 'physical';
+    range.visible = wantSky;
     if (wantSky && !sky) {
       sky = createSky(cfg, lighting.sunDir);
+      sky.renderOrder = -200;
       root.add(sky);
     } else if (!wantSky && sky) {
       root.remove(sky);
@@ -261,8 +285,12 @@ export function createIslandEnvironment(
       scene.fog?.color.copy(fogColor);
       return state;
     },
+    surfaceReady() {
+      if (textures && !disposed) terrain.refreshSurface();
+    },
     async ready() {
       await pending;
+      await textures?.ready;
       if (current.vegetation !== 'off') await loadVeg();
     },
     update(focus, camera) {
@@ -279,6 +307,7 @@ export function createIslandEnvironment(
       scatter.update(focus);
       groundCover.update(focus);
       pebbles.update(focus, current, vegModels);
+      verge.update(activeWorld, focus, current.vegetation !== 'off');
     },
     setWorld(next) {
       if (next === activeWorld) return;
@@ -313,8 +342,10 @@ export function createIslandEnvironment(
       scene.background = null;
       scatter.dispose();
       groundCover.dispose();
+      verge.dispose();
       pebbles.dispose();
       if (vegModels) disposeVegetationModels(vegModels);
+      if (nursery && nursery !== vegModels) disposeVegetationModels(nursery);
       terrain.dispose();
       weather.rain.dispose();
       depthTexture.dispose();

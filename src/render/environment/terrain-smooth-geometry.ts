@@ -63,6 +63,8 @@ export interface SmoothTerrainGeometryData {
   readonly normals: Float32Array;
   /** vec4 per vertex: sand, grass, rock, snow */
   readonly splat: Float32Array;
+  /** Runoff and talus deposition, matching the retained geometry vertices. */
+  readonly drainage: Float32Array;
   readonly indices: Uint32Array;
   readonly vertexCount: number;
   readonly triangleCount: number;
@@ -96,6 +98,7 @@ export function buildSmoothTerrainGeometryData(hf: Heightfield, opts: SmoothTerr
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const splat = new Float32Array(vertexCount * 4);
+  const drainage = new Float32Array(vertexCount * 2);
 
   for (let vj = 0; vj < n; vj++) {
     for (let vi = 0; vi < n; vi++) {
@@ -110,6 +113,10 @@ export function buildSmoothTerrainGeometryData(hf: Heightfield, opts: SmoothTerr
       normals.set(nrm, k * 3);
       const m = opts.masks;
       const surface = m ? { flow: m.flow[j * hf.verticesPerSide + i] ?? 0, deposit: m.deposit[j * hf.verticesPerSide + i] ?? 0 } : undefined;
+      if (surface) {
+        drainage[k * 2] = surface.flow;
+        drainage[k * 2 + 1] = surface.deposit;
+      }
       splat.set(terrainLayerWeights(h - opts.seaLevelM, nrm[1], vertexJitter(i, j), opts.layers, surface), k * 4);
     }
   }
@@ -132,6 +139,7 @@ export function buildSmoothTerrainGeometryData(hf: Heightfield, opts: SmoothTerr
       const d = gridVerts + m;
       positions.set([positions[k * 3]!, positions[k * 3 + 1]! - (opts.skirtM ?? 0), positions[k * 3 + 2]!], d * 3);
       normals.set(normals.subarray(k * 3, k * 3 + 3), d * 3);
+      drainage.set(drainage.subarray(k * 2, k * 2 + 2), d * 2);
       splat.set(splat.subarray(k * 4, k * 4 + 4), d * 4);
     });
     const cx = positions[0]! + (positions[(n - 1) * 3]! - positions[0]!) / 2;
@@ -145,5 +153,5 @@ export function buildSmoothTerrainGeometryData(hf: Heightfield, opts: SmoothTerr
       t += 6;
     });
   }
-  return { positions, normals, splat, indices, vertexCount, triangleCount: cells * cells * 2 + loop.length * 2 };
+  return { positions, normals, splat, drainage, indices, vertexCount, triangleCount: cells * cells * 2 + loop.length * 2 };
 }

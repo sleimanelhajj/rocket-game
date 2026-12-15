@@ -7,6 +7,7 @@ import { parseHeightmapAsset, type HeightmapMeta } from '@/sim/world/heightmap-a
 import { terrainLayerWeights } from './terrain-layers';
 import {
   scatterFade,
+  standDensity,
   scatterPlacements,
   scatterTileRect,
   scatterTilesAround,
@@ -176,4 +177,10 @@ describe('camera-centred selection (scatter.md §2.3)', () => {
       hypot.mockRestore();
     }
   });
+});
+
+it('keeps the forest interior, open parcel and field boundaries distinct', () => {
+  expect(standDensity(-215, 51710, 28, 0.01)).toBe(1);
+  expect(standDensity(-131, 51820, 28, 0.01)).toBe(0);
+  expect(standDensity(-131, 51820, 325, 0.1)).toBeGreaterThan(0);
 });

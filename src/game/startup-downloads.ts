@@ -1,6 +1,6 @@
 import { packedResponse } from '@/core/packed-asset';
 
-// Five required files: metadata, heights, masks and the two animated models.
+// The contact field and two animated models share a deadline, including fallback requests.
 // Give stalled transfers a short grace period and cap the whole batch, including GLB decode.
 const IDLE_MS = 15_000;
 const MAX_MS = 45_000;
@@ -49,7 +49,7 @@ export function createStartupDownloads(report: (bytes: number, completed: number
     const download = (url: string) => transfer(url, controller);
     try {
       const packed =
-        import.meta.env.PROD && !path.endsWith('.json') ? await packedResponse(path, download) : null;
+        import.meta.env.PROD && !path.endsWith('.json') && !path.endsWith('.gzbin') ? await packedResponse(path, download) : null;
       controller.signal.throwIfAborted();
       const response = packed ?? (await download(path));
       completed++;

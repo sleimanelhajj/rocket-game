@@ -1,47 +1,24 @@
 /** An open, terrain-conforming strip per approach. Spec: course-art.md §3. */
 import {
   BufferGeometry,
-  DataTexture,
+  Texture,
+  TextureLoader,
   Float32BufferAttribute,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   RepeatWrapping,
   SRGBColorSpace,
 } from 'three/webgpu';
-import { createRng, lerp } from '@/core';
+import { lerp } from '@/core';
 import type { CourseTarget, RoadRoute } from '@/config/target-course';
 
-/** One repeating 16 × 12 m paint and gravel tile shared by both routes. */
+/** Identical paint phase at the join on both approaches. */
 export function roadTexture() {
-  const width = 256,
-    height = 128;
-  const data = new Uint8ClampedArray(width * height * 4);
-  const rng = createRng(283);
-  for (let col = 0; col < width; col++) {
-    const x = Math.abs((col + 0.5) / width - 0.5) * 16;
-    const tyre = Math.abs(Math.abs(x - 3.1) - 1);
-    const wear = Math.max(0, 1 - tyre * 1.7) * 9;
-    for (let row = 0; row < height; row++) {
-      const gravel = x > 6.6 + rng.range(-0.1, 0.1);
-      const edge = Math.abs(x - 6) < 0.11;
-      const dash = x < 0.14 && row < height * 0.45;
-      const paint = (edge || dash) && rng.next() > 0.045;
-      const tone = paint ? rng.range(178, 224) : gravel ? rng.range(111, 165) : rng.range(62, 79) - wear;
-      const k = 4 * (row * width + col);
-      data[k] = tone;
-      data[k + 1] = tone + (paint ? (dash ? -44 : -3) : gravel ? -7 : 3);
-      data[k + 2] = tone + (paint ? (dash ? -133 : -14) : gravel ? -26 : 5);
-      data[k + 3] = 255;
-    }
-  }
-  const map = new DataTexture(new Uint8Array(data.buffer), width, height);
+  const map =
+    typeof document === 'undefined'
+      ? new Texture()
+      : new TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/rural/lane-color.webp');
   map.wrapT = RepeatWrapping;
+  map.anisotropy = 8;
   map.colorSpace = SRGBColorSpace;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.anisotropy = 4;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
   return map;
 }
 
@@ -120,14 +97,19 @@ export function roadGeometry(
     const taper = origin.road ? (8 - row.halfWidth) / 5 : 0;
     const u0 = (valley ? 0.5 : 0.085) * taper;
     const u1 = 1 - (valley ? 0.085 : 0.5) * taper;
-    const v = (row.distance - route.length) / 12;
+    const v = (row.distance - route.length) / 27;
     // The approaching curves bow in slightly and the narrowing rows meet at
     // an angle. Give both inner shoulders the same edge to avoid cracks or
     // coplanar overlap through the merge.
     function shoulder(side: number, y: number, u: number) {
       let x = row.x + side * dx;
       const z = row.z + side * dz;
-      if (origin.road && side === (valley ? -1 : 1) && dx < 0 && Math.abs(row.x - joinX) <= row.halfWidth + 1e-7) {
+      if (
+        origin.road &&
+        side === (valley ? -1 : 1) &&
+        dx < 0 &&
+        Math.abs(row.x - joinX) <= row.halfWidth + 1e-7
+      ) {
         y = terrain?.groundHeightAt(joinX, z) ?? lerp(row.y, y, (joinX - row.x) / (x - row.x));
         x = joinX;
       }

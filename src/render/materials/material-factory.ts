@@ -153,8 +153,11 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
     cfg.deepAtM,
   );
   const { outer, shelfM } = surfProfile(o.detail, cfg);
+  const bank = mx_noise_float(vec3(positionWorld.x.mul(0.049), positionWorld.z.mul(0.049), 0.53));
+  const ribbons = mx_noise_float(vec3(positionWorld.x.mul(0.0021), positionWorld.z.mul(0.0036), 0.12));
+  const lagoon = mix(color(0x5d7760), color(cfg.shallowColor), bank.mul(0.44).add(0.56));
   const water = mix(
-    mix(color(cfg.shallowColor), color(cfg.midColor), smoothstep(0, shelfM, depthM)),
+    mix(lagoon, color(cfg.midColor), smoothstep(0, shelfM, depthM.add(bank.mul(0.47)))),
     color(cfg.deepColor),
     smoothstep(shelfM, cfg.deepAtM, depthM),
   );
@@ -165,10 +168,14 @@ function createOceanMaterial(o: OceanMaterialOptions): MeshStandardNodeMaterial 
   const fresnel = float(cfg.fresnelF0).add(
     float(1 - cfg.fresnelF0).mul(float(1).sub(dot(nWorld, view).max(0)).pow(5)),
   );
-  const foam = tierCfg.foam ? foamNode(cfg, depthM, tierCfg.foamWidth, outer) : float(0);
-  mat.colorNode = mix(water.mul(float(1).sub(fresnel)), vec3(1), foam);
+  const surf = tierCfg.foam ? foamNode(cfg, depthM, tierCfg.foamWidth, outer) : float(0);
+  const foam = surf.mul(smoothstep(-0.42, 0.7, bank)).mul(0.38);
+  const reflectance = fresnel.mul(0.53).add(0.035);
+  const shallows = water.mul(ribbons.mul(0.22).add(1));
+  mat.colorNode = mix(shallows.mul(float(1).sub(reflectance)), vec3(0.79, 0.88, 0.84), foam);
   mat.roughnessNode = mix(float(tierCfg.roughness), float(cfg.foamRoughness), foam);
-  mat.emissiveNode = color(o.skyColor).mul(fresnel.mul(cfg.skyReflection)).mul(float(1).sub(foam));
+  const reflection = mix(color(0x315968), color(o.skyColor), nWorld.z.mul(0.52).add(0.34).clamp(0.12, 0.66));
+  mat.emissiveNode = reflection.mul(reflectance.mul(cfg.skyReflection)).mul(float(1).sub(foam));
   return mat;
 }
 

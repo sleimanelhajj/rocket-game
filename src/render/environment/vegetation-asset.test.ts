@@ -7,7 +7,13 @@ interface Gltf {
   nodes: { name: string; mesh?: number }[];
   meshes: { primitives: { indices: number; material: number; attributes: Record<string, number> }[] }[];
   accessors: { count: number }[];
-  materials: { name: string; alphaMode?: string; doubleSided?: boolean }[];
+  materials: {
+    name: string;
+    alphaMode?: string;
+    doubleSided?: boolean;
+    normalTexture?: unknown;
+    pbrMetallicRoughness?: { metallicRoughnessTexture?: unknown };
+  }[];
 }
 const path = 'public' + VEGETATION_CONFIG.modelUrl;
 const buf = readFileSync(path);
@@ -17,62 +23,87 @@ const node = (name: string) => gltf.nodes.find((n) => n.name === name);
 const tris = (name: string) =>
   gltf.meshes[node(name)!.mesh!]!.primitives.reduce((s, p) => s + gltf.accessors[p.indices]!.count / 3, 0);
 
-const BUDGET: Record<string, number> = {
-  Tree_Pine: 3500,
-  Tree_Broadleaf: 4000,
-  Tree_Pine_Far: 12,
-  Tree_Broadleaf_Far: 12,
-  Tree_Pine_B: 3500,
-  Tree_Broadleaf_B: 4000,
-  Tree_Pine_B_Far: 12,
-  Tree_Broadleaf_B_Far: 12,
-  Bush_A: 300,
-  Grass_A: 12,
-  Rock_A: 80,
-};
+const forms = ['Tree_Pine', 'Tree_Broadleaf'].flatMap((base) =>
+  ['', '_B', '_C', '_D', '_E', '_F'].map((suffix) => base + suffix),
+);
 
-describe('vegetation-01.glb', () => {
-  it('has distinctive alternate silhouettes with matching stand-ins', () => {
-    for (const base of ['Tree_Pine', 'Tree_Broadleaf']) {
-      expect(node(base + '_B')?.mesh).toBeDefined();
-      expect(tris(base + '_B')).toBeGreaterThan(1000);
-      expect(tris(base + '_B')).not.toBe(tris(base));
-      expect(tris(base + '_B_Far')).toBe(12);
+describe('vegetation-02.glb', () => {
+  it('has distinct branching meshes and matching side and overhead stand-ins', () => {
+    const designs = new Set<number>();
+    for (const name of forms) {
+      expect(node(name)?.mesh, name).toBeDefined();
+      designs.add(node(name)!.mesh!);
+      expect(tris(name)).toBeGreaterThan(1000);
+      expect(tris(name)).toBeLessThanOrEqual(8500);
+      expect(tris(name + '_Far')).toBe(14);
     }
+    expect(designs.size).toBe(forms.length);
+    expect(tris('Tree_Pine_B')).not.toBe(tris('Tree_Pine'));
+    expect(tris('Tree_Broadleaf_B')).not.toBe(tris('Tree_Broadleaf'));
   });
   it('has every node the game asks for', () => {
     const wanted = [
       ...SCATTER_CONFIG.kinds.flatMap((k) => [k.node, ...(k.farNode ? [k.farNode] : [])]),
       ...VEGETATION_CONFIG.groundCover.kinds.map((k) => k.node),
+      'Grass_B',
+      'Grass_C',
+      'Grass_D',
+      'Grass_Daisy',
+      'Grass_Buttercup',
+      'Fern_A',
+      'Fern_B',
+      'Bush_B',
+      'Limb_A',
+      'Limb_B',
+      'Stump_A',
+      'Stump_B',
+      'Rock_B',
     ];
     for (const n of wanted) expect(node(n)?.mesh, n).toBeDefined();
   });
 
-  it('stays within the triangle budgets', () => {
-    for (const [name, max] of Object.entries(BUDGET)) {
-      expect(tris(name), name).toBeLessThanOrEqual(max);
-      expect(tris(name), name).toBeGreaterThan(0);
+  it('includes scanned normals and roughness for trunks and mossy rock', () => {
+    for (const name of ['veg_oak_bark', 'veg_pine_bark', 'veg_birch_bark', 'veg_stone']) {
+      const m = gltf.materials.find((x) => x.name === name);
+      expect(m?.normalTexture, name).toBeDefined();
+      expect(m?.pbrMetallicRoughness?.metallicRoughnessTexture, name).toBeDefined();
     }
-    expect(tris('Tree_Pine')).toBeGreaterThan(1000); // a real tree, not a cone
-    expect(tris('Tree_Broadleaf')).toBeGreaterThan(1000);
   });
 
   it('uses alpha-tested, double-sided foliage materials', () => {
-    for (const name of ['veg_needles', 'veg_leaves', 'veg_grass', 'veg_tree_pine_far', 'veg_tree_broadleaf_far',
-      'veg_tree_pine_b_far', 'veg_tree_broadleaf_b_far']) {
+    const cards = forms.flatMap((n) => ['veg_side_' + n + '_Far', 'veg_top_' + n + '_Far']);
+    for (const name of ['veg_crown', 'veg_meadow', ...cards]) {
       const m = gltf.materials.find((x) => x.name === name);
       expect(m?.alphaMode, name).toBe('MASK');
       expect(m?.doubleSided, name).toBe(true);
     }
   });
 
-  it('carries the sway vertex colour on all vegetation (not on rocks)', () => {
-    for (const name of Object.keys(BUDGET).filter((n) => n !== 'Rock_A')) {
-      for (const p of gltf.meshes[node(name)!.mesh!]!.primitives) expect(p.attributes.COLOR_0, name).toBeDefined();
+  it('carries wind and crown exposure on each live plant and its stand-ins', () => {
+    for (const { name, mesh } of gltf.nodes) {
+      if (!/^(Grass|Bush|Fern|Tree)_/.test(name)) continue;
+      for (const p of gltf.meshes[mesh!]!.primitives) expect(p.attributes.COLOR_0, name).toBeDefined();
     }
   });
 
-  it('keeps the nine embedded foliage maps and geometry under 800 KB', () => {
-    expect(statSync(path).size).toBeLessThanOrEqual(800000);
+  it('keeps the first load below 800 KB and provides village plants before the full library arrives', () => {
+    const preview = 'public/assets/models/vegetation-preview.glb';
+    expect(statSync(preview).size).toBeLessThanOrEqual(800000);
+    const buffer = readFileSync(preview);
+    const subset = JSON.parse(buffer.subarray(20, 20 + buffer.readUInt32LE(12)).toString('utf8')) as Gltf;
+    const names = subset.nodes.map((n) => n.name);
+    for (const n of [
+      'Grass_A',
+      'Bush_A',
+      'Bush_B',
+      'Rock_A',
+      'Tree_Pine_Far',
+      'Tree_Broadleaf_Far',
+      'Tree_Broadleaf_B_Far',
+      'Tree_Broadleaf_C_Far',
+      'Tree_Broadleaf_E_Far',
+    ])
+      expect(names).toContain(n);
+    expect(statSync(path).size).toBeLessThan(16000000);
   });
 });

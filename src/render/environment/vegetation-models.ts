@@ -17,10 +17,10 @@ export interface ModelPart {
 export type VegetationModels = ReadonlyMap<string, readonly ModelPart[]>;
 
 /** Nodes that should not sway (rocks) get plain materials even if they carry colours. */
-const STATIC_NODES = new Set(['Rock_A']);
+const isStatic = (node: string) => /^(Rock|Stump|Limb)_/.test(node);
 /** Main sway amplitude per node; trees use wind.treeAmpM. */
 const ampFor = (node: string, cfg: VegetationConfig): number =>
-  node === 'Grass_A' ? cfg.wind.grassAmpM : node === 'Bush_A' ? cfg.wind.grassAmpM : cfg.wind.treeAmpM;
+  node.startsWith('Tree_') ? cfg.wind.treeAmpM : cfg.wind.grassAmpM * (node.startsWith('Grass_') ? 0.32 : 0.75);
 
 function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Vector3, weather?: Node<'vec3'>): ModelPart[] {
   root.updateMatrixWorld(true);
@@ -32,11 +32,11 @@ function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Ve
     const g = m.geometry.clone().applyMatrix4(new Matrix4().multiplyMatrices(toRoot, m.matrixWorld));
     g.computeBoundingBox();
     const color = g.getAttribute('color');
-    const sway = !STATIC_NODES.has(node) && color ? (color.itemSize === 4 ? 4 : 3) : null;
+    const sway = !isStatic(node) && color ? (color.itemSize === 4 ? 4 : 3) : null;
     const material = createVegetationMaterial(m.material as Material, {
       crownHeight: node.startsWith('Tree_') ? g.boundingBox?.max.y : undefined,
       standIn: node.endsWith('_Far'),
-      grass: node === 'Grass_A',
+      grass: /^(Grass|Fern)_/.test(node),
       wind: cfg.wind,
       ampM: ampFor(node, cfg),
       swayItemSize: sway,
@@ -61,22 +61,51 @@ export async function loadVegetationModels(
     child.position.set(0, 0, 0); // objects are laid out side by side in Blender
     out.set(child.name, partsOf(child, child.name, cfg, sunDir, weather));
   }
+  // Preview uses the two primary baked crowns at both distances.
+  for (const name of ['Tree_Pine', 'Tree_Broadleaf']) {
+    const far = out.get(name + '_Far');
+    if (!out.has(name) && far) out.set(name, far);
+  }
+  for (const suffix of ['B', 'C', 'E']) {
+    const tree = 'Tree_Broadleaf_' + suffix;
+    const garden = out.get(tree) ?? out.get(tree + '_Far');
+    if (garden) out.set('Garden_' + suffix, garden);
+  }
   return out;
 }
 
 /** Lazily loads once; every caller gets the same promise. */
-export function lazyVegetationModels(sunDir: Vector3, cfg: VegetationConfig = VEGETATION_CONFIG, weather?: Node<'vec3'>): () => Promise<VegetationModels> {
+export function lazyVegetationModels(
+  sunDir: Vector3,
+  cfg: VegetationConfig = VEGETATION_CONFIG,
+  weather?: Node<'vec3'>,
+  onUpgrade?: (models: VegetationModels) => void,
+): () => Promise<VegetationModels> {
   let p: Promise<VegetationModels> | null = null;
-  return () => (p ??= loadVegetationModels(sunDir, cfg, weather));
+  const load = async () => {
+    const full = () => loadVegetationModels(sunDir, cfg, weather);
+    if (!onUpgrade || cfg.modelUrl !== VEGETATION_CONFIG.modelUrl) return full();
+    const preview = { ...cfg, modelUrl: '/assets/models/vegetation-preview.glb' };
+    try {
+      const fast = await loadVegetationModels(sunDir, preview, weather);
+      void full().then(onUpgrade).catch((err: unknown) => console.warn('Retaining preview woodland', err));
+      return fast;
+    } catch {
+      return full();
+    }
+  };
+  return () => (p ??= load());
 }
 
 export function disposeVegetationModels(models: VegetationModels): void {
   const maps = new Set<import('three/webgpu').Texture>();
-  for (const parts of models.values()) {
+  for (const parts of new Set(models.values())) {
     for (const p of parts) {
       p.geometry.dispose();
-      const map = (p.material as import('three/webgpu').MeshStandardNodeMaterial).map;
-      if (map) maps.add(map);
+      const material = p.material as import('three/webgpu').MeshStandardNodeMaterial;
+      for (const map of [material.map, material.normalMap, material.roughnessMap]) {
+        if (map) maps.add(map);
+      }
       p.material.dispose();
     }
   }
