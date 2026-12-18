@@ -1,7 +1,7 @@
 /** A single contact borrows the current visible batches. See civilian-scenery.md. */
 import { InstancedMesh, Matrix4, LineSegments, Mesh, Vector3, type Scene } from 'three/webgpu';
 import { STRUCTURE_BOXES } from '@/config/civilian-sites';
-import { fullyBroken } from '@/sim/world/building-damage';
+import { fullyBroken, frontSpeed } from '@/sim/world/building-damage';
 import { clamp } from '@/core';
 import type { FocusPoint } from './types';
 
@@ -19,7 +19,7 @@ interface Instance {
   original: Matrix4;
   axis: Vector3;
   fraction: number;
-  broken?: boolean;
+  swapAt?: number;
 }
 interface Batch {
   mesh: InstancedMesh;
@@ -160,8 +160,7 @@ export function createSceneryImpact(scene: Scene) {
       }
       if (!(node instanceof InstancedMesh) || !node.count) return;
       const kind = node.userData.impactKind;
-      if (kind !== 'building' && kind !== 'grass' && kind !== 'rock' && kind !== 'prop')
-        return;
+      if (kind !== 'building' && kind !== 'grass' && kind !== 'rock' && kind !== 'prop') return;
       const batch = collect(node, kind, at, radius);
       if (batch.items.length || batch.used) {
         if (node.name === 'Rotor') node.userData.impacted = true;
@@ -183,10 +182,11 @@ export function createSceneryImpact(scene: Scene) {
       const frame = new Matrix4().multiplyMatrices(batch.mesh.matrixWorld, item.original);
       const origin = centre.clone().applyMatrix4(frame.clone().invert());
       const full =
-        (batch.mesh.userData.safehouseIndex === item.index &&
+        (item.fraction < 0.36 &&
+          batch.mesh.userData.safehouseIndex === item.index &&
           directHouse !== undefined &&
           batch.mesh.userData.safehouseId === directHouse) ||
-        batch.mesh.userData.partial === true ||
+        (batch.mesh.userData.partial === true && item.fraction < 0.12) ||
         fullyBroken(item.fraction, origin.y, [w, h, d], radius, power);
       const cost = source.index?.count ?? source.getAttribute('position').count;
       let detailed = false;
@@ -200,6 +200,7 @@ export function createSceneryImpact(scene: Scene) {
           remaining -= n;
           const mesh = new Mesh(breakup.geometry, batch.mesh.material);
           mesh.name = 'impact-fragments';
+          mesh.visible = item.fraction === 0;
           mesh.matrixAutoUpdate = false;
           mesh.matrix.copy(frame);
           mesh.matrixWorldNeedsUpdate = true;
@@ -209,30 +210,39 @@ export function createSceneryImpact(scene: Scene) {
           debris.push({
             mesh,
             dispose: breakup.dispose,
-            update: (time) => breakup.update(time, origin.x, origin.z, power, radius, origin.y, full),
+            update: (time) => {
+              mesh.visible = time >= (item.fraction * radius) / frontSpeed(radius);
+              if (mesh.visible) breakup.update(time, origin.x, origin.z, power, radius, origin.y, full);
+            },
           });
           detailed = true;
         } else breakup.dispose();
       }
       layer.add(frame, origin, w, h, d, power, detailed, full, radius);
-      item.broken = true;
+      if (detailed || full) item.swapAt = (item.fraction * radius) / frontSpeed(radius);
     }
     rubble = layer.build();
     if (rubble) {
       rubble.update(0);
       scene.add(rubble.mesh);
     }
-    for (const batch of batches) {
-      if (batch.items.some((item) => item.broken)) {
-        for (const item of batch.items)
-          if (item.broken)
-            batch.mesh.setMatrixAt(
-              item.index,
-              matrix.makeScale(0.0001, 0.0001, 0.0001).setPosition(root.setFromMatrixPosition(item.original)),
-            );
-        batch.mesh.instanceMatrix.needsUpdate = true;
-        batch.version = batch.mesh.instanceMatrix.version;
-      }
+    for (const batch of batches) if (batch.kind === 'building') swapArrivals(batch);
+  }
+
+  function swapArrivals(batch: Batch) {
+    let changed = false;
+    for (const item of batch.items) {
+      if (item.swapAt === undefined || age < item.swapAt) continue;
+      batch.mesh.setMatrixAt(
+        item.index,
+        matrix.makeScale(0.0001, 0.0001, 0.0001).setPosition(root.setFromMatrixPosition(item.original)),
+      );
+      item.swapAt = undefined;
+      changed = true;
+    }
+    if (changed) {
+      batch.mesh.instanceMatrix.needsUpdate = true;
+      batch.version = batch.mesh.instanceMatrix.version;
     }
   }
 
@@ -244,6 +254,10 @@ export function createSceneryImpact(scene: Scene) {
         if (kind === 'building' || !mesh.parent) continue;
         Object.assign(batch, collect(mesh, kind, centre, reach, batch.grass));
       }
+      if (kind === 'building') {
+        swapArrivals(batch);
+        continue;
+      }
       const { items, grass, used } = batch;
       if (!used && !items.length) continue;
       for (let i = 0; i < used; i += 3) {
@@ -252,12 +266,10 @@ export function createSceneryImpact(scene: Scene) {
         const weight = clamp(strength * (1 - fraction) * 1.7, 0, 1);
         mesh.instanceMatrix.array[grass[i]!] = grass[i + 1]! * (1 - 0.96 * f * weight);
       }
-      if (!used && items.every((item) => item.broken)) continue;
-      for (const { original, index, axis, fraction, broken } of items) {
+      for (const { original, index, axis, fraction } of items) {
         const f = clamp((t - 0.2 * fraction) / 0.8, 0, 1);
         const weight = clamp(strength * (1 - fraction) * 1.7, 0, 1);
         root.setFromMatrixPosition(original);
-        if (broken) continue;
         if (kind === 'rock' || mesh.name === 'ParkedCar') {
           const car = mesh.name === 'ParkedCar';
           const push = weight * strength;

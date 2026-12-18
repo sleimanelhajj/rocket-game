@@ -118,7 +118,7 @@ function HoldHint({ hud, career }: { hud: HudView; career: CareerView }) {
     holdsSpeed(hud.throttle.value) &&
     hud.speedMps.value >= ARC.slowFallSpeed &&
     (phase === 'cruise' || phase === 'damaged');
-  return <small class="hud__hold">{holding ? 'SPEED HOLD' : '50% holds speed'}</small>;
+  return holding ? <small class="hud__hold">SPEED HOLD</small> : null;
 }
 
 function ThrottleGauge({ hud }: { hud: HudView }) {

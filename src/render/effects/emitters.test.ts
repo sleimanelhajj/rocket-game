@@ -81,3 +81,12 @@ describe('flameScale', () => {
     expect(flameScale(0.5, true, cfg.flame)).toBeGreaterThan(flameScale(0.2, true, cfg.flame));
   });
 });
+
+it('keeps an aerial interception visible from the pulled-back camera without adding particles', () => {
+  const at = { x: 0, y: 200, z: 3 };
+  const burst = explosionParticles(createRng(2), 'intercept', at, cfg);
+  expect(burst.fire).toHaveLength(cfg.explosion.firePuffs);
+  expect(burst.fire[0]!.startSize).toBeGreaterThanOrEqual(8);
+  expect(burst.smoke[0]!.endSize).toBeGreaterThanOrEqual(40);
+  expect(burst.fire[0]!.y).toBe(at.y);
+});

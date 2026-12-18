@@ -295,7 +295,7 @@ window.drawFrame = (t) => {
     'OCCUPIED DISTRICT',
     'OCCUPIED DISTRICT',
     'SOUTHERN HIGHLANDS',
-    'NORTH RIDGE    /    20 KM',
+    'NORTH RIDGE    /    12 KM',
   ][shot];
   const opacity = Math.min(1, Math.max(0, (t - (shot === 2 ? 4.55 : start)) / 0.3));
   ctx.globalAlpha = opacity;

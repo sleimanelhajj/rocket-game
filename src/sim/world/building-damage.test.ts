@@ -43,3 +43,11 @@ it('includes villages without loading any render assets and ignores empty ground
   const one = damageAfter(world, NO_DAMAGE, { ...village, y: 0 }, 10, 1);
   expect(one.get(buildingKey(village.x, village.z))?.full).toBe(true);
 });
+
+it('leaves the outer wave as lasting chips, even after a second graze', () => {
+  const at = { x: 550, y: 0, z: 0 };
+  const first = damageAfter(world, NO_DAMAGE, at, 720, 2);
+  expect(first.get(buildingKey(0, 0))?.full).toBe(false);
+  expect(readDamage([...first])).toEqual(first);
+  expect(damageAfter(world, first, at, 720, 2).get(buildingKey(0, 0))?.full).toBe(false);
+});

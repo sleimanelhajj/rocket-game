@@ -18,6 +18,7 @@ const source = () => ({
   ...node(),
   buffer: null as AudioBuffer | null,
   loop: false,
+  loopStart: 0,
   playbackRate: new Param(),
   start: vi.fn(),
   stop: vi.fn(),
@@ -89,7 +90,8 @@ it.each([44100, 48000, 96000])('builds a progressively stronger body and distant
           );
       expect(samples.every((s) => Math.abs(s) <= 1)).toBe(true);
       expect(samples.at(-1)).toBeCloseTo(0);
-      expect(samples.length / rate / 0.97).toBeLessThan(2.5);
+      expect(samples.length / rate).toBeCloseTo(index < 6 ? 2.35 : 4.35);
+      if (index >= 6) expect(energy(samples, 2.4, 4.2)).toBeGreaterThan(0);
     });
   });
 });
@@ -298,7 +300,7 @@ it('keeps the original sound through half power, then blends in a reusable roll 
 
 function bursts(ctx: Context) {
   return ctx.createBufferSource.mock.results
-    .filter((s) => !s.value.loop)
+    .filter((s) => !s.value.loop || s.value.loopStart > 0)
     .map((s) => s.value.buffer as AudioBuffer);
 }
 
@@ -362,7 +364,7 @@ it.each([44_100, 48_000, 96_000])(
     const boom = sounds[0]!;
     const hit = sounds[1]!;
     expect(boom.duration).toBeCloseTo(1.15);
-    expect(hit.duration).toBeCloseTo(2.35);
+    expect(hit.duration).toBeCloseTo(4.35);
     for (const sound of sounds) {
       expect(sound.sampleRate).toBe(rate);
       expect(sound.numberOfChannels).toBe(2);
@@ -648,4 +650,34 @@ it('adds one low blast layer only on a campaign victory', () => {
   ui.restart();
   audio.update(victory, true);
   expect(bursts(ctx)).toHaveLength(3);
+});
+
+it('keeps the heavy echo through impact and releases it when garage results open', () => {
+  const { audio, ui, ctx, play } = setup();
+  play();
+  audio.update({ ...crash, vehicle: 4 });
+  const tail = ctx.createBufferSource.mock.results.at(-1)!.value;
+  expect(tail.loop).toBe(true);
+  expect(tail.loopStart).toBeGreaterThan(2);
+  expect(tail.stop).not.toHaveBeenCalled();
+  ui.crash('terrain');
+  expect(tail.stop).toHaveBeenCalledOnce();
+  audio.dispose();
+});
+
+it('lets the low victory layer finish across the wash and cuts it on film skip', () => {
+  const { audio, ui, ctx, play } = setup();
+  play();
+  audio.update({ ...crash, vehicle: 4, wonFinale: true });
+  const sources = ctx.createBufferSource.mock.results.map((s) => s.value);
+  const low = sources.find((source) => source.playbackRate.value < 0.7)!;
+  expect(low.loop).toBe(false);
+  ui.crash('terrain');
+  expect(sources.filter((source) => source !== low).every((source) => source.stop.mock.calls.length)).toBe(
+    true,
+  );
+  expect(low.stop).not.toHaveBeenCalled();
+  audio.endFilm();
+  expect(low.stop).toHaveBeenCalledOnce();
+  audio.dispose();
 });

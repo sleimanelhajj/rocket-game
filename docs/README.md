@@ -45,28 +45,29 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Architecture](specs/architecture.md) | approved | 1 | — |
 | [Coding standards & workflow](specs/coding-standards.md) | approved | 1 | — |
 | [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
-| [Environment (67.5 km campaign island, weather, roads and altitude-aware shadows)](specs/island-environment.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
+| [Environment (14.8 km campaign island, weather, roads and altitude-aware shadows)](specs/island-environment.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer (adaptive drawing buffer)](specs/renderer.md) | implemented | 1 | `src/render/core` |
 | [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | archived | 1 | `src/render/missile/career-cosmetics.ts` |
 | [Distance Run (high-speed mouse and WASD steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
 | [Running scout](specs/scout.md) | implemented | 1 | `assets-src/blender/build_scout.py`, `src/render/environment/scout.ts` |
-| [Two moving road trucks](specs/truck-motion.md) | implemented | 1 | `src/sim/world/{course-roads,target-course}.ts` |
+| [Moving scout and valley truck](specs/truck-motion.md) | implemented | 1 | `src/sim/world/{course-roads,target-course}.ts` |
 | [Command room briefing](specs/command-film.md) | implemented | 1 | `assets-src/blender/build_command.py`, `scripts/command.py` |
 | [Scout briefing](specs/scout-film.md) | implemented | 1 | `assets-src/broadcast/scout.mjs`, `scripts/command.py` |
-| [First Play and 20 km return flight](specs/opening-route.md) | implemented | 1 | `src/game/{app,intro,opening-route}.ts`, `src/render/camera/opening-route.ts` |
+| [First Play and 12 km return flight](specs/opening-route.md) | implemented | 1 | `src/game/{app,intro,opening-route}.ts`, `src/render/camera/opening-route.ts` |
+| [Island offensive, mission previews, fuel coaching and fortress](specs/island-offensive.md) | implemented | 1 | `src/game/{app,arc-session,fuel-coach}.ts`, `src/render/environment/fortress.ts`, `src/ui/screens/{payload,garage,target-list}.tsx` |
 | [Loading cover, mission soundtracks and Last Stand](specs/last-stand.md) | implemented | 1 | `index.html`, `src/game/{loading.jpg,app.ts,intro.ts,mission-media.test.ts}`, `src/config/finale.ts`, `src/render/environment/finale.ts`, `assets-src/broadcast/`, `scripts/mission-sound.py` |
 | [Campaign pacing, vehicle costs and reward simulations](specs/campaign-pacing.md) | implemented | 1 | `src/config/career.ts`, `src/game/campaign-pacing.test.ts` |
 | [Headquarters and research center films](specs/research-films.md) | implemented | 1 | `assets-src/broadcast/city-films.mjs`, `scripts/city-films.mjs` |
-| [Map revision 3 and saved damage migration](specs/map-migration.md) | implemented | 1 | `src/game/{campaign-save,map-migration.test}.ts` |
+| [Map revision 4 and saved damage migration](specs/map-migration.md) | implemented | 1 | `src/game/{campaign-save,map-migration.test}.ts` |
 | [Commander objectives, collapse camera and mission films](specs/ground-campaign.md) | implemented | 1 | `src/game/{app,intro}.ts`, `assets-src/broadcast/intel.js` |
-| [Eleven cities, destructible towers and paired military objectives](specs/city-sites.md) | implemented | 1 | `src/config/city-sites.ts`, `src/sim/world/structure-contact.ts` |
+| [Eleven cities, 2,714 destructible buildings and cross-island roads](specs/city-sites.md) | implemented | 1 | `src/config/city-sites.ts`, `src/sim/world/structure-contact.ts` |
 | [City meshes and Blender skyscrapers](specs/city-art.md) | implemented | 1 | `assets-src/blender/build_city.py`, `public/assets/models/city.glb` |
 | [Pocket parks](specs/city-gardens.md) | implemented | 1 | `src/render/environment/city-gardens.ts` |
 | [District rendering, pedestrians and workshop preview](specs/city-view.md) | implemented | 1 | `src/render/environment/city-{view,walkers}.ts`, `src/ui/screens/target-list.tsx` |
 | [Terrain refresh and launch preparation](specs/loading-stalls.md) | implemented | 1 | `src/render/environment/terrain-surface.ts`, `src/render/effects/warm-scene.ts` |
 | [Opening film with synchronized radar hit and extended dialogue](specs/opening-film.md) | implemented | 1 | `assets-src/broadcast/`, `src/game/intro.ts`, `scripts/intro.py` |
 | [Marshal Voss narration, vocal tremor and soundtrack](specs/broadcast-audio.md) | implemented | 1 | `assets-src/audio/{narrator,broadcast}.py` |
-| [30 objectives from the scout to the 20 km fortress](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
+| [20 objectives from the scout to the 12 km fortress](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
@@ -77,7 +78,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
 | [Flight sound, rising loudness across 15 fleet blasts, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run Mach crossing and sustained speed streaks](specs/speed-effects.md) | implemented | 1 | `src/render/effects/{speed-effects,speed-wake}.ts` |
-| [Release-specific campaign career (8–40 impact levels, distance income and $2,710 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
+| [Release-specific campaign career (8–40 impact levels, distance income and $1,675 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
 | [Controls (Mouse or WASD steering, wheel roll, throttle and touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and scaled impact shake)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |

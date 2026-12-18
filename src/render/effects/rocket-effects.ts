@@ -50,10 +50,11 @@ export interface RocketEffects {
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
   launched(groundPoint: Point3): void;
   crashed(
-    cause: CrashCause | 'shockwave',
+    cause: CrashCause | 'shockwave' | 'intercept',
     at: Point3,
     hit?: CourseTarget | null,
     levels?: Career['levels'],
+    nuclear?: boolean,
   ): void;
   reset(): void;
   setWeather(state: SkyState): void;
@@ -228,7 +229,7 @@ export function createRocketEffects(
       for (const p of padDust(rng, at, tier.dustPuffs, cfg.dust)) spawnParticle(layers.smokePool, p);
       startFlash(at, cfg.ignition);
     },
-    crashed(cause, at, hit, levels) {
+    crashed(cause, at, hit, levels, nuclear) {
       if (ended) return;
       ended = true;
       heat.strength = flash.intensity = 0;
@@ -237,10 +238,10 @@ export function createRocketEffects(
       trail.reset();
       if (cause === 'ground') {
         pulse = hit ? secondaryPulse(at, hit) : undefined;
-        const { scale, power, reach, scar } = impactStyle(levels);
+        const { scale, power, reach, scar } = impactStyle(levels, nuclear);
         const floor = Math.min(0, (groundHeightAt?.(at.x, at.z) ?? hit?.y ?? at.y) - at.y);
         detail.start(at, false, floor, scar, incoming, scale);
-        if ((levels?.warhead ?? 0) >= cfg.pressureFront.minWarhead) wave.start(at, floor, scar);
+        if (nuclear || (levels?.warhead ?? 0) >= cfg.pressureFront.minWarhead) wave.start(at, floor, reach);
         scenery.start(
           at,
           reach,

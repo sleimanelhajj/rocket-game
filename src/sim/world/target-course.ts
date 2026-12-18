@@ -1,6 +1,7 @@
 /** Shared positions, grading and arcade contacts. See docs/specs/target-course.md. */
-import { impactRadius, type Career } from '@/config/career';
-import { CIVIC_CENTRES, CITY_FOOTPRINT, CITY_PLAZA, hasCity } from '@/config/city-sites';
+import { civilianPlots } from '@/config/civilian-sites';
+import { impactPower, impactRadius, type Career } from '@/config/career';
+import { CIVIC_CENTRES, CITY_FOOTPRINT, CITY_PLAZA, withinDistrict, hasCity } from '@/config/city-sites';
 import { SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
 import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
@@ -63,8 +64,25 @@ function grade(world: IslandWorld, t: Point, [w, d]: readonly [number, number]) 
   }
 }
 
+function gradeFortress(world: IslandWorld, site: Point) {
+  const { heights, verticesPerSide: n, cellSizeM: cell, halfExtentM: half } = world.heightfield;
+  for (let z = Math.ceil((half + site.z - 1020) / cell); z <= (half + site.z + 1020) / cell; z++)
+    for (let x = Math.ceil((half + site.x - 1020) / cell); x <= (half + site.x + 1020) / cell; x++) {
+      const r = Math.hypot(x * cell - half - site.x, z * cell - half - site.z);
+      if (r >= 1020) continue;
+      const i = z * n + x;
+      heights[i] = lerp(site.y, heights[i]!, smoothstep(900 + cell * Math.SQRT2, 1020, r));
+    }
+}
 export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
-  if (world.halfExtent < 30000) return [];
+  if (world.halfExtent < 20000) return [];
+  if (world.source === 'authored') {
+    for (const plot of civilianPlots) {
+      // The village overlooks the first ridge. Keep the clock tower visible from the pad.
+      const y = world.groundHeightAt(plot.x, plot.z);
+      grade(world, { ...plot, y: plot === civilianPlots[0] ? Math.max(y, 300) : y }, [215, 215]);
+    }
+  }
   const list: CourseTarget[] = [];
   for (const spec of TARGETS) {
     if ((spec.model === 'Safehouse' || spec.model === 'Command') && world.source !== 'authored') continue;
@@ -91,17 +109,24 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
       site.model !== 'Safehouse' &&
       !site.model.startsWith('Jet') &&
       !inPlaza
-    )
-      grade(world, site, footprint(site));
+    ) {
+      if (site.model === 'Headquarters') gradeFortress(world, site);
+      else grade(world, site, footprint(site));
+    }
     list.push(site);
   }
   if (world.source === 'authored')
-    for (const { x, z } of CIVIC_CENTRES) {
-      grade(world, { x, z, y: world.groundHeightAt(x, z) }, CITY_FOOTPRINT);
+    for (const centre of CIVIC_CENTRES) {
+      const { x, z } = centre;
+      grade(
+        world,
+        { x, z, y: 'height' in centre ? centre.height : world.groundHeightAt(x, z) },
+        CITY_FOOTPRINT,
+      );
     }
   // Roads and city grading can move foundations after the objectives are placed.
   return attachTruckRoutes(list, world.groundHeightAt, world).map((t) =>
-    t.model === 'Command' ? { ...t, y: world.groundHeightAt(t.x, t.z) } : t,
+    t.model === 'Command' || t.model === 'Safehouse' ? { ...t, y: world.groundHeightAt(t.x, t.z) } : t,
   );
 }
 
@@ -109,20 +134,19 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
 export function onCourseSite(sites: readonly CourseTarget[], x: number, z: number) {
   let hasDistricts = false;
   for (const t of sites) {
-    if (t.city) hasDistricts = true;
+    if (t.city) {
+      hasDistricts = true;
+      continue;
+    }
     if (t.route && nearRoad(t.route, x, z)) return true;
     const dx = Math.abs(t.x - x),
       dz = Math.abs(t.z - z);
-    if (dx > 550 || dz > CITY_FOOTPRINT[1]) continue;
+    if (t.model === 'Headquarters' && dx * dx + dz * dz <= 1000 ** 2) return true;
+    if (dx > 750 || dz > CITY_FOOTPRINT[1]) continue;
     const [w, d] = footprint(t);
     if (dx <= w && dz <= d) return true;
   }
-  return (
-    hasDistricts &&
-    CIVIC_CENTRES.some(
-      (c) => Math.abs(c.x - x) <= CITY_FOOTPRINT[0] && Math.abs(c.z - z) <= CITY_FOOTPRINT[1],
-    )
-  );
+  return hasDistricts && CIVIC_CENTRES.some((c) => withinDistrict(c, x, z));
 }
 
 /** Evaluate only on ground contact. Return the pose used for scoring so effects agree. */
@@ -131,9 +155,10 @@ export function courseSplash(
   point: Point,
   seconds: number,
   levels: Career['levels'],
+  nuclear = false,
 ): CourseTarget | undefined {
   const radius = impactRadius(levels.radius);
-  if (!radius) return;
+  const reach = Math.max(10 * impactPower(levels.warhead), radius);
   let closest = Infinity;
   let result: CourseTarget | undefined;
   for (const site of sites) {
@@ -141,7 +166,8 @@ export function courseSplash(
     const pose = targetPose(site, seconds);
     const centreY = pose.y + (site.model === 'Safehouse' || site.model === 'Command' ? site.size[1] / 2 : 0);
     const distance = Math.hypot(point.x - pose.x, point.y - centreY, point.z - pose.z);
-    if (distance <= radius && distance < closest) {
+    const limit = nuclear ? reach * 3 : site.model === 'Scout' ? reach : radius;
+    if (limit > 0 && distance <= limit && distance < closest) {
       closest = distance;
       result = atPose(site, pose);
     }

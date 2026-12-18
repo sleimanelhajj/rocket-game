@@ -30,7 +30,15 @@ export function MissionBrief({ view, units }: { view: CareerView; units: UnitSys
     </div>
   );
 }
-export function TargetList({ view, units }: { view: CareerView; units: UnitSystem }) {
+export function TargetList({
+  view,
+  units,
+  onPreview,
+}: {
+  view: CareerView;
+  units: UnitSystem;
+  onPreview?: () => void;
+}) {
   const current = view.selected.value;
   const [district, setDistrict] = useState<number | null>(null);
   useLayoutEffect(() => () => view.previewCity?.(null), [view]);
@@ -43,6 +51,38 @@ export function TargetList({ view, units }: { view: CareerView; units: UnitSyste
         </p>
       ) : (
         <p role="status">All targets cleared</p>
+      )}
+      {view.skipTo && (
+        <div class="garage__skip">
+          <label>
+            Mission preview
+            <select
+              aria-label="Skip to mission"
+              value={view.previewMission?.value ?? ''}
+              onChange={(e) => {
+                if (view.skipTo?.(Number(e.currentTarget.value))) onPreview?.();
+              }}
+            >
+              <option value="" disabled>
+                Skip to…
+              </option>
+              {TARGETS.map((target, i) => (
+                <option key={target.id} value={target.id}>
+                  {i + 1} · {target.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              if (view.skipTo?.(30)) onPreview?.();
+            }}
+          >
+            Jump to finale
+          </button>
+          <small>Try any mission with a loaner Sarmat. Your career stays unchanged.</small>
+        </div>
       )}
       {!!view.cityNames?.length && (
         <div class="city-preview">

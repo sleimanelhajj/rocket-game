@@ -228,6 +228,20 @@ function renderBlast(rate: number, cue: Cue, rank: number) {
       data[i] = Math.abs(x) <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((Math.abs(x) - 0.8) * 5));
     }
   }
+  if (rank >= 6) {
+    // Reuse the stereo reflections, with a soft seam and no repeated attack.
+    for (const [channel, dry] of channels.entries()) {
+      const extended = new Float32Array(dry.length + rate * 2);
+      extended.set(dry);
+      for (let i = 0; i < rate * 2; i++) {
+        const t = i / rate;
+        const envelope = Math.min(1, t * 14, (2 - t) * 10);
+        const echo = dry[Math.floor(rate * (0.8 + t * 0.66))]!;
+        extended[dry.length + i] = echo * envelope * (0.22 + rank * 0.013);
+      }
+      channels[channel] = extended;
+    }
+  }
   return channels;
 }
 

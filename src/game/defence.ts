@@ -7,7 +7,13 @@ const types = [
   { model: 'Apache', name: 'AH-64 helicopter', height: 22, size: [14, 6, 16], reward: 100 },
   { model: 'Falcon', name: 'F-16 fighter', height: 49, size: [16, 7, 19], reward: 175 },
 ] as const;
-type Threat = { name: string; seconds: number; hull: number; reward: number };
+const SHOTS = [
+  { at: 6, damage: 10 },
+  { at: 3, damage: 11 },
+  { at: 0, damage: 13 },
+];
+const FLIGHT_S = 1.5;
+type Threat = { firing?: boolean; name: string; seconds: number; hull: number; reward: number };
 // Time between appearances includes the previous approach. See campaign-flight.md.
 const INTERVALS_S = [180, 240, 300] as const;
 /** One optional moving prop. Flight and workshop share the same campaign clock. */
@@ -21,14 +27,16 @@ export function createDefence(world: WorldQuery & { launchPad: { x: number; z: n
     remaining = 0,
     total = 1,
     base = 0;
-  function position() {
+  let volley: number | undefined;
+  function position(workshop = false) {
     const cfg = types[wave % 3]!;
     const fraction = remaining / total;
-    const north = base * fraction;
-    const east = Math.sin(fraction * 2.8) * (wave % 2 === 0 ? -1 : 1) * Math.min(base * 0.12, 150);
+    const north = remaining <= 8 ? 40 + remaining * 6 : 88 + ((base - 88) * (remaining - 8)) / (total - 8);
+    const east =
+      Math.sin(fraction * 2.8) * (wave % 2 === 0 ? -1 : 1) * Math.min(north * 0.35, base * 0.12, 150);
     const x = world.launchPad.x + east,
       z = world.launchPad.z - north;
-    const y = world.groundHeightAt(x, z) + cfg.height * Math.min(1, fraction * 8);
+    const y = world.groundHeightAt(x, z) + cfg.height;
     if (!current)
       current = {
         ...cfg,
@@ -43,11 +51,21 @@ export function createDefence(world: WorldQuery & { launchPad: { x: number; z: n
       };
     else Object.assign(current, { x, y, z, north, east, range: north });
     const seconds = Math.ceil(remaining);
-    if (incoming.peek()?.seconds !== seconds || incoming.peek()?.hull !== integrity)
-      incoming.value = { seconds, name: cfg.name, hull: integrity, reward: current.reward };
+    const shot = workshop
+      ? undefined
+      : SHOTS.find(({ at }) => remaining > at + 1e-8 && remaining <= at + FLIGHT_S);
+    volley = shot ? 1 - (remaining - shot.at) / FLIGHT_S : undefined;
+    const firing = volley !== undefined;
+    if (
+      incoming.peek()?.firing !== firing ||
+      incoming.peek()?.seconds !== seconds ||
+      incoming.peek()?.hull !== integrity
+    )
+      incoming.value = { firing, seconds, name: cfg.name, hull: integrity, reward: current.reward };
   }
   function clear() {
     current = undefined;
+    volley = undefined;
     incoming.value = null;
   }
   function spawn(tier: number) {
@@ -58,6 +76,9 @@ export function createDefence(world: WorldQuery & { launchPad: { x: number; z: n
   }
   return {
     incoming,
+    get volley() {
+      return volley;
+    },
     get target() {
       return current;
     },
@@ -94,15 +115,19 @@ export function createDefence(world: WorldQuery & { launchPad: { x: number; z: n
         dt = elapsed;
       }
       if (!current) return false;
+      const before = remaining;
       remaining -= dt;
-      if (remaining > 1e-8) {
-        position();
+      if (!workshop)
+        for (const { at, damage } of SHOTS) {
+          if (before > at + 1e-8 && remaining <= at + 1e-8) integrity = Math.max(0, integrity - damage);
+        }
+      if (remaining > 1e-8 && integrity > 0) {
+        position(workshop);
         return false;
       }
       wave++;
       clear();
       if (workshop) return false;
-      integrity = Math.max(0, integrity - 34);
       if (!integrity) {
         incoming.value = { name: 'Platform offline', seconds: 0, hull: 0, reward: 0 };
         return true;

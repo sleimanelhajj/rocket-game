@@ -16,7 +16,7 @@ export function createStructureContact(
     readonly wrecks?: readonly CourseTarget[];
   },
 ) {
-  if (world.source !== 'authored' || world.halfExtent < 30000) return () => Infinity;
+  if (world.source !== 'authored' || world.halfExtent < 20000) return () => Infinity;
   function damagedBox(x: number, z: number, box: readonly [number, number, number]) {
     return world.damage?.get(buildingKey(x, z))?.full ? ([box[0], RUBBLE_HEIGHT, box[2]] as const) : box;
   }

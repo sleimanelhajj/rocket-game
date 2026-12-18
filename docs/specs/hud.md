@@ -103,7 +103,7 @@ Distance Run phases, keeping the primary status visible within two lines on phon
 
 Keep km/h or mph and show m/s as a second value in both modes. In Distance Run add
 the game Mach fraction to two decimals, a pre-crossing warning from Mach 0.85 without
-the first Structure upgrade, and a 50% hold hint at the throttle gauge. Show SPEED HOLD at 48–52% from 6 m/s with fuel and an intact tip.
+the first Structure upgrade, and brief fuel coaching on the first launch and every five launches thereafter, once full throttle reaches a plateau. Show the appropriate control for slowing to 50%. Show SPEED HOLD at 48–52% from 6 m/s with fuel and an intact tip.
 Hide the hold hint on tip loss, empty fuel and impact. A lost fin still permits speed hold. Do not round a subsonic reading up to Mach 1.00. Distinguish
 Mach loss in results. Use controlStage for temporary damage labels at levels 1, 14 and 28.
 
@@ -135,6 +135,8 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the available drag area at rest, the actual bounded travel while held, and an easy-to-read throttle percentage and midpoint.
 
 ## Changelog
+
+- Added the red raid marker, offscreen direction, approach warning and periodic fuel hint. Owners include `src/game/fuel-coach.ts`, `src/ui/hud/{hud,career-hud,target-marker}.tsx`, `src/ui/hud/target-marker.css`, `src/game/finale.test.ts` and `src/ui/app-shell/app-shell.test.tsx`.
 
 - 2026-12-13 — Added View, cockpit gauges, a mobile stick hint, bounded travel and numeric throttle feedback. Checked narrow-screen clearance.
 - 2026-12-13 — Tested marker position and range as traffic changes elevation on the way to the gate.

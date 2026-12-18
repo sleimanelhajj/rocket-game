@@ -92,8 +92,8 @@ try {
   } else
     for (const frame of finale
       ? process.argv[3] === 'finale-preview'
-        ? [10, 40, 70, 93, 116, 134, 150, 175, 194, 209]
-        : Array.from({ length: 216 }, (_, i) => i)
+        ? [40, 116, 136, 150, 166, 185, 202, 225, 245, 295]
+        : Array.from({ length: 312 }, (_, i) => i)
       : process.argv[3] === 'ridge'
         ? Array.from({ length: 112 }, (_, i) => i + 320)
         : process.argv[3] === 'preview'

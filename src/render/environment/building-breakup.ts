@@ -2,6 +2,7 @@
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu';
 import { clamp, createRng } from '@/core';
 
+import { frontSpeed } from '@/sim/world/building-damage';
 import { collapseWorld } from './collapse-world';
 export const SETTLED = 2.92;
 export interface BuildingBreakup {
@@ -292,22 +293,30 @@ export function* prepareBreakup(
       lastPower = power;
       lastRadius = radius;
       lastFull = full;
-      const reach = Math.max(radius, edge * 1.7);
+      const surface = bounds.clampPoint(origin, new Vector3());
+      const distance = surface.distanceTo(origin);
+      const severity = unit(1 - distance / radius);
+      const reach = full
+        ? Math.max(radius, edge * 1.7)
+        : Math.min(
+            radius,
+            edge * 0.72 +
+              severity ** 2 * Math.min(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) * 0.64,
+          );
+      const hit = full ? origin : surface;
       for (const piece of pieces) {
         const { centre, half, id } = piece;
-        const lateral = Math.hypot(centre.x - x, centre.z - z);
-        const range = Math.hypot(lateral, 0.78 * (centre.y - y));
-        const impulse = unit(1 - range / (reach + edge));
+        const lateral = Math.hypot(centre.x - hit.x, centre.z - hit.z);
+        const range = Math.hypot(lateral, 0.78 * (centre.y - hit.y));
+        const impulse = (full ? 1 : severity) * unit(1 - range / (reach + edge));
         // An upper bay loses its bearing when the column directly below is severed.
         // A grazing strike can shear the near bay while the opposite wall still stands.
         // Adding the diagonal of a cell here used to erase the entire far wall of small homes.
-        const partialHome = civilian && !full;
-        const unsupported = centre.y > y && lateral < reach * 0.85 + (partialHome ? 0 : edge);
-        const detached = full || unsupported || range < reach + (partialHome ? 0 : half.length());
-        const lag = Math.min(
-          0.28,
-          range / 210 + 0.0023 * Math.max(0, centre.y - y) + (unsupported ? 0.04 : 0),
-        );
+        const unsupported = severity > 0.5 && centre.y > hit.y && lateral < reach * 0.85;
+        const detached = full || unsupported || range < reach;
+        const lag =
+          (vehicle ? 0 : distance / frontSpeed(radius)) +
+          Math.min(0.28, range / 210 + 0.0023 * Math.max(0, centre.y - y) + (unsupported ? 0.04 : 0));
         const bed = vehicle ? 0.08 : 0.12 + unit(centre.y / Math.max(1, bounds.max.y)) * (tall ? 1.9 : 0.78);
         piece.body = detached
           ? fractureBody(centre, half, origin, power, impulse, id * 1531 + 37, lag, bed, vehicle)

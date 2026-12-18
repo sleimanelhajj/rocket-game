@@ -1,6 +1,6 @@
 /** Authored campaign districts. See docs/specs/city-sites.md. */
 import type { WorldQuery } from '@/sim/world/types';
-import type { CourseTarget } from './target-course';
+import type { CourseTarget, RoadRoute } from './target-course';
 
 export const CITY_BOXES: Readonly<Record<string, readonly [number, number, number]>> = {
   Crown: [32, 124, 26],
@@ -20,6 +20,8 @@ export interface CitySite {
   readonly radius: number;
   readonly objects: readonly { model: string; x: number; y: number; z: number; yaw: number }[];
   readonly roads: readonly { x: number; z: number; width: number; depth: number; plaza?: true }[];
+  readonly links?: readonly RoadRoute[];
+  readonly blocks?: readonly { dx: number; dz: number }[];
   readonly walkers: readonly { x: number; z: number; dx: number; dz: number }[];
 }
 
@@ -40,16 +42,21 @@ const plans = new Map([
   [25, ['DD..AADD', 'D.SOOA.D', 'A.SOTO.D', 'DAO..SDD', 'D.S..OAS', 'D..SA.AS', 'DA..S.DD', '.D..AAD.']],
   [27, ['AAAOTAA.', 'DSOTOAAS', 'AAOTTTOS', 'SAT..OOA', 'STO..SAS', 'AA..OTAA', 'DS..AOAD', 'D..SAS.D']],
 ]);
-// Standalone districts use island coordinates. Their seeds never enter the objective list.
+// District seeds are independent of mission IDs. Terrace the steepest passes to meet the roads.
 export const CIVIC_CENTRES = [
-  { name: 'Westburn', id: 101, x: -1650, z: 13900 },
-  { name: 'Eastbank', id: 102, x: 2350, z: 15750 },
-  { name: 'Lochside', id: 103, x: 1150, z: 12900 },
-  { name: 'Bracken', id: 104, x: 1150, z: 10150 },
-  { name: 'Northgate', id: 105, x: -1100, z: 6300 },
-  { name: 'Stonecross', id: 106, x: 1120, z: 1150 },
+  { id: 16, name: 'Kilbrae', x: -1550, z: 7600 },
+  { id: 18, name: 'Strathmore', x: 1550, z: 5100, height: 164 },
+  { id: 22, name: 'Dunrock', x: -1550, z: 3050 },
+  { id: 25, name: 'Glenhaven', x: 1550, z: 1300 },
+  { id: 27, name: 'Alderwick', x: 1550, z: 300 },
+  { id: 101, name: 'Westburn', x: -1550, z: 6600 },
+  { id: 102, name: 'Eastbank', x: 1550, z: 6100, height: 180 },
+  { id: 103, name: 'Lochside', x: -1550, z: 4400, height: 221 },
+  { id: 104, name: 'Bracken', x: 1550, z: 3900, height: 110 },
+  { id: 105, name: 'Northgate', x: -1550, z: 1600 },
+  { id: 106, name: 'Stonecross', x: -1550, z: 150 },
 ] as const;
-export const CITY_FOOTPRINT = [448, 400] as const;
+export const CITY_FOOTPRINT = [665, 400] as const;
 export const CITY_PLAZA = { width: 104, depth: 88 } as const;
 export const CITY_BLOCKS = [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5];
 export const CITY_LOT_X = CITY_BLOCKS.flatMap((i) => [108 * i - 22, 108 * i + 22]);
@@ -58,7 +65,7 @@ export const CITY_LOT_Z = CITY_BLOCKS.flatMap((i) => [96 * i - 20, 96 * i + 20])
 // Concentrate tall offices around two business districts. Leave a wide fan
 // south of the campaign plazas for the existing routes into all three goals.
 function newLot(id: number, dx: number, dz: number, row: number, col: number) {
-  if (hasCity(id) && dz > 180 && Math.abs(dx) < 200) return;
+  if (plans.has(id) && dz > 180 && Math.abs(dx) < 200) return;
   if (Math.abs(dx) < 54 && Math.abs(dz) < 44) return;
   const side = id % 2 ? 1 : -1;
   const distance = Math.min(
@@ -71,8 +78,36 @@ function newLot(id: number, dx: number, dz: number, row: number, col: number) {
   const seed = Math.floor(1e6 * Math.abs(Math.sin(id * 53 + row * 17 + col * 37)));
   return buildings[choices[seed % choices.length]!];
 }
+/** Only the Kilbrae radar stands in a plaza. Other objectives use occupied lots. */
 export function hasCity(id: number) {
-  return plans.has(id);
+  return id === 18;
+}
+
+// Per row, count blocks west and east of the avenue, north to south.
+// City seeds stay stable when mission IDs change.
+const outskirts: Record<number, readonly [string, string]> = {
+  16: ['23566653', '35666542'],
+  18: ['35666642', '23566553'],
+  22: ['24666532', '25666663'],
+  25: ['13566665', '36566532'],
+  27: ['25566642', '34666653'],
+  101: ['34666532', '24666662'],
+  102: ['25666653', '35666531'],
+  103: ['36566631', '13566665'],
+  104: ['25666553', '36666542'],
+  105: ['35666661', '24666542'],
+  106: ['36666532', '12566663'],
+};
+
+/** Reserve the street grid plus both kerbs, leaving vegetation in corner cutbacks. */
+export function withinDistrict(c: (typeof CIVIC_CENTRES)[number], x: number, z: number) {
+  const dx = x - c.x,
+    dz = z - c.z;
+  if (Math.abs(dx) > 665 || Math.abs(dz) > 400) return false;
+  const side = outskirts[c.id]![dx < 0 ? 0 : 1];
+  for (let i = Math.max(0, Math.floor((dz + 367) / 96)); i <= Math.min(7, Math.floor((dz + 401) / 96)); i++)
+    if (Math.abs(dx) <= 108 * Number(side[i]) + 17) return true;
+  return false;
 }
 
 function layOut(t: Pick<CourseTarget, 'id' | 'name' | 'x' | 'z'>, world: WorldQuery): CitySite {
@@ -84,18 +119,48 @@ function layOut(t: Pick<CourseTarget, 'id' | 'name' | 'x' | 'z'>, world: WorldQu
       z = t.z + dz;
     objects.push({ model, x, y: world.groundHeightAt(x, z), z, yaw });
   };
-  for (const [i, dz] of CITY_LOT_Z.entries()) {
-    for (const [j, dx] of CITY_LOT_X.entries()) {
-      const tile = plans.get(t.id)?.[i - 4]?.[j - 4];
-      const model = tile === undefined ? newLot(t.id, dx, dz, i, j) : buildings[tile];
-      if (model) put(model, dx, dz, i % 2 ? 0 : Math.PI);
+  const [west, east] = outskirts[t.id]!;
+  const blocks: { dx: number; dz: number }[] = [];
+  for (let row = 0; row < 8; row++) {
+    const left = Number(west[row]),
+      right = Number(east[row]);
+    for (let col = -left; col < right; col++) {
+      const dx = (col + 0.5) * 108,
+        dz = (row - 3.5) * 96;
+      blocks.push({ dx, dz });
+      for (const u of [-22, 22])
+        for (const v of [-20, 20]) {
+          const i = row * 2 + Number(v > 0),
+            j = (col + 4) * 2 + Number(u > 0);
+          const tile = plans.get(t.id)?.[i - 4]?.[j - 4];
+          const lot = tile === undefined ? newLot(t.id, dx + u, dz + v, i, j) : buildings[tile];
+          const model = lot ?? (Math.abs(dx) > 432 ? 'Apartments' : undefined);
+          if (model) put(model, dx + u, dz + v, v > 0 ? 0 : Math.PI);
+        }
     }
   }
-  for (let i = -4; i <= 4; i++) {
-    roads.push(
-      { x: t.x + 108 * i, z: t.z, width: i ? 16 : 22, depth: 784 },
-      { x: t.x, z: t.z + 96 * i, width: 880, depth: 16 },
-    );
+  // Take the union of adjoining block edges, so each lane meets a cross street.
+  for (let row = 0; row <= 8; row++) {
+    const width = (side: string) => Math.max(Number(side[row - 1] ?? 0), Number(side[row] ?? 0));
+    const left = width(west),
+      right = width(east);
+    roads.push({
+      x: t.x + (right - left) * 54,
+      z: t.z + (row - 4) * 96,
+      width: (left + right) * 108 + 16,
+      depth: 16,
+    });
+  }
+  for (let col = -6; col <= 6; col++) {
+    const rows = Array.from(col < 0 ? west : east, (n) => Number(n) >= Math.abs(col));
+    const first = rows.indexOf(true),
+      last = rows.lastIndexOf(true) + 1;
+    roads.push({
+      x: t.x + col * 108,
+      z: t.z + (first + last - 8) * 48,
+      width: col ? 16 : 22,
+      depth: (last - first) * 96 + 16,
+    });
   }
   roads.push({ x: t.x, z: t.z, ...CITY_PLAZA, plaza: true });
   for (const dz of [-192, -96, 0, 96, 192]) {
@@ -110,7 +175,16 @@ function layOut(t: Pick<CourseTarget, 'id' | 'name' | 'x' | 'z'>, world: WorldQu
       walkers.push({ x: t.x + dx - 33, z: t.z + dz + side * 11, dx: 66, dz: 0 });
     }
   }
-  return { name: t.name.split(' ')[0] ?? t.name, x: t.x, z: t.z, radius: 600, objects, roads, walkers };
+  return {
+    name: t.name.split(' ')[0] ?? t.name,
+    x: t.x,
+    z: t.z,
+    radius: 770,
+    blocks,
+    objects,
+    roads,
+    walkers,
+  };
 }
 
 type CityWorld = WorldQuery & {
@@ -119,10 +193,8 @@ type CityWorld = WorldQuery & {
   cities?: readonly CitySite[];
 };
 export function citySites(world: CityWorld): readonly CitySite[] {
-  if (world.source !== 'authored' || world.halfExtent < 30000) return [];
+  if (world.source !== 'authored' || world.halfExtent < 20000) return [];
   // The full set survives shallow run copies with filtered or empty target lists.
   if (world.cities) return world.cities;
-  const districts = world.targets?.filter((t) => hasCity(t.id)).map((t) => layOut(t, world)) ?? [];
-  if (districts.length) for (const centre of CIVIC_CENTRES) districts.push(layOut(centre, world));
-  return districts;
+  return world.targets?.length ? CIVIC_CENTRES.map((centre) => layOut(centre, world)) : [];
 }

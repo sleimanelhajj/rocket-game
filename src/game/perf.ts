@@ -38,16 +38,16 @@ export const VIEWS = [
 ] as const;
 
 const DISTANCE_VIEWS = [
-  { name: 'pad', eye: [6, 17, 17568], target: [0, 16, 17550] },
-  { name: 'foothills', eye: [0, 220, 16550], target: [0, 120, 14350] },
-  { name: 'ridges', eye: [0, 1100, 13950], target: [0, 200, 11450] },
+  { name: 'pad', eye: [6, 17, 10418], target: [0, 16, 10400] },
+  { name: 'foothills', eye: [0, 220, 9400], target: [0, 120, 7200] },
+  { name: 'ridges', eye: [0, 1100, 6800], target: [0, 200, 4300] },
 ] as const;
 
 export function benchmarkViews(search: string) {
   return new URLSearchParams(search).get('course') === 'distance' ? DISTANCE_VIEWS : VIEWS;
 }
 
-export const routeZ = (frame: number) => 17550 - 17 * frame;
+export const routeZ = (frame: number) => 10400 - 17 * frame;
 
 function sortedTimes(values: number[]) {
   if (!values.length || values.some((v) => !Number.isFinite(v) || v <= 0))

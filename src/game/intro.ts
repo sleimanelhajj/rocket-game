@@ -36,9 +36,9 @@ export function missionVolume({ masterVolume, effectsVolume }: Settings) {
 
 export function victoryWash(parent: HTMLElement, reduced: boolean) {
   const wash = parent.ownerDocument.createElement('div');
-  wash.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none;background:#fffcea';
-  wash.style.opacity = reduced ? '0.22' : '0.54';
-  if (!reduced) wash.animate?.([{ opacity: 1 }, { opacity: 0.54 }], { duration: 600, easing: 'ease-out' });
+  wash.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none;background:#fff';
+  wash.style.opacity = reduced ? '0.22' : '1';
+
   parent.ownerDocument.body.append(wash);
   return wash;
 }

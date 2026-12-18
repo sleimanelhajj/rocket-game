@@ -42,6 +42,7 @@ export function distanceRelief(world: DistanceReliefSource, scale: number): Floa
   const folds = noise(FOLD_SPACING_M);
   const flat = pad.flatRadiusM + cell * Math.SQRT2;
   const flow = world.masks?.flow;
+  const courseCoast = source.halfExtentM * scale === 20000 && pad.z * scale === 10400;
 
   for (let j = 1; j < n - 1; j++) {
     const z = j * cell + originZ;
@@ -49,8 +50,26 @@ export function distanceRelief(world: DistanceReliefSource, scale: number): Floa
       const k = j * n + i;
       const h = heights[k]!;
       const land = h - sea;
-      if (land <= 6 || touchesSea(heights, k, n, sea)) continue;
       const x = i * cell + originX;
+      let inland = Infinity;
+      if (courseCoast) {
+        // Keep the launch and northern margins narrow, with headlands
+        // and sheltered bays on the long flanks of the island.
+        const north = Math.abs(z + 6400);
+        const side = Math.abs(x);
+        if (side > 6600 || north > 8000) {
+          result[k] = sea - 30;
+          continue;
+        }
+        const width = 5450 + 610 * ridges(i, j) + 320 * folds(i, j);
+        inland = 7400 * (1 - Math.pow((side / width) ** 5 + (north / 7400) ** 5, 0.2));
+        if (inland <= 0) {
+          result[k] = sea - 30 * smoothstep(0, 460, -inland);
+          continue;
+        }
+      }
+      if (land <= 6 || touchesSea(heights, k, n, sea)) continue;
+
       const radius2 = x * x + z * z;
       if (radius2 <= flat * flat) {
         // The u16 heightmap quantizes the authored pad by a few millimetres.
@@ -73,7 +92,7 @@ export function distanceRelief(world: DistanceReliefSource, scale: number): Floa
         hill = lerp(hill, local, weight);
         hill = lerp(h, hill, smoothstep(flat, flat + 2 * cell, r));
       }
-      result[k] = hill;
+      result[k] = inland >= 510 ? hill : lerp(sea, hill, smoothstep(0, 510, inland));
     }
   }
   return result;

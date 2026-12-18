@@ -25,18 +25,24 @@ const original = grid.heights.slice();
 const wide = createDistanceWorld(base);
 const sites = wide.targets!;
 
-it('places 30 distinct rewards on dry land up to the final base at 20 km, preserving Play', () => {
+it('places 20 distinct rewards on dry land up to the final base at 12 km, preserving Play', () => {
   expect(sites.map((t) => t.id)).toEqual([
-    41, 1, 2, 3, 6, 16, 18, 11, 12, 13, 4, 14, 36, 5, 17, 37, 20, 22, 38, 23, 7, 24, 25, 39, 26, 27, 40, 28,
-    10, 30,
+    41, 1, 2, 3, 4, 11, 18, 12, 13, 37, 5, 17, 20, 38, 7, 24, 39, 40, 28, 30,
   ]);
   expect(sites[0]).toMatchObject({ id: 41, model: 'Scout', reward: 10, north: 120, east: 0 });
-  expect(sites.at(-1)).toMatchObject({ id: 30, name: 'Marshal Voss’s base', range: 20000 });
+  expect(sites.at(-1)).toMatchObject({ id: 30, name: 'Marshal Voss’s base', range: 12000 });
   expect(sites.map((t) => t.reward)).toEqual([
-    10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 130, 140,
-    150, 165, 180, 200, 250,
+    10, 15, 20, 25, 30, 45, 50, 55, 60, 70, 75, 80, 90, 100, 110, 115, 130, 165, 180, 250,
   ]);
-  expect(sites.every((t) => t.range <= 20000)).toBe(true);
+  expect(sites.every((t, i) => !i || t.range > sites[i - 1]!.range)).toBe(true);
+  expect(sites.at(-2)!.range).toBeLessThan(10500);
+  const fort = sites.at(-1)!;
+  for (let i = 0; i < 64; i++) {
+    const x = fort.x + 900 * Math.cos(i),
+      z = fort.z + 900 * Math.sin(i);
+    expect(wide.groundHeightAt(x, z)).toBeCloseTo(fort.y, 3);
+    expect(onCourseSite(sites, x, z)).toBe(true);
+  }
   expect(sites.every((t) => t.reward > 0)).toBe(true);
   for (const site of sites) {
     expect(site.y).toBeGreaterThan(wide.seaLevel);
@@ -72,16 +78,16 @@ it('keeps the runway level and the building and apron at their authored position
       expect(onCourseSite(sites, apron.x + x, apron.z + z)).toBe(true);
     }
   const base = sites.find((t) => t.model === 'Barracks')!;
-  expect(base).toMatchObject({ east: 725, north: 2150, x: 725, z: 15400 });
+  expect(base).toMatchObject({ east: 725, north: 2150, x: 725, z: 8250 });
   expect(base.y).toBeGreaterThan(wide.seaLevel);
   for (const x of [-47, 47])
     for (const z of [-36, 36]) expect(wide.groundHeightAt(base.x + x, base.z + z)).toBeCloseTo(base.y, 2);
 });
 
-it('moves two trucks and the Scout while keeping static landmarks fixed', () => {
+it('moves a truck and the Scout while keeping static landmarks fixed', () => {
   const base = sites.find((t) => t.model === 'Barracks')!;
-  expect(sites.filter((t) => t.route)).toHaveLength(2);
-  expect(sites.filter((t) => t.model === 'Truck')).toHaveLength(2);
+  expect(sites.filter((t) => t.route)).toHaveLength(1);
+  expect(sites.filter((t) => t.model === 'Truck')).toHaveLength(1);
   for (const t of sites) {
     const pose = targetPose(t, 0);
     expect(pose).toMatchObject({ x: t.x, y: t.y, z: t.z });
@@ -137,7 +143,7 @@ it('keeps the paved approaches continuous, passable and clear without emptying t
     expect(onCourseSite(sites, site.x - 120, site.z)).toBe(false);
   }
 });
-it('grounds both roads at their authored starts', () => {
+it('grounds the road at its authored start', () => {
   for (const t of sites.filter((t) => t.route))
     expect(targetPose(t, 0).y).toBeCloseTo(wide.groundHeightAt(t.x, t.z), 3);
 });

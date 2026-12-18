@@ -1,7 +1,9 @@
 /** Career lifecycle and gate controls. Spec: arc-run.md §2. */
 import { batch, computed, effect, signal, type Signal } from '@preact/signals';
 import { citySites, type CitySite } from '@/config/city-sites';
-import { canEquip, outerZone, VICTORY_HOLD_S, COURSE_RANGE } from '@/config/finale';
+import { speedLimit } from '@/config/progression';
+import { createFuelCoach } from './fuel-coach';
+import { canEquip, finaleReady, outerZone, VICTORY_HOLD_S, COURSE_RANGE } from '@/config/finale';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { computeLauncherPose, toUiCrashCause } from './session';
 import { GAME_CONFIG } from '@/config/game';
@@ -53,7 +55,12 @@ export function createArcSession(
   const targets = world.targets ?? [];
   const base = targets.find((t) => t.id === 30 && t.model === 'Headquarters');
   const zone = base && outerZone(base, world.groundHeightAt);
-  const nuclear = signal(false);
+  const nuclear = signal(!!wallet.career.peek().nuclearOwned);
+  const coach = createFuelCoach();
+  const conserve = signal(false);
+  const interception = signal(false);
+  const previewMission = signal<number | null>(null);
+  const incomingMarker = signal<TargetMarker | null>(null);
   const blocked = signal(false);
   const hit = signal<CourseTarget | null>(null);
   const marker = signal<TargetMarker | null>(null);
@@ -94,7 +101,13 @@ export function createArcSession(
   const remaining = computed(() => {
     const ids = cleared(practice.value);
     const open = targets.filter((t) => !ids.includes(t.id));
-    const visible = practice.value ? open : open.slice(0, 1);
+    const previewId = previewMission.value;
+    const visible =
+      previewId !== null
+        ? targets.filter((t) => t.id === previewId)
+        : practice.value
+          ? open
+          : open.slice(0, 1);
     const scars = practice.value ? practiceDamage.value : wallet.damage.value;
     return visible.map((goal) =>
       goal === base && zone ? zone : scars.size ? damagedTarget(goal, scars) : goal,
@@ -112,13 +125,26 @@ export function createArcSession(
     const open = remaining.peek();
     const finale =
       base && zone && !completedIds.peek().includes(base.id)
-        ? { base, zone, active: open.includes(zone), armed: canEquip(c) && nuclear.peek() }
+        ? {
+            base,
+            zone,
+            active: open.includes(zone),
+            armed: finaleReady(c) && nuclear.peek() && (practice.peek() || !!c.nuclearOwned),
+          }
         : undefined;
     for (const goal of open)
       if (goal !== zone && (practice.peek() || targetUnlocked(c, goal))) contacts.push(goal);
     const wrecks = targets.filter((t) => t.model === 'Safehouse' && completedIds.peek().includes(t.id));
     return new ArcRun(
-      { ...world, rangeLimit: COURSE_RANGE, finale, targets: contacts, wrecks, damage: damage.peek() },
+      {
+        ...world,
+        nuclear: nuclear.peek() && canEquip(c) && (practice.peek() || !!c.nuclearOwned),
+        rangeLimit: COURSE_RANGE,
+        finale,
+        targets: contacts,
+        wrecks,
+        damage: damage.peek(),
+      },
       world.launchPad,
       career.peek().levels,
       angle.peek(),
@@ -144,12 +170,13 @@ export function createArcSession(
   let impactTime: number | null = null;
   const inGarage = () => ui.screen.value === 'garage' || ui.screen.value === 'crashed';
   function setOption<T>(option: Signal<T>, next: T) {
-    if (!inGarage()) return false;
+    if (!inGarage() || previewMission.peek() !== null) return false;
     if (option.peek() === next) return true;
     const wasPractice = practice.peek();
     batch(() => {
       option.value = next;
-      if (wasPractice !== practice.peek() || !canEquip(career.peek())) nuclear.value = false;
+      if (wasPractice !== practice.peek() || !canEquip(career.peek()))
+        nuclear.value = !practice.peek() && !!wallet.career.peek().nuclearOwned;
       if (wasPractice !== practice.peek()) {
         if (practice.peek()) {
           practiceDamage.value = NO_DAMAGE;
@@ -167,7 +194,7 @@ export function createArcSession(
     if (!inGarage() || practice.peek() || adPending || presentation.replaying.peek()) return false;
     return batch(() => {
       if (!action()) return false;
-      nuclear.value = false;
+      nuclear.value = !!wallet.career.peek().nuclearOwned;
       blocked.value = false;
       if (ui.screen.peek() === 'crashed') {
         presentation.reset();
@@ -192,9 +219,61 @@ export function createArcSession(
     ...wallet,
     ...history.view,
     nuclear,
+    previewMission,
+    conserve,
+    incomingMarker,
+    interception,
+    buyNuclear() {
+      if (!inGarage() || practice.peek() || !wallet.buyNuclear()) return false;
+      return view.setNuclear!(true);
+    },
+    skipTo(id) {
+      if (!inGarage() || adPending || presentation.replaying.peek() || !targets.some((t) => t.id === id))
+        return false;
+      return batch(() => {
+        if (ui.screen.peek() === 'crashed') ui.openGarage();
+        previewMission.value = id;
+        const vehicle = VEHICLES.length - 1;
+        const levels = { ...wallet.career.peek().levels };
+        for (const track of TRACKS) levels[track] = PRICES[track].length;
+        equipment.value = { vehicle, levels };
+        unlimitedFuel.value = false;
+        runPractice.value = true;
+        practiceDistance.value = 0;
+        practiceClears.value = [];
+        practiceDamage.value = NO_DAMAGE;
+        practiceTrees.value = NO_STRIKES;
+        nuclear.value = id === base?.id;
+        selected.value = 0;
+        hit.value = null;
+        marker.value = null;
+        run = fresh();
+        return true;
+      });
+    },
+    exitPreview() {
+      if (!inGarage() || previewMission.peek() === null || presentation.replaying.peek()) return false;
+      return batch(() => {
+        if (ui.screen.peek() === 'crashed') ui.openGarage();
+        previewMission.value = null;
+        equipment.value = null;
+        runPractice.value = false;
+        selected.value = 0;
+        hit.value = null;
+        blocked.value = false;
+        marker.value = null;
+        nuclear.value = !!wallet.career.peek().nuclearOwned;
+        run = fresh();
+        return true;
+      });
+    },
     intercepted: blocked,
     setNuclear(enabled) {
-      if (!inGarage() || (enabled && !canEquip(career.peek()))) return false;
+      if (
+        !inGarage() ||
+        (enabled && (!canEquip(career.peek()) || (!practice.peek() && !wallet.career.peek().nuclearOwned)))
+      )
+        return false;
       nuclear.value = enabled;
       if (ui.screen.peek() === 'garage') run = fresh();
       return true;
@@ -314,7 +393,8 @@ export function createArcSession(
       practiceDamage.value = NO_DAMAGE;
       practiceTrees.value = NO_STRIKES;
       equipment.value = null;
-      nuclear.value = false;
+      previewMission.value = null;
+      nuclear.value = !!wallet.career.peek().nuclearOwned;
       unlimitedFuel.value = false;
       runPractice.value = false;
       queued = false;
@@ -326,6 +406,9 @@ export function createArcSession(
       closeAttempt();
       hit.value = null;
       blocked.value = false;
+      conserve.value = false;
+      interception.value = false;
+      incomingMarker.value = null;
       trackingIncoming.value = false;
       preview.value = { track: null };
       // Practice never opens the wallet, even briefly. This also preserves reset undo.
@@ -344,6 +427,7 @@ export function createArcSession(
       queued = false;
     }
   });
+  const showEnding = () => run.wonFinale && (!runPractice.peek() || previewMission.peek() === base?.id);
   const leave = () => {
     if (!ui.inSession.value) return;
     closeAttempt();
@@ -356,6 +440,13 @@ export function createArcSession(
     view,
     cityPreview,
     preview,
+    get showEnding() {
+      return showEnding();
+    },
+    get volley() {
+      return defence.volley;
+    },
+    incomingMarker,
     get attacker() {
       return flightTarget();
     },
@@ -384,7 +475,7 @@ export function createArcSession(
       const impact = GAME_CONFIG.distanceImpact;
       const dt = Math.min(frameS, impact.maxFrameS);
       impactTime += dt;
-      if (impactTime >= (run.wonFinale && !runPractice.peek() ? VICTORY_HOLD_S : impact.durationS) - 1e-9) {
+      if (impactTime >= (showEnding() ? VICTORY_HOLD_S : impact.durationS) - 1e-9) {
         ui.crash(
           run.cause === 'shield'
             ? 'shield'
@@ -414,6 +505,14 @@ export function createArcSession(
       if (raider) contacts.push(raider);
 
       const event = breach ? run.breach() : run.step(queued ? { ...controls, launch: true } : controls, dt);
+      if (event === 'launched') coach.launch();
+      if (run.phase !== 'prelaunch') {
+        interception.value = run.interceptProgress > 0 && !run.intercepted;
+        conserve.value =
+          !unlimitedFuel.peek() &&
+          run.engineOn &&
+          coach.update(dt, run.throttle, run.velocity.length(), speedLimit(run.levels.propulsion));
+      }
       if (event === 'launched' && !runPractice.peek() && remaining.peek().length) defence.begin();
       queued = false;
 
@@ -424,7 +523,7 @@ export function createArcSession(
       }
       if (event === 'finished') {
         const target = run.hit;
-        const style = impactStyle(run.levels);
+        const style = impactStyle(run.levels, run.nuclear);
         const trees =
           run.cause === 'ground'
             ? recordStrike(treeStrikes.peek(), run.position, style.reach, style.power)
@@ -448,7 +547,8 @@ export function createArcSession(
           } else {
             practiceDamage.value = after;
             practiceTrees.value = trees;
-            if (target) practiceClears.value = [...practiceClears.peek(), target.id];
+            if (target && previewMission.peek() === null)
+              practiceClears.value = [...practiceClears.peek(), target.id];
           }
           if (target) {
             selected.value = 0;

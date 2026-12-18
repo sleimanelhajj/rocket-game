@@ -29,12 +29,36 @@ const world = createDistanceWorld(island);
 const sites = citySites(world);
 const targets = world.targets ?? [];
 
-it('retains a single objective on each of the five original plazas', () => {
-  for (const site of sites.slice(0, 5)) {
-    const plaza = targets.filter((t) => Math.abs(t.x - site.x) <= 52 && Math.abs(t.z - site.z) <= 44);
-    expect(plaza).toHaveLength(1);
-    expect(plaza[0]?.city).toBe(true);
+it('links each expanded district to the highway network and keeps one goal per city', () => {
+  const links = sites.flatMap((city) => city.links ?? []);
+  expect(links).toHaveLength(14);
+  expect(links.filter((link) => link.bounds.minX < -750 && link.bounds.maxX > 750)).toHaveLength(3);
+  expect(links.some((link) => nearRoad(link, -285, 2512))).toBe(true);
+  expect(links.some((link) => nearRoad(link, -285, 7484))).toBe(true);
+  expect(links.some((link) => nearRoad(link, 187, 6384))).toBe(true);
+  expect(links.some((link) => nearRoad(link, -269, 1084))).toBe(true);
+  expect(new Set(sites.map((city) => JSON.stringify(city.blocks))).size).toBe(11);
+  for (const city of sites)
+    expect(city.blocks!.filter((b) => Math.abs(b.dx) > 320 && Math.abs(b.dz) > 300).length).toBeLessThan(4);
+
+  for (const city of sites) {
+    expect(
+      targets.filter((t) => Math.abs(t.x - city.x) <= 665 && Math.abs(t.z - city.z) <= 400),
+    ).toHaveLength(1);
+    expect(city.objects.filter((o) => Math.abs(o.x - city.x) > 448).length).toBeGreaterThan(40);
+    expect(new Set(city.roads.filter((r) => r.width > r.depth).map((r) => r.width)).size).toBeGreaterThan(2);
+    expect(
+      links.some((route) =>
+        [route.rows[0]!, route.rows.at(-1)!].some((p) => Math.hypot(p.x - city.x, p.z - city.z) < 670),
+      ),
+    ).toBe(true);
   }
+  for (const link of links)
+    for (const row of link.rows) {
+      expect(row.y).toBeGreaterThan(world.seaLevel);
+      expect(Math.abs(Math.tan(row.pitch))).toBeLessThan(0.36);
+      expect(world.roadClearance?.(row.x, row.z)).toBe(true);
+    }
 });
 
 it('ends a flight on a building without credit when the career only supplies its active objective', () => {

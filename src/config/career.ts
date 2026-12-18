@@ -4,7 +4,10 @@ import { MAX_LEVEL } from './progression';
 export const TRACKS = ['fuel', 'propulsion', 'controls', 'structure', 'income', 'warhead', 'radius'] as const;
 export type Track = (typeof TRACKS)[number];
 
+export const NUCLEAR_PRICE = 5000;
+
 export interface Career {
+  readonly nuclearOwned?: boolean;
   readonly vehicle: number;
   readonly cash: number;
   readonly best: number;
@@ -34,7 +37,7 @@ export const VEHICLES = [
   { name: 'Sarmat', price: 6500, cap: 40, structure: 2 },
 ] as const;
 export const IMPACT_STEPS = 8;
-const IMPACT_PRICES = [160, 500, 2400, 6000, 7000].flatMap((budget) => {
+const IMPACT_PRICES = [160, 240, 800, 2400, 4800].flatMap((budget) => {
   const base = Math.floor(budget / IMPACT_STEPS);
   const remainder = budget % IMPACT_STEPS;
   return Array.from({ length: IMPACT_STEPS }, (_, i) => (i < IMPACT_STEPS - remainder ? base : base + 1));
@@ -76,7 +79,7 @@ export function canBuyVehicle(profile: Career) {
 const prices = (first: number) =>
   Array.from({ length: MAX_LEVEL }, (_, level) => {
     const tier = Math.floor(level / VEHICLES[0].cap);
-    const multiplier = [1, 5, 25, 60, 85][tier]!;
+    const multiplier = [1, 3, 9, 18, 40][tier]!;
     return Math.round(first * multiplier * 1.05 ** (level % VEHICLES[0].cap));
   });
 

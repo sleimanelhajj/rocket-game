@@ -1,4 +1,4 @@
-import { TARGETS, targetUnlocked } from '@/config/target-course';
+import { TARGETS } from '@/config/target-course';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { cash, formatDistance } from './format';
@@ -9,6 +9,8 @@ type MarkerView = Pick<
   | 'career'
   | 'nuclear'
   | 'incoming'
+  | 'incomingMarker'
+  | 'previewMission'
   | 'trackingIncoming'
   | 'trackIncoming'
   | 'selected'
@@ -17,6 +19,15 @@ type MarkerView = Pick<
   | 'marker'
   | 'runPractice'
 >;
+function finaleHint(view: MarkerView) {
+  const { vehicle, levels, nuclearOwned } = view.career.value;
+  if (vehicle !== 4) return 'Sarmat required';
+  if (levels.warhead < 40) return 'Warhead 40';
+  if (!nuclearOwned && !view.runPractice.value && view.previewMission?.value == null) return 'Buy Nuclear';
+  if (!view.nuclear?.value) return 'Equip Nuclear';
+  if (levels.fuel < 40 || levels.propulsion < 40) return 'Fuel + Propulsion 40';
+  return 'Hit the amber zone';
+}
 export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSystem }) {
   const i = view.selected.value;
   const threat = view.incoming?.value;
@@ -24,7 +35,7 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
   const t = tracking ? threat : view.targets[i];
   if (!t) return null;
   const marker = view.marker.value;
-  const locked = 'id' in t && !view.runPractice.value && !targetUnlocked(view.career.value, t);
+  const raid = threat && view.incomingMarker?.value;
   const n = view.targets.length;
   const count = n + (threat && view.trackIncoming ? 1 : 0);
   const step = (delta: number) => {
@@ -58,20 +69,10 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
               : 'Incoming'}
             {!view.runPractice.value && <b> +{cash(t.reward)}</b>}
           </small>
-          {'id' in t && t.id === 30 && (
-            <small class="course-alert">
-              {locked || view.career.value.vehicle !== 4
-                ? 'Requires Sarmat'
-                : view.career.value.levels.warhead < 40
-                  ? 'Requires Warhead 40'
-                  : view.nuclear?.value
-                    ? 'Hit the amber zone'
-                    : 'Equip Nuclear in garage'}
-            </small>
-          )}
+          {'id' in t && t.id === 30 && <small class="course-alert">{finaleHint(view)}</small>}
           {threat && (
             <small class="course-alert">
-              {tracking ? 'Impact' : threat.name} · {Math.ceil(threat.seconds)} s
+              {threat.firing ? 'Firing' : tracking ? 'Impact' : threat.name} · {Math.ceil(threat.seconds)} s
               {threat.hull === 100 ? ' · Hull 100%' : ''}
             </small>
           )}
@@ -85,7 +86,25 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
           ›
         </button>
       </div>
-      {marker && (
+      {raid && (
+        <span
+          class={'course-pin course-pin--raid' + (raid.direction != null ? ' course-pin--edge' : '')}
+          style={{ left: raid.x + '%', '--marker-y': raid.y + '%' }}
+          aria-hidden="true"
+        >
+          {raid.direction != null ? (
+            <svg style={{ transform: 'rotate(' + raid.direction + 'rad)' }} viewBox="0 0 32 32">
+              <path d="M4 3 29 16 4 29 11 16Z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 32 32">
+              <path d="M2 4 16 13 30 4 16 25Z" />
+            </svg>
+          )}
+          <b>{formatDistance(raid.distance, units)}</b>
+        </span>
+      )}
+      {marker && !(tracking && raid) && (
         <span
           class={'course-pin' + (arrow != null ? ' course-pin--edge' : scout ? ' course-pin--scout' : '')}
           aria-hidden="true"

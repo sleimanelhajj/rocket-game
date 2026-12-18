@@ -10,9 +10,11 @@ it.each([0, 1, 2, 3, 4])('turns promptly and reverses smoothly at speed on vehic
   const pad = { x: 0, z: 0, heightM: 0 };
   const pose = { position: new Vector3(0, 4, 0), orientation: new Quaternion() };
   const levels = { ...DEFAULT_CAREER.levels, fuel: 40, propulsion: 40, controls: 40, structure: 1 };
-  const run = new ArcRun(world, pad, levels, 0, pose, false, vehicle);
+  // Keep all five practice hulls powered through the cruise-speed warm-up and reversal.
+  const run = new ArcRun(world, pad, levels, 0, pose, true, vehicle);
   const dt = 1 / 60;
   for (let i = 0; i < 1000; i++) run.step({ ...quiet, launch: true }, dt);
+  expect(run.phase).toBe('cruise');
   expect(run.velocity.length()).toBeGreaterThan(950);
   const { sensitivity, radiusFraction } = CONTROLS_CONFIG.mouse;
   const canvas = { left: 0, top: 0, width: 1600, height: 900 };

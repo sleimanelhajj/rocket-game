@@ -107,7 +107,7 @@ export function nearRoad(route: RoadRoute, x: number, z: number, radius = CLEARA
   return false;
 }
 
-function buildRoute(points: Point[], heightAt: HeightAt, terrain?: RoadRoute['terrain']): RoadRoute {
+export function buildRoute(points: Point[], heightAt: HeightAt, terrain?: RoadRoute['terrain']): RoadRoute {
   let length = 0;
   const rows = points.map(({ x, z, halfWidth }, i): RoadRow => {
     const a = points[Math.max(0, i - 1)]!,

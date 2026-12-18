@@ -3,7 +3,8 @@ import { Mesh, Raycaster, Scene, Vector3, type Object3D, type MeshStandardMateri
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseBurstFor } from '@/config/effects';
 import { TARGETS, type CourseTarget } from '@/config/target-course';
-import { targetPose } from '@/sim/world/target-course';
+import { DEFAULT_CAREER } from '@/config/career';
+import { courseSplash, targetPose } from '@/sim/world/target-course';
 import { attachTruckRoutes } from '@/sim/world/course-roads';
 import { createCourseView } from './course-view';
 
@@ -31,7 +32,7 @@ const mesh = (scene: Object3D, name: string) => scene.getObjectByName(name) as M
 
 afterEach(() => vi.restoreAllMocks());
 
-it('replaces the scout marker, advances the runner, hides on contact and restarts on retry', async () => {
+it('replaces the scout marker, advances the runner, tumbles on contact and restarts on retry', async () => {
   const [shared, runner] = await Promise.all([asset(), asset('scout')]);
   const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async (url) => {
     if (url === '/assets/models/scout.glb') return runner;
@@ -61,7 +62,15 @@ it('replaces the scout marker, advances the runner, hides on contact and restart
   view.update(true, scout, 31, null);
   expect(actor.position.z).toBeCloseTo(start.z + 65);
   expect(thigh.rotation.x).toBeCloseTo(stopped);
-  view.update(true, scout, 31, scout);
+  const point = { ...scout, x: scout.x + 9, z: scout.z + 65 };
+  const hit = courseSplash([scout], point, 31, DEFAULT_CAREER.levels)!;
+  expect(hit?.id).toBe(scout.id);
+  expect(courseSplash([scout], { ...point, x: scout.x + 11 }, 31, DEFAULT_CAREER.levels)).toBeUndefined();
+  view.update(true, point, 31, hit, [scout.id], 0.4, 10);
+  expect(actor.visible).toBe(true);
+  expect(actor.position.x).toBeLessThan(scout.x);
+  expect(actor.position.y).toBeGreaterThan(scout.y + 1);
+  view.update(true, point, 31, hit, [], 2, 10);
   expect(actor.visible).toBe(false);
   expect(marker.visible).toBe(false);
   view.update(true, scout, 0, null, [scout.id]);
@@ -330,7 +339,7 @@ function roadHeight(road: Mesh, x: number, z: number) {
   return down.intersectObject(road)[0]?.point.y;
 }
 
-it('brings the two approaches side by side up to the original gate without closing the strip', () => {
+it('brings the truck approach up to the original gate without closing the strip', () => {
   vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValue(new Promise(() => {}));
   const scene = new Scene();
   const view = createCourseView(scene, targets);
@@ -353,7 +362,7 @@ it('brings the two approaches side by side up to the original gate without closi
     expect(roadHeight(road, gate.x - side * 3, gate.z + 36.1)).toBeUndefined();
     expect(roadHeight(road, gate.x + side * 3, gate.z + 35)).toBeUndefined();
   }
-  expect(roads[0]!.material).toBe(roads[1]!.material);
+  expect(roads).toHaveLength(1);
   const map = (roads[0]!.material as MeshStandardMaterial).map!;
   expect(map.generateMipmaps).toBe(true);
   const cleanup = vi.spyOn(map, 'dispose');
@@ -453,9 +462,7 @@ it('loads on demand, shares artwork and follows elapsed time, impact and retry',
   expect(truck().geometry).not.toBe(sign);
   expect(truck().castShadow).toBe(true);
   expect(load).toHaveBeenCalledExactlyOnceWith('/assets/models/course-01.glb');
-  const other = mesh(scene, 'course-prop-' + trucks[1]!.id);
-  expect(other.geometry).toBe(truck().geometry);
-  expect(other.visible).toBe(true);
+  const intact = truck().geometry;
   const expected = targetPose(first, 5);
   expect(truck().position.x).toBeCloseTo(expected.x);
   expect(truck().position.z).toBeCloseTo(expected.z);
@@ -463,7 +470,7 @@ it('loads on demand, shares artwork and follows elapsed time, impact and retry',
   expect(truck().visible).toBe(true);
   view.update(true, first, 5, first, [first.id], courseBurstFor(first.model).delay + 0.06);
   expect(truck().visible).toBe(true);
-  expect(truck().geometry).not.toBe(other.geometry);
+  expect(truck().geometry).not.toBe(intact);
   expect(mesh(scene, 'course-road-' + first.id).visible).toBe(true);
   view.update(false, first, 0, null);
   expect(scene.getObjectByName('distance-course')?.visible).toBe(false);
@@ -546,7 +553,7 @@ it('retains roads and fallback markers after a failed load without retrying ever
 it('shows temporary damage at a second objective without clearing it, including a direct miss', async () => {
   const gltf = await asset();
   vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
-  const objective = targets.find((t) => t.id === 16)!;
+  const objective = targets.find((t) => t.id === 1)!;
   const other = { ...first, route: undefined, x: objective.x + 40, z: objective.z - 29, y: objective.y };
   const scene = new Scene(),
     view = createCourseView(scene, [objective, other]);
@@ -554,16 +561,16 @@ it('shows temporary damage at a second objective without clearing it, including 
   await Promise.resolve();
   const truck = mesh(scene, 'course-prop-' + other.id);
   const intact = truck.geometry;
-  view.update(true, objective, 0, objective, [16], 0.6, 70);
+  view.update(true, objective, 0, objective, [1], 0.6, 70);
   expect(truck.visible).toBe(true);
   expect(truck.geometry).not.toBe(intact);
-  view.update(true, objective, 0, null, [16]);
+  view.update(true, objective, 0, null, [1]);
   expect(truck.geometry).toBe(intact);
   expect(truck.visible).toBe(true);
   view.update(true, other, 0, null, [], 0.6, 10);
   expect(truck.visible).toBe(true);
   expect(truck.geometry).not.toBe(intact);
-  expect(mesh(scene, 'course-prop-16').visible).toBe(true);
+  expect(mesh(scene, 'course-prop-1').visible).toBe(true);
   view.update(true, other, 0, null);
   expect(truck.geometry).toBe(intact);
   expect(truck.visible).toBe(true);

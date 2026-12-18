@@ -28,14 +28,14 @@ sounds so Distance Run stays playable offline without a sound pack.
    low tail. Play a single heavier explosion on impact, with a broad, uneven rumble, a
    scatter of small crackles and stereo reflections. The first sound starts immediately.
    An unprotected crossing gets the explosion alone. Leaving the course stays silent.
-4. Respect the live master volume. Silence all sources on pause, tab hide, restart, results,
+4. Respect the live master volume. Silence all sources on pause, tab hide, restart, garage entry (including results),
    mode exit or mute. Never replay a finished burst when resuming. Dispose listeners and context
    on game teardown. Keep the benchmark silent.
 5. Warm the buffers off the main thread at 48 kHz. Transfer PCM and terminate the worker.
    A missing worker, an early gesture or another context sample rate falls back to local synthesis
    at activation. Reuse buffers for the entire session. A common soft ceiling
    before the master fader keeps overlapping engine, crossing and impact within range.
-   The impact must decay before the results panel appears at 2.5 seconds.
+   Keep heavy echoes audible throughout the impact camera hold, then stop them as the garage opens.
 6. Only on a course hit, play a shorter, distinct second thump on the frame the
    prop flashes. Advance with the same presentation clock through slow frames.
    Never replay a missed cue after hiding the tab, muting or retrying. Ordinary
@@ -51,7 +51,7 @@ current vehicle's eight upgrade steps. Clamp warhead and radius independently
 between the preceding and current caps and weight their progress 60/40.
 Play one cue at entry, halfway and full, using constant-power crossfades with up to
 two cached voices. Keep the water, collapse and secondary prop cues independent.
-Use 2.35 s scores so even the slowest pitch variation ends before results.
+Use 2.35 s scores with longer tails for heavier vehicles.
 Compare all 15 stops through the Chrome offline mixer with the listener moving from 14 to 462 m.
 Treat the entire fleet as one rising sequence, including all four handoffs.
 Increase the force of the onset, sustained body and distant roll. Give upgrades
@@ -73,7 +73,7 @@ right echo spacing to 149/196 ms and 208/279 ms. Move the initial bass layer
 from 95 to 82 to 63 Hz, extending its decay constant from 175 to 255 to 343 ms.
 All layers use original seeded noise.
 
-- [x] Verify stronger mid and late sections at 44.1, 48 and 96 kHz, controlled peaks and silence by results.
+- [x] Verify stronger mid and late sections at 44.1, 48 and 96 kHz, controlled peaks and silence by garage entry.
 - [x] Verify upgrade routing, both tracks independently, distinct entry cues and unchanged water.
 
 ## 3. Parameters
@@ -83,7 +83,7 @@ All layers use original seeded noise.
 | Engine | Parallel 110 Hz rumble and 350–1,850 Hz low pass. Relative gains 1.35 and 0.35. Smooth power and cutoff changes with a 40 ms time constant. |
 | Upper throttle | One cached 5.3 s stereo roll. Square the fraction of power above 50% for its gain. Use 35 ms attack and 12 ms release, with a 90 ms crossfade at the loop boundary. |
 | Crossing | 1.15 s total. Two distinct hits separated by 95 ms, then a low-frequency roll. |
-| Explosion | 2.35 s total. A single heavy onset with a longer rumble, scattered grit and stereo echoes. |
+| Explosion | 2.35 s plus heavier tails. A single heavy onset with a longer rumble, scattered grit and stereo echoes. |
 | Prop burst | 1.15 s total. Emphasise a short crack, a lower thump and a crumbling tail. Use the per-model flash delay in game effect seconds. |
 | Output | Keep the master fader linear. Soft-limit the combined voices below 0.95 full scale. |
 
@@ -166,7 +166,7 @@ Music and recorded assets.
       additional burst on a course hit, even across paused frames.
 - [x] Hidden, paused and stopped sessions cannot leak sound. Retry and teardown are safe.
 - [x] At common sample rates, both crossing transients stand out from the gap and fade.
-- [x] Impact has a stronger late rumble and a separate stereo tail that dies before results.
+- [x] Impact has a stronger late rumble and a separate stereo tail that lasts until garage entry for vehicles three through five.
 - [x] Late rolls swell audibly yet stay much quieter than the initial impact.
 - [x] Reuse cached buffers across retries. Protect the combined mix before applying master volume.
 - [x] Release a failed audio graph before a new attempt.
@@ -226,6 +226,8 @@ The full mix peaked at 0.752 and teardown produced silence.
 
 ## Changelog
 
+- Added a two-second stereo echo loop after the 2.35-second burst for vehicles three through five. They stop when the garage shows results. Let only the single low victory layer carry into the final film. Stop it on skip, mute, tab hide or retry.
+
 - 2026-12-18 — Implemented the fleet-wide gain progression and individual
   upgrade rhythms. Kept Sejjil's original scores. All 32 flight audio tests
   passed. At 14 m and 80% master in Chrome 159, the 48 kHz reel gained
@@ -281,3 +283,7 @@ The full mix peaked at 0.752 and teardown produced silence.
 Keep the primary fleet blast on a stereo effects path independent of camera translation. The player should hear all fifteen steps even when a city explosion moves the camera hundreds of metres away. Preserve world-space falloff on water, debris, collapse, launch and engine sounds. Check the complete output with varying camera distances.
 
 - 2026-12-18 — Reran the output check while increasing listener distance from 14 to 462 m. With the original spatial path, the first two stops fell from −38.38 to −42.56 dB. The revised stereo path rises from −33.69 to −7.90 dB K-weighted over the 15 stops at 80% master, with increases of 1.31 to 2.98 dB. Peak sample was 0.705. Water still attenuates between 14 and 84 m.
+
+## Impact update
+
+Stronger vehicles carry stereo ground echoes through the camera hold. Garage, restart, mute and pause silence them.

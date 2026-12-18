@@ -77,8 +77,8 @@ it('fires the first crossing once, even after a drop below Mach 1', () => {
   for (let i = 0; i < 300; i++) r.step({ ...quiet, throttle: 0 }, dt);
   expect(r.hud().speedMps).toBeLessThan(340);
   expect(r.crossedMach).toBe(true);
-  for (let i = 0; i < 60 * 26; i++) r.step(quiet, dt);
-  expect(r.hud().speedMps).toBeGreaterThan(1010);
+  for (let i = 0; i < 60 * 7; i++) r.step(quiet, dt);
+  expect(r.hud().speedMps).toBeGreaterThan(840);
   expect(r.hud().speedMps).toBeLessThanOrEqual(1020);
   expect(r.gLoad).toBe(1);
   expect(r.phase).toBe('cruise');
@@ -274,7 +274,7 @@ describe('long unpowered descents', () => {
   });
 
   it('keeps the winged glide before transitioning to a long fall on empty', () => {
-    const run = play(0, fast, {}, 36 * 60 + 1);
+    const run = play(0, fast, {}, 10 * 60 + 1);
     expect(run.fuelFraction).toBe(0);
     run.position.y = 36000;
     for (let i = 0; i < 6 * 60; i++) run.step(quiet, dt);
@@ -519,7 +519,7 @@ it('responds to reversal and recentres quickly at full control', () => {
 });
 
 it.each([-1, 1])('keeps unrolled yaw and roll-only responses bounded (%i)', (yaw) => {
-  const levels = { controls: 40, fuel: 4, propulsion: 3, structure: 1 };
+  const levels = { controls: 40, fuel: 16, propulsion: 3, structure: 1 };
   const run = play(0, levels, {}, 100);
   const straight = play(0, levels, {}, 100);
   let heading = 0;
@@ -570,13 +570,13 @@ it('loses the wing bonus after a single overload without switching off the engin
   const damaged = play(0, fast, {}, 320);
   const intact = play(0, { ...fast, structure: 2 }, {}, 320);
   for (const flight of [damaged, intact]) {
-    flight.position.y = 70;
+    flight.position.y = 2;
     for (let i = 0; i < 60; i++) flight.step({ ...quiet, yaw: 1 }, dt);
   }
   expect(damaged.engineOn).toBe(true);
   expect(damaged.damageAgeS).toBeGreaterThan(0);
   // Give the intact glide the same time to settle even when the damaged run lands early.
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 210; i++) {
     damaged.step(quiet, dt);
     intact.step(quiet, dt);
   }
@@ -755,5 +755,41 @@ it('balances a partial speed at the middle of the input range with a level wing'
     for (let i = 0; i < 30; i++) r.step({ ...quiet, throttle }, dt);
     expect(r.velocity.length()).toBeCloseTo(speed, 7);
     expect(r.velocity.y).toBeCloseTo(0, 6);
+  }
+});
+
+it.each([
+  [3, 4.5, 2],
+  [4, 9.2, 2.5],
+])('boosts vehicle %i then eases off even at balance', (vehicle, end, multiplier) => {
+  const levels = { ...DEFAULT_CAREER.levels, ...fast, structure: 2 };
+  const run = new ArcRun(world, pad, levels, 15, pose, false, vehicle);
+  const reference = play(15, levels, {}, 2);
+  for (let i = 0; i < 2; i++) run.step(start, dt);
+  const factor = vehicle === 3 ? 0.91 : 0.96;
+  expect(run.velocity.length() / reference.velocity.length() / factor).toBeCloseTo(multiplier!, 2);
+  for (let i = 2; i < end! * 60; i++) run.step(start, dt);
+  const peak = run.velocity.length();
+  expect(peak).toBeGreaterThan(1020);
+  for (let i = 0; i < 60; i++) run.step({ ...quiet, throttle: 0.5 }, dt);
+  expect(run.velocity.length()).toBeGreaterThan(1020);
+  expect(run.velocity.length()).toBeLessThan(peak);
+});
+
+it('runs out before the course edge even when switching from boost to hold', () => {
+  for (const unlimited of [false, true]) {
+    const run = new ArcRun(
+      { ...world, rangeLimit: 12000 },
+      pad,
+      { ...DEFAULT_CAREER.levels, ...fast, structure: 2 },
+      10,
+      pose,
+      unlimited,
+      4,
+    );
+    for (let i = 0; i < 1500 && run.phase !== 'crashed'; i++)
+      run.step({ ...start, throttle: i < 300 ? 1 : 0.5 }, dt);
+    expect(run.distance).toBe(12000);
+    expect(run.fuelFraction).toBe(unlimited ? 1 : 0);
   }
 });

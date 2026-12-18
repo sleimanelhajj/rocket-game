@@ -25,7 +25,7 @@ import { releaseKey } from './release-key';
 
 export const STORAGE_KEY = releaseKey('missile-launcher:career:v1');
 export const VERSION = 4;
-export const MAP_REVISION = 3;
+export const MAP_REVISION = 4;
 
 export function supportsVehicles(version: unknown) {
   return version === 3 || version === VERSION;
@@ -62,7 +62,18 @@ function readCareer(data: Record<string, unknown>, version: unknown): Career {
     }
     levels[t] = legacy ? (LEGACY_LEVELS[t][whole(saved[t], 3)] ?? 0) : whole(saved[t], PRICES[t].length);
   }
-  return { vehicle, cash: whole(data.cash), best: whole(data.best), levels };
+  const owned =
+    version === VERSION &&
+    data.nuclearOwned === true &&
+    vehicle === VEHICLES.length - 1 &&
+    levels.warhead === VEHICLES[vehicle]!.cap;
+  return {
+    vehicle,
+    cash: whole(data.cash),
+    best: whole(data.best),
+    levels,
+    ...(owned ? { nuclearOwned: true } : {}),
+  };
 }
 
 function readCompleted(ids: unknown, version: unknown): readonly number[] {
@@ -165,6 +176,46 @@ const previousPlots = [
   [7115, -1260],
   [365, -3400],
 ] as const;
+// Revision 3 used a 20 km course. District order follows cityOrigins then civicOrigins.
+const compactCities = [
+  [-1300, 16300],
+  [-1450, 15100],
+  [-2950, 8900],
+  [4000, 4650],
+  [4600, 2100],
+  [-1650, 13900],
+  [2350, 15750],
+  [1150, 12900],
+  [1150, 10150],
+  [-1100, 6300],
+  [1120, 1150],
+] as const;
+const compactPlots = [
+  [-200, 16920],
+  [490, 16670],
+  [270, 15700],
+  [160, 13900],
+  [-615, 14050],
+  [350, 12220],
+  [-620, 11350],
+  [2540, 12120],
+  [180, 10700],
+  [-1810, 10250],
+  [-620, 8810],
+  [-3280, 7890],
+  [665, 7310],
+  [3200, 7150],
+  [-285, 5480],
+  [-4020, 5040],
+  [470, 4250],
+  [3880, 3270],
+  [-280, 2750],
+  [4310, 1110],
+  [-1000, 720],
+  [-490, -450],
+  [4840, -450],
+  [515, -2050],
+] as const;
 type Shift = { x: number; z: number; dx: number; dz: number; width: number; depth: number };
 function reaches(hit: TreeStrike, s: Shift) {
   return Math.abs(hit.x - s.x) <= s.width + hit.radius && Math.abs(hit.z - s.z) <= s.depth + hit.radius;
@@ -177,18 +228,26 @@ function translate<T extends TreeStrike>(hit: T, shift: Shift) {
 function readScars(data: Record<string, unknown>, revision: unknown) {
   const damage = readDamage(data.damage);
   const treeStrikes = readStrikes(data.treeStrikes);
-  if ((revision !== undefined && revision !== 1 && revision !== 2) || (!damage.size && !treeStrikes.length))
+  if (
+    (revision !== undefined && revision !== 1 && revision !== 2 && revision !== 3) ||
+    (!damage.size && !treeStrikes.length)
+  )
     return { damage, treeStrikes };
 
   const shifts: Shift[] = [];
   const lots = new Map<string, { dest: string; shift: Shift }>();
   const factor = revision === 2 ? 0.5 : 1;
-  for (const [id, oldX, oldZ] of [
-    [4, 1450, 47700],
-    [7, -11200, 17400],
-    [25, 12000, 13800],
-    [30, 0, -8000],
-  ] as const) {
+  for (const [id, oldX, oldZ] of revision === 3
+    ? ([
+        [4, 725, 15400],
+        [7, -3800, 5900],
+        [30, 0, -2450],
+      ] as const)
+    : ([
+        [4, 1450, 47700],
+        [7, -11200, 17400],
+        [30, 0, -8000],
+      ] as const)) {
     const t = TARGETS.find((t) => t.id === id)!;
     const x = oldX * factor,
       z = oldZ * factor;
@@ -206,20 +265,20 @@ function readScars(data: Record<string, unknown>, revision: unknown) {
   }
   // Only horizontal offsets matter. The terrain is not loaded at career startup.
   const flat = { groundHeightAt: () => 0, seaLevel: 0, halfExtent: 50000, source: 'authored' };
-  const targets = Array.from(cityOrigins.keys(), (id) => {
-    const t = TARGETS.find((t) => t.id === id)!;
-    return { ...t, x: t.east, z: COURSE_PAD_Z - t.north, y: 0, range: 0 };
-  });
-  const origins = [
-    ...Array.from(cityOrigins.values(), ([x, z]) => [x * factor, z * factor] as const),
-    ...(revision === 2 ? previousCivic : civicOrigins),
-  ];
+  const targets = TARGETS.map((t) => ({ ...t, x: t.east, z: COURSE_PAD_Z - t.north, y: 0, range: 0 }));
+  const origins =
+    revision === 3
+      ? compactCities
+      : [
+          ...Array.from(cityOrigins.values(), ([x, z]) => [x * factor, z * factor] as const),
+          ...(revision === 2 ? previousCivic : civicOrigins),
+        ];
   for (const [i, site] of citySites({ ...flat, targets }).entries()) {
     const [x, z] = origins[i]!;
     const shift = { x, z, dx: site.x - x, dz: site.z - z, width: 448, depth: 400 };
     shifts.push(shift);
     for (const p of site.objects) {
-      if ((CITY_BOXES[p.model]?.[1] ?? 0) > 6)
+      if (Math.abs(p.x - site.x) <= 448 && (CITY_BOXES[p.model]?.[1] ?? 0) > 6)
         lots.set(buildingKey(p.x - shift.dx, p.z - shift.dz), { dest: buildingKey(p.x, p.z), shift });
     }
   }
@@ -227,7 +286,12 @@ function readScars(data: Record<string, unknown>, revision: unknown) {
   function buildings(plot: Plot) {
     return [...plotBuildings(plot), ...dressVillage(plot, flat).props.filter((p) => OUTBUILDINGS[p.model])];
   }
-  for (const [i, [x, z]] of (revision === 2 ? previousPlots : plotOrigins).entries()) {
+  for (const [i, [x, z]] of (revision === 3
+    ? compactPlots
+    : revision === 2
+      ? previousPlots
+      : plotOrigins
+  ).entries()) {
     const plot = civilianPlots[i]!;
     const shift = { x, z, dx: plot.x - x, dz: plot.z - z, width: 260, depth: 480 };
     shifts.push(shift);

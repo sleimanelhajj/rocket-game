@@ -92,6 +92,8 @@ secondary alias requires confirmation (Move). Its owner retains the primary, whi
 
 ## 9. Distance Run garage and results (implemented)
 ### Workshop
+
+Highlight the next vehicle once the current tracks are full. Show locked, available and equipped states for the Sarmat purchase. Preview any mission from Targets, including a direct jump to the finale. Use a loaner, hide level editing during the preview and offer Return to career. See [Island offensive](island-offensive.md).
 Keep the Garage, Targets and Daily navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
 strip, a row per upgrade with its level, benefit and price, then the practice
 controls. Keep Play or Retry accessible while scrolling the workshop.
@@ -189,6 +191,8 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the direct workshop, optional replay and return to results.
 
 ## Changelog
+
+- Added the preview and paid equipment controls in `src/ui/screens/{garage.tsx,garage.css,payload.tsx,target-list.tsx}` and `src/game/mission-workshop.test.tsx`.
 
 - 2026-12-18 — Removed the opening replay button. Verified the Play-only title and return to normal navigation in `src/ui/app-shell/app-shell.test.tsx` and both regular menu actions in `src/ui/screens/city-preview.test.tsx`.
 - 2026-12-18 — The vehicle row shows the practice selector so the fixed footer cannot cover it. Reset confirmation includes building damage.

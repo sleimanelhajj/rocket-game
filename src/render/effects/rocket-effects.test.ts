@@ -46,7 +46,8 @@ describe('rocket effects', () => {
     fx.update(s, 0.3);
     expect(front.scale.x).toBeGreaterThan(initial);
     fx.update(s, 0.5);
-    expect(front.visible).toBe(false);
+    expect(front.visible).toBe(true);
+    expect(front.scale.x).toBeGreaterThan(7 * initial);
     hit('ground', 40);
     expect(front.scale.x).toBeGreaterThan(initial);
     fx.reset();

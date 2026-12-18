@@ -105,16 +105,16 @@ Set prices per vehicle so even flights that miss their target fund upgrades. Dis
 | 4 | Sarmat | $6,500 | 40 | 2 | 40 |
 
 Each vehicle adds eight levels to both impact tracks. Split each track's tier budget
-($160, $500, $2,400, $6,000, $7,000) evenly into whole dollars, adding one dollar to
+($160, $240, $800, $2,400, $4,800) evenly into whole dollars, adding one dollar to
 the last purchases for any remainder. Warhead adds 0.025× per level from 1× to 2×.
-Radius starts at direct contact only and interpolates linearly between 0, 12, 30,
+Except for the [scout](scout.md), Radius starts at direct contact only and interpolates linearly between 0, 12, 30,
 65, 125 and 240 game metres at levels 0, 8, 16, 24, 32 and 40.
 
-For Fuel, Propulsion, Controls and Income, use the first price multiplied by 1, 5, 25, 60
-or 85 in successive bands of eight levels. Within a band, multiply by 1.05 for each level
+For Fuel, Propulsion, Controls and Income, use the first price multiplied by 1, 3, 9, 18
+or 40 in successive bands of eight levels. Within a band, multiply by 1.05 for each level
 already owned in that band. Round once to the nearest dollar. The two Structure purchases are
 the Mach 1 shield at $600, then a 7 G to 9 G limit increase at $3,000. Only the second
-raises the arcade limit. The 242 levels cost $153,375 combined, plus $10,100 for four vehicles.
+raises the arcade limit. The 242 levels cost $67,861 combined, plus $10,100 for four vehicles. The optional $5,000 Nuclear upgrade is permanent in this career. It requires Warhead 40 on Sarmat and triples the equipped radius. See [Last Stand](last-stand.md) for the victory requirements.
 
 Each whole metre pays 10 cents plus 1 cent per Income level, up to 50 cents. Round down
 once on the running total for this attempt. Compute in integer cents before conversion to
@@ -130,7 +130,7 @@ and zero for every count. This calculation never spends cash or changes the prof
 
 ### Pacing scenario
 
-See [Island campaign timing](campaign-pacing.md) for the full 30-objective simulation,
+See [Island campaign timing](campaign-pacing.md) for the full 20-objective simulation,
 including playback, shop time, defence interruptions and accuracy assumptions.
 
 ## 4. Interfaces
@@ -178,6 +178,8 @@ to the optional portal save adapter. Local play survives unavailable portal serv
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- Repriced the five upgrade bands for a 12 km course. A full garage costs $77,961 before the separate $5,000 finale purchase.
 
 - Rebalanced all five vehicle bands around distance income. The 30 first clears add $2,710 combined. A confirmed upgrade video now grants one level per open track plus one copy of distance earnings.
 

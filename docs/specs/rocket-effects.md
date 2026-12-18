@@ -67,7 +67,7 @@ water splash) on impact. The ground effect uses an original, locally baked textu
 
 ### 2.13 Distance Run ground impact
 
-At warhead level 16 and above, show a raised, translucent white pressure front expanding ahead of dust for 0.86 s. Follow the fitted terrain grid with a bright crest and soft trailing edge. Allow one reusable ring draw on every tier, with no additional terrain queries, simulation or audio events. Pause, expire and reset with the impact. Exclude water, midair and out-of-bounds events.
+At warhead level 16 and above, show a raised, translucent white pressure front expanding ahead of dust. Follow the fitted terrain grid with a bright crest and soft trailing edge. Allow one reusable ring draw on every tier, with no additional terrain queries, simulation or audio events. Pause, expire and reset with the impact. Exclude water, midair and out-of-bounds events.
 
 Use one primary event at the interpolated contact point. The two provided video references inform the
 sequence. Take the low outward sweep and rising dark smoke from the first impact in the aerial
@@ -330,6 +330,8 @@ Water, airborne effects and out-of-bounds play are unchanged.
 
 ## Changelog
 
+- Extended the front to 2.1 seconds of uninterrupted movement and added a threefold equipped footprint. The front and masonry share travel timing in src/sim/world/building-damage.ts.
+
 - 2026-12-18 — Preserved roof strike altitude and raised the fitted mark above village lanes. Added fissures using the existing noise samples. Verified slope fitting, pause and reset.
 
 - 2026-12-18 — Specified raised pavement scoring and elevated scenery contact.
@@ -409,3 +411,11 @@ Owner files — `src/render/effects/{impact-billows,rocket-effects,impact-scale.
 Scale the optical density of cooling, airborne primary billows with the size of the burst. Preserve a dark core under the red flash, a light ash-white crown, and visibly shaded folds as the column rises. Keep the outer dust sweep, sparks and secondary collapses independent. Use existing samples and instances. Owners — `src/render/effects/ground-impact.ts`, `src/render/effects/ground-impact.test.ts`.
 
 - 2026-12-18 — Verified the scaled impact cloud in Chrome during ignition, ascent and dispersal. The ground wave and amber mission zone remain independent.
+
+## Impact update
+
+Triple reach and visual scale with the nuclear upgrade. Continue the white crest beyond the impact framing, fading as it moves.
+
+Show a separate airborne burst on interception using the particle budget of an ordinary impact. Keep the smoke and flash at the collision and leave the ground intact. Additional owners include `src/render/effects/emitters{,.test}.ts`.
+
+Changelog — Added the continuing white front, upgraded radius and larger aerial burst.

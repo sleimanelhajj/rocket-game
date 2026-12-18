@@ -232,3 +232,23 @@ it('covers gravel and blades beside the pad and at the waterline', async () => {
     expect(bed.children.map((o) => o.userData.impactKind)).toEqual(['rock', 'rock', 'grass', 'grass']);
   verge.dispose();
 });
+
+it('delays distant wall chips until the front arrives and leaves the far wall standing', () => {
+  const { scene, house } = build();
+  house.userData.box = [6, 9, 8];
+  const impact = createSceneryImpact(scene);
+  impact.start(new Vector3(-94, 4.5, 100), 110, 2);
+  const fragment = scene.getObjectByName('impact-fragments') as Mesh;
+  const vertices = fragment.geometry.getAttribute('position');
+  const before = vertices.array.slice();
+  impact.update(0.17);
+  expect(fragment.visible).toBe(false);
+  expect(read(house).elements[5]).toBe(1);
+  expect(vertices.array).toEqual(before);
+  impact.update(1.3);
+  expect(vertices.array).not.toEqual(before);
+  expect(fragment.visible).toBe(true);
+  expect(read(house).elements[5]).toBeLessThan(0.01);
+  for (let i = 0; i < vertices.count; i++) if (before[i * 3] === 3) expect(vertices.getX(i)).toBe(3);
+  impact.reset();
+});

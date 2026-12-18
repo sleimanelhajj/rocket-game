@@ -34,14 +34,14 @@ export function routeCamera(base: Vector3, pad: Vector3, ground: (x: number, z: 
     const surface = lerp(heights[i]!, heights[i + 1]!, sample - i);
     const scale = Math.max(1, 1.32 / camera.aspect);
     const orbit = 0.56 * (1 - smootherstep(t, 0, 3.6));
-    const back = lerp(85 * scale, 510, altitude);
+    const back = lerp(524 * scale, 710, altitude);
     focus.lerpVectors(base, pad, progress);
     const foundation = lerp(base.y, pad.y, progress);
     focus.y = lerp(foundation, surface, altitude);
     const eye = camera.position
       .set(
         focus.x + back * Math.sin(orbit),
-        focus.y + 39 * scale + 940 * altitude,
+        focus.y + 314 * scale + 875 * altitude,
         focus.z + back * Math.cos(orbit),
       )
       .lerp(end, settle);

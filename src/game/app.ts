@@ -30,6 +30,7 @@ import { createStartupDownloads } from './startup-downloads';
 import { loadDistanceWorld } from './load-distance-world';
 import { createSpeedEffects } from '@/render/effects/speed-effects';
 import { createRunAudio } from './run-audio';
+import { createFortress } from '@/render/environment/fortress';
 import { createFinaleView } from '@/render/environment/finale';
 import { createArcSession } from './arc-session';
 import { createFixedStepLoop } from '@/core';
@@ -271,6 +272,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const districts = citySites(course);
   const cities = createCityView(ctx.scene, districts, undefined, course.targets);
   const scenery = createCivilianScenery(ctx.scene, course);
+  const citadel = createFortress(
+    ctx.scene,
+    course.targets?.find((t) => t.id === 30),
+    vehicleModels?.missile,
+  );
   const shieldView = createFinaleView(ctx.scene, course.groundHeightAt);
   const courseView = createCourseView(ctx.scene, course.targets ?? []);
   const audio = createRunAudio(
@@ -398,7 +404,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   let wash: HTMLElement | undefined;
   async function afterImpact() {
     const hit = distance.run.hit;
-    const victory = distance.run.wonFinale;
+    const victory = distance.showEnding;
     const next = victory ? null : distance.view.targets[0];
     if (victory || (hit && hit.id > 0 && next)) {
       watching = true;
@@ -406,6 +412,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       try {
         await briefing(root, portal.muted, missionVolume(settingsStore.settings.peek()), next, wash);
       } finally {
+        if (victory) audio.endFilm();
         wash?.remove();
         wash = undefined;
         watching = false;
@@ -428,7 +435,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     effect(() => {
       const screen = ui.screen.value;
       portal.gameplay(ready.value && screen === 'flight' && !presentation.replaying.value);
-      if (screen === 'crashed' && previousScreen === 'flight' && !distance.view.runPractice.peek())
+      if (
+        screen === 'crashed' &&
+        previousScreen === 'flight' &&
+        (!distance.view.runPractice.peek() || distance.showEnding)
+      )
         void afterImpact();
       previousScreen = screen;
     }),
@@ -574,18 +585,18 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
           run.steering,
         );
       }
-      audio.update(run, distance.view.runPractice.peek());
+      audio.update(run, distance.view.runPractice.peek() && !distance.showEnding);
       if (event === 'launched') {
         rig.setMode('chase');
         hud.publish(run.hud());
         fx.launched({ x: site.launchPad.x, y: site.launchPad.heightM, z: site.launchPad.z });
       } else if (event === 'finished') {
-        if (run.wonFinale && !distance.view.runPractice.peek()) wash = victoryWash(root, reduce.matches);
+        if (distance.showEnding) wash = victoryWash(root, reduce.matches);
         hud.publish(run.hud());
         blastAge = 0;
         framingSize = 0;
         if (run.cause === 'ground') {
-          const style = impactStyle(run.levels);
+          const style = impactStyle(run.levels, run.nuclear);
           const at = run.position;
           const height = Math.max(0, at.y - groundForCamera(at.x, at.z));
           framingSize = Math.max(18 + 15 * (style.scale - 1), height * 1.4);
@@ -610,14 +621,16 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
             run.cause === 'platform' ? distance.start.position : run.position,
             run.cause === 'ground' ? run.levels : undefined,
           );
-        if (run.cause === 'ground') cities.impact(run.position, impactStyle(run.levels).reach, run.ageS);
+        if (run.cause === 'ground')
+          cities.impact(run.position, impactStyle(run.levels, run.nuclear).reach, run.ageS);
         if (run.cause === 'platform') fx.crashed('ground', distance.start.position);
         else
           fx.crashed(
-            run.cause === 'shield' ? 'shockwave' : run.cause,
+            run.cause === 'shield' ? 'intercept' : run.cause,
             run.position,
             run.wonFinale ? null : run.hit,
             run.levels,
+            run.nuclear,
           );
         if (fx.buildingDamaged) audio.collapse();
         portal.gameplay(false);
@@ -640,6 +653,14 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const replay = presentation.advance(document.hidden ? 0 : frameS);
       if (replay) {
         shieldView.update(undefined, false);
+        citadel.update(
+          replay.position,
+          true,
+          clearedAtLaunch.includes(30),
+          0,
+          courseView.library,
+          cities.library,
+        );
         drawReplay(replay);
         return;
       }
@@ -766,6 +787,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         (playingRun && !crashed) || offset ? distance.attacker : undefined,
         effectsTimeS,
         courseView.tankTemplate,
+        distance.volley,
+        distance.start.position,
       );
 
       const visibleDamage = crashed ? damageAtLaunch : distance.damage.peek();
@@ -778,6 +801,14 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         visibleDamage,
       );
       shieldView.update(run.finale, active && !run.wonFinale);
+      citadel.update(
+        route?.focus ?? snap.position,
+        active,
+        distance.completedIds.peek().includes(30) || run.wonFinale,
+        playingRun && !crashed ? run.interceptProgress : 0,
+        courseView.library,
+        cities.library,
+      );
       scenery.update(active, focus, seconds, visibleDamage);
       courseView.update(
         active,
@@ -786,8 +817,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         active ? distance.impactHit : null,
         distance.completedIds.peek(),
         fxDt,
-        crashed && run.cause === 'ground' ? impactStyle(run.levels).reach : 0,
-        crashed && run.cause === 'ground' ? impactStyle(run.levels).power : 1,
+        crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear).reach : 0,
+        crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear).power : 1,
         visibleDamage,
       );
       waves.update(
@@ -798,6 +829,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         playingRun?.crossedMach,
       );
       if (playingRun && !crashed && ui.screen.value === 'flight') {
+        const attacker = distance.attacker;
+        distance.incomingMarker.value = attacker
+          ? projectMarker(rig.camera, attacker, seconds, snap.position)
+          : null;
         const targets = distance.view.targets;
         const target =
           (distance.view.trackingIncoming?.peek() && distance.attacker) ||
@@ -865,6 +900,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       input.dispose();
       audio.dispose();
       distance.dispose();
+      citadel.dispose();
       shieldView.dispose();
       courseView.dispose();
       raid.dispose();

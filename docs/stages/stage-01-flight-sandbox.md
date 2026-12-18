@@ -10,9 +10,10 @@ Distance Run is the playable campaign. Practice uses reversible settings in its 
 | Desktop steering selection | [Controls](../specs/controls.md), [settings](../specs/settings.md) | src/game/player-input.ts, src/game/settings/, src/ui/screens/ |
 | Arcade steering and camera | [Run](../specs/arc-run.md), [camera](../specs/camera.md) | src/sim/arc-run.ts, src/game/player-input.ts, src/render/camera/ |
 | Opening and narration | [Film](../specs/opening-film.md), [audio](../specs/broadcast-audio.md) | assets-src/broadcast/, assets-src/audio/, src/game/intro.ts |
-| Eleven cities along the 20 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
+| Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
-| 30 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| 20 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| Preview, fuel coaching and finale | [Island offensive](../specs/island-offensive.md) | src/game/{arc-session,fuel-coach}.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
 | Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
 | Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
 | Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
@@ -23,7 +24,15 @@ Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via
 
 ## Changelog
 
-### Last Stand and the 20 km campaign
+### Island offensive
+
+The [20 missions](../specs/target-course.md) progress outward to a fortress 12 km from the pad. The [14.8 km island](../specs/island-environment.md) contains 11 districts with 2,714 buildings, 24 rural sites, 14 road links and one moving truck. Revision 4 migrates matching saved damage. First clears pay $1,675 combined. Simulated runs with 70% accuracy took 29.02 minutes unaided or 24.54 minutes with eight videos. Human timing is pending.
+
+The [workshop](../specs/island-offensive.md) highlights vehicle purchases, sells the final upgrade and lends equipment for individual mission previews. The HUD distinguishes incoming raids, interceptions and periodic fuel advice. Stage changes ease out of boosted speed. Direct hits and peripheral damage use the contact side of the building. The ground wave keeps expanding, the scout tumbles and the echo lasts through the impact camera.
+
+Verified 1,166 tests, type checking, lint and the production build. Production Chrome covered desktop and phone-sized layouts, first launch, next briefing and mission preview. A keyboard-only steering run from the default pad reached the finale on finite fuel, played the 13-second film and returned to the workshop without a payout. Checked the shield encounter and paid purchase separately. Real phones, portal ads and a full human playthrough remain open.
+
+### Earlier Last Stand and the 20 km campaign
 
 The [30-objective course](../specs/target-course.md) starts with the scout, a tank and radar. Two trucks follow graded roads. Eleven cities and 24 civilian sites share the [67.5 km landscape](../specs/island-environment.md). Playable flight range is 20 km from the pad. Map revision 3 relocates saved damage and tree strikes, including reset backups.
 

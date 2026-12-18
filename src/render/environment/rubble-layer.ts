@@ -1,10 +1,17 @@
 /** One instanced draw for solid core slabs, coarse outer walls and masonry chips. */
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from 'three/webgpu';
 import { createRng } from '@/core';
+import { frontSpeed } from '@/sim/world/building-damage';
 import { fractureBody } from './building-breakup';
 
 export function rubbleLayer() {
-  const pieces: { frame: Matrix4; size: Vector3; body: ReturnType<typeof fractureBody>; color: Color }[] = [];
+  const pieces: {
+    arrival: number;
+    frame: Matrix4;
+    size: Vector3;
+    body: ReturnType<typeof fractureBody>;
+    color: Color;
+  }[] = [];
   const rng = createRng(229);
   function add(
     frame: Matrix4,
@@ -17,6 +24,11 @@ export function rubbleLayer() {
     full: boolean,
     radius: number,
   ) {
+    const touch = origin
+      .clone()
+      .clamp(new Vector3(-width / 2, 0, -depth / 2), new Vector3(width / 2, height, depth / 2));
+    const gap = origin.distanceTo(touch);
+    const severity = Math.max(0, 1 - gap / radius);
     const count = Math.min(12, Math.max(2, Math.ceil(height / 4.8)));
     const step = height / count;
     const tint = new Color().setRGB(0.49, 0.43, 0.36).multiplyScalar(rng.range(0.58, 1.16));
@@ -24,9 +36,10 @@ export function rubbleLayer() {
       const local = new Vector3(x, y, z),
         size = new Vector3(w, h, d);
       const distance = local.distanceTo(origin);
-      if (!full && Math.hypot(x - origin.x, z - origin.z, Math.max(0, origin.y - y)) > radius) return;
+      if (!full && local.distanceTo(touch) > 1.7 + Math.min(width, depth) * 0.64 * severity ** 2) return;
       const intensity = Math.max(0.12, 1 - distance / (radius + 5));
-      const delay = Math.min(0.29, 0.055 + distance / 280 + rng.range(0, 0.056));
+      const delay =
+        gap / frontSpeed(radius) + Math.min(0.29, 0.055 + (distance - gap) / 280 + rng.range(0, 0.056));
       const body = fractureBody(
         local,
         size.clone().multiplyScalar(0.5),
@@ -38,14 +51,21 @@ export function rubbleLayer() {
         0.14 + y * 0.022,
         chip,
       );
-      pieces.push({ frame, size, body, color: tint.clone().multiplyScalar(rng.range(0.48, 1.14)) });
+      pieces.push({
+        arrival: gap / frontSpeed(radius),
+        frame,
+        size,
+        body,
+        color: tint.clone().multiplyScalar(rng.range(0.48, 1.14)),
+      });
     }
+    if (!full) block(touch.x, touch.y, touch.z, 0.8, 0.6, 0.45, true);
     for (let level = 0; level < count; level++) {
       const y = (level + 0.5) * step;
       for (const side of [-1, 1]) {
         for (const j of [-1, 0, 1]) {
           // Real thickness remains visible along the torn edges after overturn.
-          if (!detailed) {
+          if (!detailed && full) {
             block((j * width) / 3, y, side * (depth / 2 - 0.24), width / 3, step, 0.48);
             block(side * (width / 2 - 0.24), y, (j * depth) / 3, 0.48, step, depth / 3);
           }
@@ -96,13 +116,18 @@ export function rubbleLayer() {
     mesh.name = 'impact-masonry';
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.setColorAt(0, new Color());
     const matrix = new Matrix4(),
       tone = new Color();
     return {
       mesh,
       update(age: number) {
         for (let i = 0; i < pieces.length; i++) {
-          const { size, body, frame, color } = pieces[i]!;
+          const { size, body, frame, color, arrival } = pieces[i]!;
+          if (age < arrival) {
+            mesh.setMatrixAt(i, matrix.makeScale(0, 0, 0));
+            continue;
+          }
           body.sample(age);
           mesh.setMatrixAt(i, matrix.compose(body.position, body.rotation, size).premultiply(frame));
           mesh.setColorAt(i, tone.copy(color).multiplyScalar(body.shade));

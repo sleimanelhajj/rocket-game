@@ -32,6 +32,7 @@ import {
 } from './sky-water-pad';
 import { ATMOSPHERE_CONFIG } from '@/config/atmosphere';
 import { cloudLookFor } from '@/config/clouds';
+import { buildWaterDepthData } from './water-depth';
 import { OCEAN_CONFIG } from '@/config/ocean';
 import type { OceanMaterialOptions } from '../materials/material-factory';
 import { createAtmosphereFog } from './atmosphere';
@@ -361,6 +362,8 @@ export function createIslandEnvironment(
         throw new Error('Island changes require matching grid, mask and sea data');
       }
       terrain.setField(next.heightfield);
+      depthTexture.image.data = buildWaterDepthData(next.heightfield, next.seaLevel, OCEAN_CONFIG.deepAtM);
+      depthTexture.needsUpdate = true;
       activeWorld = next;
       padFocus = focusAtPad(next);
       updateShadowBounds();

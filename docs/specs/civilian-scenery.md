@@ -5,11 +5,11 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Environment](island-environment.md), [Course](target-course.md) |
-| Owner files | `src/render/environment/{building-breakup,collapse-world,rubble-layer,packed-model}.ts`,  `src/config/civilian-sites.ts`, `src/sim/world/structure-contact{,.test}.ts`, `src/render/environment/scenery-impact{,.test}.ts`, `src/render/effects/rocket-effects.ts`, `public/assets/models/city.glb` (tower test), `src/game/app.ts`, `src/render/environment/{civilian-scenery,civilian-plots,civilian-scenery.test,road-surface,scatter,ground-cover,terrain-pebbles}.ts`, `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb` |
+| Owner files | `src/render/environment/{building-breakup,collapse-world,rubble-layer,packed-model}.ts`,  `src/config/civilian-sites.ts`, `src/sim/world/target-course.ts`, `src/sim/world/structure-contact{,.test}.ts`, `src/render/environment/scenery-impact{,.test}.ts`, `src/render/effects/rocket-effects.ts`, `public/assets/models/city.glb` (tower test), `src/game/app.ts`, `src/render/environment/{civilian-scenery,civilian-plots,civilian-scenery.test,road-surface,scatter,ground-cover,terrain-pebbles}.ts`, `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb` |
 
 ## Scope
 
-Distance Run gains settled valleys along the island from the opening kilometre to the far end. Keep eight villages, eight farms and eight wind farms at full local scale on the 67.5 km island. Preserve all 336 structures, counting each turbine and its rotor as one. Keep the first village 200 m west and 630 m ahead of the pad. Use 512 m terrain lookup cells so neighboring farm and village clearings stay distinct. Mix slate and clay tiled farmhouses with village clock towers, grain stores and working wind farms. Place these visual landmarks on dry ground clear of existing course sites and roads. Leave Play, procedural fallback terrain, terrain elevations, rewards and existing routes unchanged.
+Distance Run gains settled valleys along the island from the opening kilometre to the far end. Keep eight villages, eight farms and eight wind farms at full local scale on the 14.8 km island. Preserve all 336 structures, counting each turbine and its rotor as one. Keep the first village 300 m west and 2,500 m ahead of the pad. Use 512 m terrain lookup cells so neighboring farm and village clearings stay distinct. Mix slate and clay tiled farmhouses with village clock towers, grain stores and working wind farms. Place these visual landmarks on dry ground clear of existing course sites and roads. Use the current [road and terrain plan](island-environment.md).
 
 ## Rendering
 
@@ -91,7 +91,13 @@ Run `blender --background --factory-startup --python-exit-code 1 --python assets
 
 Check authored placement against the real Distance terrain and routes, five-metre foundation depth, surface conformity, model names, motion, distance gating and teardown. Keep the existing road tests passing.
 
+## 12 km course
+
+Keep all 336 rural structures across the relocated plots. Level each plot on the derived terrain and place the West village tower on a rise so its roof clears the ridge from the launch pad. Leave the shield and final approach free of civilian buildings.
+
 ## Changelog
+
+- 2026-12-18 — Keep all 336 rural structures across the relocated plots.
 
 - 2026-12-18 — Repositioned eight villages, eight wind farms and eight farms. Checked 336 structures for dry ground, suitable slopes and clearance from the course.
 

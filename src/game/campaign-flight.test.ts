@@ -126,7 +126,17 @@ it('plays the actual Blender export at metric scale and rewinds each stage', asy
       expect(view.object.getObjectByName(part)?.visible).toBe(true);
     }
   }
-  show(4, 5);
+  const flame = view.object.getObjectByName('exhaust_flame')!;
+  for (const [vehicle, time, boost] of [
+    [3, 4, 2],
+    [4, 3, 2.5],
+    [4, 5, 2],
+  ] as const) {
+    show(vehicle, 11);
+    const cruise = flame.scale.z;
+    show(vehicle, time);
+    expect(flame.scale.z).toBeCloseTo(cruise * boost);
+  }
   expect(view.object.getObjectByName('StageR2')?.visible).toBe(true);
   expect(view.debris.children).toHaveLength(0);
   view.dispose();

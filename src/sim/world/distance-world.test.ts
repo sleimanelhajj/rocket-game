@@ -25,17 +25,17 @@ it('preserves shoreline vertices and masks while sampling the visible triangles 
     masks,
   );
   const wide = createDistanceWorld(base);
-  expect(wide.halfExtent).toBe(67.5);
-  expect(wide.heightfield).toMatchObject({ cellSizeM: 67.5, halfExtentM: 67.5, verticesPerSide: 3 });
+  expect(wide.halfExtent).toBe(40);
+  expect(wide.heightfield).toMatchObject({ cellSizeM: 40, halfExtentM: 40, verticesPerSide: 3 });
   expect(wide.heightfield.heights).toEqual(heights);
   expect(wide.masks).toBe(masks);
-  expect(wide.launchPad).toEqual({ ...pad, x: 33.75, z: -47.25 });
+  expect(wide.launchPad).toEqual({ ...pad, x: 20, z: -28 });
   expect(wide.seaLevel).toBe(base.seaLevel);
   expect(grid.cellSizeM).toBe(10);
   expect(base.launchPad.x).toBe(5);
-  expect(wide.groundHeightAt(-33.75, -33.75)).toBe(5);
+  expect(wide.groundHeightAt(-20, -20)).toBe(5);
   expect(base.groundHeightAt(-5, -5)).toBe(6.25);
-  expect(wide.groundHeightAt(67.5, -67.5)).toBe(20);
+  expect(wide.groundHeightAt(40, -40)).toBe(20);
   expect(wide.groundHeightAt(-4000, 400)).toBe(2);
 });
 
@@ -43,13 +43,13 @@ it('uses the same scale and seed on the procedural fallback, preserving pad alti
   const base = createIslandWorld();
   const wide = createDistanceWorld(base);
   expect(wide.source).toBe('procedural');
-  expect(wide.halfExtent).toBe(base.halfExtent * 6.75);
+  expect(wide.halfExtent).toBe(base.halfExtent * 4);
   expect(wide.targets).toEqual([]);
   expect(wide.cities).toEqual([]);
   expect(wide.masks).toBeNull();
   expect(wide.seed).toBe(base.seed);
   expect(wide.groundHeightAt(wide.launchPad.x, wide.launchPad.z)).toBe(wide.launchPad.heightM);
-  expect(wide.groundHeightAt(3240, -405)).toBeGreaterThan(base.seaLevel);
+  expect(wide.groundHeightAt(1920, -240)).toBeGreaterThan(base.seaLevel);
   expect(wide.heightfield.interpolation).toBe('triangles');
 });
 
@@ -86,7 +86,7 @@ it('keeps all earlier objectives and the entire final zone outside the base shie
       min = Math.min(min, y);
       max = Math.max(max, y);
     }
-  expect(zone.y).toBeCloseTo(199.75, 1);
+  expect(zone.y).toBeCloseTo(219.78, 1);
   expect(max - min).toBeGreaterThan(100);
   expect(min).toBeGreaterThan(world.seaLevel);
 });

@@ -6,7 +6,7 @@ import { createCareerStore } from './career';
 const strike = { x: -3300 - 73, y: 7, z: 43800 + 162, radius: 25, power: 1 };
 const hit = { ...strike, full: false };
 const lot = buildingKey(-3300 - 76, 43800 + 164);
-const moved = buildingKey(-1300 - 76, 16300 + 164);
+const moved = buildingKey(-1550 - 76, 7600 + 164);
 const old = {
   version: 4,
   cash: 321,
@@ -16,7 +16,7 @@ const old = {
   damage: [[lot, hit]],
   treeStrikes: [strike],
 };
-const translated = { ...strike, x: -1300 - 73, z: 16300 + 162 };
+const translated = { ...strike, x: -1550 - 73, z: 7600 + 162 };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,8 +38,8 @@ it('translates a civic office and village clock tower including fractional conta
       [tower, { ...hit, x: towerX + 0.25, z: 45535 }],
     ],
   });
-  expect(data.damage.get(buildingKey(-1650 + 76, 13900 + 356))).toMatchObject({ x: -1573, z: 14256 });
-  expect(data.damage.get(buildingKey(towerX - 200, 13900 + 134))?.x).toBeCloseTo(towerX + 0.25 - 200);
+  expect(data.damage.get(buildingKey(-1550 + 76, 6600 + 356))).toMatchObject({ x: -1473, z: 6956 });
+  expect(data.damage.get(buildingKey(towerX - 200, 6800 + 134))?.x).toBeCloseTo(towerX + 0.25 - 200);
 });
 
 it('preserves unknown, conflicting and already marked data', () => {
@@ -72,7 +72,7 @@ it('migrates reset backups and marks subsequent saves without changing wallet ve
   });
   const store = createCareerStore();
   expect(store.undoReset()).toBe(true);
-  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 3, cash: 321 });
+  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 4, cash: 321 });
   expect(store.resetProgress()).toBe(true);
   const reloaded = createCareerStore();
   expect(reloaded.undoReset()).toBe(true);
@@ -89,8 +89,8 @@ it('keeps permanent IDs while translating contacts on standalone targets', () =>
     ],
     treeStrikes: [barracks],
   });
-  expect(data.damage.get('target:4')).toEqual({ ...barracks, x: 728, z: 15401 });
-  expect(data.treeStrikes[0]).toMatchObject({ x: 728, z: 15401 });
+  expect(data.damage.get('target:4')).toEqual({ ...barracks, x: 728, z: 8251 });
+  expect(data.treeStrikes[0]).toMatchObject({ x: 728, z: 8251 });
   expect(data.damage.get('target:17')).toEqual(hit);
 });
 it('does not move scars to a different model on the same village plot', () => {
@@ -110,4 +110,19 @@ it('translates the previous 30 km map without restoring retired vehicles', () =>
   });
   expect(data.damage.get(moved)).toEqual({ ...translated, full: false });
   expect(data.completedIds).toEqual([1, 30]);
+});
+
+it('translates revision 3 scars while dropping retired objectives', () => {
+  const key = buildingKey(-1300 - 76, 16300 + 164);
+  const scar = { ...hit, x: -1373, z: 16462 };
+  const campaign = readCampaign({
+    ...old,
+    mapRevision: 3,
+    completedIds: [41, 1, 6, 16, 18, 25],
+    damage: [[key, scar]],
+    treeStrikes: [scar],
+  });
+  expect(campaign.damage.get(moved)).toEqual({ ...translated, full: false });
+  expect(campaign.completedIds).toEqual([41, 1, 18]);
+  expect(campaign.treeStrikes).toEqual([translated]);
 });

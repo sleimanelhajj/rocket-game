@@ -43,6 +43,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   const scene = stage(ctx, effects);
   const sounds = renderSounds(ctx, samples);
   const outdoors = outdoorMix(ctx, sounds.weather, ambience);
+  let victoryBoom: AudioBufferSourceNode | undefined;
   const playing = new Set<AudioBufferSourceNode>();
   let voice: ReturnType<typeof engineVoice> | undefined;
   const rollGain = ctx.createGain();
@@ -62,10 +63,11 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   // stereo blast at the player, while rubble and secondary cues stay in world space.
   for (const gain of impactGains) gain.connect(effects);
 
-  function start(buffer: AudioBuffer, destination?: AudioNode, rate = 1) {
+  function start(buffer: AudioBuffer, destination?: AudioNode, rate = 1, echo = false) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = buffer === sounds.noise || buffer === sounds.roll;
+    if (echo) source.loopStart = 2.35;
+    source.loop = echo || buffer === sounds.noise || buffer === sounds.roll;
     source.playbackRate.value = rate;
     if (destination) source.connect(destination);
     else voice = engineVoice(ctx, source, scene.flight.input);
@@ -73,6 +75,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     source.onended = () => {
       source.disconnect();
       playing.delete(source);
+      if (source === victoryBoom) victoryBoom = undefined;
     };
     source.start();
     return source;
@@ -103,12 +106,14 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     rush.gain.setTargetAtTime(AIR.gain * Math.sqrt(pace), now, AIR.smoothS);
   }
 
-  function stopEffects() {
+  function stopEffects(keepVictory = false) {
     for (const node of playing) {
+      if (keepVictory && node === victoryBoom) continue;
+      playing.delete(node);
       node.stop();
       node.disconnect();
     }
-    playing.clear();
+    if (!keepVictory) victoryBoom = undefined;
     voice = roll = undefined;
     moving = false;
     pace = rollLevel = 0;
@@ -152,17 +157,24 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
       const [a, b] = impactGains;
       a.gain.value = Math.cos((blend * Math.PI) / 2);
       b.gain.value = Math.sin((blend * Math.PI) / 2);
-      if (blend < 1) start(upper ? mid : base, a, rate);
-      if (blend > 0) start(upper ? full : mid, b, rate);
+      if (blend < 1) start(upper ? mid : base, a, rate, vehicle >= 2);
+      if (blend > 0) start(upper ? full : mid, b, rate, vehicle >= 2);
       // Pitch down a second copy through the same limited effects bus.
-      if (victory) start(full, effects, rate * 0.58);
+      if (victory) victoryBoom = start(full, effects, rate * 0.58);
     },
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),
     collapse: (rate: number) => start(sounds.collapse, scene.contact.input, rate),
-    silence() {
+    endFilm() {
+      if (!victoryBoom) return;
+      playing.delete(victoryBoom);
+      victoryBoom.stop();
+      victoryBoom.disconnect();
+      victoryBoom = undefined;
+    },
+    silence(keepVictory = false) {
       outdoors.stop();
-      stopEffects();
+      stopEffects(keepVictory);
     },
   };
 }

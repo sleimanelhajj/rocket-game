@@ -27,8 +27,14 @@ function touchScreen() {
   return window.matchMedia?.('(pointer: coarse)').matches;
 }
 export function FlightHint({ hud, view, settings }: { hud: HudView; view: CareerView; settings: Settings }) {
-  if (hud.phase.value === 'damaged' || hud.phase.value === 'crashed' || hud.fuelFraction.value <= 0)
-    return null;
+  if (hud.phase.value === 'crashed') return null;
+  if (view.interception?.value)
+    return (
+      <small role="alert" class="hud__coach">
+        Interceptor inbound!
+      </small>
+    );
+  if (hud.phase.value === 'damaged' || hud.fuelFraction.value <= 0) return null;
   const touch = touchScreen();
   const slow = touch ? 'Slide THR down' : 'Right click';
   const steer = touch
@@ -38,10 +44,10 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
     : settings.steering === 'wasd'
       ? 'WASD to steer'
       : 'Move mouse to steer';
-  const save = hud.fuelFraction.value < 0.5 && !view.unlimitedFuel.value;
+  const save = !!view.conserve?.value && !view.unlimitedFuel.value;
   return (
     <small class="hud__coach">
-      {save ? slow + ' to save fuel' : steer}
+      {save ? 'Top speed · ' + slow + ' to 50% to save fuel' : steer}
       {!touch && !save && (
         <>
           <br />

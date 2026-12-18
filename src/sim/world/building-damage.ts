@@ -25,7 +25,7 @@ function validStrike(hit: TreeStrike) {
   return (
     [x, y, z, radius, power].every((n) => Number.isFinite(n) && Math.abs(n) <= 100000) &&
     radius >= 10 &&
-    radius <= 240 &&
+    radius <= 720 &&
     power >= 1 &&
     power <= 2
   );
@@ -69,11 +69,17 @@ export function readDamage(raw: unknown): DamageMap {
   return out.size ? out : NO_DAMAGE;
 }
 
+/** Game metres per playback second. A larger front clears the same framing on the same beat. */
+export function frontSpeed(radius: number) {
+  return 45 + radius * 2.8;
+}
+
 export function fullyBroken(fraction: number, y: number, box: Dimensions, radius: number, power: number) {
   return (
-    (power >= 1.6 && fraction < 0.45) ||
-    radius * (1 - fraction) > Math.max(box[0], box[2]) * 0.9 ||
-    (fraction < 0.1 && y < box[1] * 0.85)
+    fraction < 0.36 &&
+    (power >= 1.6 ||
+      radius * (1 - fraction) > Math.max(box[0], box[2]) * 0.9 ||
+      (fraction < 0.1 && y < box[1] * 0.85))
   );
 }
 export function damageAfter(
@@ -100,10 +106,10 @@ export function damageAfter(
     );
     if (!direct && d >= radius) return;
     const full =
-      direct ||
-      !!old ||
+      (direct && d / radius < 0.36) ||
+      (!!old && d / radius < 0.12) ||
       (course
-        ? radius >= Math.hypot(dx, dz) + Math.min(box[0], box[2]) * 0.3
+        ? d / radius < 0.36 && radius >= Math.hypot(dx, dz) + Math.min(box[0], box[2]) * 0.3
         : fullyBroken(d / radius, dy, box, radius, power));
     (next ??= new Map(previous)).set(key, { x: at.x, y: at.y, z: at.z, radius, power, full });
   }
@@ -111,7 +117,7 @@ export function damageAfter(
     if (t.model === 'Barracks' || t.model === 'Hangar' || t.model === 'Headquarters')
       affect(t, t.size, 0, 'target:' + t.id, true, hit?.id === t.id);
   }
-  if (world.source === 'authored' && world.halfExtent >= 30000) {
+  if (world.source === 'authored' && world.halfExtent >= 20000) {
     for (const site of citySites(world)) {
       if (Math.hypot(at.x - site.x, at.z - site.z) > site.radius + radius) continue;
       for (const p of site.objects) {

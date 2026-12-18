@@ -13,7 +13,8 @@ import {
 import type { CourseTarget } from '@/config/target-course';
 import { settledBuildings } from './settled-buildings';
 import { NO_DAMAGE, type DamageMap } from '@/sim/world/building-damage';
-import { CITY_BLOCKS, CITY_BOXES, type CitySite } from '@/config/city-sites';
+import { CITY_BOXES, type CitySite } from '@/config/city-sites';
+import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
 import { addCityGardens } from './city-gardens';
 import { loadModel } from './packed-model';
 import { walkerPose, type StreetImpact } from './city-walkers';
@@ -49,14 +50,11 @@ function streets(site: CitySite, ground: number) {
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   };
   const { x, z } = site;
-  rect(x, z, 888, 792, 0.045, 0x999990);
-  for (const i of CITY_BLOCKS)
-    for (const j of CITY_BLOCKS) {
-      const dx = i * 108,
-        dz = j * 96;
-      rect(x + dx, z + dz, 85, 74, 0.065, 0xb8b4a7);
-      rect(x + dx, z + dz, 79, 68, 0.08, 0x878884);
-    }
+  for (const { dx, dz } of site.blocks ?? []) {
+    rect(x + dx, z + dz, 108, 96, 0.045, 0x999990);
+    rect(x + dx, z + dz, 85, 74, 0.065, 0xb8b4a7);
+    rect(x + dx, z + dz, 79, 68, 0.08, 0x878884);
+  }
   for (const r of site.roads) {
     const vertical = r.depth > r.width;
     rect(r.x, r.z, r.width, r.depth, r.plaza ? 0.15 : vertical ? 0.1 : 0.115, r.plaza ? 0x767773 : 0x42464a);
@@ -68,7 +66,8 @@ function streets(site: CitySite, ground: number) {
       rect(cx, cz, vertical ? w : l, vertical ? l : w, 0.165, c);
     };
     const spacing = vertical ? 96 : 108;
-    for (const k of CITY_BLOCKS) {
+    const halfBlocks = Math.round((vertical ? r.depth : r.width) / spacing) / 2;
+    for (let k = 0.5 - halfBlocks; k < halfBlocks; k++) {
       for (let i = -3; i <= 3; i++) along(k * spacing + i * 10, 0, 5, 0.28, 0xd7c593);
       for (const side of [-1, 1]) {
         along(k * spacing, side * 5, spacing - 28, 0.2, 0xbfc1bb);
@@ -88,7 +87,13 @@ function streets(site: CitySite, ground: number) {
   return surface;
 }
 
-function buildDistrict(scene: Scene, site: CitySite, kit: Group, targets: readonly CourseTarget[]) {
+function buildDistrict(
+  scene: Scene,
+  site: CitySite,
+  kit: Group,
+  targets: readonly CourseTarget[],
+  highwayMaterial: () => ReturnType<typeof roadMaterial>,
+) {
   const group = new Group(),
     near = new Group(),
     far = new Group();
@@ -97,6 +102,15 @@ function buildDistrict(scene: Scene, site: CitySite, kit: Group, targets: readon
   const ground = site.objects[0]!.y;
   const asphalt = streets(site, ground);
   group.add(near, far, asphalt);
+  const highways = (site.links ?? []).map((link) => {
+    const origin = link.rows[0]!;
+    const road = new Mesh(roadGeometry(origin, link), highwayMaterial());
+    road.position.set(origin.x, origin.y + 0.12, origin.z);
+    road.receiveShadow = true;
+    road.name = 'Intercity road';
+    group.add(road);
+    return road;
+  });
   const releaseGardens = addCityGardens(scene, near, site);
   const transform = new Object3D();
   function batch(parent: Group, name: string, count: number) {
@@ -114,11 +128,11 @@ function buildDistrict(scene: Scene, site: CitySite, kit: Group, targets: readon
     if (!pieces.length) continue;
     const isBuilding = box[1] > 6;
     // The distant skyline needs only one draw per type. Split the close view
-    // into nine neighbourhoods so flying past one edge doesn't draw every window.
+    // into neighbourhoods so flying past one edge doesn't draw every window.
     const simple = isBuilding ? batch(far, name + 'Far', pieces.length) : undefined;
     const sectors = new Map<number, typeof pieces>();
     for (const p of pieces) {
-      const key = isBuilding ? Math.round((p.x - site.x) / 324) + 3 * Math.round((p.z - site.z) / 288) : 0;
+      const key = isBuilding ? Math.round((p.x - site.x) / 324) + 5 * Math.round((p.z - site.z) / 288) : 0;
       const sector = sectors.get(key);
       if (sector) sector.push(p);
       else sectors.set(key, [p]);
@@ -195,6 +209,7 @@ function buildDistrict(scene: Scene, site: CitySite, kit: Group, targets: readon
     group.traverse((o) => {
       if (o instanceof InstancedMesh) o.dispose();
     });
+    for (const road of highways) road.geometry.dispose();
     asphalt.geometry.dispose();
     asphalt.material.dispose();
   }
@@ -217,6 +232,16 @@ export function createCityView(
   targets: readonly CourseTarget[] = [],
 ) {
   const districts = new Map<CitySite, ReturnType<typeof buildDistrict>>();
+  let asphalt: ReturnType<typeof roadMaterial> | undefined;
+  const highwayMaterial = () => {
+    if (!asphalt) {
+      asphalt = roadMaterial(scene, 'asphalt', roadTexture());
+      asphalt.polygonOffset = true;
+      asphalt.polygonOffsetFactor = -1;
+      asphalt.polygonOffsetUnits = -2;
+    }
+    return asphalt;
+  };
   let failed = false,
     loading = false,
     disposed = false,
@@ -255,7 +280,7 @@ export function createCityView(
         continue;
       }
       if (!district) {
-        district = buildDistrict(scene, site, kit, targets);
+        district = buildDistrict(scene, site, kit, targets, highwayMaterial);
         districts.set(site, district);
         scene.add(district.group);
       }
@@ -265,6 +290,9 @@ export function createCityView(
   }
   return {
     update,
+    get library() {
+      return kit;
+    },
     impact(at: FocusPoint, reach: number, time: number) {
       blast = { x: at.x, y: at.y, z: at.z, reach, time, elapsed: 0 };
       update(true, at, time, 0);
@@ -283,6 +311,8 @@ export function createCityView(
         d.dispose();
       }
       districts.clear();
+      asphalt?.map?.dispose();
+      asphalt?.dispose();
       if (kit) disposeKit(kit);
     },
   };

@@ -5,11 +5,11 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course](target-course.md), [Civilian scenery](civilian-scenery.md) |
-| Owner files | `src/render/environment/city-gardens.test.ts`, `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
+| Owner files | `src/render/environment/{city-gardens.test,city-view,city-view.test,road-surface}.ts`, `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
 
 ## Layout
 
-Use the compact course positions for authored Distance Run. Place a city around each of these five military props. Keep the streets, shops and other scenery after a clear. Leave the original settlements and both truck routes in place. Leave procedural terrain alone.
+Use the compact course positions for authored Distance Run. Preserve these five original district seeds. Keep the streets, shops and other scenery after a clear. Retain rural settlements and the valley truck. Leave procedural terrain alone.
 
 | Name | ID | Character |
 |---|---:|---|
@@ -21,11 +21,11 @@ Use the compact course positions for authored Distance Run. Place a city around 
 
 Westburn and Eastbank flank the opening flight beyond the first small village. Lochside, Bracken, Northgate and Stonecross line the route north. Each of these six cities hosts one objective on an existing lot. Their seeds are independent of career IDs.
 
-Use eight by eight blocks on a 108 × 96 m grid. Set 16 m streets around the blocks and a 22 m north–south avenue through a 104 × 88 m square. Keep the plaza clear. Buildings on an approach can absorb hits until demolished. Vary building density, skylines and curb parking by district. Keep people on straight sidewalks clear of vehicle lanes. The plaza, street life and variation between buildings draw on the [Cinematic City overview](https://github.com/Prithvi-Web/cinematic-city-blender). All positions and models are original.
+Start with eight by eight blocks on a 108 × 96 m grid. Set 16 m streets around the blocks and a 22 m north–south avenue through a 104 × 88 m square. Keep the plaza clear. Buildings on an approach can absorb hits until demolished. Vary building density, skylines and curb parking by district. Keep people on straight sidewalks clear of vehicle lanes. The plaza, street life and variation between buildings draw on the [Cinematic City overview](https://github.com/Prithvi-Web/cinematic-city-blender). All positions and models are original.
 
-Grade a 448 × 400 m half-extent into the existing target area, excluding vegetation. Use the existing shore and apron protection and two-cell blend. A 600 m radius encloses each district. The shared layout supplies world coordinates, base elevation, yaw in radians, road rectangles, a plaza flag and walker origins and displacements.
+Grade a 665 × 400 m half-extent into the existing target area, excluding vegetation. Use the existing shore and apron protection and two-cell blend. A 770 m radius encloses each district. The shared layout supplies world coordinates, base elevation, yaw in radians, road rectangles, a plaza flag and walker origins and displacements.
 
-Keep one objective per original plaza. The [course table](target-course.md#course) gives the remaining objectives and first-clear awards.
+Keep one objective per city. Kilbrae has the plaza radar, and the other cities use actual buildings. The [course table](target-course.md#course) gives the remaining objectives and first-clear awards.
 
 ## Contacts
 
@@ -47,9 +47,19 @@ Use swept boxes at authored yaw for all static city models, including parked car
 
 - [x] Verify dry, level streets and footprints, clear sidewalks and no building overlaps on Island 01.
 - [x] Check swept contacts after a clear, saved obstruction removal and the existing settlements.
-- [x] Check 18 urban contacts across eleven cities and test [campaign progression](campaign-pacing.md) separately.
+- [x] Check 11 urban contacts across eleven cities and test [campaign progression](campaign-pacing.md) separately.
+
+## 12 km course
+
+The 11 districts have 2,714 buildings, an increase of 492. Two columns of cities share north–south avenues and a road from Lochside to Bracken connects both sides. Reserve the connecting roads from vegetation, including their shoulders. Terrace four hillside districts so the links rise less than 0.36 m per horizontal metre.
+
+Give all eleven towns distinct street outlines with corner cutbacks and varied neighbourhood widths. Add winding east–west links, a village spur and an airfield approach. Road grading must preserve the airport, building foundations and village contacts.
 
 ## Changelog
+
+- 2026-12-18 — Verified 11 different outlines and 14 graded links including three crossings, the airfield and two villages.
+
+- 2026-12-18 — Each city gains 20 edge blocks and 80 buildings.
 
 - 2026-12-18 — Moved all eleven districts and kept all 2,222 building lots. Checked 18 urban objectives and one remaining plaza objective per original district.
 
@@ -73,4 +83,4 @@ Use swept boxes at authored yaw for all static city models, including parked car
 
 ### Compact map — implemented
 
-Preserve each local street grid and building count. Keep vehicle clearances, routes, safehouses, rubble, level foundations and existing building scales. Fit the eleven districts to the 6.75× Distance Run grid. Reuse individual high rises, offices and depots as objectives. Test direct contacts, persisted destruction and multi-building damage at large game radii. Owners include `src/config/{target-course,city-sites}.ts`, `src/sim/world/command-posts.test.ts` and `src/render/environment/city-view.ts`.
+Preserve each original downtown block. Keep vehicle clearances, routes, safehouses, rubble, level foundations and existing building scales. Fit the eleven districts to the 4× Distance Run grid. Reuse individual high rises, offices and depots as objectives. Test direct contacts, persisted destruction and multi-building damage at large game radii. Owners include `src/config/{target-course,city-sites}.ts`, `src/sim/world/command-posts.test.ts` and `src/render/environment/city-view.ts`.

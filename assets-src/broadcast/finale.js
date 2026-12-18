@@ -47,6 +47,35 @@ export async function shoot({
         0.04 * s,
       );
   for (let i = -5; i <= 5; i++) place(3, 'Depot', i * 32, 0, -175 - Math.cos(i * 6) * 12, 0.7, 0.2);
+  // The south apron gets its own low tracking shot before the skyline collapses.
+  const parked = [];
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 5; j++) {
+      const depth = 49 + 23 * j;
+      parked.push(place(3, j % 2 ? 'JetB' : 'JetA', side * 25, 0, depth, 1.45, side * 0.47));
+      parked.push(place(3, 'Tank', side * 7, 0, depth + 4, 1.18, -0.19 * side));
+    }
+    place(3, 'Hangar', side * 111, 0, 76, 1.35, -side * 1.57);
+    place(3, 'DefenceBattery', side * 59, 0, 34, 1.55, 0.2);
+    for (let j = 0; j < 4; j++)
+      place(3, 'Tower', side * (99 + 30 * j), 0, -60 + Math.cos(j) * 16, 1.3 + j * 0.19);
+  }
+  for (const o of parked) o.userData.origin = o.position.clone();
+  const backdrop = base.getObjectByName('Highlands');
+  if (backdrop) {
+    const pos = backdrop.geometry.clone();
+    backdrop.geometry = pos;
+    const pts = pos.attributes.position;
+    for (let i = 0; i < pts.count; i++) {
+      const x = pts.getX(i),
+        z = pts.getZ(i);
+      const edge = Math.max(Math.abs(x) - 185, z - 204, -z - 149);
+      pts.setY(i, edge <= 0 ? -0.15 : pts.getY(i) * Math.min(1, edge / 116));
+    }
+    pos.computeVertexNormals();
+    const slab = base.getObjectByName('Hardstand');
+    if (slab) slab.scale.set(3.3, 1, 3.3);
+  }
   const smash = [];
   for (const o of base.children) {
     if (!o.isMesh || ['Highlands', 'Hardstand', 'Striping'].includes(o.name)) continue;
@@ -113,13 +142,14 @@ export async function shoot({
   const exterior = base.children.filter((o) => !['Highlands', 'Hardstand', 'Striping'].includes(o.name));
   return (window.drawFrame = (t) => {
     const inside = t < 4.55;
-    const age = inside ? t - 0.65 : t - 2.27;
+    const apron = !inside && t < 7.35;
+    const age = inside ? t - 0.65 : apron ? 3.1 + (t - 4.55) * 0.43 : 2.01 + (t - 7.35) * 0.89;
     const z = -407 + age * 116;
-    const hit = inside ? 3.95 : 5.53;
+    const hit = inside ? 3.95 : apron ? 6.42 : 8.74;
     const tremor = Math.exp(-Math.abs(t - hit) * 3.1);
     room.visible = inside;
     for (const o of exterior) o.visible = !inside || Math.abs(o.position.x) > 35 || o.position.z < -55;
-    const view = inside ? ease(t / 4.55) : ease((t - 4.55) / 4.5);
+    const view = inside ? ease(t / 4.55) : apron ? ease((t - 4.55) / 2.8) : ease((t - 7.35) / 4.75);
     if (inside) {
       camera.position.set(-0.83 + view * 0.46, 33.71 + 0.15 * view, 1.46 - 0.59 * view);
       camera.lookAt(0.09, 33.5 + view * 0.23, -0.92);
@@ -127,10 +157,23 @@ export async function shoot({
       pivot.rotation.y = -0.75 + 0.97 * ease(t / 1.67) - 0.56 * ease((t - 3.5) / 0.56);
       pivot.rotation.x = -0.04 - 0.24 * ease((t - 1) / 1.82) + 0.49 * ease((t - 3.5) / 0.46);
       coat.rotation.z = 0.05 * ease((t - 3.58) / 0.44);
+    } else if (apron) {
+      camera.position.set(-3 + view * 14, 20 + view * 15, 148 + 28 * view);
+      camera.lookAt(2, 7 + 13 * view, 70);
+      camera.fov = 60;
     } else {
-      camera.position.set(130 - 113 * view, 72 + view * 55, 148 + view * 153);
-      camera.lookAt(0, 22, -28 + view * 45);
-      camera.fov = 48;
+      camera.position.set(260 - 185 * view, 174 + view * 176, 246 + view * 221);
+      camera.lookAt(0, 22, -28 + view * 80);
+      camera.fov = 51;
+    }
+    for (const o of parked) {
+      const pos = o.userData.origin;
+      const u = clamp((z - pos.z + 33) / 96);
+      o.position.copy(pos);
+      o.position.y += Math.sin(Math.PI * u) * (o.name === 'Tank' ? 6 : 21);
+      o.position.z += u * 37;
+      o.rotation.z = u * (pos.x < 0 ? -1 : 1) * 2.65;
+      o.rotation.x = -u * 1.76;
     }
     camera.rotateZ(0.013 * Math.sin(t * 75) * tremor);
     camera.rotateX(0.009 * Math.sin(t * 51) * tremor);
@@ -147,7 +190,15 @@ export async function shoot({
     for (const { p, start, o } of smash) {
       if (inside) continue;
       const dt = Math.max(0, (z - o.position.z + 49) / 116);
-      if (!dt) continue;
+      if (!dt) {
+        if (o.userData.shattered) {
+          p.array.set(start);
+          p.needsUpdate = true;
+          o.userData.shattered = false;
+        }
+        continue;
+      }
+      o.userData.shattered = true;
       for (let i = 0; i < start.length; i += 9) {
         const y = start[i + 1],
           sx = start[i],
@@ -210,9 +261,10 @@ export async function shoot({
       wash('#fff7e0', Math.exp(-t * 6) + ease((t - 3.58) / 0.71));
       if (t > 0.72 && t < 3.65) wash('#ffdb91', 0.55 * Math.exp(-3 * (t - 0.72)));
     } else wash('#fff9e7', 1 - ease((t - 4.55) / 0.38));
-    wash('#050b12', ease((t - 7.32) / 1.66));
-    if (t > 7.2) {
-      ctx.globalAlpha = ease((t - 7.2) / 0.9);
+    if (!inside) wash('#ffdfad', 0.29 * Math.exp(-Math.abs(t - hit) * 8));
+    wash('#050b12', ease((t - 10.75) / 2.15));
+    if (t > 10.86) {
+      ctx.globalAlpha = ease((t - 10.86) / 0.9);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffb45d';
       ctx.font = 'bold 18px Arial';

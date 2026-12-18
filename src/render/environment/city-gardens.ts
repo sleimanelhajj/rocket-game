@@ -55,6 +55,8 @@ export function addCityGardens(scene: Scene, parent: Group, site: CitySite): () 
     for (const [col, dx] of CITY_LOT_X.entries()) {
       const x = site.x + dx,
         z = site.z + dz;
+      if (site.blocks && !site.blocks.some((b) => Math.abs(b.dx - dx) < 54 && Math.abs(b.dz - dz) < 48))
+        continue;
       if (site.objects.some((o) => o.x === x && o.z === z)) continue;
       if (
         site.roads.some((r) => Math.abs(x - r.x) < 17 + r.width / 2 && Math.abs(z - r.z) < 13 + r.depth / 2)

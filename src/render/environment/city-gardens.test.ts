@@ -10,8 +10,8 @@ import {
   Scene,
   Vector3,
 } from 'three/webgpu';
-import { CIVIC_CENTRES, citySites, CITY_BOXES } from '@/config/city-sites';
-import { TARGETS } from '@/config/target-course';
+import { citySites, CITY_BOXES } from '@/config/city-sites';
+import { COURSE_PAD_Z, TARGETS } from '@/config/target-course';
 import { registerVillagePlants } from './civilian-scenery';
 import { createSceneryImpact } from './scenery-impact';
 import { addCityGardens } from './city-gardens';
@@ -20,7 +20,7 @@ import { setTreeStrikes } from './tree-strikes';
 const targets = TARGETS.map((t) => ({
   ...t,
   x: t.east,
-  z: -t.north,
+  z: COURSE_PAD_Z - t.north,
   y: 20,
   range: Math.hypot(t.east, t.north),
 }));
@@ -56,7 +56,7 @@ it.each(sites)('keeps $name parks off roads, occupied lots, walks and objectives
   const p = surface.geometry.getAttribute('position');
   expect(p.count).toBeGreaterThan(0);
   expect(targets.filter((t) => Math.hypot(t.x - site.x, t.z - site.z) < 100)).toHaveLength(
-    CIVIC_CENTRES.some((c) => c.name === site.name) ? 0 : 1,
+    site.name === 'Kilbrae' ? 1 : 0,
   );
   const outside = (x: number, z: number, margin: number) => {
     const clear = (cx: number, cz: number, w: number, d: number) =>

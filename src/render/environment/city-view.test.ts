@@ -4,6 +4,7 @@ import { createSceneryImpact } from './scenery-impact';
 import { Vector3, Group, InstancedMesh, Scene } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCityView, districtFrame } from './city-view';
+import { buildRoute } from '@/sim/world/course-roads';
 import { walkerPose } from './city-walkers';
 
 const path = { x: 0, z: 0, dx: 60, dz: 0 };
@@ -12,6 +13,15 @@ const site = {
   x: 0,
   z: 0,
   radius: 320,
+  links: [
+    buildRoute(
+      [
+        { x: 0, z: -200, halfWidth: 8 },
+        { x: 0, z: -260, halfWidth: 8 },
+      ],
+      () => 0,
+    ),
+  ],
   roads: [{ x: 0, z: 0, width: 16, depth: 400 }],
   walkers: [path],
   objects: [{ x: 0, y: 0, z: 0, yaw: 0, model: 'Tower' }],
@@ -39,7 +49,7 @@ it('defers loading outside streaming range, swaps tiers, freezes the damaged cit
   });
   expect(shown()).not.toContain('Pedestrian');
   draw(100);
-  expect(shown()).toEqual(expect.arrayContaining(['Tower', 'Streets', 'Pedestrian']));
+  expect(shown()).toEqual(expect.arrayContaining(['Tower', 'Streets', 'Intercity road', 'Pedestrian']));
   expect(shown()).not.toContain('TowerFar');
   const tower = scene.getObjectByName('Tower') as InstancedMesh;
   expect(tower.userData.impactKind).toBe('building');

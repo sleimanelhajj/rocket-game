@@ -6,54 +6,44 @@ Owner files — `src/config/career.ts`, `src/game/{campaign-pacing.test,campaign
 
 ## Contract
 
-Measure from a fresh career through the final first clear, in course order, across all 30 objectives.
-Aim for 40 minutes without optional rewards and 30 minutes with successful optional rewards.
-Include 30 seconds per reward video and four seconds between launches for results, shopping and retry.
-Count the full 18-second intro, [11-second flyover](opening-route.md), 3.4 seconds of impact after ordinary attempts and 0.9 seconds on victory, and one briefing per clear.
-Allow five seconds for plot clips, 4.5 for command sites and three for equipment and nine seconds for the ending.
-Freeze defence during playback. Include normal fuel, daily awards on a fixed day, real vehicle
-gates and prices, and no practice, reset or network delays. Both paths must buy all four vehicles.
-Check that the final approach has Sarmat with Warhead 40 and that at least 90% of ordinary earnings come from distance. Preserve saved purchases and balances.
+Measure all 20 clears at 70% accuracy on reachable attempts. Target 30 minutes
+without rewards and 20–25 with optional rewards, including 30 seconds per video.
+Start fresh, use normal fuel and count full misses through landing, breach or
+course exit. Require Sarmat, Fuel, Propulsion and Warhead 40 and a paid nuclear
+upgrade before victory.
 
-## Verification
+## Model and results
 
-Replay the island at 60 Hz with the same controls and scripted hit schedule in both paths.
-Log attempts, claims, vehicle entry, breaches and elapsed time. Check each budget within two minutes.
-Treat the estimates as a regression model. Marker contact and real player accuracy need separate checks.
+The test starts on January 2, 1970 for repeatable daily tasks. At 60 Hz it
+flies the island from the default angle at full throttle. A reachable approach
+passes the active objective’s range with its required upgrades. It uses the
+moving scout distance and the 10.5 km victory marker. Miss approaches one,
+four and seven in every ten. Short flights and breaches still cost time.
+The timing model credits a hit at range and lets a miss fly to its end.
+This estimates progression. Steering, last-second turns, precise contact and
+extra browsing can change a player's time.
 
-## Model
+Allow 18 seconds for the intro, 11 for the flyover, four between attempts,
+3.4 for ordinary impacts, one for victory and thirteen for the ending. Briefings
+take three seconds for equipment, 4.5 for command sites or five for plot clips.
+Advance defence in flight and between attempts. Pause it for reward playback.
 
-- Start on January 2, 1970 local time for repeatable daily tasks. Use the island heightmap,
-  default angle and full throttle. End each attempt at crash, breach or nominal objective range.
-  Update scout range as it approaches. Use the final mission’s 17 km zone in place of the fortress range. Bank the actual distance and any incidental interception bonus. Defence advances in flight and
-  between attempts. Workshop arrivals are safe.
-- Use the same practiced-player assumption on both routes. Miss the first reachable approach
-  of each five, then clear the next four. Short flights and breaches cost time without using
-  up an accuracy slot. For sensitivity, replay at 60% with hits on approaches two, four and five.
-- Buy the cheapest level first, then the next vehicle as soon as the shop permits it.
-  In the optional route, take permanent upgrades on the first two eligible attempts with each of the first four vehicles.
-  Stop after eight successful claims. Use the production grant logic and unchanged vehicle caps.
-  The playback charge adds four minutes to this route. No external provider runs in the test.
-- Stop after the ending film, before any further shopping. This estimates an experienced player's
-  time to finish the course. Steering, actual contact, time spent past a missed objective,
-  extra browsing and network waits can change that time. Separate tests check the opening flights, all active contact volumes and the removal of an intervening block.
+Buy the cheapest level available, then each new vehicle. On Sarmat buy Fuel,
+Propulsion and Warhead to 40 in that order, then pay $5,000 for the final
+upgrade. The video route takes two permanent upgrade rewards with each of the
+first four vehicles. These include the extra distance payout. The eight videos
+take four minutes in total.
 
-## Measurements
+| Videos | Attempts | Vehicle purchase attempts | Breaches | Distance pay | Ordinary pay | Minutes |
+|---:|---:|---|---:|---:|---:|---:|
+| 0 | 72 | 27, 39, 51, 62 | 1 | $80,160 | $81,849 | 29.02 |
+| 8 | 51 | 17, 24, 33, 40 | 0 | $72,743 | $74,532 | 24.54 |
 
-Vehicle entries list the attempt after which each purchase was made, in fleet order.
-The 40 and 30 minute goals apply to practiced play. The 60% replay checks upper limits of
-55 and 42 minutes respectively.
-
-| Reachable accuracy | Claims | Attempts | Vehicle entries | Breaches | Minutes |
-|---|---:|---:|---|---:|---:|
-| 80% | 0 | 73 | 22, 36, 56, 69 | 1 | 39.78 |
-| 80% | 8 | 52 | 14, 23, 37, 46 | 1 | 31.42 |
-| 60% | 0 | 80 | 22, 37, 58, 72 | 2 | 41.76 |
-| 60% | 8 | 62 | 14, 24, 41, 51 | 1 | 34.03 |
-
-Distance paid $123,157 of $126,056 in ordinary earnings on the practiced route without videos
-and $107,137 of $109,861 on the equivalent route with videos. Both had Sarmat and Warhead 40
-before the first attempt at the final mission.
+At five-degree launch intervals the five capped vehicles reached 853, 2,743,
+5,654, 8,709 and 12,000 m respectively. Sarmat's furthest powered sample
+was 11,141 m. Every full-power arrival at the course limit included at
+least half a second of unpowered flight. Throttle conservation extends
+the burn within the powered reserve. Separate fixed-step tests fly the first three sites and confirm a finite-fuel win on the real course from the default pad.
 
 ## Reproduction
 
@@ -65,6 +55,10 @@ npm test -- src/game/campaign-pacing.test.ts --silent=false
 ```
 
 ## Changelog
+
+- Account for the full 13-second finale and rerun both scenarios on the final terrain.
+
+- Set 12 km timing targets and include the cost of the final purchase and full misses.
 
 - Measured the 30-objective route with one level per open track for each upgrade video. Check distance share and readiness for the finale before its first launch.
 

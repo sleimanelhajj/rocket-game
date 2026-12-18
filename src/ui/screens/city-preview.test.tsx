@@ -20,18 +20,18 @@ it('previews even after completion, toggles off and restores the view on exit', 
   const view = {
     selected: signal(0),
     targets: [],
-    cityNames: ['Dunrock', ...CIVIC_CENTRES.map((c) => c.name)],
+    cityNames: CIVIC_CENTRES.map((c) => c.name),
     previewCity,
   } as unknown as CareerView;
   const ui = render(<TargetList view={view} units="metric" />);
   const b = screen.getByText('Dunrock');
   fireEvent.click(b);
-  expect(previewCity).toHaveBeenLastCalledWith(0);
+  expect(previewCity).toHaveBeenLastCalledWith(view.cityNames!.indexOf('Dunrock'));
   fireEvent.click(b);
   expect(previewCity).toHaveBeenLastCalledWith(null);
   fireEvent.click(b);
   fireEvent.click(screen.getByText('Stonecross'));
-  expect(previewCity).toHaveBeenLastCalledWith(6);
+  expect(previewCity).toHaveBeenLastCalledWith(view.cityNames!.indexOf('Stonecross'));
   ui.unmount();
   expect(previewCity).toHaveBeenLastCalledWith(null);
 });

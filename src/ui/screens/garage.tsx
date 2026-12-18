@@ -1,4 +1,5 @@
 /** Career garage and results. Spec: screens.md §9. */
+import { impactStyle } from '@/config/effects';
 import { TARGETS } from '@/config/target-course';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { UnitSystem } from '@/config/settings-defaults';
@@ -29,7 +30,8 @@ import {
 import { Button, cx, IconBack, IconButton, IconPlay, IconRestart, Toggle } from '@/ui/components';
 import type { CareerView, UiActions } from '@/ui/app-shell/types';
 import { cash, formatDistance, formatSpeed, lossLabel } from '@/ui/hud/format';
-import { canEquip, COURSE_RANGE } from '@/config/finale';
+import { Payload } from './payload';
+import { COURSE_RANGE } from '@/config/finale';
 import { MissionBrief, TargetList } from './target-list';
 import { DailyChallenges, watchDate } from './daily-challenges';
 import './garage.css';
@@ -202,7 +204,12 @@ interface UpgradeProps {
 function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
-  const editing = view.testUpgrades.value;
+  const editing = view.testUpgrades.value && !view.previewMission?.value;
+  const boosted =
+    track === 'radius' &&
+    view.nuclear?.value &&
+    profile.vehicle === 4 &&
+    profile.levels.warhead === MAX_LEVEL;
   const level = profile.levels[track];
   const cost = nextCost(profile, track);
   const name = TRACK_NAMES[track];
@@ -221,12 +228,14 @@ function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
           {cap ? level + '/' + cap : 'Locked'}
         </span>
         <small>
-          {!cap
-            ? 'Available on ' +
-              VEHICLES.find((_, vehicle) => trackCap({ ...profile, vehicle }, track) > 0)?.name
-            : practice
-              ? installedBenefit(profile, track, view.unlimitedFuel.value, editing)
-              : benefit(profile, track, cost === null)}
+          {boosted
+            ? impactStyle(profile.levels, true).reach + ' m blast · 3×'
+            : !cap
+              ? 'Available on ' +
+                VEHICLES.find((_, vehicle) => trackCap({ ...profile, vehicle }, track) > 0)?.name
+              : practice
+                ? installedBenefit(profile, track, view.unlimitedFuel.value, editing)
+                : benefit(profile, track, cost === null)}
         </small>
         {!editing && cap > 0 && (
           <span class="garage__meter" aria-hidden="true">
@@ -359,7 +368,9 @@ interface GarageProps {
 
 function victory(view: CareerView) {
   const hit = view.hit.value;
-  return !view.runPractice.value && hit && hit.id === TARGETS.at(-1)?.id;
+  return (
+    (!view.runPractice.value || view.previewMission?.value === 30) && hit && hit.id === TARGETS.at(-1)?.id
+  );
 }
 
 function RunSummary({
@@ -609,6 +620,21 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                 shockwave={shockwave}
               />
             )}
+            {view.previewMission?.value && (
+              <div class="garage__preview">
+                <span>Preview · No rewards</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    view.exitPreview?.();
+                    setPage('Garage');
+                  }}
+                >
+                  Return to career
+                </Button>
+              </div>
+            )}
             <nav class="garage__pages" aria-label="Distance Run sections">
               {['Garage', 'Targets', 'Daily'].map((name) => (
                 <button type="button" key={name} aria-pressed={page === name} onClick={() => setPage(name)}>
@@ -626,7 +652,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
               {page === 'Daily' ? (
                 <DailyChallenges board={view.daily.value} units={units} practice={practice} />
               ) : page === 'Targets' ? (
-                <TargetList view={view} units={units} />
+                <TargetList view={view} units={units} onPreview={() => setPage('Garage')} />
               ) : (
                 <>
                   {(!results || (!practice && (canReset || canUndo))) && (
@@ -647,27 +673,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                     </div>
                   )}
                   <MissionBrief view={view} units={units} />
-                  {view.setNuclear &&
-                    (view.targets[view.selected.value]?.id === 30 ||
-                      (profile.vehicle === 4 && !!view.targets.length)) && (
-                      <div class="garage__finale">
-                        <Toggle
-                          label="Nuclear warhead"
-                          checked={!!view.nuclear?.value}
-                          onChange={view.setNuclear}
-                          disabled={!canEquip(profile)}
-                          description={
-                            !canEquip(profile)
-                              ? 'Final mission · Requires Sarmat and Warhead 40'
-                              : view.targets[view.selected.value]?.id !== 30
-                                ? 'Available for the last mission'
-                                : view.nuclear?.value
-                                  ? 'Hit the amber zone outside the blue shield.'
-                                  : 'Equip to defeat Voss. His shield blocks direct hits.'
-                          }
-                        />
-                      </div>
-                    )}
+                  <Payload view={view} />
                   <div class="garage__stats">
                     <div>
                       <span>Cash</span>
@@ -683,14 +689,19 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                     </div>
                   </div>
                   {!view.persistent.value && <p role="alert">Progress lasts for this session only.</p>}
-                  <div class="garage__vehicle">
+                  <div
+                    class={cx(
+                      'garage__vehicle',
+                      !!next && !practice && full === available.length && 'garage__vehicle--ready',
+                    )}
+                  >
                     <div>
                       <small>
                         Vehicle {profile.vehicle + 1} / {VEHICLES.length}
                       </small>
                       <strong>{vehicle.name}</strong>
                     </div>
-                    {view.testUpgrades.value && (
+                    {view.testUpgrades.value && !view.previewMission?.value && (
                       <label class="garage__test-rocket">
                         Practice rocket
                         <select
@@ -714,7 +725,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                           <small>
                             {full === available.length
                               ? profile.cash >= next.price
-                                ? 'Ready to buy'
+                                ? 'Buy next rocket'
                                 : cash(next.price - profile.cash) + ' to go'
                               : full + '/' + available.length + ' tracks maxed'}
                           </small>
@@ -732,6 +743,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                             }
                           }}
                         >
+                          {canBuyVehicle(profile) ? 'Buy ' : ''}
                           {cash(next.price)}
                         </Button>
                       </>
@@ -757,7 +769,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                     view={view}
                     buy={buy}
                   />
-                  <PracticeOptions view={view} />
+                  {!view.previewMission?.value && <PracticeOptions view={view} />}
                   <span class="ui-visually-hidden" role="status">
                     {notice}
                   </span>

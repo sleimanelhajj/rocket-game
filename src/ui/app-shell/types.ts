@@ -34,7 +34,20 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   selectTarget(index: number): void;
   readonly marker: ReadonlySignal<TargetMarker | null>;
   readonly hit: ReadonlySignal<CourseTarget | null>;
-  readonly incoming?: ReadonlySignal<{ name: string; seconds: number; hull: number; reward: number } | null>;
+  readonly incomingMarker?: ReadonlySignal<TargetMarker | null>;
+  readonly previewMission?: ReadonlySignal<number | null>;
+  readonly conserve?: ReadonlySignal<boolean>;
+  readonly interception?: ReadonlySignal<boolean>;
+  skipTo?(id: number): boolean;
+  exitPreview?(): boolean;
+  buyNuclear?(): boolean;
+  readonly incoming?: ReadonlySignal<{
+    name: string;
+    seconds: number;
+    hull: number;
+    reward: number;
+    firing?: boolean;
+  } | null>;
   readonly trackingIncoming?: ReadonlySignal<boolean>;
   trackIncoming?(): void;
   readonly distanceDelta?: ReadonlySignal<number | null>;

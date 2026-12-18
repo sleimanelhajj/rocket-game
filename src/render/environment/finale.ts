@@ -52,7 +52,7 @@ function createShield() {
     .pow(18);
   const shine = rim.add(seam.mul(0.44)).add(scan.mul(0.27)).saturate();
   material.colorNode = mix(vec3(0.012, 0.13, 0.48), vec3(0.09, 0.84, 1), shine);
-  material.opacityNode = shine.mul(0.72).add(0.14);
+  material.opacityNode = shine.mul(0.54).add(0.065);
   setEmissiveNode(material, vec3(0.14, 1.6, 2.3).mul(shine.pow(2)));
   const shield = new Mesh(new SphereGeometry(SHIELD_RADIUS, 96, 48), material);
   shield.name = 'finale-shield';

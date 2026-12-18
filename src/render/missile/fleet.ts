@@ -3,6 +3,7 @@ import { Group, Mesh, Vector3, MathUtils, type Object3D, type PerspectiveCamera 
 import { createExhaustFlame } from './exhaust-flame';
 import { createSpentBoosters } from './spent-booster';
 import type { MissileView } from './missile-view';
+import { boostFactor, SEJJIL_DROP, SARMAT_FIRST_DROP, SARMAT_LAST_DROP } from '@/config/arc-run';
 import type { Track } from '@/config/career';
 export const names = ['Grad', 'Tomahawk', 'Khorramshahr', 'Sejjil', 'Sarmat'];
 export const lengths = [2.73, 6.2, 13.3, 18, 35.3];
@@ -11,10 +12,10 @@ const drops = [
   [],
   [{ name: 'booster', at: 0.85, end: 0.18 }],
   [],
-  [{ name: 'StageS', at: 4.5, end: 0.435 }],
+  [{ name: 'StageS', at: SEJJIL_DROP, end: 0.435 }],
   [
-    { name: 'StageR1', at: 3.8, end: 0.38 },
-    { name: 'StageR2', at: 9.2, end: 0.635 },
+    { name: 'StageR1', at: SARMAT_FIRST_DROP, end: 0.38 },
+    { name: 'StageR2', at: SARMAT_LAST_DROP, end: 0.635 },
   ],
 ];
 export function createFleet(template: Object3D): MissileView {
@@ -135,6 +136,7 @@ export function createFleet(template: Object3D): MissileView {
       flame.object.position.copy(m.position);
       flame.object.position.z += nozzle;
       flame.object.scale.setScalar(strength);
+      if (!preview) flame.object.scale.z *= boostFactor(index, age);
       const test = !!preview && (preview.track === 'propulsion' || preview.track === 'fuel') && pulse > 0;
       flame.update(test ? pulse : throttle, engineOn || test, timeS, cruise ? 'turbofan' : 'rocket');
       object.updateMatrixWorld();

@@ -923,3 +923,125 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: #ffb85a0e;
   margin-block: 8px;
 }
+
+.garage__payload,
+.garage__vehicle--ready,
+.garage__preview,
+.garage__skip {
+  --glint: #ffd57a;
+  padding: 10px 12px;
+  margin: 6px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  background: linear-gradient(115deg, #47331dba, #151d24 75%);
+  border: 1px solid #b7864480;
+}
+.garage__payload > div {
+  flex: 1;
+  min-width: 0;
+}
+.garage__payload strong,
+.garage__payload .ui-label,
+.garage__vehicle--ready strong,
+.garage__vehicle--ready small {
+  color: var(--glint);
+}
+.garage__payload small {
+  display: block;
+  margin-top: 4px;
+  color: #dbd5c9;
+  font-size: 12px;
+}
+.garage__payload > svg {
+  width: 36px;
+  flex: none;
+  fill: currentColor;
+  color: #ffca61;
+  filter: drop-shadow(0 0 8px #ffaf3288);
+}
+.garage__vehicle--ready,
+.garage__payload--ready {
+  background: linear-gradient(112deg, #563910 0%, #322711 35%, #71521c 48%, #322711 62%, #241f17 100%);
+  background-size: 260% 100%;
+  border-color: #ffc150;
+  box-shadow:
+    inset 0 1px 0 #ffe5ac44,
+    0 0 14px #ff9b151c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garage__vehicle--ready,
+  .garage__payload--ready {
+    animation: workshop-sheen 4.8s ease-in-out infinite;
+  }
+}
+@keyframes workshop-sheen {
+  0%,
+  25% {
+    background-position: 100% 0;
+  }
+  75%,
+  100% {
+    background-position: 0 0;
+  }
+}
+.garage--results .garage__vehicle--ready {
+  order: 0;
+}
+.garage__preview {
+  margin: 0;
+  border-radius: 0;
+  justify-content: space-between;
+  color: #ffdb84;
+  font-size: 12px;
+  flex: none;
+}
+.garage__skip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  font: 600 12px var(--font-ui);
+}
+.garage__skip label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: #ffe4a3;
+}
+.garage__skip select {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  background: #10181d;
+  border: 1px solid #967c51;
+  border-radius: 5px;
+  min-height: 38px;
+}
+.garage__skip small {
+  grid-column: 1/-1;
+}
+.target-list .garage__skip button {
+  align-self: end;
+  display: block;
+  text-align: center;
+  border-radius: 6px;
+  background: #ffbc32;
+  color: #13202a;
+  font-weight: 800;
+  min-height: 38px;
+}
+@media (max-width: 480px) {
+  .garage__payload {
+    gap: 6px;
+    padding: 8px;
+  }
+  .garage__payload > svg {
+    width: 27px;
+  }
+  .garage__payload .ui-btn {
+    padding-inline: 6px;
+  }
+  .garage__payload strong {
+    font-size: 14px;
+  }
+}

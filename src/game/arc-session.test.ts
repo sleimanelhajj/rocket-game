@@ -329,13 +329,13 @@ it('keeps distance rewards after a Structure failure', () => {
   const s = createArcSession(world, ui);
   ui.openGarage();
   ui.play();
+  // Leave room to turn, then coast to a landing within the shorter course.
+  s.view.setAngle(8);
   s.view.launch();
-  // Give the sustained turn clearance before it can curl back into terrain.
   for (let i = 0; i < 265; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
   for (let i = 0; i < 155 && !s.run.damaged; i++) s.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
   expect(s.run.hud().phase).toBe('damaged');
   const atLimit = s.view.distance.value;
-  // Coast to the ground before the 20 km boundary ends this damaged run.
   for (let i = 0; i < 30000 && s.run.phase !== 'crashed'; i++)
     s.step({ ...NEUTRAL_CONTROLS, throttle: 0 }, 1 / 60);
   expect(s.run.phase).toBe('crashed');

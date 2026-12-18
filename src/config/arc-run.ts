@@ -28,3 +28,13 @@ export const ARC = {
 
 /** Make balance reachable with holds, fixed steps, analog sticks and touch. */
 export const holdsSpeed = (throttle: number) => throttle >= 0.48 && throttle <= 0.52;
+
+export const SEJJIL_DROP = 4.5;
+export const SARMAT_FIRST_DROP = 3.8;
+export const SARMAT_LAST_DROP = 9.2;
+
+export function boostFactor(vehicle: number, age: number) {
+  if (vehicle === 3 && age < SEJJIL_DROP) return 2;
+  if (vehicle === 4 && age < SARMAT_LAST_DROP) return age < SARMAT_FIRST_DROP ? 2.5 : 2;
+  return 1;
+}

@@ -7,10 +7,10 @@ it('requires the final vehicle and max warhead', () => {
 });
 it('keeps the entire marked area outside the shield', () => {
   const base = { x: 0, y: 0, z: 0 },
-    zone = { x: 0, z: 3000 };
-  expect(insideShield(base, { x: 0, y: 1999, z: 0 })).toBe(true);
-  expect(insideShield(base, { x: 0, y: 2001, z: 0 })).toBe(false);
-  expect(insideShield(base, { x: 0, y: 0, z: 2450 })).toBe(false);
-  expect(inZone(zone, { x: 0, z: 2450 })).toBe(true);
-  expect(inZone(zone, { x: 0, z: 2449 })).toBe(false);
+    zone = { x: 0, z: 1500 };
+  expect(insideShield(base, { x: 0, y: 999, z: 0 })).toBe(true);
+  expect(insideShield(base, { x: 0, y: 1001, z: 0 })).toBe(false);
+  expect(insideShield(base, { x: 0, y: 0, z: 1100 })).toBe(false);
+  expect(inZone(zone, { x: 0, z: 1100 })).toBe(true);
+  expect(inZone(zone, { x: 0, z: 1099 })).toBe(false);
 });

@@ -15,6 +15,8 @@ Verify partial and complete damage, missed impacts, another visit after reloadin
 
 ## Changelog
 
+- Delayed live swaps until the front reaches the wall. Limited total collapse to the inner 36% of blast reach and made partial damage depend on distance from the facing surface.
+
 - 2026-12-18 — Saved individual lots and objective structures in v4. Verified 13 damaged buildings, including five partial collapses, after a Chrome reload in Kilbrae. Entering practice showed the intact district. Returning to career restored the damaged district and the same wallet. Ground debris is reconstructed deterministically, so individual chips can differ from the live physics animation. Full collapses use a 1.8 m contact height. Partial collapses retain the original coarse contact box.
 
 ## Tree history and larger cities — implemented
@@ -25,6 +27,10 @@ Owner files — `src/sim/world/building-damage.ts`, `src/game/{campaign-save,car
 
 ## Compact campaign
 
-Use [map revision 2](map-migration.md) for existing player saves and reset backups. A blocking building can be destroyed on an earlier attempt. If an inactive objective already collapsed, point its live marker at its remaining rubble when it activates. Keep its award available once. Practice uses its own damage. Owners include `src/game/arc-session.ts`, `src/game/distance-goals.test.tsx`, `src/game/campaign-save.ts` and `src/sim/world/command-posts.test.ts`.
+Use [map revision 4](map-migration.md) for existing player saves and reset backups. A blocking building can be destroyed on an earlier attempt. If an inactive objective already collapsed, point its live marker at its remaining rubble when it activates. Keep its award available once. Practice uses its own damage. Owners include `src/game/arc-session.ts`, `src/game/distance-goals.test.tsx`, `src/game/campaign-save.ts` and `src/sim/world/command-posts.test.ts`.
 
 Changelog — Shared the corrected contact height with the active marker, verified practice isolation and migrated matching lots on older saves.
+
+## Impact update
+
+Chip only facing bays on wave arrival. Reserve collapse for the inner zone or direct strikes. Repeated distant grazes cannot finish a structure. Preserve strikes through 720 m.

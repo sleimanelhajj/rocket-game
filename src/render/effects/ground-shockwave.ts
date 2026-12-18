@@ -8,6 +8,7 @@ import {
   RingGeometry,
   Vector3,
 } from 'three/webgpu';
+import { frontSpeed } from '@/sim/world/building-damage';
 import type { EffectsConfig } from '@/config/effects';
 import type { GroundPlane } from './surface-response';
 import type { Point3 } from './emitters';
@@ -41,12 +42,12 @@ export function createShockwave(cfg: EffectsConfig['pressureFront'], ground: Gro
   mesh.visible = false;
   const slope = new Vector3();
   let age = 0;
-  let extent = 0;
+  let speed = 0;
   return {
     mesh,
-    start(at: Point3, floor: number, scale: number) {
+    start(at: Point3, floor: number, reach: number) {
       mesh.position.set(at.x, at.y + floor, at.z);
-      extent = cfg.radiusM * scale;
+      speed = frontSpeed(reach);
       age = 0;
       material.opacity = 0;
       mesh.visible = true;
@@ -59,12 +60,12 @@ export function createShockwave(cfg: EffectsConfig['pressureFront'], ground: Gro
         mesh.visible = false;
         return;
       }
-      const radius = extent * (1 - (1 - t) ** 2.6);
+      const radius = speed * age;
       mesh.scale.set(radius, 1, radius);
-      material.opacity = Math.min(1, 14 * t) * (1 - t * t);
+      material.opacity = Math.min(1, 14 * t) * (1 - t ** 3) ** 2;
       for (let i = 0; i < vertices.count; i++) {
         ground(vertices.getX(i) * radius, vertices.getZ(i) * radius, slope);
-        const lift = height[Math.floor(i / (segments + 1))]! * radius * 0.069;
+        const lift = height[Math.floor(i / (segments + 1))]! * Math.min(radius * 0.069, 12);
         vertices.setY(i, slope.y + 0.32 + lift);
       }
       vertices.needsUpdate = true;

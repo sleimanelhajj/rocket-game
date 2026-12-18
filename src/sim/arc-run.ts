@@ -3,10 +3,10 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { clamp, DEG2RAD, lerp, type ControlState, type Pose } from '@/core';
 import { controlStage, fuelSeconds, MACH_ONE, MAX_LEVEL, speedLimit } from '@/config/progression';
 import { hasMachShield, MAX_GAME_LOAD, structureLimit, type Career } from '@/config/career';
-import { ARC, holdsSpeed } from '@/config/arc-run';
+import { ARC, boostFactor, holdsSpeed } from '@/config/arc-run';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
 import { turnRateCapRadPerS, rollRateCapRadPerS, massKg, smoothstep } from './flight';
-import { insideShield, inZone, type Finale } from '@/config/finale';
+import { INTERCEPT_SECONDS, insideShield, inZone, type Finale } from '@/config/finale';
 import type { WorldQuery } from './world/types';
 import type { CourseTarget } from '@/config/target-course';
 import type { DamageMap } from './world/building-damage';
@@ -73,6 +73,10 @@ export class ArcRun {
   throttle = 1;
   cause: Result = 'ground';
   hit: CourseTarget | null = null;
+  interceptProgress = 0;
+  get nuclear() {
+    return this.world.nuclear ?? false;
+  }
   get intercepted() {
     return this.cause === 'shield';
   }
@@ -87,6 +91,7 @@ export class ArcRun {
     private readonly world: WorldQuery & {
       readonly targets?: readonly CourseTarget[];
       readonly finale?: Finale;
+      readonly nuclear?: boolean;
       readonly rangeLimit?: number;
       readonly damage?: DamageMap;
       readonly wrecks?: readonly CourseTarget[];
@@ -261,6 +266,13 @@ export class ArcRun {
       this.phase = this.throttle > 0 ? 'cruise' : 'coast';
       return this.throttle;
     }
+    // Finite campaign fuel also has a course budget. Taper the usable
+    // reserve over the approach, leaving the last stretch for coasting.
+    if (this.world.rangeLimit && this.throttle > 0) {
+      const remaining = this.world.rangeLimit - this.distance;
+      const reserve = clamp((remaining - 500) / 5000, 0, 1);
+      this.spent = Math.max(this.spent, this.capacity * (1 - reserve));
+    }
     const cost = Math.min(this.capacity - this.spent, this.throttle * dt);
     this.spent += cost;
     // Repeated fractions of a second can otherwise leave one phantom tick of power.
@@ -273,14 +285,20 @@ export class ArcRun {
   private nextSpeed(dt: number, power: number, ignition: number) {
     const previous = this.priorVelocity.length();
     const tipLost = this.damaged && !this.levels.controls;
-    const ceiling = this.pace * (tipLost ? ARC.damage.tipPace : 1);
+    const boost = boostFactor(this.vehicle, this.elapsed);
+    const overspeed = boost === 1 ? 1 : boost === 2 ? 1.65 : 1.8;
+    const ceiling = this.pace * (tipLost ? ARC.damage.tipPace : overspeed);
     const drive = (power - ARC.hold) / (1 - ARC.hold);
     const depart = ARC.slowFallSpeed * Math.min(1, power / ARC.hold);
     let speed = previous;
     if (drive >= 0 || previous < depart) this.coastEntry = undefined;
-    if (drive > 0 || previous < depart) {
+    if (previous > ceiling && drive >= 0 && !tipLost) {
+      speed = lerp(previous, ceiling, ease(0.8 - 0.3 * drive, dt));
+    } else if (drive > 0 || previous < depart) {
       const target = drive > 0 ? ceiling : depart;
-      const response = this.response * Math.max(drive, previous < depart ? ARC.departResponse : 0);
+      // Compensate for the higher target so launch acceleration scales just once.
+      const response =
+        this.response * Math.max((drive * boost) / overspeed, previous < depart ? ARC.departResponse : 0);
       speed = lerp(previous, target, ease(response * ignition, dt));
     } else if (drive < 0) {
       // Decay is continuous on release. A slow descent still needs to reach the surface.
@@ -366,6 +384,12 @@ export class ArcRun {
     const stride = speed * Math.cos(angle);
     const v = this.velocity.set(stride * dx, speed * Math.sin(angle), stride * dz);
     this.settleDescent(dt, power);
+    // Spend the staged hulls' extra momentum over a short glide after burnout.
+    if (this.vehicle >= 3 && this.spent >= this.capacity) {
+      const carry = Math.exp(-0.18 * dt);
+      v.x *= carry;
+      v.z *= carry;
+    }
     this.withoutSteering.copy(v);
     const pace = v.length();
     if (pace > 0) this.alignForward(v.divideScalar(pace));
@@ -442,7 +466,8 @@ export class ArcRun {
 
   private finish(cause: Result) {
     if (cause === 'ground' && !this.hit && this.world.targets?.length) {
-      this.hit = courseSplash(this.world.targets, this.position, this.elapsed, this.levels) ?? null;
+      this.hit =
+        courseSplash(this.world.targets, this.position, this.elapsed, this.levels, this.nuclear) ?? null;
     }
     this.cause = cause;
     this.phase = 'crashed';
@@ -491,7 +516,12 @@ export class ArcRun {
     const power = this.useCharge(dt);
     const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
     this.updateModelRotation(dt);
-    if (this.finale && insideShield(this.finale.base, this.position)) {
+    if (this.finale && (this.interceptProgress > 0 || insideShield(this.finale.base, this.position))) {
+      this.interceptProgress = Math.min(1, this.interceptProgress + dt / INTERCEPT_SECONDS);
+      // The scripted catch plays out even if the player touches the ground inside the dome.
+      this.position.y = Math.max(this.position.y, this.finale.base.y + 8);
+      this.ground = this.finale.base.y;
+      if (this.interceptProgress < 1) return;
       return this.finish('shield');
     }
     if (this.world.rangeLimit && this.distance >= this.world.rangeLimit) {

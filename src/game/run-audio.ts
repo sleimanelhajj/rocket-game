@@ -77,7 +77,10 @@ export function createRunAudio(
     const weather = ambient() ? ambienceVolume : 0;
     const blocked = muted?.value;
     audible = !blocked && ui.screen.value === 'flight' && !document.hidden && masterVolume > 0;
-    if (!audible || next !== runId) mixer?.silence();
+    if (!audible || next !== runId)
+      mixer?.silence(
+        !blocked && ui.screen.value === 'crashed' && next === runId && !document.hidden && masterVolume > 0,
+      );
     if (next !== runId) {
       runId = next;
       crossed = crashed = launched = burst = masonry = collapsed = false;
@@ -144,6 +147,9 @@ export function createRunAudio(
   for (const gesture of GESTURES) window.addEventListener(gesture, activate, true);
   document.addEventListener('visibilitychange', sync);
   return {
+    endFilm() {
+      mixer?.endFilm();
+    },
     environment(speed: number, wet: number) {
       if (ambient() && settings.peek().ambienceVolume > 0) output()?.environment(speed, wet);
     },

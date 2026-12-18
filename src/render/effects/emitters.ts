@@ -55,10 +55,24 @@ function puff(
   drag: number,
 ): ParticleSpec {
   return {
-    x: o.x, y: o.y, z: o.z, vx: v.x, vy: v.y, vz: v.z, lifeS,
-    startSize: size[0], endSize: size[1],
-    r0: c0[0], g0: c0[1], b0: c0[2], r1: c1[0], g1: c1[1], b1: c1[2],
-    alpha, buoyancy, drag,
+    x: o.x,
+    y: o.y,
+    z: o.z,
+    vx: v.x,
+    vy: v.y,
+    vz: v.z,
+    lifeS,
+    startSize: size[0],
+    endSize: size[1],
+    r0: c0[0],
+    g0: c0[1],
+    b0: c0[2],
+    r1: c1[0],
+    g1: c1[1],
+    b1: c1[2],
+    alpha,
+    buoyancy,
+    drag,
   };
 }
 
@@ -85,15 +99,25 @@ export function blastParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
   const b = cfg.blast;
   const smoke: ParticleSpec[] = [];
   for (let i = 0; i < b.puffs; i++) {
-    const a = (i + rng.next()) * 2 * Math.PI / b.puffs;
+    const a = ((i + rng.next()) * 2 * Math.PI) / b.puffs;
     const high = i % 4 === 0;
     const s = b.speedMps * (high ? rng.range(0.2, 0.5) : rng.range(0.55, 1));
     const v = { x: Math.cos(a) * s, y: high ? rng.range(2, 4) : rng.range(0.3, 1.4), z: Math.sin(a) * s };
     const origin = { x: o.x + v.x * 0.05, y: o.y + 0.38, z: o.z + v.z * 0.05 };
     smoke.push({
-      ...puff(origin, v, b.lifeS * rng.range(0.7, 1.3), b.sizeM, high ? DUST1 : DUST0, DUST1,
-        rng.range(0.26, 0.48), 0.4, 1.4),
-      floorY: o.y + 0.15, fadeInS: rng.range(0.10, 0.24),
+      ...puff(
+        origin,
+        v,
+        b.lifeS * rng.range(0.7, 1.3),
+        b.sizeM,
+        high ? DUST1 : DUST0,
+        DUST1,
+        rng.range(0.26, 0.48),
+        0.4,
+        1.4,
+      ),
+      floorY: o.y + 0.15,
+      fadeInS: rng.range(0.1, 0.24),
     });
   }
   const fire: ParticleSpec[] = [];
@@ -108,7 +132,7 @@ export function blastParticles(rng: Rng, o: Point3, cfg: EffectsConfig): Burst {
 /** One seeded radial sector per puff keeps gaps even around the pad. */
 export function padDust(rng: Rng, o: Point3, count: number, d: EffectsConfig['dust']): ParticleSpec[] {
   return Array.from({ length: count }, (_, i) => {
-    const angle = (i + rng.range(-d.jitter, d.jitter)) * 2 * Math.PI / count;
+    const angle = ((i + rng.range(-d.jitter, d.jitter)) * 2 * Math.PI) / count;
     const dx = Math.cos(angle);
     const dz = Math.sin(angle);
     const r = rng.range(...d.radiusM);
@@ -116,14 +140,29 @@ export function padDust(rng: Rng, o: Point3, count: number, d: EffectsConfig['du
     const origin = { x: o.x + r * dx, y: o.y + d.liftM, z: o.z + r * dz };
     const velocity = { x: speed * dx, y: rng.range(...d.upMps), z: speed * dz };
     return {
-      ...puff(origin, velocity, rng.range(...d.lifeS), d.diameterM, d.startColor, d.endColor, d.opacity, 0, d.dragPerS),
+      ...puff(
+        origin,
+        velocity,
+        rng.range(...d.lifeS),
+        d.diameterM,
+        d.startColor,
+        d.endColor,
+        d.opacity,
+        0,
+        d.dragPerS,
+      ),
       floorY: o.y + 0.15,
     };
   });
 }
 
 /** Impact: fireball + rising smoke on ground, spray on water, nothing when out of bounds. */
-export function explosionParticles(rng: Rng, cause: CrashCause, o: Point3, cfg: EffectsConfig): Burst {
+export function explosionParticles(
+  rng: Rng,
+  cause: CrashCause | 'intercept',
+  o: Point3,
+  cfg: EffectsConfig,
+): Burst {
   if (cause === 'outOfBounds') return { fire: [], smoke: [], flash: false };
   if (cause === 'water') {
     const s = cfg.splash;
@@ -131,21 +170,36 @@ export function explosionParticles(rng: Rng, cause: CrashCause, o: Point3, cfg: 
     for (let i = 0; i < s.puffs; i++) {
       const d = dir(rng, 0.75);
       const v = scale(d, s.speedMps * rng.range(0.3, 1));
-      smoke.push(puff(o, v, s.lifeS * rng.range(0.6, 1.2), s.sizeM, SPRAY0, SPRAY1, 0.75, -GRAVITY * 0.6, 0.8));
+      smoke.push(
+        puff(o, v, s.lifeS * rng.range(0.6, 1.2), s.sizeM, SPRAY0, SPRAY1, 0.75, -GRAVITY * 0.6, 0.8),
+      );
     }
     return { fire: [], smoke, flash: false };
   }
+  const aerial = cause === 'intercept';
   const e = cfg.explosion;
+  const flame = aerial ? ([8, 32] as const) : e.fireSizeM;
+  const cloud = aerial ? ([9, 48] as const) : e.smokeSizeM;
   const fire: ParticleSpec[] = [];
   for (let i = 0; i < e.firePuffs; i++) {
-    const v = scale(dir(rng, -0.1), e.fireSpeedMps * rng.range(0.25, 1));
-    fire.push(puff(o, v, e.fireLifeS * rng.range(0.6, 1.3), e.fireSizeM, FIRE0, FIRE1, 1, 2, 3.5));
+    const v = scale(dir(rng, aerial ? -1 : -0.1), (aerial ? 3 : 1) * e.fireSpeedMps * rng.range(0.25, 1));
+    fire.push(puff(o, v, e.fireLifeS * rng.range(0.6, 1.3), flame, FIRE0, FIRE1, 1, 2, 3.5));
   }
   const smoke: ParticleSpec[] = [];
   for (let i = 0; i < e.smokePuffs; i++) {
-    const v = scale(dir(rng, 0.1), e.smokeSpeedMps * rng.range(0.3, 1));
+    const v = scale(dir(rng, aerial ? -1 : 0.1), (aerial ? 3 : 1) * e.smokeSpeedMps * rng.range(0.3, 1));
     smoke.push(
-      puff(o, v, e.smokeLifeS * rng.range(0.6, 1.3), e.smokeSizeM, SMOKE0, SMOKE1, 0.8, e.smokeBuoyancyMps2 * rng.range(0.6, 1.2), 1),
+      puff(
+        o,
+        v,
+        e.smokeLifeS * rng.range(0.6, 1.3),
+        cloud,
+        SMOKE0,
+        SMOKE1,
+        0.8,
+        e.smokeBuoyancyMps2 * rng.range(0.6, 1.2),
+        1,
+      ),
     );
   }
   return { fire, smoke, flash: true };

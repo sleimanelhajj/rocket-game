@@ -73,7 +73,7 @@ function site(
   return { id, name, model, east, north, reward, road, size: SIZES[model] };
 }
 
-export const COURSE_PAD_Z = 17_550;
+export const COURSE_PAD_Z = 10_400;
 
 type LotModel = 'Offices' | 'Crown' | 'Tower' | 'Pinnacle';
 
@@ -127,47 +127,37 @@ export const TARGETS: readonly TargetSpec[] = [
   site(1, 'Tank', 'Tank', -2, 250, 15),
   site(2, 'Radar', 'Radar', 80, 570, 20),
   site(3, 'Valley army truck', 'Truck', -280, 1120, 25, 'valley'),
-  site(6, 'Ridge army truck', 'Truck', 1410, 1400, 30, 'ridge'),
-  site(16, 'Kilbrae patrol', 'Tank', -1300, 1250, 35),
-  site(18, 'Strathmore relay', 'Radar', -1450, 2450, 40),
+  site(4, 'Base barracks', 'Barracks', 725, 2150, 30),
   {
     ...commandPost(11, 'Lt. Rusk · West village', 0, 45),
     briefing: 'host36',
     plot: 'Rusk is leading the first assault on our launch site.',
   },
-  district(12, 'Westburn command center', 101, 76, 356, 'Offices', 50),
-  district(13, 'Eastbank signal exchange', 102, -292, 260, 'Crown', 55),
-  site(4, 'Base barracks', 'Barracks', 725, 2150, 60),
-  commandPost(14, 'Slate command tower', 3, 65),
-  facility(36, 'Kilbrae headquarters', -1592, 1182, 'Pinnacle', 70, 'CityHQ'),
-  site(5, 'Missile defence system', 'DefenceSystem', -2050, 4350, 75),
-  district(17, 'Lochside research center', 103, 184, 164, 'Crown', 80, 'Research'),
+  site(18, 'Kilbrae relay', 'Radar', -1550, 2800, 50),
+  district(12, 'Westburn command center', 101, 76, 356, 'Offices', 55),
+  district(13, 'Eastbank signal exchange', 102, -292, 260, 'Crown', 60),
   {
-    ...site(37, 'Director Nyra · Strathmore', 'Safehouse', -1418, 2286, 85),
+    ...site(37, 'Director Nyra · Strathmore', 'Safehouse', 1582, 5136, 70),
     plot: 'Nyra has sent the army our launch site coordinates.',
   },
+  site(5, 'Missile defence system', 'DefenceSystem', -510, 5650, 75),
+  district(17, 'Lochside research center', 103, 184, 164, 'Crown', 80, 'Research'),
   district(20, 'Bracken headquarters', 104, -248, -68, 'Pinnacle', 90, 'CityHQ'),
-  site(22, 'Dunrock battery', 'DefenceBattery', -2950, 8650, 95),
   {
-    ...site(38, 'Major Corvin · Dunrock', 'Safehouse', -2810, 8526, 100),
+    ...site(38, 'Major Corvin · Dunrock', 'Safehouse', -1410, 7226, 100),
     plot: 'Corvin’s column is moving toward our launch site.',
   },
-  facility(23, 'Dunrock intelligence bureau', -3242, 8582, 'Crown', 105),
-  site(7, 'Airfield hangar', 'Hangar', -3800, 11650, 110),
+  site(7, 'Airfield hangar', 'Hangar', 0, 8000, 110),
   district(24, 'Northgate command center', 105, -32, 356, 'Offices', 115),
-  site(25, 'Glenhaven garrison', 'Barracks', 4000, 12900, 120),
   {
-    ...site(39, 'Prefect Soren · Glenhaven', 'Safehouse', 4076, 12736, 130),
+    ...site(39, 'Prefect Soren · Glenhaven', 'Safehouse', 1626, 8936, 130),
     plot: 'Soren has sent reinforcements to attack our launch site.',
   },
-  facility(26, 'Glenhaven research center', 3752, 12640, 'Tower', 140, 'Research'),
-  site(27, 'Alderwick gate', 'DefenceSystem', 4600, 15450, 150),
   {
-    ...site(40, 'General Veyr · Alderwick', 'Safehouse', 4632, 15286, 165),
+    ...site(40, 'General Veyr · Alderwick', 'Safehouse', 1582, 9936, 165),
     plot: 'Veyr has ordered a final assault on our launch site.',
   },
   district(28, 'Stonecross headquarters', 106, -184, 28, 'Pinnacle', 180, 'CityHQ'),
-  site(10, 'Missile defence battery', 'DefenceBattery', 5600, 18500, 200),
   site(30, 'Marshal Voss’s base', 'Headquarters', 0, COURSE_RANGE, 250),
 ];
 

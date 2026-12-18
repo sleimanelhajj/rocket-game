@@ -14,9 +14,19 @@ Owner files: `src/render/environment/city-view.ts`, `src/render/environment/city
 
 ## Runtime
 
-Request the packed city kit asynchronously within 7,400 m. Show one distant batch per building type within 5,200 m. Within 1,150 m switch to nine neighbourhoods with parks and street props. Use full geometry and shadows for building batches within 180 m of the flight or inside the impact area. Show walkers within 720 m. Use one 18-person pedestrian batch per district. Movement is deterministic per route and flight time. At contact, people within the local three-dimensional effect radius fall and disappear over 1.5 seconds. Survivors within the next 95 m move along the sidewalk for the remaining shot. The scene returns to its pre-impact state in the workshop. These are visual reactions without scoring or persistent simulation.
+Request the packed city kit asynchronously within 7,400 m. Show one distant batch per building type within 5,200 m. Within 1,150 m switch to up to fifteen neighbourhoods with parks and street props. Use full geometry and shadows for building batches within 180 m of the flight or inside the impact area. Show walkers within 720 m. Use one 18-person pedestrian batch per district. Movement is deterministic per route and flight time. At contact, people within the local three-dimensional effect radius fall and disappear over 1.5 seconds. Survivors within the next 95 m move along the sidewalk for the remaining shot. The scene returns to its pre-impact state in the workshop. These are visual reactions without scoring or persistent simulation.
+
+## 12 km course
+
+Render the staggered blocks with their own kerbs and crossings. Draw a textured, terrain-conforming strip for each link to the next city. Stream each link with its owning district. Share the asphalt texture across all links and release it when the city view closes.
+
+Draw the pavement and parks only in occupied blocks. Follow the individual street spans to avoid floating markings.
 
 ## Changelog
+
+- 2026-12-18 — Specified cutbacks for corner blocks and their surface batches.
+
+- 2026-12-18 — Render the staggered blocks with their own kerbs and crossings.
 
 - Implemented neighbourhood detail selection and independent far instance indices in `settled-buildings.ts`. Tested a direct Pinnacle strike, saved rubble at distance and restoration. Increased inspection distance in portrait and landscape and arranged the eleven destinations in a responsive grid.
 

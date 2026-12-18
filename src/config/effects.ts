@@ -86,7 +86,7 @@ export const EFFECTS_CONFIG = Object.freeze({
   },
   ignition: { flashIntensity: 225, flashDecayS: 0.095, flashRangeM: 12 },
   radiance: { lengthM: 2.55, widthM: 0.86, decayS: 0.74, spillIntensity: 7, rangeM: 4 },
-  pressureFront: { minWarhead: 16, lifeS: 0.86, radiusM: 15.8 },
+  pressureFront: { minWarhead: 16, lifeS: 2.1 },
   surface: { radiusM: 4.8, segments: 16, liftM: 0.29, foamLifeS: 1.8 },
   /** Bloom runs on the emissive buffer only, so threshold can be 0. */
   bloom: { strength: 0.46, radius: 0.36, threshold: 0 },
@@ -209,16 +209,24 @@ const COURSE_BURSTS: Readonly<Record<string, CourseBurst>> = {
 };
 
 /** Arcade impact presentation. No extra draw calls for larger plumes. */
-export function impactStyle(levels?: Career['levels']) {
+export function impactStyle(levels?: Career['levels'], nuclear = false) {
   const power = impactPower(levels?.warhead ?? 0);
   const radius = impactRadius(levels?.radius ?? 0);
   // A unit burst throws dust roughly ten game metres. Tie all layers to
   // that span, with a broader core when the player also buys power.
   const scale = power + (radius / 11) * (0.9 + 0.1 * power);
   const scar = Math.max(scale, radius / (2 * EFFECTS_CONFIG.surface.radiusM));
-  return { power, scale, scar, reach: Math.max(10 * power, radius) };
+  const multiplier = nuclear ? 3 : 1;
+  return {
+    power,
+    scale: scale * multiplier,
+    scar: scar * multiplier,
+    reach: Math.max(10 * power, radius) * multiplier,
+  };
 }
 
 export function courseBurstFor(model: string): CourseBurst {
-  return COURSE_BURSTS[model === 'Safehouse' || model === 'Command' ? 'Barracks' : model] ?? COURSE_BURSTS.Truck!;
+  return (
+    COURSE_BURSTS[model === 'Safehouse' || model === 'Command' ? 'Barracks' : model] ?? COURSE_BURSTS.Truck!
+  );
 }

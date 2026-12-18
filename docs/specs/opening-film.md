@@ -6,7 +6,7 @@ Owner files: `scripts/intro.py`, `assets-src/blender/build_broadcast.py`, `asset
 
 ## Opening
 
-Show Play and a Mouse or WASD selection on desktop when the film is due. The opening title marks the command center at 20 km. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
+Show Play and a Mouse or WASD selection on desktop when the film is due. The opening title marks the command center at 12 km. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
 
 ## Story and art
 
@@ -19,6 +19,8 @@ Use the local [audio workflow](broadcast-audio.md) to prepare the score. Build `
 The 30-second watchdog restarts on playback progress. End and explicit skip set the v6 marker for this release. A new commit gets a fresh opening followed by the [return to the pad](opening-route.md). Codec or connection errors allow another attempt. When speech playback is blocked, retry muted with captions. The workshop and menu stay inert during playback.
 
 ## Changelog
+
+- Re-rendered the title to match the 12 km fortress.
 
 - 2026-12-18 — Verified the single Play action on first entry and removed the menu replay action.
 

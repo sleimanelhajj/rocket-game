@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -30,25 +30,33 @@ statistics requires no extra HUD snapshots during simulation.
 
 ## 3. Distance Run movement
 
-The 350 m course revision replaces the former four-run pacing requirement.
+The 120 m opening objective replaces the former four-run pacing requirement.
 Keep the wallet, flight settings and steering unchanged. Test that the nearer
 first site is reachable and that a clear can happen before the previous benchmark.
 
+At full power Sejjil doubles launch acceleration until 4.5 s. Sarmat uses 2.5×
+until 3.8 s then 2× until 9.2 s. Allow temporary overspeed and lengthen
+the flame while boosting. The 2× stage permits 1.65× cruise speed and
+the 2.5× stage permits 1.8×. After burnout both staged vehicles lose
+horizontal momentum with additional exponential damping of 0.18/s. After separation bleed excess speed smoothly,
+including at half throttle. A full tank should expire within the course
+while leaving enough momentum to reach 12 km at maximum levels. In a finite campaign run, taper the available powered reserve over the last part of the course so a player who alternates full thrust and speed hold coasts before the boundary. Idle never consumes fuel. Unlimited practice is exempt. The final 500 m are unpowered.
+
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
 game with a fixed score threshold of 340 m/s per Mach.
-Use the [10× course](island-environment.md), its pad and surface for both play and display.
-At 1,020 m/s one ordinary tick travels at most 17 m on the 200 m terrain grid. Refine
+Use the [4× course](island-environment.md), its pad and surface for both play and display.
+At cruise a tick covers up to 17 m. The boosted ceiling allows 30.6 m. Refine
 a contact segment with 10 bisections and keep both snapshots on the final pose.
 
 | Parameter | Value |
 |---|---|
-| Fuel | 4 + 0.8 seconds per level of full power, 36 at level 40 |
+| Fuel | 4 seconds plus 0.2 per level through 20 and 0.1 thereafter, 10 at level 40 |
 | Speed cap | Round `42 × (1020 / 42) ^ (level / 40)` to a whole m/s |
 | Controls unlocks | Pitch at 1, yaw and roll at 14, improved glide at 28, full command response at 40 |
 | Structure | Base 7 G, first purchase permits Mach 1, second raises the game limit to 9 G |
 | Turn warning | Scale from 1 to 9 with actual steering and speed from 180 to 600 m/s. One break after 0.8 s continuously above limit |
 | Full throttle | Smoothly approach the current speed cap from rest. Response goes from 0.85 to 0.22 per second with level. Ease ignition over 0.5 s |
-| Balance | Hold 50% to keep current speed above a small departure speed. Below that setting slow down. Empty and idle use the same coast |
+| Balance | Hold 50% to keep current speed above a small departure speed. Below that setting slow down. Staged vehicles shed extra momentum when empty |
 | Coast | Retain heading and vertical movement. Ease speed toward a low falling pace. Never snap to a downward pose or stop in the air |
 | Long descent | In an extended unpowered fall, settle at 120–420 game m/s downward regardless of the speed at cutoff |
 
@@ -77,7 +85,7 @@ seconds, then fade the bonus over two seconds. Steer the glide transition at 1.9
 After two continuous seconds of unpowered descent, blend from the initial coast into
 terminal descent over two seconds with a cubic smoothstep. Climbing, applying power
 or having an active wing glide resets the timer. Preserve the six-second wing benefit
-and its two-second fade before counting. Idle and empty fuel use the same behaviour.
+and its two-second fade before counting. Idle and empty fuel share the same glide timing.
 
 Damp horizontal travel exponentially at 0.007/s with glide or 0.016/s otherwise. Ease vertical motion toward a downward pace of 120 game
 m/s plus 7.5 per Propulsion level at 0.25 per second. At level 40 this gives 420 m/s.
@@ -149,11 +157,11 @@ and start each retry without an offset.
       an empty tank, a winged glide and restored power. Preserve the short-run behaviour.
 - [x] Check all 40 upgrade steps, partial power, a steady-speed setting, restarts and exhaustion.
 - [x] Show a gradual arc following power cuts while climbing or level and a longer winged glide.
-- [x] Confirm the highest speed approaches Mach 3 and straight movement stays at 1 G.
+- [x] Confirm the highest unboosted speed approaches Mach 3 and straight movement stays at 1 G.
 - [x] Test protected and unprotected crossings, including delayed results, payment and retry.
 - [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and command parity.
 - [x] Keep camera framing, pad artwork, explicit retry and menu exit.
-- [x] Exercise the 10× island with real level data and measure career pacing.
+- [x] Exercise the 4× island with real level data and measure career pacing.
 
 ## Verification of high-speed steering
 
@@ -253,6 +261,8 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- Implemented and verified staged acceleration and a shorter tank for the 12 km island.
 
 - The compact campaign uses the 10× terrain with a 30 km finale. Vehicle flight limits remain unchanged.
 

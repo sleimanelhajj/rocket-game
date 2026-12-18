@@ -77,3 +77,48 @@ it('shares the loaded course tank without inheriting its world transform or visi
   expect(copy.position.x).toBe(0);
   view.dispose();
 });
+
+it('fires three volleys, keeps its distance, and allows an interception between shots', () => {
+  const d = createDefence(world);
+  d.begin();
+  d.tick(180, 0);
+  d.tick(25, 0);
+  expect(d.incoming.value?.firing).toBe(true);
+  expect(d.incoming.value?.hull).toBe(100);
+  const before = d.target!.range;
+  d.tick(1.5, 0);
+  expect(d.incoming.value?.hull).toBe(90);
+  expect(d.target!.range).toBeGreaterThan(35);
+  expect(d.target!.range).toBeLessThan(before);
+  expect(d.hit()).toBe(55);
+  d.tick(10, 0);
+  expect(d.incoming.value).toBeNull();
+});
+
+it('shows a moving streak from the attacker only while firing', () => {
+  const d = createDefence(world);
+  d.begin();
+  d.tick(180, 0);
+  d.tick(25, 0);
+  const scene = new Scene(),
+    view = createRaidView(scene);
+  const pad = { x: 10, y: 10, z: 20 };
+  view.update(d.target, 25, new Mesh(), d.volley, pad);
+  const streak = scene.getObjectByName('Raid tracer')!;
+  expect(streak.visible).toBe(true);
+  const z = streak.position.z;
+  d.tick(0.5, 0);
+  view.update(d.target, 25.5, undefined, d.volley, pad);
+  expect(streak.position.z).toBeGreaterThan(z);
+  d.tick(0.75, 0);
+  view.update(d.target, 26.25, undefined, d.volley, pad);
+  expect(streak.visible).toBe(false);
+  expect(d.incoming.value?.hull).toBe(90);
+  d.tick(3, 0);
+  expect(d.incoming.value?.hull).toBe(79);
+  d.tick(2.75, 0, true);
+  expect(d.incoming.value).toBeNull();
+  d.tick(208, 0);
+  expect(d.incoming.value?.hull).toBe(79);
+  view.dispose();
+});

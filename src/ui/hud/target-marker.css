@@ -130,3 +130,20 @@
 .course-pin--scout {
   transform: translate(-50%, -100%) translateY(-6px);
 }
+
+.course-pin--raid {
+  fill: #ff6758;
+  stroke: #450f0d;
+}
+.course-pin--raid b {
+  position: absolute;
+  left: 50%;
+  top: 95%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 5px;
+  color: #fff5ef;
+  font: 700 11px/1.2 system-ui;
+  background: #7e211bee;
+  border-radius: 3px;
+}

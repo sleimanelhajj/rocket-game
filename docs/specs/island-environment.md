@@ -10,7 +10,7 @@
 ## 1. Purpose
 
 Stage 1 uses one Blender-authored island with a procedural fallback. The authored area spans
-10 km per side in the menu and 67.5 km per side in Distance Run. In each view, the rendered
+10 km per side in the menu and 40 km per side in Distance Run. In each view, the rendered
 terrain and collision queries share the same height samples and map coordinates. The
 sky, lighting, sea and fog use the same assets and settings in both modes.
 
@@ -80,9 +80,9 @@ match the flat vertices shared with the apron. Follow the broad changes in
 elevation along the ridge road, smoothing short bumps between the starting
 site and the climb to the gate. Blend both shoulders back into the hills.
 
-Use the same Island 01 data at 6.75 times the horizontal span in Distance Run. The authored
-10 km square becomes a 67.5 km square with 67.5 m cells. The launch point moves from (0, 2,600)
-to (0, 17,550) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
+Use the same Island 01 data at four times the horizontal span in Distance Run. The authored
+10 km square becomes a 40 km square with 40 m cells. The launch point moves from (0, 2,600)
+to (0, 10,400) in XZ. Preserve sea level, the 12 m pad height,
 80 m pad clearance, marker and model dimensions. Apply the same horizontal multiplier to the
 procedural fallback. Keep Island 01's original elevations unchanged.
 
@@ -93,7 +93,7 @@ preserving the western shoulder, the saddle and the northern ridge in the first 
 Feather this local relief into the wider island. Preserve a level pad plus a cell diagonal.
 Keep the large island's mountain ranges and add smaller, deterministic ridges and folds inland
 using the existing terrain noise. Fade them beside the shore and soften them along flow channels.
-Leave submerged vertices and the cells touching the water intact. Never generate hills per frame.
+Form a 14.8 km coast around the 12 km route with 30 m deep water beyond the shelf. Never generate hills per frame.
 Measure the one-time generation separately from the frame budget. Aim for less than 25 ms
 on the local machine after warm-up and keep the extra height storage under 4 MiB.
 
@@ -269,7 +269,15 @@ the shipped island and masks, ten warm calls to `createDistanceWorld` had a medi
 call took 33.46 ms. Generation overlaps resource loading and never runs in the frame loop.
 Both relief builds produced the same height array checksum.
 
+## 12 km course
+
+Move the terrain benchmarks with the pad and reserve the inner 900 m of the fortress plateau for models. Feather back into Island 01 by 1,020 m. Shape a separate Distance Run shoreline of at most 15 km north to south and about 11 km across. Reserve ocean past either end of the course. Update the depth texture when the world changes. Keep the menu island intact. Test terrain detail at the reduced grid spacing.
+
 ## Changelog
+
+- 2026-12-18 — Verified the smaller physical shoreline, remote plots, airport ground and updated water depth on world switches.
+
+- 2026-12-18 — Move the terrain benchmarks with the pad and reserve the inner 900 m of the fortress plateau for models.
 
 - 2026-12-18 — Scaled the Distance Run grid to 67.5 km across and moved the benchmark views with the pad. Verified unchanged shorelines, pad height, terrain sampling and resource reuse.
 - 2026-12-15 — Implemented the apron in `src/render/environment/apron.ts` and the stabilized shadow projection in `lighting.ts`. Checked the material and reverse views on WebGPU and WebGL2.

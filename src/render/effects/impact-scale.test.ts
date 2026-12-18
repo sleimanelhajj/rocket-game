@@ -57,3 +57,9 @@ it('pins the hot core and dust origin to contact at maximum scale, independent o
     layers[i]!.filter((b) => b.kind === 'dust' && !b.secondary).map((b) => [b.x, b.z]);
   expect(dust(0)).toEqual(dust(1));
 });
+
+it('triples the equipped blast footprint', () => {
+  const levels = { ...DEFAULT_CAREER.levels, radius: 40, warhead: 40 };
+  expect(impactStyle(levels, true).reach).toBe(720);
+  expect(impactStyle(levels, true).scale).toBe(3 * impactStyle(levels).scale);
+});

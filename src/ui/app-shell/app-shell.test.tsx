@@ -45,6 +45,8 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   const unlimitedFuel = signal(false);
   const view = {
     ...emptyCourseView(),
+    conserve: signal(false),
+    interception: signal(false),
     hit: signal<CourseTarget | null>(null),
     rewardAvailable: signal(false),
     requestReward: vi.fn(async () => true),
@@ -207,7 +209,7 @@ describe('Distance Run', () => {
     expect(screen.queryByText(/watch an ad/i)).toBeNull();
   });
   it('guides launch, steering and fuel with mouse controls', () => {
-    const { settings, hud } = setup('flight');
+    const { settings, hud, view } = setup('flight');
     act(() => {
       hud.throttle.value = 1;
       settings.settings.value = {
@@ -233,7 +235,16 @@ describe('Distance Run', () => {
     act(() => {
       hud.fuelFraction.value = 0.35;
     });
-    expect(screen.getByText(/save fuel/i)).toBeTruthy();
+    expect(screen.queryByText(/save fuel/i)).toBeNull();
+    act(() => {
+      view.conserve.value = true;
+    });
+    expect(screen.getByText(/Right click to 50% to save fuel/i)).toBeTruthy();
+    act(() => {
+      view.interception.value = true;
+      hud.fuelFraction.value = 0;
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
   });
   it('compares equipment without buying and updates a single preview through the final purchase', () => {
     const { view } = setup('garage');
@@ -243,7 +254,7 @@ describe('Distance Run', () => {
     fireEvent.click(fuel);
     expect(fuel.getAttribute('aria-expanded')).toBe('true');
     const preview = (name: string) => screen.getByRole('region', { name: name + ' preview' });
-    expect(preview('Fuel').textContent).toMatch(/4 s.*4.8 s/);
+    expect(preview('Fuel').textContent).toMatch(/4 s.*4.2 s/);
     fireEvent.click(fuel);
     expect(screen.queryByRole('region', { name: 'Fuel preview' })).toBeNull();
     fireEvent.click(button(/^Preview Propulsion$/));
@@ -372,12 +383,12 @@ describe('Distance Run', () => {
     expect(screen.queryByText('All upgrades owned')).toBeNull();
     expect(screen.getAllByLabelText('Level 40 of 40')).toHaveLength(6);
     expect(screen.getByLabelText('Level 2 of 2')).toBeTruthy();
-    expect(screen.getByText('36 s')).toBeTruthy();
+    expect(screen.getByText('10 s')).toBeTruthy();
     expect(screen.getByText('Glide control')).toBeTruthy();
     expect(screen.getByText('Mach 1 shield · 9 G')).toBeTruthy();
     expect(screen.getByText('$0.50/m')).toBeTruthy();
     fireEvent.click(toggle('Unlimited fuel'));
-    expect(screen.getByText('36 s · Unlimited')).toBeTruthy();
+    expect(screen.getByText('10 s · Unlimited')).toBeTruthy();
   });
 
   it.each([
@@ -492,7 +503,7 @@ describe('Distance Run', () => {
     expect(screen.getAllByLabelText('Level 0 of 8')).toHaveLength(6);
     expect(screen.getByText('$0.10/m')).toBeTruthy();
     expect(screen.getByText('$0.10 → $0.11/m')).toBeTruthy();
-    expect(screen.getByText('4 → 4.8 s')).toBeTruthy();
+    expect(screen.getByText('4 → 4.2 s')).toBeTruthy();
     expect(screen.getByText(/42 → \d+ m\/s/)).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(true);
     act(() => {
@@ -657,6 +668,13 @@ describe('Distance Run', () => {
     expect(screen.getByText('NO SHIELD')).toBeTruthy();
     expect(screen.getByText('SPEED HOLD')).toBeTruthy();
     act(() => {
+      hud.throttle.value = 1;
+    });
+    expect(screen.queryByText(/SPEED HOLD|50% holds speed/)).toBeNull();
+    act(() => {
+      hud.throttle.value = 0.5;
+    });
+    act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
         vehicle: 4,
@@ -686,6 +704,13 @@ describe('Distance Run', () => {
       view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
     });
     expect(screen.getByText('SPEED HOLD')).toBeTruthy();
+    act(() => {
+      hud.throttle.value = 1;
+    });
+    expect(screen.queryByText(/SPEED HOLD|50% holds speed/)).toBeNull();
+    act(() => {
+      hud.throttle.value = 0.5;
+    });
     act(() => {
       hud.fuelFraction.value = 0;
     });

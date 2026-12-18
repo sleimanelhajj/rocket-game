@@ -113,15 +113,15 @@ const course = createDistanceWorld(world);
 describe('Distance Run relief on Island 01', () => {
   const { x, z, heightM, flatRadiusM } = course.launchPad;
   it('restores the original foothills, western shoulder, saddle and skyline at playable distances', () => {
-    expect(course.halfExtent).toBe(33750);
-    expect([x, z]).toEqual([0, 17550]);
-    expect(course.heightfield.cellSizeM).toBe(67.5);
+    expect(course.halfExtent).toBe(20000);
+    expect([x, z]).toEqual([0, 10400]);
+    expect(course.heightfield.cellSizeM).toBe(40);
     expect(course.heightfield.heights.length).toBe(hf.heights.length);
-    for (const [dx, ahead] of [[-540,810], [0,4050], [-1350,4590], [1890,4860]] as const) {
+    for (const [dx, ahead] of [[-160,800], [-600,3360], [-1320,4600], [2440,4480]] as const) {
       const old = world.groundHeightAt(world.launchPad.x + dx, world.launchPad.z - ahead);
-      expect(course.groundHeightAt(x + dx, z - ahead)).toBeCloseTo(old, 1);
+      expect(course.groundHeightAt(x + dx, z - ahead),String(dx)).toBeCloseTo(old, 1);
     }
-    expect(course.groundHeightAt(x - 2160, z - 2700)).toBeGreaterThan(300);
+    expect(course.groundHeightAt(x - 2300, z - 4100)).toBeGreaterThan(300);
     // The Westburn plaza now covers part of the ridge. Check the remaining skyline.
     let peak = 0;
     for (let dx = -2400; dx <= 0; dx += 100)
@@ -133,7 +133,7 @@ describe('Distance Run relief on Island 01', () => {
     }
   });
 
-  it('keeps the shoreline, seabed and base data intact and rebuilds identical relief', () => {
+  it('fits the playable coast within 15 km, keeps base data intact and rebuilds identical relief', () => {
     const next = createDistanceWorld(world);
     const original = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
     const derived = course.heightfield.heights;
@@ -142,16 +142,17 @@ describe('Distance Run relief on Island 01', () => {
     expect(hf.heights.every((h,k) => h === original.heights[k])).toBe(true);
     expect(derived.every((h,k) => Number.isFinite(h) && next.heightfield.heights[k] === h)).toBe(true);
     const n = hf.verticesPerSide;
-    let changed = 0;
-    for (let k = 0; k < derived.length; k++) {
-      const h = hf.heights[k]!;
-      if (derived[k] === h) continue;
-      changed++;
-      if (derived[k]! <= world.seaLevel ||
-          [0,-1,1,-n,n,-n-1,-n+1,n-1,n+1].some(d => hf.heights[k+d]! <= world.seaLevel))
-        throw Error('Changed shoreline at vertex ' + k);
-    }
-    expect(changed).toBeGreaterThan(250000);
+    let north=Infinity,south=-Infinity,east=-Infinity,west=Infinity;
+for(let k=0;k<derived.length;k++){
+ if(derived[k]!<=course.seaLevel)continue;
+ const xx=(k%n)*40-20000,zz=Math.floor(k/n)*40-20000;
+ north=Math.min(north,zz);south=Math.max(south,zz);west=Math.min(west,xx);east=Math.max(east,xx)
+}
+expect(south-north).toBeLessThanOrEqual(15000)
+expect(south-north).toBeGreaterThan(14000)
+expect(east-west).toBeLessThan(12500)
+expect(east-west).toBeGreaterThan(9500)
+for(const zz of [-4000,12000])expect(course.groundHeightAt(0,zz)).toBeLessThan(-15);
   });
 
   it('keeps hills across the long course beyond the original launch valley', () => {
@@ -159,7 +160,7 @@ describe('Distance Run relief on Island 01', () => {
       const samples = Array.from({length: 21}, (_, i) => course.groundHeightAt(0, z - start - i * 200));
       return Math.max(...samples) - Math.min(...samples);
     };
-    for (const start of [10000, 15000, 20000, 27500, 37500]) {
+    for (const start of [4000, 6000, 8000, 10000, 12000]) {
       expect(relief(start), 'relief at ' + start).toBeGreaterThan(60);
     }
   });

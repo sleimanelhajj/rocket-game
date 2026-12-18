@@ -37,9 +37,9 @@ it('keeps the plots dry, clear of existing routes, reserved for buildings and di
     expect(civilianPlots.filter((p) => p.kind === kind)).toHaveLength(8);
   const buildings = civilianPlots.flatMap(plotBuildings).filter((b) => b.model !== 'Rotor');
   expect(buildings).toHaveLength(336);
-  expect(civilianPlots[0]).toEqual({ x: -200, z: 16920, kind: 'village', bend: 36 });
+  expect(civilianPlots[0]).toEqual({ x: -300, z: 7900, kind: 'village', bend: 36 });
   expect(civilianPlots.some((p) => p.z < -2000)).toBe(true);
-  expect(onCivilianSite(0, 17550)).toBe(false);
+  expect(onCivilianSite(0, 10400)).toBe(false);
   for (const plot of civilianPlots) {
     for (const { x, z, model, yaw } of plotBuildings(plot)) {
       const width = model === 'GrainStore' ? 17 : model === 'Turbine' || model === 'Rotor' ? 6 : 10;
@@ -125,7 +125,7 @@ it('releases the optional model if the environment closes during loading', async
   const scene = new Scene();
   const layer = createCivilianScenery(scene, world);
   try {
-    layer.update(true, { x: 0, y: 30, z: 17550 }, 0);
+    layer.update(true, { x: 0, y: 30, z: 10400 }, 0);
     layer.dispose();
     await Promise.resolve();
     expect(dispose).toHaveBeenCalledTimes(1);
@@ -347,6 +347,7 @@ it('keeps the opening clock tower visible above the terrain from the pad', () =>
   const tower = plotBuildings(civilianPlots[0]!).find((b) => b.model === 'ClockTower')!;
   const pad = world.launchPad;
   const top = world.groundHeightAt(tower.x, tower.z) + 39;
+
   for (let i = 1; i < 100; i++) {
     const t = i / 100;
     const ground = world.groundHeightAt(tower.x * t, pad.z + t * (tower.z - pad.z));

@@ -1,7 +1,9 @@
 /** Browser-local career with whole-metre awards. Spec: docs/specs/career.md. */
+import { canEquip, finaleReady } from '@/config/finale';
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
 import {
   DEFAULT_CAREER,
+  NUCLEAR_PRICE,
   TRACKS,
   canBuyVehicle,
   nextVehicle,
@@ -55,6 +57,7 @@ export interface CareerStore {
     damage?: DamageMap;
     treeStrikes?: readonly TreeStrike[];
   }): void;
+  buyNuclear(): boolean;
   buyVehicle(): boolean;
   grantReward(kind: RewardKind, track?: Track): boolean;
   buy(t: Track): boolean;
@@ -177,7 +180,11 @@ export function createCareerStore(): CareerStore {
     refreshDaily();
     const current = career.peek();
     const target = TARGETS.find(
-      (t) => t.id === targetId && targetUnlocked(current, t) && !completedIds.peek().includes(t.id),
+      (t) =>
+        t.id === targetId &&
+        (t.id !== 30 || (current.nuclearOwned && finaleReady(current))) &&
+        targetUnlocked(current, t) &&
+        !completedIds.peek().includes(t.id),
     );
     const bonus = target?.reward ?? 0;
     const result = completeDaily(daily.peek(), distance.peek(), bonus > 0);
@@ -216,6 +223,13 @@ export function createCareerStore(): CareerStore {
     save();
   }
 
+  function buyNuclear() {
+    const profile = career.peek();
+    if (running || !canEquip(profile) || profile.nuclearOwned || profile.cash < NUCLEAR_PRICE) return false;
+    career.value = { ...profile, nuclearOwned: true, cash: profile.cash - NUCLEAR_PRICE };
+    save();
+    return true;
+  }
   function buyVehicle() {
     const current = career.peek();
     const next = nextVehicle(current);
@@ -342,6 +356,7 @@ export function createCareerStore(): CareerStore {
     begin,
     advance,
     finish,
+    buyNuclear,
     buyVehicle,
     grantReward,
     buy,

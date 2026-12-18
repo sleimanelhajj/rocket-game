@@ -109,6 +109,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       if (!disposed) console.warn('Scout model unavailable, using course marker', error);
     }
   }
+  let library: Group | undefined;
   let tankTemplate: Mesh | undefined;
   const sites: Site[] = [];
   const resources = new Set<BufferGeometry | Material | Texture>();
@@ -139,6 +140,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       else resources.add(node.material);
     });
     if (disposed) return release();
+    library = models;
     for (const site of sites) {
       const { target, prop } = site;
       const model = models.getObjectByName(target.model);
@@ -196,6 +198,9 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   }
 
   return {
+    get library() {
+      return library;
+    },
     get tankTemplate() {
       return tankTemplate;
     },
@@ -240,26 +245,32 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
         const struck = hit?.id === t.id;
         const collected = completedIds.includes(t.id);
         if (t.model === 'Scout') {
-          const show = visible && !struck && !collected;
+          // The wallet credits the clear before the impact animation begins.
+          const show = visible && (struck ? !!scout && age < 1.46 : !collected);
           prop.visible = show && !scout;
           if (scout) scout.root.visible = show;
           if (show) {
             const actor = scout?.root ?? prop;
             actor.position.set(pose.x, pose.y + (scout ? 0.02 : SIGN_LIFT), pose.z);
+            actor.rotation.set(0, 0, 0);
+            if (struck) {
+              const yaw = Math.atan2(-contactX, -contactZ);
+              const travel = age * (11 + 6 * power);
+              actor.position.x += Math.sin(yaw) * travel;
+              actor.position.z += Math.cos(yaw) * travel;
+              actor.position.y += age * (11.2 - 8 * age);
+              actor.rotation.set(age * 6, yaw, age * 2.4, 'YXZ');
+            }
             scout?.update(Math.min(seconds, SCOUT_RUN.distance / SCOUT_RUN.speed));
           }
           continue;
         }
-        const adjacent =
-          visible &&
-          !struck &&
-          !collected &&
-          damageRadius > 0 &&
-          Math.hypot(
-            Math.max(0, Math.abs(focus.x - pose.x) - t.size[0] / 2),
-            Math.max(0, pose.y - focus.y, focus.y - pose.y - t.size[1]),
-            Math.max(0, Math.abs(focus.z - pose.z) - t.size[2] / 2),
-          ) < damageRadius;
+        const distance = Math.hypot(
+          Math.max(0, Math.abs(focus.x - pose.x) - t.size[0] / 2),
+          Math.max(0, pose.y - focus.y, focus.y - pose.y - t.size[1]),
+          Math.max(0, Math.abs(focus.z - pose.z) - t.size[2] / 2),
+        );
+        const adjacent = visible && !struck && !collected && distance < damageRadius;
         const style = courseBurstFor(t.model);
         const structure = !!style.masonry;
         const saved = structure ? damage?.get('target:' + t.id) : undefined;
@@ -317,10 +328,11 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
             damageRadius || 10,
             cleared && !struck && !adjacent ? 0 : focus.y - pose.y,
             !structure ||
-              !!repeat ||
-              !adjacent ||
-              damageRadius >=
-                Math.hypot(focus.x - pose.x, focus.z - pose.z) + Math.min(t.size[0], t.size[2]) * 0.3,
+              (!!repeat && distance < damageRadius * 0.12) ||
+              (!adjacent && (!struck || !damageRadius || distance < damageRadius * 0.36)) ||
+              (distance < damageRadius * 0.36 &&
+                damageRadius >=
+                  Math.hypot(focus.x - pose.x, focus.z - pose.z) + Math.min(t.size[0], t.size[2]) * 0.3),
           );
         } else if (building) prop.geometry = building;
         if (moving) {

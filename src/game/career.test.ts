@@ -179,11 +179,11 @@ describe('career completion bonuses', () => {
     const completedIds = Array.from({ length: 30 }, (_, i) => i + 1);
     values.set(key, JSON.stringify({ version: 3, vehicle: 4, completedIds, cash: 42 }));
     const store = createCareerStore();
-    expect(store.completedIds.value).toHaveLength(24);
+    expect(store.completedIds.value).toHaveLength(15);
     expect(store.completedIds.value).not.toContain(29);
     expect(store.career.value.cash).toBe(42);
     const open = TARGETS.filter((t) => !clearedCourseIds(store.completedIds.value).includes(t.id));
-    expect(open.map((t) => t.id)).toEqual([36, 37, 38, 39, 40]);
+    expect(open.map((t) => t.id)).toEqual([37, 38, 39, 40]);
     for (const t of open) {
       store.begin();
       store.finish({ targetId: t.id });
@@ -198,7 +198,15 @@ describe('career completion bonuses', () => {
   });
 
   it('keeps the last hit paid and future daily boards achievable after clearing the course', () => {
-    values.set(key, JSON.stringify({ version: 3, vehicle: 4 }));
+    values.set(
+      key,
+      JSON.stringify({
+        version: 4,
+        vehicle: 4,
+        nuclearOwned: true,
+        levels: { fuel: 40, propulsion: 40, warhead: 40 },
+      }),
+    );
     const store = createCareerStore();
     let total = 0;
     for (const { id } of TARGETS) {
@@ -206,12 +214,12 @@ describe('career completion bonuses', () => {
       store.finish({ targetId: id });
       total += store.targetBonus.value;
     }
-    expect(total).toBe(2710);
-    expect(store.career.value.cash).toBe(total + 6);
+    expect(total).toBe(1675);
+    expect(store.career.value.cash).toBe(total + 6000);
     expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'target', progress: 1 });
     vi.setSystemTime(new Date(1970, 0, 4));
     store.refreshDaily();
-    expect(store.daily.value.goals[2]).toMatchObject({ kind: 'flights', goal: 3, reward: 6 });
+    expect(store.daily.value.goals[2]).toMatchObject({ kind: 'flights', goal: 3, reward: 6000 });
     store.begin();
     store.advance(1);
     store.finish({});
@@ -301,7 +309,7 @@ describe('career', () => {
     const s = createCareerStore();
     expect(s.buy('income')).toBe(false);
     expect(rate(s.career.value)).toBe(0.1);
-    run(s, 1_533_750);
+    run(s, 678_610);
     for (const track of TRACKS) {
       const count = track === 'structure' ? 2 : 40;
       expect(PRICES[track]).toHaveLength(count);
@@ -311,10 +319,10 @@ describe('career', () => {
           track === 'structure'
             ? [600, 3000][index]!
             : track === 'warhead' || track === 'radius'
-              ? [20, index < 12 ? 62 : 63, 300, 750, 875][tier]!
+              ? [20, 30, 100, 300, 600][tier]!
               : Math.round(
                   { fuel: 10, propulsion: 15, controls: 20, income: 25 }[track] *
-                    [1, 5, 25, 60, 85][tier]! *
+                    [1, 3, 9, 18, 40][tier]! *
                     1.05 ** (index % 8),
                 );
         const before = s.career.value.cash;
