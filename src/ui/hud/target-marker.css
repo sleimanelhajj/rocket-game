@@ -94,3 +94,39 @@
     white-space: nowrap;
   }
 }
+
+.course-picker .course-alert {
+  color: #ffca8c;
+  font-size: 11px;
+}
+.course-picker button:disabled {
+  visibility: hidden;
+  width: 8px;
+}
+.course-picker {
+  width: max-content;
+  max-width: 95vw;
+}
+.course-picker button {
+  flex-shrink: 0;
+}
+@media (max-height: 460px) {
+  .course-picker > span:has(.course-alert) {
+    display: grid;
+    gap: 1px;
+    white-space: normal;
+  }
+}
+
+.course-picker .course-damage {
+  justify-self: center;
+  background: #842e22;
+  border-radius: 3px;
+  padding: 2px 6px;
+  color: #fff4ee;
+  font-size: 11px;
+}
+
+.course-pin--scout {
+  transform: translate(-50%, -100%) translateY(-6px);
+}

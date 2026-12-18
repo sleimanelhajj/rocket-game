@@ -1,8 +1,12 @@
 # Distance Run hero finishes
 
+> **2026-12-18 · Archived** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Archived the former hero material set. Production hulls use vertex colours.
+>
+> Owner files include `assets-src/blender/build_campaign.py`.
+
 | Field | Value |
 |---|---|
-| Status | implemented |
+| Status | archived |
 | Depends on | [Asset pipeline](asset-pipeline.md), [Career cosmetics](career-cosmetics.md) |
 | Owner files | `assets-src/blender/hero_materials.py`, `assets-src/blender/paint_hero.py`, `assets-src/blender/hero_markings.py`, `assets-src/textures/distance-hero/` |
 

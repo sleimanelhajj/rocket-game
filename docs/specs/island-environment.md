@@ -10,7 +10,7 @@
 ## 1. Purpose
 
 Stage 1 uses one Blender-authored island with a procedural fallback. The authored area spans
-10 km per side in the menu and 200 km per side in Distance Run. In each view, the rendered
+10 km per side in the menu and 100 km per side in Distance Run. In each view, the rendered
 terrain and collision queries share the same height samples and map coordinates. The
 sky, lighting, sea and fog use the same assets and settings in both modes.
 
@@ -80,9 +80,9 @@ match the flat vertices shared with the apron. Follow the broad changes in
 elevation along the ridge road, smoothing short bumps between the starting
 site and the climb to the gate. Blend both shoulders back into the hills.
 
-Use the same Island 01 data at 20 times the horizontal span in Distance Run. The authored
-10 km square becomes a 200 km square with 200 m cells. The launch point moves from (0, 2,600)
-to (0, 52,000) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
+Use the same Island 01 data at 10 times the horizontal span in Distance Run. The authored
+10 km square becomes a 100 km square with 100 m cells. The launch point moves from (0, 2,600)
+to (0, 26,000) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
 80 m pad clearance, marker and model dimensions. Apply the same horizontal multiplier to the
 procedural fallback. Keep Island 01's original elevations unchanged.
 
@@ -257,7 +257,7 @@ both have 388,650 land vertices, with matching seabed and mixed water/land cell 
 | Distance Run before | 12 m | 23 m | 67 m |
 | Distance Run after | 53 m | 387 m | 746 m |
 
-The median inland slope rose from 0.82° to 8.51° using central differences. The coarser
+The median inland slope rose from 0.82° to 8.51° using central differences. The earlier
 200 m grid cannot retain every small fold in the original 10 m grid. The 20° starter replay
 travelled 73 m and the all-upgrades replay travelled 40,339 m. Terrain contact determines
 the final distance, so routes over the new ridges can finish earlier.

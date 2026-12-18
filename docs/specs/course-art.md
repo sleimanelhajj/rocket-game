@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented and tested |
+| Status | implemented |
 | Stage | 1 |
 | Depends on | [Asset pipeline](asset-pipeline.md) |
-| Owner files | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_vehicles.py`, `assets-src/blender/course_aircraft.py`, `assets-src/blender/course_sites.py`, `public/assets/models/course-01.glb`, `src/render/environment/course-models.asset.test.ts`, `src/render/environment/course-view.ts`, `src/render/environment/course-view.test.ts`, `src/render/environment/road-surface.ts`, `src/render/environment/building-breakup.ts` |
+| Owner files | `src/render/environment/collapse-world.ts`,  `assets-src/blender/build_course_01.py`, `assets-src/blender/course_vehicles.py`, `assets-src/blender/course_aircraft.py`, `assets-src/blender/course_sites.py`, `public/assets/models/course-01.glb`, `src/render/environment/course-models.asset.test.ts`, `src/render/environment/course-view.ts`, `src/render/environment/course-view.test.ts`, `src/render/environment/road-surface.ts`, `src/render/environment/building-breakup.ts` |
 
 ## 1. Intent
 
@@ -49,7 +49,7 @@ glazing, lamp fittings, segmented aprons, roads, fences and gate detailing.
 ## 3. Course renderer
 
 The central spine separates the two open hangar bays. Keep both bays visible from
-above. Use the same site coordinates, forward direction and elapsed run time as
+above. Use the same fixed site coordinates and forward direction as
 the [course](target-course.md). The valley and ridge roads run from their respective
 truck starts to the existing gate. Use the route's heading and pitch to orient the
 vehicle's +Z axis along the road. A short lead-in supports the rear wheels at spawn.
@@ -66,11 +66,11 @@ edges and diagonals to keep all pavement 0.12 m above the visible ground on slop
 Load the GLB once when Distance Run first becomes active. Reuse its geometry and
 material across instances. Hide scenery beyond 2,200 m from the focus, adding
 320 m for the airfield footprint. Cull roads by the distance to the route and
-trucks by their current positions. At the gate both roads remain visible even
+trucks by their parked positions. At the gate both roads remain visible even
 if the trucks are still far away or have been cleared.
 Hide collected props on every subsequent run while their IDs remain completed.
-On a fresh non-building hit leave the loaded model visible until the secondary
-flash covers it, 0.05 seconds after the pulse starts. Retire the marker and
+On a fresh non-building hit, keep the original model intact until the secondary
+flash, then fracture it into rigid pieces and retain the wreck during the shot. Retire the marker and
 collision immediately. Remove untextured loading marks immediately as well.
 Keep roads, the surrounding airfield and the rest of the base visible through impact.
 Any aircraft still on the list must remain visible independently. Hide everything in
@@ -83,20 +83,23 @@ shared resource exactly once.
 
 An impact on the central hall or aircraft shed starts a single animated collapse
 from the visible contact. Use the original Blender walls, glazing, roof and
-support surfaces. Preserve the paving, gatehouse, adjacent buildings, tower,
-fencing and runway. Subdivide long faces, group nearby fragments together and
+support surfaces. Include outbuildings and towers in the collapse. Preserve the paving,
+lane paint and runway. Subdivide long faces, group nearby fragments together and
 rotate them as they scatter. Let heavier pieces drop near the footprint and
 lighter material travel farther. Tilt large panels onto their sides, scorch
 the fallen materials and leave a low, dense heap inside each footprint.
 Settle debris on the paving before the
-1.625 seconds of effect time end. The [impact effect](rocket-effects.md)
+3.06 seconds of effect time end. The [impact effect](rocket-effects.md)
 provides the accompanying smoke, flash and dust.
 
-Use the shared effects clock. Freezing the clock freezes the collapse. A saved
-completion starts with rubble already settled. A practice hit animates the same
-way and lasts only until its completion ID is cleared. Retry after an unrecorded
-hit restores the original mesh. A model arriving late uses the current effect age.
-Render the altered building in one draw. Reuse its geometry, stop writing buffers
+Use the shared effects clock. Freezing the clock freezes the collapse. Restore
+saved Barracks, Hangar and Headquarters damage from `target:<id>` independently
+of completion. Rebuild settled debris using the stored world contact, radius,
+power and partial or full collapse flag. A later hit starts from this damaged
+shape. Keep completely collapsed buildings settled. A completed site without
+a damage record still starts with rubble. Restore intact artwork only when
+neither completion nor damage applies. A late model uses the current effect age.
+Use the same [rigid fracture sections](civilian-scenery.md#fracture-model) for military structures and vehicles. Render each altered model in one draw. Reuse its geometry, stop writing buffers
 when settled and release the geometry with the rest of the course.
 Prepare each building a few hundred triangles per frame while it is in view.
 Pause preparation when the course is hidden, paused or distant. Finish any
@@ -107,9 +110,21 @@ The [Three.js fracture example](https://threejs.org/examples/physics_ammo_break.
 uses a [convex mesh breaker](https://threejs.org/docs/pages/ConvexObjectBreaker.html).
 Our combined sites include openings and detached structures. Partition the
 exported surfaces and update a single geometry to keep those details intact
-without adding a physics dependency.
+while Rapier handles the largest moving pieces.
+
+### 3.2 Headquarters
+
+Assemble a single game mesh from copies of the vertex-painted Barracks and Radar.
+Use the fortified perimeter of the original yard and a taller central keep with
+a rooftop scanner. No new downloads. Combine local geometry with
+[BufferGeometryUtils](https://threejs.org/docs/pages/module-BufferGeometryUtils.html)
+and keep the shared material. The main contact volume is 78 × 26 × 48 game metres.
+Use a separate 41 × 25 m half-footprint for breakup without reserved aircraft bays,
+preserving outside walls and foreground pavement.
 
 ## 4. Acceptance
+
+- [x] Verify a distinct fortress silhouette, shared palette and intact source meshes.
 
 - [x] Verified open road ends, sloped pavement, terrain triangle boundaries,
   vehicle position and pitch, gate alignment, independent visibility and disposal.
@@ -125,10 +140,25 @@ without adding a physics dependency.
 - [x] Tested flash timing on all eight standalone props, saved completions,
   practice reset, pause, late loading, partial preparation and disposal.
 - [x] Tested collapse of both Blender buildings with the original asset.
-  Verified the low rubble, surrounding roofs, pavement, runway and both parking
-  spaces after settling. Each site keeps one draw and fewer than 50,000 vertices.
+  Check low rubble, collapsed outbuildings, pavement, runway and parked aircraft
+  after settling. The expanded fracture mesh including outbuildings stays under
+  65,536 vertices for each Barracks or Hangar first hit and uses one draw.
+- [x] Tested saved partial and full damage, secondary impacts, disposal and
+  restoration without a recorded objective clear across all three structures.
 
 ## Changelog
+
+- 2026-12-18 — Restored saved building damage in the course view. Repeat hits
+  fracture the remaining walls. Updated tests for the expanded set of moving
+  structures, vehicle wreckage and city-owned Safehouse meshes.
+
+- 2026-12-18 — Added physical collision and rotation for broad sections and kept the wreckage of vehicles and equipment visible through the impact shot.
+
+- 2026-12-18 — Retained both roads with fixed truck positions and independent road culling.
+
+- 2026-12-18 — Built a dedicated headquarters from the shared Blender palette. Tested the roof profile, breakup, reset and disposal.
+
+- 2026-12-18 — Specified a fortified Headquarters model using original course meshes.
 - 2026-12-13 — Replaced the road loops with open, marked roads to the gate.
   Matched the terrain triangulation, aligned the inner shoulders through the
   merge and oriented traffic to the grade. All 33 rendering and asset tests passed.

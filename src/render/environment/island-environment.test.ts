@@ -89,40 +89,40 @@ it('switches native terrain fields in place, retaining material, water and veget
     expect(() => env.setWorld({ ...world, seaLevel: 5 })).toThrow('grid, mask and sea data');
     expect(padPosition()?.z).toBe(2600);
     env.setWorld(wide);
-    env.update({ ...focus, z: 52000 });
+    env.update({ ...focus, z: 26000 });
     expect(terrain?.scale.toArray()).toEqual([1, 1, 1]);
     expect(terrain?.children).toHaveLength(2);
     terrain?.children.forEach((m) => {
       expect(chunks).not.toContain((m as Mesh).geometry);
       expect((m as Mesh).material).toBe(groundMaterial);
     });
-    expect(padPosition()?.z).toBe(52000);
+    expect(padPosition()?.z).toBe(26000);
     expect(pad?.getWorldScale(new Vector3()).toArray()).toEqual([1, 1, 1]);
-    expect(sky?.position.z).toBe(52000);
-    expect(ocean.position.z).toBe(52000);
+    expect(sky?.position.z).toBe(26000);
+    expect(ocean.position.z).toBe(26000);
     expect(ocean.material).toBe(seaMaterial);
-    expect(depthScale).toMatchObject({ value: 100000 });
+    expect(depthScale).toMatchObject({ value: 50000 });
     expect(layer('scatter')).toBe(trees);
     expect(layer('ground-cover')).toBe(grass);
     expect(trees.count).toBeGreaterThan(0);
     const transform = new Matrix4();
     trees.getMatrixAt(0, transform);
-    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(50000);
+    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(24000);
     expect(grass.count).toBeGreaterThan(0);
     grass.getMatrixAt(0, transform);
-    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(51000);
+    expect(new Vector3().setFromMatrixPosition(transform).z).toBeGreaterThan(25000);
     // New worlds stream foreground cells first. Wait for the stationary
     // outer cells to settle before checking that setWorld is a no-op.
     const first = grass.instanceMatrix.version;
     for (let i = 0; i < 12; i++) {
       const previous = grass.instanceMatrix.version;
-      env.update({ ...focus, z: 52000 });
+      env.update({ ...focus, z: 26000 });
       if (grass.instanceMatrix.version === previous) break;
     }
     const stamp = grass.instanceMatrix.version;
     expect(stamp).toBeGreaterThan(first);
     env.setWorld(wide);
-    env.update({ ...focus, z: 52000 });
+    env.update({ ...focus, z: 26000 });
     expect(grass.instanceMatrix.version).toBe(stamp);
     env.setQuality(getGraphicsSettings('low', { clouds: false, fog: false }));
     env.setQuality(getGraphicsSettings('medium'));
@@ -153,13 +153,13 @@ it('covers a wide fog-free view and uses the actual raised vertex at the finest 
   const quality = getGraphicsSettings('low', { fog: false, clouds: false });
   const env = createIslandEnvironment(new Scene(), base, quality);
   const terrain = env.root.getObjectByName('terrain')!;
-  const camera = new PerspectiveCamera(75, 5, 0.5, 3600);
+  const camera = new PerspectiveCamera(75, 5, 0.5, 1800);
   const focus = { x: 0, y: 9, z: 0 };
   camera.position.set(0, 9, 0);
   const hasPeak = () => terrain.children.some((mesh) => {
     const p = (mesh as Mesh).geometry.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
-      if (p.getX(i) === 200 && p.getZ(i) === 200 && p.getY(i) === 380) return true;
+      if (p.getX(i) === 100 && p.getZ(i) === 100 && p.getY(i) === 380) return true;
     }
     return false;
   });

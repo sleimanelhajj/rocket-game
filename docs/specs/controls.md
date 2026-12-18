@@ -1,5 +1,9 @@
 # Controls / Input
 
+> **2026-12-18 · Current campaign** · The mouse and touch contract below supersedes the historical device reference. Keyboard and gamepad adapters remain isolated from gameplay.
+>
+> Owner files include `src/game/player-input.ts, src/game/player-input.test.ts, src/config/settings-defaults.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
@@ -7,7 +11,23 @@
 | Depends on | [architecture](architecture.md), [core](core.md) (`ControlState` contract), [camera](camera.md) |
 | Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters), `src/input/devices/{touch-source,dom-sources.test}.ts`, `src/ui/hud/touch-controls.tsx` |
 
-## 1. Purpose
+## Campaign controls
+
+Use the mouse alone on desktop. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Never bind flight commands to keyboard events or poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
+
+After launch move the pointer relative to the canvas centre. At default sensitivity 0.004 use 21% of the shorter side for full deflection and a radial neutral zone of 8% of that radius. Apply 12% cubic response and exponential smoothing at 32/s. Snap to neutral in the centre ring. Map cursor steering to the horizon even when banked. Clear input on exit, pause, blur, cancellation or retry. Touch and pen retain the floating stick and absolute slider.
+
+Offer Mouse wheel roll in desktop Controls, disabled by default. Scroll up to roll right, down to roll left. Scale by wheel travel, cap pending roll at 0.35 seconds and reverse immediately. Leave modified scrolling, menus and launch alone. Show directions in Controls and a reminder in the flight hint when enabled.
+
+Left click on the canvas raises thrust by 10 percentage points. Right click lowers it by 10. Hold mode repeats every 0.2 s and Steps mode acts once per press. Retain short taps between frames. Both buttons cancel held input. Block context menus only on the flight canvas. Menus, targets, launch controls and pause do not feed steering or thrust.
+
+### Changelog
+
+- 2026-12-18 — Implemented and tested horizon-relative steering and optional wheel roll. Owners include src/game/arc-mouse.test.ts, src/sim/arc-run.ts and src/game/app.ts.
+
+- 2026-12-18 — Replaced desktop device bindings and pointer lock with mouse steering and two-button thrust.
+
+## 1. Historical device reference
 Turn every supported device (keyboard, optional pointer-lock mouse, gamepad, touch, optional gyro) into **one
 device-independent `ControlState`** per sim tick (60 Hz). The sim never knows which device was used. Pure mapping
 logic (dead zones, curves, clamping, throttle integration, invert, edge detection, merging) is separated from DOM
@@ -52,7 +72,7 @@ schemes from research §3.6 are deferred (see §6).
 | Device | Mapping | Notes |
 |---|---|---|
 | Keyboard | W/S or ↑/↓ pitch, A/D or ←/→ yaw, Q/E roll, R or Shift throttle up, F throttle down, Space launch, P pause | Digital ±1. Opposite keys cancel to 0. Bound keys `preventDefault` (no page scroll). All keys released on `blur`. **Ctrl is not bound** for throttle: Ctrl+W closes the browser tab and cannot be prevented. |
-| Mouse (optional, off by default) | Pointer-lock relative motion moves a virtual stick (`pitch`/`yaw`) that recentres over time | `movementX/Y · mouseSensitivity`, clamped to unit disc, decays toward 0 at `mouseRecenterPerS`. Only active while pointer lock is held. |
+| Mouse (on for new players) | Relative motion moves a virtual stick (`pitch`/`yaw`) that recentres over time | `movementX/Y · mouseSensitivity`, clamped to unit disc, decays toward 0 at `mouseRecenterPerS`. Active over the flight canvas or while pointer lock is held. |
 | Gamepad | Standard mapping: left stick X → yaw, left stick Y → pitch (up = nose up), right stick X → roll, RT (b7) throttle up, LT (b6) throttle down, A (b0) launch, Start (b9) pause | Radial dead zone on sticks, expo curve. Trigger dead zone. First connected standard pad only. |
 | Touch | Custom on-screen zones in normalized viewport coords: **stick zone** (floating virtual stick: origin where the finger lands), **throttle slider** (absolute, top = 1, bottom = 0), **launch button** | Multi-touch via Pointer Events; each pointer is captured by the zone it started in. Drag vector / `touchStickRadiusPx` → stick, radial dead zone + expo. Finger lift → stick returns to 0, throttle holds. Exposes `getVisual()` so the UI can draw stick/knob/slider. |
 | Gyro (optional, off by default) | `deviceorientation` beta/gamma relative to a calibrated neutral → pitch/yaw | `(angle − neutral) / gyroMaxTiltDeg`, dead zone, clamp. iOS needs `requestPermission()` on a user gesture. Portrait-oriented in Stage 1. |
@@ -79,7 +99,7 @@ Mirrored in `src/config/controls.ts`.
 | `touch.expo` | 0.2 | — | 0..1 | |
 | `touch.zones.stick` | x 0–0.5, y 0.25–1 | viewport fraction | — | y measured from top |
 | `touch.zones.throttle` | x 0.85–1, y 0.15–0.65 | viewport fraction | — | top = 1 |
-| `mouse.enabled` | false | bool | — | Optional pointer-lock steering |
+| `mouse.enabled` | true | bool | — | Optional pointer-lock steering |
 | `mouse.sensitivity` | 0.004 | 1/px | 0.001..0.02 | Stick units per px of movement |
 | `mouse.recenterPerS` | 2 | 1/s | 0..10 | Exponential decay rate to centre |
 | `gyro.enabled` | false | bool | — | |
@@ -125,7 +145,7 @@ throttleUp R/7, throttleDown F/6, launch Space/0, pause P/9. Arrow/Shift aliases
 primaries when unused elsewhere. Warn before transferring an alias and leave its owner's primary intact. Keep analog sticks and triggers. Direction buttons override sticks when
 active. B and RB are free. Pause is a UI edge (Escape remains cancel/resume and flight pause fallback).
 Mapping uses live settings, discards held input across context changes, ignores Ctrl/Meta/Alt shortcuts,
-and never treats captured bindings as gameplay. Mouse is opt-in via canvas click in flight, release lock
+and never treats captured bindings as gameplay. Click the flight canvas for optional pointer lock, release lock
 on pause or disable. Gyro is opt-in with permission from the toggle gesture and neutral on first reading.
 Hold mode integrates as before. Steps change throttle by ±0.1 once per press, release to re-arm.
 Resolve floating point residue within 1e-12 of either endpoint to exactly 0 or 1

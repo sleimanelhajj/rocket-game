@@ -5,7 +5,7 @@ self.onmessage = ({ data }: MessageEvent<number>) => {
   const bank = synthesize(data);
   self.postMessage(bank, {
     transfer: Object.values(bank)
-      .flat()
+      .flat(3)
       .map((channel) => channel.buffer),
   });
 };

@@ -5,20 +5,37 @@ import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import type { AssetManifest } from '../src/core/runtime-assets';
 
+/** Preserve the installed software notices alongside the minified JS. */
+export function runtimeNotices(root = '.') {
+  const read = (file: string) => readFileSync(resolve(root, 'node_modules', file), 'utf8').trim();
+  const three = read('three/LICENSE');
+  const meshopt = read('three/examples/jsm/libs/meshopt_decoder.module.js');
+  const author = meshopt.match(/^\/\/ (Copyright.*)$/m)?.[1];
+  if (!author) throw Error('Review meshoptimizer decoder attribution before packaging');
+  return [
+    'Game artwork and audio created for this project. Scanned materials from Poly Haven (CC0 1.0) https://polyhaven.com/license',
+    'Runtime software notices',
+    ...[
+      'preact',
+      '@preact/signals',
+      '@preact/signals-core',
+      'three',
+      'fflate',
+      '@dimforge/rapier3d-compat',
+    ].map((name) => name + '\n' + read(name + '/LICENSE')),
+    'meshoptimizer decoder\n' + three.replace(/^Copyright.*$/m, author),
+    'idb-keyval\n' + read('idb-keyval/LICENCE'),
+    // idb-keyval contains the short Apache notice. Supply the standard text too.
+    read('@eslint/core/LICENSE'),
+  ].join('\n\n');
+}
+
 const preload = [
   'terrain/island-01-contact.gzbin',
-  'models/wx17-start.glb.pack',
+  'models/campaign-fleet.glb.pack',
   'models/launcher-01.glb.pack',
 ];
-const models = [
-  'wx17-start',
-  'launcher-01',
-  'range-apron',
-  'vegetation-preview',
-  'vegetation-02',
-  'civilian-01',
-  'course-01',
-];
+const models = ['campaign-fleet', 'launcher-01', 'range-apron', 'civilian-01', 'course-01', 'city', 'scout'];
 
 // A file's digest precedes its directory so existing capture tools can identify streamed layers by name.
 export function runtimeDelivery(): Plugin {
@@ -41,21 +58,33 @@ export function runtimeDelivery(): Plugin {
         return url;
       }
       function add(name: string) {
+        const model = 'assets/runtime/' + name;
+        const medium = 'assets/runtime/medium/' + name;
+        const compact = existsSync(resolve(root, medium)) ? medium : 'assets/runtime/high/' + name;
         const path =
-          (name.startsWith('models/') && name !== 'models/wx17-start.glb'
-            ? 'assets/runtime/'
-            : 'public/assets/') + name;
-        const entry: AssetManifest[string] = { original: emit(name, path) };
-        for (const variant of ['high', 'medium'] as const) {
-          const derivative = 'assets/runtime/' + variant + '/' + name;
-          if (existsSync(resolve(root, derivative))) entry[variant] = emit(name, derivative);
-        }
-        manifest[name] = entry;
-        if (production && /\.(glb|u16|u8)$/.test(name)) {
-          manifest[name + '.pack'] = { original: emit(name + '.pack', path) };
+          production && existsSync(resolve(root, compact))
+            ? compact
+            : name.startsWith('models/') && existsSync(resolve(root, model))
+              ? model
+              : 'public/assets/' + name;
+        const key = production && /\.(glb|u16|u8)$/.test(name) ? name + '.pack' : name;
+        manifest[key] = { original: emit(key, path) };
+        if (!production && !name.startsWith('textures/terrain/highlands/')) {
+          for (const variant of ['high', 'medium'] as const) {
+            const derivative = 'assets/runtime/' + variant + '/' + name;
+            if (existsSync(resolve(root, derivative))) manifest[key]![variant] = emit(name, derivative);
+          }
         }
       }
-      for (const name of models) add('models/' + name + '.glb');
+      for (const name of [
+        ...models,
+        ...(production ? ['vegetation-01'] : ['vegetation-preview', 'vegetation-02']),
+      ])
+        add('models/' + name + '.glb');
+      if (existsSync(resolve(root, 'public/assets/intro.webm'))) add('intro.webm');
+      for (const name of readdirSync(resolve(root, 'public/assets/intel'))) {
+        if (/^[a-z0-9]+\.webm$/i.test(name)) add('intel/' + name);
+      }
       add('textures/impact/plumes.webp');
       for (const dir of [
         'terrain',
@@ -63,7 +92,6 @@ export function runtimeDelivery(): Plugin {
         'textures/woodland',
         'textures/apron',
         'textures/rural',
-        'textures/wx17',
       ]) {
         for (const name of readdirSync(resolve(root, 'public/assets/', dir))) add(dir + '/' + name);
       }
@@ -73,6 +101,7 @@ export function runtimeDelivery(): Plugin {
       base = config.base;
     },
     buildStart() {
+      if (files.size) this.emitFile({ type: 'asset', fileName: 'NOTICE.txt', source: runtimeNotices() });
       for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source });
     },
     transformIndexHtml() {

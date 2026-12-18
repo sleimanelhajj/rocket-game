@@ -21,7 +21,7 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 5. On change the game compares old/new with `sameGraphics` and only re-applies what changed (renderer, effects
    tier, bloom, environment). Anti-aliasing applies after a restart (WebGPU context option).
 6. Settings schema v3 preserves the overrides added in v2, see [settings](settings.md).
-7. **First run** (nothing saved): the preset is `suggestQualityTier` — **High on every desktop**, Low on touch devices
+7. **First run** (nothing saved): the preset is `suggestQualityTier` — Low on touch devices, up to four processors or up to 4 GiB reported memory, Medium on five or six processors and High otherwise
    (renderer.md rule 9). A saved choice always wins; Reset returns to the suggested preset.
 
 ## 3. Parameters
@@ -80,7 +80,7 @@ Automatic changes to the selected preset and per-option restart prompts.
 - [x] v1 settings migrate to v2 with empty overrides (tests: `settings-schema.test.ts`)
 - [x] Picking a preset clears overrides; toggling Clouds stores an override and shows "customised" (tests: `screens.test.tsx`)
 - [x] Ambient occlusion on for Ultra only, overridable, invalid values dropped (tests); first-run desktop default
-      High, saved choice wins (tests: `graphics.test.ts`, `settings-store.test.ts`)
+      follows device hints, saved choice wins (tests: `graphics.test.ts`, `settings-store.test.ts`)
 - [x] Vegetation/AO re-measured via WebGPU queue, see §8.
 - [x] GPU time per tier on the 10 km map (before the vegetation/AO update) (1280×960 canvas, DPR 1.25, three views over the island, 30 frames + GPU wait, 2026-12-12): low 3–5.5 ms, medium 1.9–2.4 ms, high 1.8–2.7 ms, ultra 3–5.6 ms — all far inside 16.7 ms. (In the desktop app's browser pane the page itself is throttled to ≈2 fps; that is the pane, not the game.)
 
@@ -181,11 +181,11 @@ Use metres and the existing resolution, warm-ups, timing method and presets.
 
 | View | Eye | Target |
 |---|---|---|
-| Pad | 6, 17, 52018 | 0, 16, 52000 |
-| Foothills | 0, 220, 51000 | 0, 120, 48800 |
-| Ridges | 0, 1100, 48400 | 0, 200, 45900 |
+| Pad | 6, 17, 26018 | 0, 16, 26000 |
+| Foothills | 0, 220, 25000 | 0, 120, 22800 |
+| Ridges | 0, 1100, 22400 | 0, 200, 19900 |
 
-Also time 120 moving frames per preset from (0, 550, 52000) toward −Z in 17 m steps.
+Also time 120 moving frames per preset from (0, 550, 26000) toward −Z in 17 m steps.
 Include environment updates in each moving sample and report median and nearest-rank p95.
 Keep ordinary `?perf=1` on the original Play views. Run the comparison on the same device,
 repeat noisy runs and report any regressions. The normal game must never run this benchmark.
@@ -280,6 +280,8 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+
+- Added CPU and memory hints for the first-run preset. See [portable campaign build](performance.md).
 
 - Phase 2.5 · Use a single HDR colour resolve for Medium and High, with a four-tap edge filter when anti-aliasing is enabled. Ultra keeps separate emissive bloom and GTAO. The opt-out and quality controls remain available.
 

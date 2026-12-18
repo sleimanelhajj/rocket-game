@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, fireEvent } from '@testing-library/preact';
+import { act, cleanup, render, screen, fireEvent } from '@testing-library/preact';
 import { signal } from '@preact/signals';
+import { DEFAULT_CAREER } from '@/config/career';
 import { TARGETS } from '@/config/target-course';
 import { TargetMarker } from './target-marker';
 
@@ -8,6 +9,7 @@ afterEach(cleanup);
 it('shows live range and wraps manual selection without passing input to the game', () => {
   const selected = signal(0);
   const view = {
+    career: signal(DEFAULT_CAREER),
     selected,
     targets: TARGETS.map((t) => ({ ...t, x: 0, y: 0, z: 0, range: 80 })),
     marker: signal({ x: 48, y: 74, direction: null, distance: 24 }),
@@ -23,46 +25,47 @@ it('shows live range and wraps manual selection without passing input to the gam
     </div>,
   );
   expect(screen.getByText(/79 ft/)).toBeTruthy();
+  expect(document.querySelector('.course-pin--scout')).toBeTruthy();
   const prev = screen.getByRole('button', { name: 'Previous target' });
   fireEvent.pointerDown(prev);
   expect(fireEvent.mouseDown(prev)).toBe(false);
   expect(press).not.toHaveBeenCalled();
   fireEvent.click(prev);
-  expect(screen.getByText(/Missile defence battery/)).toBeTruthy();
+  expect(screen.getByText(/Marshal Voss/)).toBeTruthy();
+  expect(screen.getByText('Requires Sarmat')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next target' }));
-  expect(screen.getByText(/Tank/)).toBeTruthy();
+  expect(screen.getByText(/Advance scout/)).toBeTruthy();
 });
 
-it('cycles through the sky ring and back to the first ground target in either direction', () => {
-  const selected = signal(0);
-  const followRings = signal(false);
-  const targets = TARGETS.map((t) => ({ ...t, x: 0, y: 0, z: 0, range: 80 }));
+it('toggles the incoming threat and restores the current site when it leaves', () => {
+  const incoming = signal<{ name: string; seconds: number; hull: number; reward: number } | null>({
+    name: 'Scout',
+    seconds: 14,
+    hull: 65,
+    reward: 50,
+  });
+  const trackingIncoming = signal(false);
   const view = {
-    selected,
-    targets,
-    followRings,
+    career: signal(DEFAULT_CAREER),
+    incoming,
+    trackingIncoming,
+    selected: signal(0),
+    targets: [{ ...TARGETS[0]!, x: 0, y: 0, z: 0, range: 80 }],
     marker: signal(null),
     runPractice: signal(false),
-    ringTarget: signal({ ...targets[0]!, name: 'Sky ring' }),
-    trackRings: () => {
-      followRings.value = true;
+    trackIncoming() {
+      trackingIncoming.value = true;
     },
-    selectTarget(index: number) {
-      selected.value = index;
-      followRings.value = false;
+    selectTarget() {
+      trackingIncoming.value = false;
     },
   };
-  render(<TargetMarker units="imperial" view={view} />);
-  const prev = screen.getByRole('button', { name: 'Previous target' });
-  const next = screen.getByRole('button', { name: 'Next target' });
-  fireEvent.click(prev);
-  expect(screen.getByText(/Sky ring/)).toBeTruthy();
-  fireEvent.click(next);
-  expect(selected.value).toBe(0);
-  expect(followRings.value).toBe(false);
-  fireEvent.click(prev);
-  fireEvent.click(prev);
-  expect(selected.value).toBe(targets.length - 1);
-  fireEvent.click(next);
-  expect(screen.getByText(/Sky ring/)).toBeTruthy();
+  render(<TargetMarker view={view} units="metric" />);
+  expect(screen.getByText(/Launcher damaged.*65%/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Next target' }));
+  expect(screen.getByText('Scout')).toBeTruthy();
+  act(() => {
+    incoming.value = null;
+  });
+  expect(screen.getByText(new RegExp(TARGETS[0]!.name))).toBeTruthy();
 });

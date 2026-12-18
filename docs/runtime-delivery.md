@@ -1,4 +1,14 @@
-# Phase 2.5 runtime assets
+# Campaign runtime assets
+
+See [the current delivery contract](specs/performance.md). The Vite build emits one texture resolution per map and one gzip pack per model or binary fallback field. The loader retries a failed pack once and uses the bundled JavaScript decoder when native decompression is unavailable. Campaign fleet and launcher packs share the startup preload with the island contact field. The optional introduction uses a fingerprinted URL.
+
+After building, measure all production files including HTML and scripts with `(Get-ChildItem dist -Recurse -File | Measure-Object Length -Sum).Sum`. Keep the sum below 50,000,000 bytes.
+
+## Opening broadcast
+
+Follow the [opening film](specs/opening-film.md) and [score](specs/broadcast-audio.md) workflows. Render 432 frames at 24 fps. The browser requests the 4,663,305-byte WebM on first Play or manual replay. The city geometry is one additional 278,217-byte pack, requested only near a district or in its workshop preview.
+
+# Historical Phase 2.5 runtime assets
 
 ## Reproduction
 
@@ -50,3 +60,7 @@ At four bytes per texel with a full mip chain, the unique rural, hero refinement
 The [Vite plugin](../scripts/runtime-delivery.ts) only emits active assets and their fallbacks. It fingerprints the actual bytes of each file independently, including gzip files. Raw variants support missing or broken gzip streams. [Vercel rules](../vercel.json) make hashed assets immutable for a year and revalidate the HTML. Local preview uses the same immutable asset header. The HTML preloads only the 844,891-byte contact field and two packed startup models, totalling 2,913,068 bytes. The compressed models inflate as the network stream arrives.
 
 The menu can use preview trees and terrain. Full woodland, highland refinements, apron scans and the plume sheet wait for the application to release optional downloads. Three.js resolves textures through the default loading manager. Fetch requests resolve the same manifest explicitly. See the [environment review](highland-environment.md) for delayed-transfer checks, source rights and the deterministic terrain contract.
+
+## Release forest and terrain
+
+Build the checked-in compact scans offline using `python scripts/pack-terrain.py` with Pillow. The Vite release loads vegetation-01 once and uses half-resolution nonstarter scans. The dev server retains the full highland layers and vegetation preview upgrade. Check the [production measurements](specs/performance.md) after any pack change.

@@ -44,7 +44,7 @@ describe('DistanceCamera', () => {
     const run = new ArcRun(
       { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
       { x: 0, z: 0, heightM: 0 },
-      { controls: MAX_LEVEL, fuel: 3, propulsion: 3, structure: 1, income: 0 },
+      { controls: MAX_LEVEL, fuel: 3, propulsion: 3, structure: 1, income: 0, radius: 0, warhead: 0 },
       0,
       { position: new Vector3(0, 5, 0), orientation: new Quaternion().setFromAxisAngle(up, Math.PI) },
     );
@@ -75,7 +75,8 @@ describe('DistanceCamera', () => {
         expect((nose.x - center.x) * yaw).toBeGreaterThan(0);
       }
     }
-    expect(sweep).toBeLessThan(0.15);
+    expect(sweep).toBeGreaterThan(0.15);
+    expect(sweep).toBeLessThan(0.95);
   });
 
   it('advances the transition on each visible frame at 165 Hz', () => {
@@ -84,7 +85,7 @@ describe('DistanceCamera', () => {
     const run = new ArcRun(
       { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 5000 },
       { x: pad.position.x, z: pad.position.z, heightM: 0 },
-      { controls: MAX_LEVEL, fuel: 0, propulsion: 0, structure: 0, income: 0 },
+      { controls: MAX_LEVEL, fuel: 0, propulsion: 0, structure: 0, income: 0, radius: 0, warhead: 0 },
       0,
       { position: origin, orientation: pad.orientation },
     );
@@ -427,4 +428,24 @@ describe('DistanceCamera', () => {
       expect(Math.abs(projected.z)).toBeLessThan(1);
     }
   });
+});
+it('keeps a heavy hull in frame at the pad and in profile', async () => {
+  const { flightView } = await import('./flight-views');
+  const camera = new PerspectiveCamera(55, 16 / 9);
+  const pose = { position: new Vector3(0, 12, 0), orientation: new Quaternion(), velocity: new Vector3() };
+  flightView(camera, pose, 'profile', 2, () => 0, 35.3);
+  camera.updateMatrixWorld();
+  for (const z of [-17.65, 17.65]) {
+    const p = new Vector3(0, 12, z).project(camera);
+    expect(Math.abs(p.x)).toBeLessThan(0.9);
+  }
+});
+
+it('cuts to the pad on breach even when the flight is kilometres away', () => {
+  const camera = new PerspectiveCamera();
+  camera.position.set(150, 5000, -58000);
+  const pad = new Vector3(10, 32, 42);
+  new DistanceCamera(camera, () => 28).platformImpact(pad);
+  expect(camera.position.toArray()).toEqual([10, 40, 64]);
+  expect(camera.getWorldDirection(new Vector3()).dot(pad.sub(camera.position).normalize())).toBeCloseTo(1);
 });

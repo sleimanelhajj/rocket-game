@@ -11,5 +11,10 @@ export function loadModel(url: string) {
     const data = await packedResponse(url);
     return data ? loader.parseAsync(await data.arrayBuffer(), '') : loader.loadAsync(url);
   };
-  return url.endsWith('vegetation-preview.glb') ? load() : assetDetailsReady(url.endsWith('range-apron.glb') ? 0 : 2).then(load);
+  if (url.endsWith('vegetation-preview.glb') || url.endsWith('vegetation-01.glb')) return load();
+  // Village structures have solid contacts. Admit the geometry before the player reaches them.
+  const heavy = url.endsWith('vegetation-02.glb');
+  // Spread the two largest geometry swaps across terrain refinements.
+  const priority = url.endsWith('range-apron.glb') ? 0 : url.endsWith('civilian-01.glb') ? 4 : 2;
+  return assetDetailsReady(priority, heavy).then(load);
 }

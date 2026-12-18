@@ -1,5 +1,9 @@
 # Tactical Missile Launcher — Game Overview
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. The current playable campaign has five hulls and 30 sequential sites. Marshal Voss is the fictional opponent. The following roadmap is historical where it differs.
+>
+> Owner files include `src/game/arc-session.ts, src/game/defence.ts`.
+
 | Field | Value |
 |---|---|
 | Status | title implemented, roadmap draft |
@@ -9,7 +13,7 @@
 
 ## Game name
 The browser tab and main menu heading both read **Tactical Missile Launcher**.
-Distance Run remains the name of the optional mode. Keep all existing save keys.
+Distance Run is the campaign and includes optional practice. Keep all existing save keys.
 
 ## 1. Purpose
 Top-level vision of the game. Every other spec must be consistent with this file.

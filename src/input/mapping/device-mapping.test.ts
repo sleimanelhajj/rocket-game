@@ -2,7 +2,7 @@ import { CONTROLS_CONFIG } from '@/config/controls';
 import { mapKeyboard } from './keyboard-mapping';
 import { gamepadLaunchHeld, mapGamepad, type GamepadLike } from './gamepad-mapping';
 import { hitTestTouchZone, stickFromDrag, throttleFromSlider } from './touch-mapping';
-import { stepMouseStick } from './mouse-mapping';
+import { mouseAim, stepMouseStick } from './mouse-mapping';
 import { mapGyro } from './gyro-mapping';
 
 const KB = CONTROLS_CONFIG.keyboard;
@@ -101,22 +101,28 @@ describe('touch mapping', () => {
 });
 
 describe('stepMouseStick', () => {
-  const cfg = { ...CONTROLS_CONFIG.mouse, enabled: true };
+  const cfg = CONTROLS_CONFIG.mouse;
+  const bounds = { left: 20, top: 30, width: 1000, height: 600 };
 
-  it('moves the stick with mouse motion (up = nose up)', () => {
-    const s = stepMouseStick({ x: 0, y: 0 }, 50, -50, 0, cfg);
-    expect(s.x).toBeCloseTo(50 * cfg.sensitivity);
-    expect(s.y).toBeCloseTo(50 * cfg.sensitivity);
+  it('maps a pointer above canvas centre to nose up, with a neutral zone and adjustable gain', () => {
+    expect(mouseAim(527, 323, bounds, cfg.sensitivity)).toEqual({ x: 0, y: 0 });
+    expect(mouseAim(530, 320, bounds, cfg.sensitivity).x).toBeGreaterThan(0);
+    const normal = mouseAim(520, 230, bounds, cfg.sensitivity);
+    expect(normal.x).toBe(0);
+    expect(normal.y).toBeGreaterThan(0);
+    expect(normal.y).toBeLessThan(1);
+    expect(mouseAim(520, 230, bounds, 2 * cfg.sensitivity).y).toBeCloseTo(1);
   });
 
   it('clamps to the unit disc', () => {
-    const s = stepMouseStick({ x: 0, y: 0 }, 10000, 10000, 0, cfg);
+    const s = mouseAim(1000, 600, bounds, cfg.sensitivity);
     expect(Math.hypot(s.x, s.y)).toBeCloseTo(1);
   });
 
   it('recentres framerate-independently', () => {
-    const one = stepMouseStick({ x: 1, y: 0 }, 0, 0, 0.5, cfg);
-    const half = stepMouseStick(stepMouseStick({ x: 1, y: 0 }, 0, 0, 0.25, cfg), 0, 0, 0.25, cfg);
+    const centre = { x: 0, y: 0 };
+    const one = stepMouseStick({ x: 1, y: 0 }, centre, 0.5);
+    const half = stepMouseStick(stepMouseStick({ x: 1, y: 0 }, centre, 0.25), centre, 0.25);
     expect(one.x).toBeLessThan(1);
     expect(half.x).toBeCloseTo(one.x, 10);
   });

@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md) |
-| Owner files | `src/game/run-audio*.ts` (event handling, voice graph, synthesis, tests), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
+| Owner files | `src/render/environment/scenery-impact.ts`, `src/render/effects/rocket-effects.ts`, `scripts/check-mix.cjs` (Chrome mix and loudness checks), `src/game/run-audio*.ts` (event handling, voice graph, `run-audio-blasts.ts` scores, `run-audio-buffers.ts` synthesis and gain, tests), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
 Make thrust, a successful crossing and an impact distinguishable by ear. Use original synthesized
@@ -39,7 +39,42 @@ sounds so Distance Run stays playable offline without a sound pack.
 6. Only on a course hit, play a shorter, distinct second thump on the frame the
    prop flashes. Advance with the same presentation clock through slow frames.
    Never replay a missed cue after hiding the tab, muting or retrying. Ordinary
-   ground impacts retain their original sound.
+   ground impacts use the current vehicle's base cue at entry.
+
+### Impact progression
+
+Give each vehicle three distinct ground blasts. Shape the 122mm around a sharp
+snap, Tomahawk a double strike, Khorramshahr a rolling salvo, Sejjil its existing
+crack and spreading echoes, and Sarmat a sustained low roar. Increase body and
+bass swells under the existing ceiling. In both practice and career use the
+current vehicle's eight upgrade steps. Clamp warhead and radius independently
+between the preceding and current caps and weight their progress 60/40.
+Play one cue at entry, halfway and full, using constant-power crossfades with up to
+two cached voices. Keep the water, collapse and secondary prop cues independent.
+Use 2.35 s scores so even the slowest pitch variation ends before results.
+Compare all 15 stops through the Chrome offline mixer with the listener moving from 14 to 462 m.
+Treat the entire fleet as one rising sequence, including all four handoffs.
+Increase the force of the onset, sustained body and distant roll. Give upgrades
+distinct attack rhythms and progressively larger reflections. Check full-cue
+RMS and K-weighted energy at every step after mixing and limiting.
+Calibrate stereo RMS after synthesis over 0–250, 250–1000 and 1000–1900 ms.
+Target 0.75, 0.55 and 0.28 respectively at maximum Sarmat, subtracting 1.55,
+2.35 and 4 dB per earlier stop. Blend trims over 50 ms and soften peaks above
+0.8. Continue the final trim through the fade.
+
+- [x] Verify rising energy in both channels at three sample rates and rising
+      roll levels in Chrome. Require more than 1 dB per step in both channels
+      and in ungated K-weighted stereo energy over each three-second slot.
+
+The [DVIDS long shot](https://www.dvidshub.net/video/65330/dismounted-controlled-detonation)
+has a sharp leading crack followed by a lower diffuse roll. Use that contrast
+as an artistic reference. Keep the existing immediate response. For Sejjil, multiply the scored layer gains by 1.32 before saturation. Widen left and
+right echo spacing to 149/196 ms and 208/279 ms. Move the initial bass layer
+from 95 to 82 to 63 Hz, extending its decay constant from 175 to 255 to 343 ms.
+All layers use original seeded noise.
+
+- [x] Verify stronger mid and late sections at 44.1, 48 and 96 kHz, controlled peaks and silence by results.
+- [x] Verify upgrade routing, both tracks independently, distinct entry cues and unchanged water.
 
 ## 3. Parameters
 | Sound | Parameters |
@@ -85,7 +120,7 @@ remove sub-bass below 28 Hz, and taper the final 60 ms of each buffer to zero.
 The secondary sound uses 18 flecks, a 72/103 ms stereo delay and softer attacks
 of 12 and 16 ms on the last two layers. The effects update triggers it once.
 
-For the impact, use a deep, slightly saturated onset and a much quieter series of
+For the Sejjil reference impact in the table, use a deep, slightly saturated onset and a much quieter series of
 progressively darker low rolls, based on the first supplied video. Give the rolls after
 200 ms a softer 20 ms attack. Scatter 12 short flecks across 80–830 ms with cutoff
 1,000–4,000 Hz, decay 3–11 ms and gain 0.02–0.075. Use a fixed seed for reproducible mixes.
@@ -99,7 +134,7 @@ a smooth tanh knee over the remaining 0.24 to keep peaks below 0.94.
 
 ## 4. Interfaces
 Create `createRunAudio(ui, settings, ambient)` after the Distance Run session. Call `launch(position)`
-on the shared launch event, `update(run, ringCount)` after each Distance Run simulation step,
+on the shared launch event, `update(run)` after each Distance Run simulation step,
 and `dispose()` at teardown.
 After camera selection call `scene(camera, position, speedMps)`, including during
 impact. The audio module observes UI, visibility, context interruptions and volume changes
@@ -144,7 +179,7 @@ Add optional filtered wind and rain in both modes with smoothed gain from speed 
 
 Use the active camera position, forward and rolled up vectors for the listener. Three
 equal-power panners share the effects fader. Lock ignition at the pad, track the engine
-and the crossing with the visible subject, and anchor impacts and debris at contact.
+and the crossing with the visible subject, and anchor water, collapse and debris at contact. Route the main fleet blast directly to the stereo effects bus.
 Use inverse distance, 14 m reference and 0.68 rolloff. Darken each path from 16 kHz
 towards 1.2 kHz over distance, reaching half the range at 48 m. Smooth tonal changes.
 Fall back to a direct connection when spatial nodes are unavailable. No room reverb.
@@ -154,15 +189,15 @@ Fall back to a direct connection when spatial nodes are unavailable. No room rev
 | Ignition | 0.84 s. Spark at 0 ms, 155 Hz body at 28 ms and broad 810 Hz wash at 54 ms. |
 | Movement | Smooth 0–340 m/s to a 480–2260 Hz band pass with gain up to 0.26, even on coast. Increase roll playback rate from 0.91 to 1.12. |
 | Water | 1.52 s. Low 125 Hz slap and a delayed 3.8 kHz sheet of spray, followed by 44 drops. |
-| Debris | Keep the prop flash cue, add scattered clinks from 80 to 830 ms. Play lower for masonry. |
-| Score | Two quiet dry mallet tones, 784 and 1175 Hz, 90 ms apart. 0.48 s total. One for each new ring count or successful course contact. |
+| Debris | Use filtered impacts only. Remove tonal clinks and all hit confirmation sounds. |
+| Collapse | A separate cached stereo layer for damaged buildings. Stagger cracks, bass impacts and smaller falling fragments. Start with the delayed flash for masonry targets and with visible damage for nearby scenery. Play at most once per impact. |
 | Variation | Deterministic per-run pitch variation within ±3% for launch and contact. Start times unchanged. |
 | Weather | Independent gain for an unpositioned stereo bed. Wind gusts through a 460 Hz low pass, rain filtered around 3400 Hz. 240 ms fades. |
 | Routing | Effects and ambience levels precede the shared ceiling. Master follows it. Stop muted groups immediately. |
 
 - [x] Check emitter anchoring, camera rotation, distance filtering, speed, one-shot deduplication and reuse.
 - [x] Check weather and effects isolation, pause, suspension, retry, hidden tab and disposal.
-- [x] Check distinct launch, water and score envelopes and controlled peaks.
+- [x] Check distinct launch, water and collapse envelopes and controlled peaks.
 - [x] Compare prepared and fallback buffers, check termination and gesture gating.
 
 ### Offline listening check
@@ -171,7 +206,10 @@ Run `node scripts/check-mix.cjs` with Chrome installed. If Playwright Core is in
 outside the project, set `PLAYWRIGHT_CORE` to its absolute module path. The optional
 first argument sets the output directory, which defaults to `dist/audio-check`.
 The script uses the real worker and mixer with a scripted camera and event sequence.
-It writes a nine-second WAV and measurements to JSON. It checks lateral movement,
+It writes a nine-second flight mix, a nine-second Sejjil comparison, a 45-second
+`Fleet-blasts.wav` comparison and measurements to JSON. The fleet reel plays
+122mm, Tomahawk, Khorramshahr, Sejjil and Sarmat starting at 0, 9, 18, 27 and
+36 seconds. Each group plays entry, half and full upgrades three seconds apart. It checks lateral movement,
 near and far impacts, a bounded peak and silence after teardown. Browser device
 activation and live gameplay timing need separate checks.
 
@@ -181,7 +219,40 @@ The default mix peaked at 0.752. Moving the listener from 14 to 84 m reduced
 left-channel RMS by 12.84 dB over the first second of an isolated ground cue.
 Teardown produced digital silence. Timing varies by device.
 
+The 2026-12-18 Chrome 159 offline check used the revised 6,685,440 byte bank.
+The worker took 62.6 ms to synthesize it and the mixer took 2.4 ms to initialize.
+The scripted explosion and collapse sequence remained under the master ceiling.
+The full mix peaked at 0.752 and teardown produced silence.
+
 ## Changelog
+
+- 2026-12-18 — Implemented the fleet-wide gain progression and individual
+  upgrade rhythms. Kept Sejjil's original scores. All 32 flight audio tests
+  passed. At 14 m and 80% master in Chrome 159, the 48 kHz reel gained
+  1.37–2.93 dB per step with K weighting and peaked at 0.73 full scale.
+
+- 2026-12-18 — Specified continuous loudness growth across all fifteen stops.
+
+- 2026-12-18 — Implemented all 15 fleet impacts and auditioned mono previews.
+  Chrome 159 at 48 kHz prepared 19,319,040 bytes in 167 ms off thread and
+  initialized the mixer in 6.9 ms. At 14 m and 80% master the reel peaked
+  at 0.743. Both channels gained at least 4.8 dB per stop over 350–2,000 ms.
+  All 32 audio tests passed, including stereo energy checks at three rates.
+
+- 2026-12-18 — Specified three distinct sounds per vehicle with local upgrade ranges.
+
+- 2026-12-18 — Added continuous impact progression and the nine-second
+  `impact-progression.wav` listening check in `scripts/check-mix.cjs`. Chrome 159
+  rendered base, half and full upgrades at 14 m with 80% master. The left
+  channel measured −27.65, −21.18 and −15.68 dBFS RMS from 350 ms to 2 s
+  after each onset. Peak was 0.727. The 48 kHz bank now uses 8,490,240 bytes.
+  Auditioned a mono preview and passed all 32 flight audio tests.
+
+- 2026-12-18 — Removed score tones and tonal debris. Added a cached 2.1 s stereo collapse with staggered structural cracks, falling slabs and 62 smaller fragments. Verified course flash timing, scenery damage, duplicate suppression and the offline Chrome mix.
+
+- 2026-12-18 — Specified removal of tonal hit feedback and dedicated collapse audio.
+
+- Removed ring chimes. Portal mute silences active channels and takes precedence over mixer settings.
 - 2026-12-15 — Implemented scene audio and worker preparation. Verified 23 audio tests and auditioned a mono preview of the offline stereo mix.
 - 2026-12-15 — Specified spatial flight sound, independent controls and distinct launch, movement, score and water cues.
 - 2026-12-13 — Added independent wind and rain layers and tested activation, pause and mute in both modes.
@@ -204,3 +275,9 @@ Teardown produced digital silence. Timing varies by device.
 - 2026-12-12 — Implemented the reusable engine loop, crossing pulse and layered impact.
   Six tests check the Web Audio graph, live volume, lifecycle and browser fallback.
 - 2026-12-12 — Specified synthesized Distance Run feedback and lifecycle.
+
+### Cinematic pullback
+
+Keep the primary fleet blast on a stereo effects path independent of camera translation. The player should hear all fifteen steps even when a city explosion moves the camera hundreds of metres away. Preserve world-space falloff on water, debris, collapse, launch and engine sounds. Check the complete output with varying camera distances.
+
+- 2026-12-18 — Reran the output check while increasing listener distance from 14 to 462 m. With the original spatial path, the first two stops fell from −38.38 to −42.56 dB. The revised stereo path rises from −33.69 to −7.90 dB K-weighted over the 15 stops at 80% master, with increases of 1.31 to 2.98 dB. Peak sample was 0.705. Water still attenuates between 14 and 84 m.

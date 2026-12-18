@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 export function emptyCourseView() {
   return {
     targets: [],
+    buyVehicle: vi.fn(() => false),
     canReset: signal(false),
     selected: signal(0),
     selectTarget: vi.fn(),
@@ -17,8 +18,5 @@ export function emptyCourseView() {
     report: signal<FlightReport | null>(null),
     replayAvailable: signal(false),
     startReplay: vi.fn(),
-    ghostEnabled: signal(true),
-    hasGhost: signal(false),
-    setGhostEnabled: vi.fn(),
   };
 }

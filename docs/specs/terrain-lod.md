@@ -8,7 +8,7 @@
 | Owner files | `src/config/terrain-lod.ts`, `src/render/environment/terrain-lod.ts`, `src/render/environment/terrain-lod.test.ts`, `src/render/environment/terrain-lod-mesh.ts`, `src/render/environment/terrain-lod-mesh.test.ts`, `src/render/environment/island-environment.ts`, `src/render/environment/island-environment.test.ts`, region/skirt options in `terrain-smooth-geometry.ts` and `terrain-geometry.ts` |
 
 ## 1. Purpose
-Play uses a 10 km × 10 km island at 10 m cells. Distance Run uses 200 km × 200 km at 200 m cells.
+Play uses a 10 km × 10 km island at 10 m cells. Distance Run uses 100 km × 100 km at 100 m cells.
 Both grids contain 1000² cells. One mesh at a fixed stride is either far too heavy
 (2 M triangles at 10 m) or far too coarse near the camera (25–200 m cells). The terrain is drawn as square
 chunks, each at its own resolution chosen from its distance to the focus point, so the ground near the
@@ -39,8 +39,8 @@ player keeps its native detail without drawing every distant triangle.
 7. **Material.** One material for all chunks; it is rebuilt only when the terrain option changes.
    Every chunk casts and receives shadows.
 8. **Distance Run relief.** Build meshes, normals, bounds and skirts directly from the active
-   [200 km course](island-environment.md#23-distance-run-extent) in metres. Its cells are 200 m
-   wide and each chunk spans 10 km. Every preset keeps stride 1 at contact, including Low. Low
+   [100 km course](island-environment.md#23-distance-run-extent) in metres. Its cells are 100 m
+   wide and each chunk spans 5 km. Every preset keeps stride 1 at contact, including Low. Low
    uses stride 1 within 1,300 m of the chunk box and keeps it through the hysteresis band.
 9. **Distance Run streaming.** Cover the far corners of the active camera's view, including
    off-centre and wide views with fog disabled. Project the extreme corners to the far plane
@@ -58,7 +58,7 @@ player keeps its native detail without drawing every distant triangle.
 ## 3. Parameters (`src/config/terrain-lod.ts`)
 | Name | Value | Notes |
 |---|---|---|
-| chunkCells | 50 | 500 m in Play, 10 km in Distance Run |
+| chunkCells | 50 | 500 m in Play, 5 km in Distance Run |
 | strides | 1, 2, 5, 10, 25, 50 | cells per quad side |
 | skipBelowSeaM | 2 | chunks entirely deeper than this are not drawn |
 | skirtMarginM | 2 | m |

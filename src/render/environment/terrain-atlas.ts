@@ -14,7 +14,11 @@ export async function imagePanels(
   if (detail) await assetDetailsReady(url.includes('cirques') ? 1 : 3);
   const response = await fetch(assetUrl(url), { signal, priority: detail ? 'low' : 'auto' });
   if (!response.ok) throw Error('Missing terrain scan: ' + url);
-  const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
+  const blob = await response.blob();
+  // Several downloads can finish together. Budget canvas readbacks separately.
+  if (detail) await assetDetailsReady(1,true);
+  signal?.throwIfAborted();
+  const image = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
   try {
     if (image.width !== width || image.height !== height) throw Error('Invalid terrain atlas: ' + url);
     const canvas = document.createElement('canvas');

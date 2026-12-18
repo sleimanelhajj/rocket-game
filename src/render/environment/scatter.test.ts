@@ -1,4 +1,12 @@
-import { BufferGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial } from 'three/webgpu';
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  Scene,
+  Vector3,
+} from 'three/webgpu';
 import { vi } from 'vitest';
 import * as placement from './scatter-placement';
 import { getGraphicsSettings } from '@/config/graphics';
@@ -6,6 +14,8 @@ import { SCATTER_CONFIG, SCATTER_LEVELS } from '@/config/scatter';
 import { createIslandWorld } from '@/sim/world/island-world';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createScatterLayer } from './scatter';
+import { setTreeStrikes } from './tree-strikes';
+import { createSceneryImpact } from './scenery-impact';
 
 it('shrinks the tile footprint, sleeps during high travel and budgets every tile on a distant return', async () => {
   const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 10000, cellsPerSide: 50, seaLevelM: 30 });
@@ -157,12 +167,40 @@ it('refills cullable near batches with wind margin after vertical movement witho
     mesh.computeBoundingSphere();
     expect(padded - (mesh.boundingSphere?.radius ?? 0)).toBeCloseTo(0.5125);
   }
+  const scene = new Scene();
+  scene.add(layer.group);
+  const root = new Matrix4();
+  full()[0]!.getMatrixAt(0, root);
+  const at = new Vector3().setFromMatrixPosition(root);
+  const pose = () => {
+    const m = new Matrix4();
+    for (const mesh of visible()) {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        if (new Vector3().setFromMatrixPosition(m).equals(at)) return m;
+      }
+    }
+    throw new Error('Missing tree');
+  };
+  const impact = createSceneryImpact(scene);
+  impact.start(at, 10, 1);
+  impact.update(4);
+  const fallen = pose();
+  expect(fallen).not.toEqual(root);
   layer.update({ ...focus, y: 500 });
+  expect(pose()).toEqual(fallen);
+  impact.reset();
+  expect(pose()).toEqual(root);
+  setTreeStrikes(scene, [{ x: at.x, y: at.y, z: at.z, radius: 10, power: 1 }]);
+  expect(pose()).toEqual(fallen);
   expect(full()).toHaveLength(0);
   expect(new Set(visible().map((m) => m.material))).toEqual(new Set([far, alternateFar]));
   expect(treeCount()).toBe(count);
   layer.update(focus);
   expect(full().length).toBeGreaterThan(1);
+  expect(pose()).toEqual(fallen);
+  setTreeStrikes(scene, []);
+  expect(pose()).toEqual(root);
   expect(treeCount()).toBe(count);
   layer.setQuality(getGraphicsSettings('high'));
   expect(visible().some((m) => m.castShadow)).toBe(true);

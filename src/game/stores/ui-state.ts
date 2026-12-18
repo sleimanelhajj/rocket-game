@@ -36,7 +36,7 @@ const newRun = (s: UiState): UiState => ({ ...s, screen: 'flight', crashCause: n
 export function transition(s: UiState, a: UiAction): UiState {
   switch (a.type) {
     case 'openGarage':
-      return s.screen === 'menu' ? { ...s, screen: 'garage' } : s;
+      return s.screen === 'menu' || s.screen === 'crashed' ? { ...s, screen: 'garage', crashCause: null } : s;
     case 'play':
       return s.screen === 'garage' ? newRun(s) : s;
     case 'pause':

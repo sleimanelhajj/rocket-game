@@ -2,6 +2,7 @@
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Camera } from 'three';
 import { courseBurstFor } from '@/config/effects';
+import { VEHICLES } from '@/config/career';
 import type { Settings } from '@/config/settings-defaults';
 import type { ArcRun } from '@/sim/arc-run';
 import type { UiStore } from './stores';
@@ -47,13 +48,14 @@ function warmup(enabled: boolean) {
 
 const GESTURES = ['pointerdown', 'pointerup', 'keydown'] as const;
 type SoundFrame = Pick<ArcRun, 'engineOn' | 'throttle' | 'phase' | 'cause' | 'crossedMach'> &
-  Partial<Pick<ArcRun, 'position' | 'hit'>>;
+  Partial<Pick<ArcRun, 'position' | 'hit' | 'levels' | 'vehicle'>>;
 const ORIGIN = { x: 0, y: 0, z: 0 };
 
 export function createRunAudio(
   ui: UiStore,
   settings: ReadonlySignal<Settings>,
   ambient: () => boolean = () => false,
+  muted?: ReadonlySignal<boolean>,
 ) {
   let mixer: ReturnType<typeof createMixer> | undefined;
   const prepared = warmup(settings.peek().masterVolume > 0);
@@ -63,7 +65,7 @@ export function createRunAudio(
   let launched = false;
   let burst = false;
   let masonry = false;
-  let rings = 0;
+  let collapsed = false;
   let audible = false;
   const output = () => (audible && mixer?.ctx.state === 'running' ? mixer : undefined);
   const effects = () => (settings.peek().effectsVolume > 0 ? output() : undefined);
@@ -73,14 +75,14 @@ export function createRunAudio(
     const next = ui.runId.value;
     const { masterVolume, effectsVolume, ambienceVolume } = settings.value;
     const weather = ambient() ? ambienceVolume : 0;
-    audible = ui.screen.value === 'flight' && !document.hidden && masterVolume > 0;
+    const blocked = muted?.value;
+    audible = !blocked && ui.screen.value === 'flight' && !document.hidden && masterVolume > 0;
     if (!audible || next !== runId) mixer?.silence();
     if (next !== runId) {
       runId = next;
-      crossed = crashed = launched = burst = masonry = false;
-      rings = 0;
+      crossed = crashed = launched = burst = masonry = collapsed = false;
     }
-    mixer?.levels(masterVolume, effectsVolume, weather);
+    mixer?.levels(blocked ? 0 : masterVolume, effectsVolume, weather);
   }
 
   function stateChange() {
@@ -93,6 +95,7 @@ export function createRunAudio(
     if (
       (screen !== 'flight' && screen !== 'garage') ||
       document.hidden ||
+      muted?.peek() ||
       !s.masterVolume ||
       (!s.effectsVolume && !(ambient() && s.ambienceVolume))
     )
@@ -115,11 +118,22 @@ export function createRunAudio(
     if (mixer.ctx.state !== 'running') void mixer.ctx.resume().catch(() => undefined);
   }
 
-  function impact(p: Point, cause: SoundFrame['cause']) {
+  function impact({ position, cause, levels, vehicle = 0 }: SoundFrame) {
     if (crashed) return;
     crashed = true;
-    if (cause !== 'outOfBounds') effects()?.impact(p, cause === 'water', variation());
+    const floor = VEHICLES[vehicle - 1]?.cap ?? 0;
+    const cap = VEHICLES[vehicle]?.cap ?? VEHICLES[0].cap;
+    const progress = (level: number) => Math.min(1, Math.max(0, (level - floor) / (cap - floor)));
+    const size = levels ? 0.6 * progress(levels.warhead) + 0.4 * progress(levels.radius) : 0;
+    if (cause !== 'outOfBounds')
+      effects()?.impact(position ?? ORIGIN, cause === 'water', variation(), size, vehicle);
     else effects()?.engine(0);
+  }
+
+  function collapse() {
+    if (!crashed || collapsed) return;
+    collapsed = true;
+    effects()?.collapse(variation());
   }
 
   const stop = effect(sync);
@@ -139,27 +153,25 @@ export function createRunAudio(
       launched = true;
       effects()?.launch(p, variation());
     },
+    collapse,
     propBurst() {
       if (burst || !crashed) return;
       burst = true;
       effects()?.propBurst(masonry);
+      if (masonry) collapse();
     },
-    update(run: SoundFrame, ringCount = 0) {
+    update(run: SoundFrame) {
       const fx = effects();
       fx?.engine(run.engineOn ? run.throttle : 0);
       if (run.crossedMach && !crossed) {
         crossed = true;
         if (run.cause !== 'shockwave') fx?.crossing();
       }
-      if (ringCount > rings) {
-        rings = ringCount;
-        fx?.score(1 + 0.08 * Math.min(3, rings - 1));
-      }
+
       if (run.phase === 'crashed' && !crashed) {
-        impact(run.position ?? ORIGIN, run.cause);
+        impact(run);
         if (run.hit) {
           masonry = !!courseBurstFor(run.hit.model).masonry;
-          fx?.score(1.33);
         }
       }
     },

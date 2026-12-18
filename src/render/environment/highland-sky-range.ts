@@ -26,7 +26,7 @@ import {
 } from 'three/tsl';
 
 import { imagePanels } from './terrain-atlas';
-const SIDE = 1536;
+const SIDE = import.meta.env.PROD ? 768 : 1536;
 const PERIOD = 24576;
 let shared: ReturnType<typeof openCirques> | undefined;
 let users = 0;

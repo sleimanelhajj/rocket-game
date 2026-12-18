@@ -10,8 +10,11 @@ import {
   type Scene,
   type Texture,
 } from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadScout } from './scout';
 import { loadModel } from './packed-model';
-import type { CourseTarget } from '@/config/target-course';
+import { SCOUT_RUN, type CourseTarget } from '@/config/target-course';
+import type { DamageMap } from '@/sim/world/building-damage';
 import { nearRoad } from '@/sim/world/course-roads';
 import { targetPose } from '@/sim/world/target-course';
 import { courseBurstFor } from '@/config/effects';
@@ -53,6 +56,27 @@ function groundSign() {
   return paintedSurface(positions, colours, indices);
 }
 
+/** Retain the outer walls of the Blender yard. Lift its central keep and fit a roof scanner. */
+function headquarters(models: Group) {
+  const base = models.getObjectByName('Barracks');
+  const radar = models.getObjectByName('Radar');
+  if (!(base instanceof Mesh) || !(radar instanceof Mesh)) return;
+  const keep: BufferGeometry = base.geometry.clone();
+  const vertices = keep.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    if (Math.abs(vertices.getX(i)) < 20 && Math.abs(vertices.getZ(i)) < 15)
+      vertices.setY(i, vertices.getY(i) * 1.45);
+  }
+  const scanner = radar.geometry.clone().scale(0.48, 0.48, 0.48).translate(0, 16.5, 0);
+  const fortress = mergeGeometries([keep, scanner]);
+  keep.dispose();
+  scanner.dispose();
+  if (!fortress) return;
+  const model = new Mesh(fortress, base.material);
+  model.name = 'Headquarters';
+  models.add(model);
+}
+
 interface Site {
   target: CourseTarget;
   road?: Mesh;
@@ -60,6 +84,7 @@ interface Site {
   building?: BufferGeometry;
   preparation?: ReturnType<typeof prepareBreakup>;
   breakup?: BuildingBreakup;
+  repeat?: BuildingBreakup;
   ready?: boolean;
   visibleRangeSq: number;
 }
@@ -70,6 +95,21 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   root.visible = false;
   scene.add(root);
   let disposed = false;
+  let scout: Awaited<ReturnType<typeof loadScout>> | undefined;
+
+  async function addScout() {
+    try {
+      const actor = await loadScout();
+      if (disposed) return actor.dispose();
+      scout = actor;
+      actor.root.name = 'advance-scout';
+      actor.root.visible = false;
+      root.add(actor.root);
+    } catch (error) {
+      if (!disposed) console.warn('Scout model unavailable, using course marker', error);
+    }
+  }
+  let tankTemplate: Mesh | undefined;
   const sites: Site[] = [];
   const resources = new Set<BufferGeometry | Material | Texture>();
   let lastHit: number | undefined;
@@ -90,7 +130,8 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       if (!disposed) console.warn('Course models unavailable, using painted markers', error);
       return;
     }
-    // The two trucks share geometry. All nine Blender meshes use a single material.
+    if (!disposed && sites.some((s) => s.target.model === 'Headquarters')) headquarters(models);
+    // All course meshes share the original vertex-colour material.
     models.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       resources.add(node.geometry);
@@ -103,7 +144,8 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       const model = models.getObjectByName(target.model);
       if (!(model instanceof Mesh)) continue;
       site.ready = true;
-      if (target.model === 'Barracks' || target.model === 'Hangar') site.building = model.geometry;
+      if (target.model === 'Tank') tankTemplate = model;
+      site.building = model.geometry;
       prop.geometry = model.geometry;
       prop.material = model.material;
       prop.scale.setScalar(1);
@@ -123,6 +165,8 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
     resources.add(sign);
     resources.add(surface);
     for (const target of targets) {
+      if (target.model === 'Safehouse' || target.model === 'Command') continue;
+      if (target.model === 'Scout') void addScout();
       const radius = target.model === 'Hangar' ? 320 : 0;
       const prop = new Mesh(sign, surface);
       prop.name = 'course-prop-' + target.id;
@@ -152,6 +196,9 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   }
 
   return {
+    get tankTemplate() {
+      return tankTemplate;
+    },
     update(
       active: boolean,
       focus: { x: number; y: number; z: number },
@@ -159,6 +206,9 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       hit: CourseTarget | null,
       completedIds: readonly number[] = NONE,
       fxDt = 0,
+      damageRadius = 0,
+      power = 1,
+      damage?: DamageMap,
     ) {
       if (disposed) return;
       root.visible = active;
@@ -175,36 +225,107 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
           contactZ = focus.z - hit.z;
         }
       }
-      if (hit) age += Math.max(0, fxDt);
+      if (hit || damageRadius > 0) age += Math.max(0, fxDt);
+      else age = 0;
       for (const site of sites) {
         const { target: t, prop, road, visibleRangeSq, building } = site;
-        const truck = t.route ? targetPose(t, seconds) : undefined;
-        const pose = truck ?? t;
+        const moving =
+          t.model === 'Truck' || t.model === 'Scout'
+            ? targetPose(hit?.id === t.id ? hit : t, seconds)
+            : undefined;
+        const pose = moving ?? t;
         const visible =
           (focus.x - pose.x) ** 2 + (focus.y - pose.y) ** 2 + (focus.z - pose.z) ** 2 <= visibleRangeSq;
         if (road && t.route) road.visible = nearRoad(t.route, focus.x, focus.z, VISIBILITY_M + 8);
         const struck = hit?.id === t.id;
-        const cleared = struck || completedIds.includes(t.id);
-        const flashing = struck && !!site.ready && age < courseBurstFor(t.model).delay + 0.05;
-        prop.visible = visible && (!cleared || !!building || flashing);
+        const collected = completedIds.includes(t.id);
+        if (t.model === 'Scout') {
+          const show = visible && !struck && !collected;
+          prop.visible = show && !scout;
+          if (scout) scout.root.visible = show;
+          if (show) {
+            const actor = scout?.root ?? prop;
+            actor.position.set(pose.x, pose.y + (scout ? 0.02 : SIGN_LIFT), pose.z);
+            scout?.update(Math.min(seconds, SCOUT_RUN.distance / SCOUT_RUN.speed));
+          }
+          continue;
+        }
+        const adjacent =
+          visible &&
+          !struck &&
+          !collected &&
+          damageRadius > 0 &&
+          Math.hypot(
+            Math.max(0, Math.abs(focus.x - pose.x) - t.size[0] / 2),
+            Math.max(0, pose.y - focus.y, focus.y - pose.y - t.size[1]),
+            Math.max(0, Math.abs(focus.z - pose.z) - t.size[2] / 2),
+          ) < damageRadius;
+        const style = courseBurstFor(t.model);
+        const structure = !!style.masonry;
+        const saved = structure ? damage?.get('target:' + t.id) : undefined;
+        const cleared = struck || collected || adjacent || !!saved;
+        const repeat = saved && !saved.full && (struck || adjacent);
+        if (!repeat && site.repeat) {
+          site.repeat.dispose();
+          site.repeat = undefined;
+        }
+        prop.visible = visible && (!cleared || (!!building && (structure || struck || adjacent)));
         if (!prop.visible) continue;
-        if (building && !site.breakup && (cleared || fxDt > 0)) {
-          const task = (site.preparation ??= prepareBreakup(building, t.model === 'Hangar'));
+        if (building && !site.breakup && (cleared || (structure && fxDt > 0))) {
+          const task = (site.preparation ??= prepareBreakup(
+            building,
+            t.model === 'Hangar',
+            t.model === 'Headquarters',
+            structure ? 'course' : 'vehicle',
+          ));
           let batch = task.next();
           while (cleared && !batch.done) batch = task.next();
           if (batch.done) {
             site.preparation = undefined;
             site.breakup = batch.value;
-            resources.add(batch.value.geometry);
           }
         }
         if (building && cleared && site.breakup) {
-          prop.geometry = site.breakup.geometry;
-          site.breakup.update(struck ? age : Infinity, contactX, contactZ);
+          let breakup = site.breakup;
+          if (saved) {
+            breakup.update(
+              Infinity,
+              saved.x - t.x,
+              saved.z - t.z,
+              saved.power,
+              saved.radius,
+              saved.y - t.y,
+              saved.full,
+            );
+            prop.geometry = breakup.geometry;
+            if (!repeat) continue;
+            // Fracture the remaining walls, starting from their settled shape.
+            if (!site.repeat) {
+              const task = prepareBreakup(breakup.geometry, t.model === 'Hangar', t.model === 'Headquarters');
+              let batch = task.next();
+              while (!batch.done) batch = task.next();
+              site.repeat = batch.value;
+            }
+            breakup = site.repeat;
+          }
+          prop.geometry = breakup.geometry;
+          breakup.update(
+            struck || adjacent ? Math.max(0, age - (structure ? 0 : style.delay)) : Infinity,
+            moving ? 0 : struck ? contactX : adjacent ? focus.x - pose.x : 0,
+            moving ? 0 : struck ? contactZ : adjacent ? focus.z - pose.z : 0,
+            power,
+            damageRadius || 10,
+            cleared && !struck && !adjacent ? 0 : focus.y - pose.y,
+            !structure ||
+              !!repeat ||
+              !adjacent ||
+              damageRadius >=
+                Math.hypot(focus.x - pose.x, focus.z - pose.z) + Math.min(t.size[0], t.size[2]) * 0.3,
+          );
         } else if (building) prop.geometry = building;
-        if (truck) {
-          prop.position.set(truck.x, truck.y + SURFACE_Y + (site.ready ? 0 : SIGN_LIFT), truck.z);
-          prop.rotation.set(truck.pitch, truck.yaw, 0, 'YXZ');
+        if (moving) {
+          prop.position.set(moving.x, moving.y + SURFACE_Y + (site.ready ? 0 : SIGN_LIFT), moving.z);
+          prop.rotation.set(moving.pitch, moving.yaw, 0, 'YXZ');
         }
       }
     },
@@ -213,6 +334,11 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       disposed = true;
       root.removeFromParent();
       root.clear();
+      scout?.dispose();
+      for (const site of sites) {
+        site.breakup?.dispose();
+        site.repeat?.dispose();
+      }
       sites.length = 0;
       release();
     },

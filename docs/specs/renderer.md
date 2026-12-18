@@ -33,8 +33,7 @@ quality tiers (low / medium / high) every render module reads. One codebase for 
    `antialias` is creation-time only — it applies on next page load / context re-creation.
 8. `dispose()` stops the animation loop, disconnects observers/listeners, removes the canvas and disposes the renderer.
    Scene content is disposed by its owners (e.g. environment `dispose()`).
-9. Default tier: `suggestQualityTier` → `low` for coarse-pointer (touch) devices, `high` for every desktop (measured
-   GPU time of high ≈ medium). Used as the first-run settings default (`createSettingsStore(storage, { defaults })` in
+9. Default tier follows [the campaign device thresholds](performance.md). Used as the first-run settings default (`createSettingsStore(storage, { defaults })` in
    `app.ts`); the user's saved setting (settings spec) overrides it. `DEFAULT_QUALITY_TIER` (medium) remains the fallback
    for unparsable values.
 
@@ -82,6 +81,8 @@ Shader precompile (`compileAsync`) during loading.
 - Auto-downgrade tier on sustained low FPS (later stage).
 
 ## Changelog
+
+- Use device hints on first launch to protect constrained desktops.
 - 2026-12-13 — Added adaptive rendering and ignored duplicate resize notifications.
   Verified fixed benchmark dimensions, logical camera size and the override in renderer tests.
 - 2026-12-12 — default tier: every desktop starts on high (rule 9 is now wired into first-run settings); core-count threshold removed

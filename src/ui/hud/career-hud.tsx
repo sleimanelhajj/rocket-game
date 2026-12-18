@@ -1,6 +1,7 @@
 /** Spec: hud.md §8. Isolate per-frame updates from the garage and flight readouts. */
 import type { CareerView } from '@/ui/app-shell/types';
-import type { UnitSystem } from '@/config/settings-defaults';
+import type { HudView } from './types';
+import type { Settings, UnitSystem } from '@/config/settings-defaults';
 import { Button, IconPlay, Slider } from '@/ui/components';
 import { cash, formatDistance } from './format';
 
@@ -11,13 +12,6 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
         <small>Distance</small>
         {formatDistance(view.distance.value, units)}
       </span>
-      {view.rings && (
-        <span class="hud-rings" aria-label="Ring targets">
-          <small>Rings</small>◎ {view.rings.value.count}/{view.rings.value.total}
-          {view.rings.value.combo > 1 && ' ×' + view.rings.value.combo}
-          {view.rings.value.bonus > 0 && !view.runPractice.value && ' +' + cash(view.rings.value.bonus)}
-        </span>
-      )}
       {view.runPractice.value ? (
         <strong class="hud__practice">Practice</strong>
       ) : (
@@ -29,17 +23,44 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
   );
 }
 
-export function LaunchPanel({
-  view,
-  launchKey,
-  powered,
-}: {
-  view: CareerView;
-  launchKey: string;
-  powered: boolean;
-}) {
+function touchScreen() {
+  return window.matchMedia?.('(pointer: coarse)').matches;
+}
+export function FlightHint({ hud, view, settings }: { hud: HudView; view: CareerView; settings: Settings }) {
+  if (hud.phase.value === 'damaged' || hud.phase.value === 'crashed' || hud.fuelFraction.value <= 0)
+    return null;
+  const touch = touchScreen();
+  const slow = touch ? 'Slide THR down' : 'Right click';
+  const steer = touch ? (settings.gyroEnabled ? 'Tilt to steer' : 'Drag to steer') : 'Move mouse to steer';
+  const save = hud.fuelFraction.value < 0.5 && !view.unlimitedFuel.value;
+  return (
+    <small class="hud__coach">
+      {save ? slow + ' to save fuel' : steer}
+      {!touch && !save && (
+        <>
+          <br />
+          Left + / Right − thrust
+          {settings.mouseWheelRoll && (
+            <>
+              <br />
+              Scroll to roll
+            </>
+          )}
+        </>
+      )}
+    </small>
+  );
+}
+
+export function LaunchPanel({ view, powered }: { view: CareerView; powered: boolean }) {
+  const throttle = touchScreen() ? 'Slide THR up' : 'Left click the scene';
   return (
     <section class="hud__launch" aria-label="Launch controls" onPointerDown={(e) => e.stopPropagation()}>
+      {(!powered || view.career.value.best <= 500) && (
+        <small class="hud__coach">
+          {powered ? 'Set your angle, then launch' : throttle + ' to power up'}
+        </small>
+      )}
       <Slider
         label="Launch angle"
         min={0}
@@ -55,13 +76,7 @@ export function LaunchPanel({
         size="lg"
         onClick={() => view.launch()}
       >
-        {powered ? (
-          <>
-            Launch <kbd>{launchKey}</kbd>
-          </>
-        ) : (
-          'Raise throttle'
-        )}
+        {powered ? 'Launch' : 'Raise throttle'}
       </Button>
     </section>
   );

@@ -5,22 +5,24 @@
 import type { ComponentChildren } from 'preact';
 import type { ReadonlySignal } from '@preact/signals';
 import { ARC, holdsSpeed } from '@/config/arc-run';
+import { CONTROLS_CONFIG } from '@/config/controls';
 import { controlStage, MACH_ONE } from '@/config/progression';
 import { hasMachShield, structureLimit } from '@/config/career';
-import type { UnitSystem } from '@/config/settings-defaults';
+import type { Settings, UnitSystem } from '@/config/settings-defaults';
 import { Button, Gauge, IconBack, IconButton, IconPause, StatReadout } from '@/ui/components';
 import { formatAltitude, formatGLoad, formatSpeed, fuelTone, phaseLabel } from './format';
 import type { HudView } from './types';
 import type { CareerView, PresentationView } from '@/ui/app-shell/types';
 import { FlightOptions, Instrument } from './flight-options';
-import { LaunchPanel, RunReadout } from './career-hud';
+import { LaunchPanel, RunReadout, FlightHint } from './career-hud';
 import { TargetMarker } from './target-marker';
 import './hud.css';
 
 export interface HudProps {
   readonly presentation?: PresentationView;
   readonly career: CareerView;
-  readonly launchKey?: string;
+  readonly settings?: Settings;
+  readonly active?: boolean;
   readonly hud: HudView;
   readonly units: ReadonlySignal<UnitSystem>;
   readonly showFps: ReadonlySignal<boolean>;
@@ -152,15 +154,27 @@ export function Hud({
   onMainMenu,
   controlsSlot,
   career,
-  launchKey,
+  active,
+  settings,
   presentation,
 }: HudProps) {
   const cockpit = presentation?.options.value.cockpit;
-  const onPad = launchKey && hud.phase.value === 'prelaunch';
+  const onPad = active && hud.phase.value === 'prelaunch';
+  const mouse = CONTROLS_CONFIG.mouse;
+  const diameter =
+    (200 * mouse.radiusFraction * mouse.deadZone * mouse.sensitivity) /
+    (settings?.mouseSensitivity ?? mouse.sensitivity);
   return (
     <div class={onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance'}>
       {controlsSlot !== undefined && <div class="hud__controls">{controlsSlot}</div>}
-      {launchKey && hud.phase.value !== 'crashed' && <TargetMarker view={career} units={units.value} />}
+      {active && hud.phase.value !== 'crashed' && <TargetMarker view={career} units={units.value} />}
+      {active && !onPad && hud.phase.value !== 'crashed' && (
+        <span
+          aria-hidden="true"
+          class="hud__centre"
+          style={{ width: diameter + 'vmin', height: diameter + 'vmin' }}
+        />
+      )}
       <div class="hud__top">
         <div class="hud__navigation">
           {onMainMenu && hud.phase.value === 'prelaunch' && (
@@ -199,12 +213,13 @@ export function Hud({
       </div>
       <div class="hud__bottom-left">
         <ThrottleGauge hud={hud} />
+        {!onPad && active && settings && <FlightHint hud={hud} view={career} settings={settings} />}
         <HoldHint hud={hud} career={career} />
       </div>
       <div class="hud__bottom-right">
         <FuelGauge hud={hud} career={career} />
       </div>
-      {onPad && <LaunchPanel view={career} launchKey={launchKey} powered={hud.throttle.value > 0} />}
+      {onPad && <LaunchPanel view={career} powered={hud.throttle.value > 0} />}
     </div>
   );
 }

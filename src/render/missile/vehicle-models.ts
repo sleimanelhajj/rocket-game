@@ -46,16 +46,32 @@ export function loadStartupModels(request: (url: string) => Promise<Response>, s
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const base = import.meta.env.BASE_URL;
   const load: ModelLoadFn = async (url) => {
-    const file = await request(
-      url === base + VEHICLE_MODELS.missile.url ? base + 'assets/models/wx17-start.glb' : url,
-    );
+    const file = await request(url);
     if (!file.ok) throw Error('Startup model unavailable');
     return (await loader.parseAsync(await file.arrayBuffer(), '')).scene;
   };
   const cancelled = new Promise<never>((_, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
   });
-  return Promise.race([loadVehicleModels(VEHICLE_MODELS, load, base), cancelled]);
+  const fleet = Promise.all([
+    loadChecked(load, base + 'assets/models/campaign-fleet.glb', [
+      'Grad',
+      'Tomahawk',
+      'Khorramshahr',
+      'Sejjil',
+      'Sarmat',
+      'Falcon',
+      'Apache',
+      'WingL',
+      'WingR',
+      'StageR1',
+      'StageR2',
+      'StageS',
+      'booster',
+    ]),
+    loadChecked(load, base + VEHICLE_MODELS.launcher.url, VEHICLE_MODELS.launcher.requiredNodes),
+  ]).then(([missile, launcher]) => ({ missile, launcher }));
+  return Promise.race([fleet, cancelled]);
 }
 
 export interface VehicleViews {

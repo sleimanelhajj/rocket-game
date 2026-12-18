@@ -1,0 +1,76 @@
+# Stage 01 · Tactical Missile Launcher
+
+Status implemented locally, portal and player trials pending.
+
+Distance Run is the playable campaign. Practice uses reversible settings in its workshop. The file name is historical.
+
+| Area | Current spec | Owner files |
+|---|---|---|
+| First flight, film, fleet and defence | [Campaign](../specs/campaign-flight.md) | src/game/{app,intro,defence,arc-session}.ts, src/render/missile/fleet.ts, assets-src/blender/build_campaign.py |
+| Arcade steering and camera | [Run](../specs/arc-run.md), [camera](../specs/camera.md) | src/sim/arc-run.ts, src/game/player-input.ts, src/render/camera/ |
+| Opening and narration | [Film](../specs/opening-film.md), [audio](../specs/broadcast-audio.md) | assets-src/broadcast/, assets-src/audio/, src/game/intro.ts |
+| Five cities and ten urban objectives | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
+| Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
+| 35 stationary sites, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
+| Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
+
+## Verification
+
+Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
+
+## Changelog
+
+- 2026-12-18 — City revision. All 35 campaign goals stay still. Optional visitors move during upgrades at 3–5 minute intervals and pass harmlessly in the workshop. Removed the best-run ghost and hit chime. Added a narrated opening on Play, five districts with ten objectives, moving pedestrians, damage reactions, ground debris and building sounds. Scripted estimates are 57.40 minutes without videos and 51.49 with twelve early rewards. A real mobile device, human completion times and a hosted portal trial remain unverified.
+- Verified 1,067 tests in 141 files, TypeScript, ESLint, standalone and Basic builds. Standalone 24,062,083 bytes and Basic 24,063,163 bytes, each across 52 files. Basic ZIP 23,011,964 bytes. Chrome played 18.008 seconds of film and returned to the pad. Desktop and touch emulation covered the workshop, previews, launch and retry.
+
+### Prior 30-objective build
+
+- 2026-12-18 — Added five Blender hulls, an original introduction, 30 objectives ending at Voss’s headquarters, incoming threats, animated post-impact workshop, seven upgrade tracks, ground response, automatic quality and opt-in CrazyGames support. Removed rings. Player timing and device coverage remain open.
+
+Release check · 1,009 tests passed across 136 files. TypeScript, ESLint and Vite passed. The standalone output is 19,864,352 bytes. The optional Basic package is 19,865,435 bytes before ZIP compression. Both contain 51 files. The Three renderer still triggers Vite’s 500 kB chunk warning. The scripted pacing checks assume 60% clears after entering nominal range. They do not replace player tests.
+
+### Commander and flight update
+[Ground campaign](../specs/ground-campaign.md) adds five fictional commanders and 16 mission films. [Mouse-only desktop controls](../specs/controls.md) isolate steering from keyboard and gamepad. Kokoro replaces the opening voice. The three heavy hulls have updated Blender meshes. Sejjil releases its fins on the spent stage. [Destruction](../specs/civilian-scenery.md) combines rigid-body collisions, smaller debris, a delayed dust surge and wider impact framing. Island scale, original objectives and upgrades remain unchanged. All 40 objectives cleared in the finite-fuel simulation. Timing estimates from the 35-site campaign are historical.
+
+## 2026-12-18 — Voss broadcast, impact upgrades and flight response
+
+Implemented the [18-second opening](../specs/opening-film.md) with [Marshal Voss speaking](../specs/broadcast-audio.md). The new intro plays once on Play for returning players. In the [workshop](../specs/career.md), Warhead and Blast Radius now each allow 8, 16, 24, 32 and 40 purchases across the five vehicles. Save v4 maps every old v3 step to eight smaller steps, keeping the total price and maximum effects. [Impacts](../specs/rocket-effects.md) open in red and leave a rising smoke column. The [camera](../specs/camera.md) follows the cloud during the 3.4-second ground shot.
+
+[Mouse steering](../specs/arc-run.md) responds faster as speed rises from 180 to 600 m/s. At 992 m/s on the first vehicle with full Controls, a half-second turn at 60% mouse travel changed heading by 11.6° compared with 3.4° previously. Simulated all 40 course objectives with upgraded vehicles. Chrome checks covered the returning-player opening, mouse reversals above 800 m/s, a migrated save and the same ground contact in landscape and portrait.
+
+## 2026-12-18 — Persistent damage, fleet practice and audio
+
+The [building damage](../specs/building-damage.md) save preserves collapsed and partially damaged buildings in cities, villages and course sites. Reset clears them and undo restores them. The [workshop](../specs/screens.md) offers every model under Test upgrades & rockets. A [practice session](../specs/career.md) uses temporary equipment, clears and damage.
+
+[Marshal Voss](../specs/broadcast-audio.md) speaks in a lower register with an uneven tremor over the tense score. Play presents the revised film once. [Ground blast audio](../specs/run-audio.md) blends the original, heavier and largest cues according to both upgrades. Chrome verification covered all five previews, a locked Sarmat launch with no career write, the full unmuted opening, and a city visit after reloading a damaged save. The four remaining progression checks concern the first tank and the duration of rewarded play on the 30- and 35-site courses. Prices, awards and flight handling remain unchanged.
+
+### 2026-12-18 — Skylines and impact feedback
+
+Expanded five cities and added six more. The [city layouts](../specs/city-sites.md) contain 2,222 destructible buildings including 124 m and 180 m towers. The first village stays small. Inspect districts in the Targets tab. [Tree strikes and rubble](../specs/building-damage.md) survive subsequent runs and reloads. [Career reset and undo](../specs/career.md) cover both from the garage and post-flight workshop.
+
+The [main flash](../specs/rocket-effects.md) now starts on the damage centre. [Camera shake](../specs/camera.md) and [15 fleet sounds](../specs/run-audio.md) scale with Warhead and Radius. [Air streaks](../specs/speed-effects.md) continue above Mach 1.
+
+Chrome checks covered district previews, Mach 2.49 cruise, a controlled Kilbrae impact, reset to the 122 mm, undo and persistence after reload. TypeScript, lint and Vite passed. The full suite passed 1,092 of 1,096 tests. Three earlier campaign timing expectations and the first tank clearance estimate remain open. The Basic ZIP contains 69 files and occupies 36,504,836 bytes.
+
+### 2026-12-18 — Scout opening and moving traffic
+
+The [41-objective campaign](../specs/target-course.md) opens with the [running scout](../specs/scout.md), then the tank, the village command tower, a radar, a moving truck and the Westburn office. Four [trucks](../specs/truck-motion.md) share live poses with their markers, contacts and playback. The [new opening](../specs/opening-film.md) includes dialogue and the radar blast. [Command room](../specs/command-film.md) and [scout](../specs/scout-film.md) clips extend the mission library.
+
+[Mouse steering](../specs/controls.md) uses the horizon as its reference and offers opt-in wheel roll. [Blast audio](../specs/run-audio.md) increases at all 14 transitions, including the four vehicle changes, even during camera pullback.
+
+Verified the default launch, $100 first result, tank unlock and the following command room in separate Chrome checks. The 60 Hz finite-fuel marker simulation passed all 41 missions. TypeScript, lint and both Vite builds passed. The Basic ZIP is 38,228,506 bytes with 72 files. Vitest passed 1,113 of 1,115 tests. Two older estimates for distance-reward play exceed their original limits. No full human campaign has been timed.
+
+### 2026-12-18 — Compact island and city campaign
+
+The [40-objective course](../specs/target-course.md) uses 100 km sides with the final base 30 km from the pad. The 11 cities retain 2,222 buildings and the 24 civilian sites retain 336 structures. There are 23 urban objectives. The scout and tank lead to Lt. Rusk in the west village clock tower. Four other commanders remain in city apartments. Three city headquarters and two research centers use existing towers and [new mission films](../specs/research-films.md). The two airfield fighters have an intervening objective. Retired the Citadel relay, leaving $1,109,820 in first clears.
+
+Existing saves retain active clear IDs, money and upgrades. [Map revision 2](../specs/map-migration.md) moves matching lots and nearby tree strikes, including the undo snapshot. A previous launch can remove a blocking building. Later markers follow rubble height. The [timing simulation](../specs/campaign-pacing.md) measured 38.81 minutes without reward videos and 29.73 with eight 30-second videos at 80% accuracy on reachable attempts. At 60% the model took 49.56 and 36.87 minutes. These estimates omit extra exploration and obstacle clearing. A human playthrough remains open.
+
+Chrome verified the production starter flight and tank briefing. Isolated browser scenarios exercised the village, research and headquarters handoffs and a controlled Kilbrae impact with 32 saved building records. Vitest passed 1,117 tests in 147 files. TypeScript, ESLint, production and Basic builds passed. The Basic ZIP is 40,379,461 bytes with 74 files. Vite still reports chunks over 500 kB.
+
+### 2026-12-18 — Release saves and opening return flight
+
+Each new production commit starts the [career](../specs/career.md) and broadcast from zero. Reloading the same release keeps progress. Settings remain shared. First Play starts the narrated video and an [11-second camera flight](../specs/opening-route.md) from Voss’s base to the launch pad. The camera travels across the live island, with distance in the player’s selected units. The subsequent menu offers Distance Run and Settings. There is no separate video button. Reduced motion shows the command center briefly before cutting to the pad.
+
+Chrome checks covered desktop and portrait layouts, automatic playback on Play, a skipped film, the base-to-pad transition, old-save isolation and menu restoration after reload. The 80% timing model now estimates about 39 minutes without ads and 29.91 minutes with eight successful reward offers. Vitest passed 1,127 tests across 150 files. Type checking and ESLint passed.

@@ -41,6 +41,8 @@ export const MIGRATIONS: ReadonlyArray<(data: RawRecord) => RawRecord> = [
     reducedMotion: DEFAULT_SETTINGS.reducedMotion,
     ...data,
   }),
+  // v4 → v5: wheel roll is opt-in.
+  (data) => ({ mouseWheelRoll: false, ...data }),
 ];
 
 function isRecord(value: unknown): value is RawRecord {
@@ -106,6 +108,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     yawSensitivity: pickNumber(r.yawSensitivity, SENSITIVITY_LIMITS, d.yawSensitivity),
     rollSensitivity: pickNumber(r.rollSensitivity, SENSITIVITY_LIMITS, d.rollSensitivity),
     mouseEnabled: pickBool(r.mouseEnabled, d.mouseEnabled),
+    mouseWheelRoll: pickBool(r.mouseWheelRoll, d.mouseWheelRoll),
     mouseSensitivity: pickNumber(r.mouseSensitivity, MOUSE_SENSITIVITY_LIMITS, d.mouseSensitivity),
     gyroEnabled: pickBool(r.gyroEnabled, d.gyroEnabled),
     throttleMode: pickEnum(r.throttleMode, THROTTLE_MODES, d.throttleMode),

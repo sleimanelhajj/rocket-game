@@ -339,28 +339,28 @@ async function run(tier, repeat) {
   await measure('pad', mode === 'matrix' ? 50 : 30, 15);
   await shot('pad');
   if (mode === 'weather' || mode === 'layers' || mode === 'isolate') {
-    const village = [-347, 17, 51305, -406, 4, 51246, 55];
-    const mountain = [43, 180, 51139, -820, 100, 47639, 40];
-    const concrete = [2, 1.4, 52006, 7, 0, 52000, 62];
-    const lowSun = [-4.4, 0.88, 52009, -6, 1.7, 51992, 61];
-    const forest = [-215, 2.2, 51710, -268, 3, 51616, 68];
-    const edge = [-131, 5, 51820, -255, 6, 51740, 60];
+    const village = [-347, 17, 25305, -406, 4, 25246, 55];
+    const mountain = [43, 180, 25139, -820, 100, 21639, 40];
+    const concrete = [2, 1.4, 26006, 7, 0, 26000, 62];
+    const lowSun = [-4.4, 0.88, 26009, -6, 1.7, 25992, 61];
+    const forest = [-155, 2.2, 25717, -208, 3, 25623, 68];
+    const edge = [-48, 5, 25787, -172, 6, 25707, 60];
     const shots = {
       clear: ['day', 'clear', village],
       partly: ['day', 'partly', village],
-      golden: ['sunset', 'partly', [-335, 28, 51348, -392, 27, 51094, 57]],
+      golden: ['sunset', 'partly', [-335, 28, 25348, -392, 27, 25094, 57]],
       overcast: ['day', 'cloudy', village],
       drizzle: ['day', 'drizzle', forest],
       mist: ['morning', 'mist', edge],
       downpour: ['day', 'rain', village],
       concrete: ['day', 'rain', concrete],
       puddles: ['sunset', 'after', lowSun],
-      after: ['day', 'after', [2, 1.02, 52006, 7, 0.52, 52000, 60]],
+      after: ['day', 'after', [2, 1.02, 26006, 7, 0.52, 26000, 60]],
       mountains: ['morning', 'partly', mountain],
-      seashore: ['sunset', 'after', [-44739, 1.9, 48002, -44793, 0.6, 47942, 64]],
+      seashore: ['sunset', 'after', [-22369.5, 1.9, 24001, -22396.5, 0.6, 23971, 64]],
       wetpad: ['day', 'after', null],
       forestrain: ['day', 'rain', edge],
-      wetroad: ['day', 'after', [-363, 1.7, 51293, -389, 1.4, 51251, 62]],
+      wetroad: ['day', 'after', [-363, 1.7, 25293, -389, 1.4, 25251, 62]],
     };
     const isolation = {
       clear: ['day', 'clear', village],
@@ -461,9 +461,9 @@ async function run(tier, repeat) {
   if (mode === 'movie' || mode === 'weatherfilm') {
     const captures = [];
     let count = 0;
-    const estate = [-347, 17, 51305, -406, 4, 51246, 55];
-    const slab = [2, 1.09, 52006, 7, 0.15, 52000, 62];
-    const sunset = [-4.4, 0.88, 52009, -6, 1.7, 51992, 61];
+    const estate = [-347, 17, 25305, -406, 4, 25246, 55];
+    const slab = [2, 1.09, 26006, 7, 0.15, 26000, 62];
+    const sunset = [-4.4, 0.88, 26009, -6, 1.7, 25992, 61];
     const fronts = [
       ['day', 'clear', estate, 'Clear daylight'],
       ['day', 'partly', estate, 'Passing clouds'],
@@ -581,9 +581,9 @@ async function run(tier, repeat) {
     }
     if (mode === 'tour') {
       for (const [name, pose] of Object.entries({
-        woodland: [-215, 2.2, 51710, -268, 3, 51616, 68],
-        village: [-347, 17, 51305, -406, 4, 51246, 55],
-        aerial: [-1100, 1650, 51860, 220, 22, 49760, 57],
+        woodland: [-155, 2.2, 25717, -208, 3, 25623, 68],
+        village: [-347, 17, 25305, -406, 4, 25246, 55],
+        aerial: [-1100, 1650, 25860, 220, 22, 23760, 57],
       })) {
         await page.evaluate((p) => (lab.pose = p), pose);
         await measure(name, 20, 20);

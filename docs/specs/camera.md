@@ -1,5 +1,9 @@
 # Camera
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Pad, chase and replay framing follow hull length. For a breach cut to the platform. After the impact period use the animated workshop camera.
+>
+> Owner files include `src/render/camera/{distance-camera,flight-views}.ts, src/render/missile/fleet.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
@@ -49,7 +53,7 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    For straight travel the lateral offset must decrease monotonically. Preserve terrain clearance throughout.
 4. Update the original chase rig from the first moving frame. Its smoothing state is local to Distance Run.
    At 1.35 seconds the rig supplies the complete chase view. Pause freezes motion and retry restores the rear view.
-5. On impact, hold the last camera position and FOV after the one-time movement compensation in rule 8.
+5. At ground contact, ease back along the approach to show falling debris. Frame the ground and roof together. Cut directly for reduced motion. Other impacts hold the last camera and FOV after rule 8.
    Re-aim at the exact final location and hold that view
    throughout the impact effects. The garage keeps its existing framing. The caller controls
    viewport and garage offsets.
@@ -195,3 +199,13 @@ projection matrix. The terrain renderer reads the same camera. Preserve the curr
 - 2026-12-12 — Added Distance Run framing and projection tests at 320×568, 390×844, 568×320 and 1920×1080.
 - 2026-12-09 — created (draft)
 - 2026-12-09 — implemented: pure chase/launch math + `ChaseCameraRig`; 13 tests (smoothing framerate independence, ground clamp, FOV).
+
+### 2026-12-18 — Ground impact framing (implemented)
+
+Owner files — `src/render/camera/distance-camera.ts`, `src/game/app.ts`. Pull back with the scaled blast while keeping the point of contact in view. Raise the look point gradually as the cloud rises. Fit the vertical extent in landscape and allow for the horizontal extent in portrait. Keep the incoming view direction. Checked the red flash and late smoke on the same city impact in Chrome at both orientations.
+
+### Ground shake — implemented
+
+Owner files — `src/render/camera/event-motion.ts`, `src/game/app.ts`. Keep the starter response subtle. Increase amplitude and decay time continuously with both Warhead and Radius. Account for the automatic pullback, limit peak excursion, respect pause and reduced motion, restore orientation after each frame and stop before results. Account for actual building heights in framing.
+
+- 2026-12-18 — Added impact shake that grows in strength and duration across both upgrade tracks. Tested motion limits, pause, restoration and reduced motion.

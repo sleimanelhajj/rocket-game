@@ -1,23 +1,83 @@
 /** Distance economy. Spec: docs/specs/career.md §3. */
 import { MAX_LEVEL } from './progression';
 
-export const TRACKS = ['fuel', 'propulsion', 'controls', 'structure', 'income'] as const;
+export const TRACKS = ['fuel', 'propulsion', 'controls', 'structure', 'income', 'warhead', 'radius'] as const;
 export type Track = (typeof TRACKS)[number];
 
 export interface Career {
+  readonly vehicle: number;
   readonly cash: number;
   readonly best: number;
   readonly levels: Readonly<Record<Track, number>>;
 }
 
 export const DEFAULT_CAREER: Career = Object.freeze({
+  vehicle: 0,
   cash: 0,
   best: 0,
-  levels: Object.freeze({ fuel: 0, propulsion: 0, controls: 0, structure: 0, income: 0 }),
+  levels: Object.freeze({
+    fuel: 0,
+    propulsion: 0,
+    controls: 0,
+    structure: 0,
+    income: 0,
+    warhead: 0,
+    radius: 0,
+  }),
 });
 
+export const VEHICLES = [
+  { name: '122mm', price: 0, cap: 8, structure: 0 },
+  { name: 'Tomahawk', price: 100, cap: 16, structure: 0 },
+  { name: 'Khorramshahr', price: 500, cap: 24, structure: 1 },
+  { name: 'Sejjil', price: 12500, cap: 32, structure: 1 },
+  { name: 'Sarmat', price: 50000, cap: 40, structure: 2 },
+] as const;
+export const IMPACT_STEPS = 8;
+const IMPACT_PRICES = [50, 350, 2_000, 6_000, 20_000].flatMap((budget) => {
+  const base = Math.floor(budget / IMPACT_STEPS);
+  const remainder = budget % IMPACT_STEPS;
+  return Array.from({ length: IMPACT_STEPS }, (_, i) => (i < IMPACT_STEPS - remainder ? base : base + 1));
+});
+const RADII = [0, 12, 30, 65, 125, 240] as const;
+
+function validImpactLevel(level: number) {
+  return Number.isInteger(level) && level >= 0 && level <= IMPACT_PRICES.length;
+}
+
+export function impactPower(level: number) {
+  return validImpactLevel(level) ? (MAX_LEVEL + level) / MAX_LEVEL : 1;
+}
+export function impactRadius(level: number) {
+  if (!validImpactLevel(level)) return 0;
+  const tier = Math.floor(level / IMPACT_STEPS);
+  const start = RADII[tier]!;
+  const end = RADII[tier + 1] ?? start;
+  return start + ((end - start) * (level % IMPACT_STEPS)) / IMPACT_STEPS;
+}
+export function trackCap(profile: Career, track: Track) {
+  const vehicle = VEHICLES[profile.vehicle] ?? VEHICLES[0];
+  if (track === 'structure') return vehicle.structure;
+  return vehicle.cap;
+}
+export function nextVehicle(profile: Career) {
+  return VEHICLES[profile.vehicle + 1] ?? null;
+}
+export function canBuyVehicle(profile: Career) {
+  const next = nextVehicle(profile);
+  return (
+    next !== null &&
+    profile.cash >= next.price &&
+    TRACKS.every((t) => profile.levels[t] >= trackCap(profile, t))
+  );
+}
+
 const prices = (first: number) =>
-  Array.from({ length: MAX_LEVEL }, (_, level) => Math.round(first * 1.21 ** level));
+  Array.from({ length: MAX_LEVEL }, (_, level) => {
+    // Keep starter upgrades affordable and stop compounding before the final vehicle.
+    const starter = Math.min(level, VEHICLES[0].cap);
+    return Math.round(first * 1.05 ** starter * 1.39 ** (Math.min(level, 30) - starter));
+  });
 
 export const PRICES: Readonly<Record<Track, readonly number[]>> = {
   fuel: prices(10),
@@ -25,6 +85,8 @@ export const PRICES: Readonly<Record<Track, readonly number[]>> = {
   controls: prices(20),
   structure: [600, 25_000],
   income: prices(25),
+  warhead: IMPACT_PRICES,
+  radius: IMPACT_PRICES,
 };
 export const MAX_GAME_LOAD = 9;
 
@@ -37,6 +99,7 @@ export function structureLimit(level: number): number {
 }
 
 export function nextCost(c: Career, t: Track): number | null {
+  if (c.levels[t] >= trackCap(c, t)) return null;
   return PRICES[t][c.levels[t]] ?? null;
 }
 
@@ -49,7 +112,7 @@ export function upgradeProgress(profile: Career) {
   for (const track of TRACKS) {
     const cost = nextCost(profile, track);
     if (cost === null) continue;
-    remaining += PRICES[track].length - profile.levels[track];
+    remaining += trackCap(profile, track) - profile.levels[track];
     if (cost <= profile.cash) ready++;
     if (cost < cheapest) {
       next = track;

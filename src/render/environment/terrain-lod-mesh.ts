@@ -5,7 +5,7 @@ import type { Heightfield } from '@/sim/world/heightfield';
 import { buildTerrainChunks, chooseLodStride, distanceToChunk, type TerrainChunk } from './terrain-lod';
 import type { TerrainRegion } from './terrain-smooth-geometry';
 import { buildOverview } from './terrain-overview';
-import { surfaceChanged } from './terrain-surface';
+import { refreshDeposit } from './terrain-surface';
 import type { FocusPoint } from './types';
 
 export type ChunkGeometryBuilder = (
@@ -95,7 +95,7 @@ export function createTerrainLod(
   function setStride(s: ChunkState, stride: number) {
     if (s.dirty) {
       for (const [key, old] of s.cache) {
-        if (!surfaceChanged(old, s.chunk, key, active.field)) continue;
+        if (refreshDeposit(old, s.chunk, key, active.field)) continue;
         old.dispose();
         s.cache.delete(key);
       }

@@ -1,3 +1,4 @@
+import { TARGETS, targetUnlocked } from '@/config/target-course';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { cash, formatDistance } from './format';
@@ -5,9 +6,10 @@ import './target-marker.css';
 
 type MarkerView = Pick<
   CareerView,
-  | 'ringTarget'
-  | 'followRings'
-  | 'trackRings'
+  | 'career'
+  | 'incoming'
+  | 'trackingIncoming'
+  | 'trackIncoming'
   | 'selected'
   | 'targets'
   | 'selectTarget'
@@ -16,20 +18,21 @@ type MarkerView = Pick<
 >;
 export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSystem }) {
   const i = view.selected.value;
-  const ring = view.ringTarget?.value;
-  const tracking = !!ring && (view.followRings?.value || !view.targets.length);
-  const t = tracking ? ring : view.targets[i];
+  const threat = view.incoming?.value;
+  const tracking = threat && (view.trackingIncoming?.value || !view.targets.length);
+  const t = tracking ? threat : view.targets[i];
   if (!t) return null;
   const marker = view.marker.value;
+  const locked = 'id' in t && !view.runPractice.value && !targetUnlocked(view.career.value, t);
+  const n = view.targets.length;
+  const count = n + (threat && view.trackIncoming ? 1 : 0);
   const step = (delta: number) => {
-    const n = view.targets.length;
-    if (!n) return;
-    const count = ring && view.trackRings ? n + 1 : n;
     const next = ((tracking ? n : i) + delta + count) % count;
-    if (next === n) view.trackRings?.();
+    if (next === n) view.trackIncoming?.();
     else view.selectTarget(next);
   };
   const arrow = marker?.direction;
+  const scout = 'model' in t && t.model === 'Scout';
   return (
     <>
       <div
@@ -39,41 +42,51 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <button
-          type="button"
-          disabled={!view.targets.length}
-          aria-label="Previous target"
-          onClick={() => step(-1)}
-        >
+        <button type="button" disabled={count < 2} aria-label="Previous target" onClick={() => step(-1)}>
           ‹
         </button>
         <span>
           <strong>
-            {String(t.id).padStart(2, '0')} · {t.name}
+            {'id' in t
+              ? String(TARGETS.findIndex((goal) => goal.id === t.id) + 1).padStart(2, '0') + ' · ' + t.name
+              : t.name}
           </strong>
           <small>
-            {formatDistance(marker?.distance ?? t.range, units)}
+            {marker || 'range' in t
+              ? formatDistance(marker?.distance ?? ('range' in t ? t.range : 0), units)
+              : 'Incoming'}
             {!view.runPractice.value && <b> +{cash(t.reward)}</b>}
           </small>
+          {locked && <small class="course-alert">Requires Sarmat</small>}
+          {threat && (
+            <small class="course-alert">
+              {tracking ? 'Impact' : threat.name} · {Math.ceil(threat.seconds)} s
+              {threat.hull === 100 ? ' · Hull 100%' : ''}
+            </small>
+          )}
+          {threat && threat.hull < 100 && (
+            <small class="course-damage">
+              {threat.hull > 0 ? 'Launcher damaged' : 'Launcher disabled'} · {Math.ceil(threat.hull)}%
+            </small>
+          )}
         </span>
-        <button
-          type="button"
-          disabled={!view.targets.length}
-          aria-label="Next target"
-          onClick={() => step(1)}
-        >
+        <button type="button" disabled={count < 2} aria-label="Next target" onClick={() => step(1)}>
           ›
         </button>
       </div>
       {marker && (
         <span
-          class={arrow == null ? 'course-pin' : 'course-pin course-pin--edge'}
+          class={'course-pin' + (arrow != null ? ' course-pin--edge' : scout ? ' course-pin--scout' : '')}
           aria-hidden="true"
           style={{ left: marker.x + '%', '--marker-y': marker.y + '%' }}
         >
           {arrow != null ? (
             <svg style={{ transform: 'rotate(' + arrow + 'rad)' }} viewBox="0 0 32 32">
               <path d="M4 3 29 16 4 29 11 16Z" />
+            </svg>
+          ) : scout ? (
+            <svg viewBox="0 0 32 32">
+              <path d="M3 10 16 16 29 10 16 24Z" />
             </svg>
           ) : (
             <svg viewBox="0 0 32 32">

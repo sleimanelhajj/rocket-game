@@ -1,5 +1,9 @@
 # Flight presentation
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Replay uses the original sortie’s vehicle and timing even if the player bought a new one after landing. Stage visibility can seek backwards. Live debris simulation stays suspended.
+>
+> Owner files include `src/render/camera/flight-views.ts, src/render/missile/fleet.ts, src/game/app.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |

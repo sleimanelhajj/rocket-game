@@ -66,7 +66,7 @@ it('projects nearby station colours once per viewpoint and preserves pad-local a
   const local = createLocalReflection(scene);
   const yard = new Group();
   yard.name = 'Apron service yard';
-  yard.position.set(0, 12, 52000);
+  yard.position.set(0, 12, 26000);
   scene.add(yard);
   const bytes = readFileSync('public/assets/models/range-apron.glb');
   const station = (await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')).scene;
@@ -84,8 +84,8 @@ it('projects nearby station colours once per viewpoint and preserves pad-local a
   const version = local.map.version;
   local.update(camera);
   expect(local.map.version).toBe(version);
-  camera.z -= 52000;
-  yard.position.z -= 52000;
+  camera.z -= 26000;
+  yard.position.z -= 26000;
   local.update(camera);
   expect(local.map.version).toBe(version);
   camera.x += 5;

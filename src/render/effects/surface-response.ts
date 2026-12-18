@@ -17,8 +17,8 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
   const stride = cfg.segments + 1;
   // Reuse the fitted grid for contact feathering. No terrain queries after start().
   const groundPlane: GroundPlane = (x, z, out) => {
-    const u = clamp((x + outer) / step, 0, cfg.segments);
-    const v = clamp((z + outer) / step, 0, cfg.segments);
+    const u = clamp((x / mesh.scale.x + outer) / step, 0, cfg.segments);
+    const v = clamp((z / mesh.scale.z + outer) / step, 0, cfg.segments);
     const col = Math.min(Math.floor(u), cfg.segments - 1);
     const row = Math.min(Math.floor(v), cfg.segments - 1);
     const i = row * stride + col;
@@ -29,9 +29,9 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
     const top = lerp(a, b, u - col);
     const bottom = lerp(c, d, u - col);
     out.set(
-      lerp(b - a, d - c, v - row) / step,
+      lerp(b - a, d - c, v - row) / (step * mesh.scale.x),
       lerp(top, bottom, v - row) - cfg.liftM,
-      (bottom - top) / step,
+      (bottom - top) / (step * mesh.scale.z),
     );
   };
   const material = new MeshBasicNodeMaterial({
@@ -58,6 +58,12 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
     .oneMinus()
     .mul(fine.b.mul(0.33).add(0.62))
     .mul(soot);
+  // Broken radial seams in the compacted rim, sharing both existing noise samples.
+  const seams = smoothstep(0.012, 0.052, coarse.r.add(fine.b.mul(0.095)).sub(0.53).abs())
+    .oneMinus()
+    .mul(smoothstep(0.12, 0.38, r))
+    .mul(smoothstep(0.5, 1.15, r).oneMinus())
+    .mul(soot);
   const warmRim = vec3(0.13, 0.066, 0.025);
   const char = mix(vec3(0.012, 0.008, 0.006), warmRim, r.clamp());
   const wave = smoothstep(0.04, 2.1, distance.sub(sweep).add(variation.mul(3.9)).abs())
@@ -66,9 +72,13 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
     .mul(coarse.b)
     .mul(smoothstep(0.1, 0.73, fine.r.add(variation)))
     .mul(float(1).sub(smoothstep(0.78, 0.99, xy.length().div(outer))));
-  material.colorNode = mix(char, vec3(0.44, 0.32, 0.19), wave.div(wave.add(stain).max(0.001)));
+  material.colorNode = mix(
+    char.mul(seams.mul(0.85).oneMinus()),
+    vec3(0.44, 0.32, 0.19),
+    wave.div(wave.add(stain).max(0.001)),
+  );
   const softShadow = smoothstep(0.41, 1.63, r).oneMinus().mul(shade);
-  material.opacityNode = stain.add(wave).add(softShadow).clamp();
+  material.opacityNode = stain.add(seams.mul(0.75)).add(wave).add(softShadow).clamp();
   const mesh = new Mesh(geometry, material);
   mesh.name = 'surface-scorch';
   mesh.renderOrder = 9;
@@ -78,11 +88,12 @@ export function createSurfaceResponse(cfg: EffectsConfig['surface'], tile: DataT
   return {
     mesh,
     groundPlane,
-    start(at: Point3) {
+    start(at: Point3, scale = 1) {
+      mesh.scale.set(scale, 1, scale);
       mesh.position.copy(at);
       for (let i = 0; i < vertices.count; i++) {
-        const x = at.x + vertices.getX(i),
-          z = at.z + vertices.getZ(i);
+        const x = at.x + vertices.getX(i) * scale,
+          z = at.z + vertices.getZ(i) * scale;
         const y = ground?.(x, z) ?? at.y;
         vertices.setY(i, y - at.y + cfg.liftM);
       }

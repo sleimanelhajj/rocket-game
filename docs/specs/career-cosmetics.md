@@ -1,8 +1,12 @@
 # Career cosmetic reveals
 
+> **2026-12-18 · Archived** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Archived the old bolt-on reveals. The five hulls retain their own silhouette. Controls grant handling benefits, with steering animations on modeled panels.
+>
+> Owner files include `src/render/missile/fleet.ts`.
+
 | Field | Value |
 |---|---|
-| Status | implemented and covered by shipped-artwork tests |
+| Status | archived |
 | Stage | 1 |
 | Depends on | [Career](career.md), [Distance Run](arc-run.md), [Views](missile-view.md) |
 | Owner files | `src/config/progression.ts`,  `src/render/missile/career-cosmetics.ts` (reveals, steering animation and breakaway), `src/render/missile/career-cosmetics.test.ts` (shipped GLB and fallback), `src/game/app.ts` (game state wiring) |

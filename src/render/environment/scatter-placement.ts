@@ -107,7 +107,8 @@ function placeKind(
   const minPadR = o.launchPad.flatRadiusM + o.padClearanceM;
   const salt = (kindIndex + 1) * 8;
   const mapped = o.countryside && c.kind !== 'rock';
-  const accept = mapped ? Math.min(1, c.density * o.tierDensity * 2.45) : c.density * o.tierDensity;
+  const multiplier = c.kind === 'broadleaf' && o.tierDensity >= 0.6 ? 3.3 : 2.45;
+  const accept = mapped ? Math.min(1, c.density * o.tierDensity * multiplier) : c.density * o.tierDensity;
   for (let j = j0; j < j1; j++) {
     for (let i = i0; i < i1; i++) {
       const roll = hash01(i, j, salt);

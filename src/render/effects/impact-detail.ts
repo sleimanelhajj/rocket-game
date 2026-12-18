@@ -15,7 +15,7 @@ import {
   Matrix4,
 } from 'three/webgpu';
 import type { EffectsLevel } from '@/config/graphics';
-import type { EffectsConfig } from '@/config/effects';
+import { EFFECTS_CONFIG, type EffectsConfig } from '@/config/effects';
 import { createSurfaceResponse } from './surface-response';
 import type { ImpactLight } from './impact-light';
 import { VEGETATION_CONFIG } from '@/config/vegetation';
@@ -29,6 +29,14 @@ export function impactDetail(tier: EffectsLevel, t: number) {
     radius: 1 + 14 * (1 - Math.exp(-t * 3.2)),
     alpha: Math.min(1, t * 9) * Math.max(0, 1 - t / 1.35) ** 2,
   };
+}
+/** Particle-space heights. The fitted patch already accounts for slope and roof height. */
+export function debrisHeight(time: number, lift: number, floor: number) {
+  const landing = (lift + Math.sqrt(Math.max(0, lift * lift - 44 * floor))) / 22;
+  const offset = time - landing;
+  if (offset < 0) return 0.26 + Math.max(floor, time * (lift - 11 * time));
+  const rebound = Math.max(0, 22 * landing - lift) * 0.32;
+  return floor + 0.26 + Math.max(0, offset * (rebound - 11 * offset));
 }
 function wake() {
   const n = 128,
@@ -105,7 +113,7 @@ export function createImpactDetail(
         life: rng.range(0.39, 1.25),
         delay: j ? rng.range(0, 0.18) : 0,
         width: rng.range(0.01, 0.022) * (j ? 0.76 : 1.54),
-        chip: i % 4 === 0 && j < 3,
+        chip: i % 4 === 0 && j === 0,
         length: j ? rng.range(0.0015, 0.006) : rng.range(0.008, 0.016),
       };
     });
@@ -114,6 +122,7 @@ export function createImpactDetail(
   group.visible = false;
   const axis = new Vector3(0, 1, 0),
     dir = new Vector3(),
+    groundSample = new Vector3(),
     pos = new Vector3(),
     scale = new Vector3();
   const mat = new Matrix4(),
@@ -122,6 +131,8 @@ export function createImpactDetail(
   let age = 0;
   let wet = false;
   let floor = 0;
+  let scatter = 1;
+  const sweep = new Vector3();
   function update(dt: number, tier: EffectsLevel) {
     if (!group.visible) return;
     age += Math.max(0, dt);
@@ -134,7 +145,7 @@ export function createImpactDetail(
     }
     const state = impactDetail(tier, age);
     patch.update(age, state.radius, state.alpha * lighting.dust * (tier === 'low' ? 0.4 : 0.87));
-    if (age >= 1.83) {
+    if (age >= EFFECTS_CONFIG.groundImpact.smokeTailS) {
       group.visible = false;
       sparks.visible = false;
       return;
@@ -145,27 +156,35 @@ export function createImpactDetail(
       if (!p || age < p.delay) continue;
       const t = age - p.delay;
       const drift = p.lingering;
-      const dragRate = drift ? 2.75 : 1.85;
+      const chip = p.chip;
+      const dragRate = chip ? 3.7 : drift ? 2.75 : 1.85;
       const drag = Math.exp(-t * dragRate);
       const d = (1 - drag) / dragRate;
-      const f = 1 - t / (drift ? 1.65 : p.life);
+      const f = 1 - t / (chip ? EFFECTS_CONFIG.groundImpact.smokeTailS : drift ? 1.65 : p.life);
+      if (f <= 0) continue;
       const roll = drift ? t * 0.64 * Math.sin(t * 6 + i) : 0;
       const gust = drift ? lighting.wind * 2.7 * t * t : 0;
       const { dirX, dirZ } = VEGETATION_CONFIG.wind;
       const y = drift ? d * p.y + 1.4 * t - 1.35 * t * t : t * (p.y - 11 * t);
-      pos.set(d * p.x + roll + dirX * gust, 0.26 + y, d * p.z + dirZ * gust);
-      if (f <= 0 || pos.y < floor + 0.04) continue;
-      dir.set(drag * p.x, p.y - 22 * t, drag * p.z);
-      const { chip } = p;
-      const width = p.width * (chip ? 1.8 : drift ? 1.85 : 0.92) * Math.min(1, f * 5);
+      const forward = (chip ? 13 : 23) * (1 - p.delay);
+      const vx = p.x + sweep.x * forward;
+      const vz = p.z + sweep.z * forward;
+      pos.set(d * vx + roll + dirX * gust, 0.26 + y, d * vz + dirZ * gust).multiplyScalar(scatter);
+      if (chip) {
+        patch.groundPlane(pos.x, pos.z, groundSample);
+        pos.y = scatter * debrisHeight(t, p.y * 0.37, (floor + groundSample.y) / scatter);
+      }
+      if (!chip && pos.y < floor + 0.04) continue;
+      dir.set(drag * vx, p.y - 22 * t, drag * vz);
+      const width = scatter * p.width * (chip ? 5.7 : drift ? 1.85 : 0.92) * Math.min(1, f * 9);
       scale.set(
         width,
-        chip ? width * 1.74 : drift ? width * 1.4 : width + dir.length() * p.length * f,
+        chip ? width * 1.74 : drift ? width * 1.4 : width + scatter * dir.length() * p.length * f * 1.45,
         width,
       );
       rotation.setFromUnitVectors(axis, dir.normalize());
       sparks.setMatrixAt(sparks.count, mat.compose(pos, rotation, scale));
-      if (chip) tint.setRGB(0.14 * f, 0.09 * f, 0.055 * f);
+      if (chip) tint.setRGB(0.11, 0.07, 0.046);
       else {
         const pulse = drift ? 1 + 0.37 * Math.sin(i + 17 * age) : 1;
         const glow = f * pulse * (1 - lighting.rain * (drift ? 0.67 : 0.18));
@@ -182,13 +201,17 @@ export function createImpactDetail(
     mark: patch.mesh,
     groundPlane: patch.groundPlane,
     update,
-    start(at: Point3, water: boolean, floorOffset = 0) {
+    start(at: Point3, water: boolean, floorOffset = 0, scar = 1, incoming?: Point3, spread = 1) {
+      scatter = spread;
+      sweep
+        .set(incoming?.x ?? 0, 0, incoming?.z ?? 0)
+        .multiplyScalar(EFFECTS_CONFIG.groundImpact.forwardSweep);
       age = 0;
       wet = water;
       foam.visible = water;
       sparks.visible = false;
       floor = floorOffset;
-      if (!water) patch.start({ x: at.x, y: at.y + floorOffset, z: at.z });
+      if (!water) patch.start({ x: at.x, y: at.y + floorOffset, z: at.z }, scar);
       group.position.copy(at);
       group.visible = true;
     },

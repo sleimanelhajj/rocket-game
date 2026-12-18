@@ -11,6 +11,7 @@ import {
   type PerspectiveCamera,
   type Scene,
 } from 'three/webgpu';
+import { speedWake } from './speed-wake';
 import { MACH_ONE } from '@/config/progression';
 import { lerp, type Pose } from '@/core';
 
@@ -99,6 +100,8 @@ export function createSpeedEffects(
     '(prefers-reduced-motion: reduce)',
   ),
 ) {
+  const wake = speedWake(camera);
+  scene.add(wake.mesh);
   const root = new Group();
   const veil = ribbon('speed-veil', VEIL, true);
   const ripple = ribbon('speed-ripple', RIPPLE, false);
@@ -120,6 +123,7 @@ export function createSpeedEffects(
 
   function reset() {
     restoreCamera();
+    wake.reset();
     timeS = 0;
     approachS = undefined;
     crossingS = undefined;
@@ -189,6 +193,7 @@ export function createSpeedEffects(
       ripple.material.opacity = 1 - MathUtils.smoothstep(elapsed, 0, 1);
     }
     updateVeil(crashed ? 0 : speed, animate, sinceCrossing);
+    wake.update(!crashed && animate ? speed : 0, dtS);
     if (animate && dtS > 0) crossingKick(pose, sinceCrossing);
     root.visible = veil.visible || ripple.visible;
     if (root.visible) {
@@ -203,6 +208,7 @@ export function createSpeedEffects(
     restoreCamera,
     dispose() {
       reset();
+      wake.dispose();
       root.removeFromParent();
       for (const mesh of [veil, ripple]) {
         mesh.geometry.dispose();

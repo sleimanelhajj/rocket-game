@@ -71,7 +71,7 @@ export interface SmoothTerrainGeometryData {
 }
 
 /** Central-difference gradient normal at grid vertex (i, j), sampled `step` vertices apart, clamped at edges. */
-function gradientNormal(hf: Heightfield, i: number, j: number, step: number): [number, number, number] {
+export function gradientNormal(hf: Heightfield, i: number, j: number, step: number): [number, number, number] {
   const last = hf.cellsPerSide;
   const i0 = Math.max(0, i - step);
   const i1 = Math.min(last, i + step);

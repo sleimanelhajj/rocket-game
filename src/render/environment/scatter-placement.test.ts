@@ -180,7 +180,12 @@ describe('camera-centred selection (scatter.md §2.3)', () => {
 });
 
 it('keeps the forest interior, open parcel and field boundaries distinct', () => {
-  expect(standDensity(-215, 51710, 28, 0.01)).toBe(1);
-  expect(standDensity(-131, 51820, 28, 0.01)).toBe(0);
-  expect(standDensity(-131, 51820, 325, 0.1)).toBeGreaterThan(0);
+  expect(standDensity(-155, 25717, 28, 0.01)).toBe(1);
+  expect(standDensity(-48, 25787, 28, 0.01)).toBe(0);
+  expect(standDensity(-48, 25787, 325, 0.1)).toBeGreaterThan(0);
+});
+
+it('fills mapped broadleaf stands at High density', () => {
+  const trees = scatterPlacements(hf, { ...opts(1), countryside: true });
+  expect(trees.filter(t => t.kind === 'broadleaf').length).toBeGreaterThan(1900);
 });

@@ -1,15 +1,23 @@
 import { assetUrl } from './runtime-assets';
 
-/** Use native gzip for hosts that serve binary assets uncompressed. Raw files remain available. */
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
+
+/** Retry the same fingerprinted pack once, including incomplete and corrupt transfers. */
 export async function packedResponse(url: string, request: (path: string) => Promise<Response> = fetch) {
-  if (typeof DecompressionStream === 'undefined') return null;
-  try {
-    const file = await request(assetUrl(url + '.pack'));
-    if (!file.ok || !file.body) return null;
-    // Consume here so corrupt streams, partial downloads and HTML fallbacks all retry the raw URL.
-    const bytes = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    return new Response(bytes);
-  } catch {
-    return null;
+  const path = assetUrl(url + '.pack');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const file = await request(path);
+      if (!file.ok || !file.body) continue;
+      if (typeof DecompressionStream === 'undefined') {
+        const bytes = gunzipSync(new Uint8Array(await file.arrayBuffer()));
+        return new Response(new Uint8Array(bytes));
+      }
+      const stream = file.body.pipeThrough(new DecompressionStream('gzip'));
+      return new Response(await new Response(stream).arrayBuffer());
+    } catch {
+      // Network interruption or invalid compressed data.
+    }
   }
+  return null;
 }

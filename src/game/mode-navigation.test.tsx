@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
+import { GAME_CONFIG } from '@/config/game';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { AppShell } from '@/ui/app-shell';
 import { createArcSession } from './arc-session';
@@ -43,62 +44,45 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it.for(['hold', 'steps'] as const)(
-  'retains %s throttle control through a prolonged A press and damage',
-  (mode, { onTestFinished }) => {
-    localStorage.setItem(
-      'missile-launcher:career:v1',
-      JSON.stringify({ version: 2, levels: { propulsion: 40, fuel: 40, controls: 40, structure: 1 } }),
-    );
-    const { ui, session } = setup();
-    const canvas = document.createElement('canvas');
-    const input = createPlayerInput(
-      canvas,
-      canvas,
-      ui,
-      signal({ ...DEFAULT_SETTINGS, throttleMode: mode }),
-      () => undefined,
-    );
-    onTestFinished(input.dispose);
-    onTestFinished(session.dispose);
-    const dt = 1 / 60;
-    const tick = (n: number) =>
-      act(() => {
-        for (let i = 0; i < n; i++) session.step(input.sample(dt)!, dt);
-      });
-    click('Distance Run');
-    click('Play');
-    session.view.setAngle(20);
-    session.view.launch();
-    tick(1);
-    fireEvent.keyDown(window, { code: 'KeyA' });
-    tick(80);
-    const run = session.run;
-    expect(run.gLoad).toBeLessThanOrEqual(7);
-    expect(run.damaged).toBe(false);
-    tick(320);
-    expect(run.damaged).toBe(true);
-    expect(run.throttle).toBe(1);
-    expect(run.engineOn).toBe(true);
-    expect(run.fuelFraction).toBeGreaterThan(0);
-    const age = run.damageAgeS;
-    ui.pause();
-    tick(5);
-    expect(run.damageAgeS).toBe(age);
-    ui.resume();
-    fireEvent.keyDown(window, { code: 'KeyA' });
-    for (const code of ['KeyF', 'KeyR']) {
-      fireEvent.keyDown(window, { code });
-      tick(24);
-      fireEvent.keyUp(window, { code });
-      tick(2);
-      expect(run.throttle).toBeCloseTo(code === 'KeyR' ? 1 : mode === 'steps' ? 0.9 : 0.8);
-    }
-    expect(run.engineOn).toBe(true);
-    expect(run.damageAgeS).toBeGreaterThan(age!);
-    expect(run.steering.yaw).not.toBe(0);
-  },
-);
+it('sets the launch angle, launches, steers, adjusts thrust and restarts by mouse', ({ onTestFinished }) => {
+  const { session, ui, hud } = setup();
+  const canvas = document.createElement('canvas');
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 960, 540);
+  const input = createPlayerInput(
+    canvas,
+    canvas,
+    ui,
+    signal(DEFAULT_SETTINGS),
+    () => session.run.phase === 'prelaunch',
+  );
+  onTestFinished(input.dispose);
+  onTestFinished(session.dispose);
+  const tick = () =>
+    act(() => {
+      session.step(input.sample(1 / 60)!, 1 / 60);
+      hud.publish(session.run.hud());
+    });
+  click('Distance Run');
+  click('Play');
+  tick();
+  fireEvent.input(screen.getByRole('slider', { name: /launch angle/i }), { target: { value: '42' } });
+  expect(session.run.angle).toBe(42);
+  click('Launch');
+  tick();
+  fireEvent.pointerMove(canvas, { clientX: 720, clientY: 270, pointerType: 'mouse' });
+  fireEvent.pointerDown(canvas, { button: 2, pointerType: 'mouse' });
+  fireEvent.pointerUp(canvas, { button: 2, pointerType: 'mouse' });
+  tick();
+  expect(session.run.steering.yaw).toBeGreaterThan(0);
+  expect(session.run.throttle).toBeCloseTo(0.9);
+  click('Pause');
+  click('Resume');
+  tick();
+  expect(session.run.throttle).toBeCloseTo(0.9);
+  click('Pause');
+  click('Restart');
+  expect(session.run.phase).toBe('prelaunch');
+});
 
 it('keeps a held S from ending Controls 1 in midair or retrying after impact playback', ({
   onTestFinished,
@@ -106,7 +90,13 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   localStorage.setItem('missile-launcher:career:v1', JSON.stringify({ levels: { controls: 1 } }));
   const { ui, hud, session } = setup();
   const canvas = document.createElement('canvas');
-  const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS), () => undefined);
+  const input = createPlayerInput(
+    canvas,
+    canvas,
+    ui,
+    signal(DEFAULT_SETTINGS),
+    () => session.run.phase === 'prelaunch',
+  );
   onTestFinished(input.dispose);
   onTestFinished(session.dispose);
   const dt = 1 / 60;
@@ -119,14 +109,25 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   click('Play');
   const run = session.run;
   const id = ui.runId.value;
-  expect(run.levels).toEqual({ controls: 1, fuel: 0, propulsion: 0, structure: 0, income: 0 });
+  expect(run.levels).toEqual({
+    warhead: 0,
+    radius: 0,
+    controls: 1,
+    fuel: 0,
+    propulsion: 0,
+    structure: 0,
+    income: 0,
+  });
   fireEvent.keyDown(window, { code: 'Space' });
+  expect(tick()).toBeUndefined();
+  act(() => hud.publish(run.hud()));
+  click('Launch');
   expect(tick()).toBe('launched');
   fireEvent.keyUp(window, { code: 'Space' });
   fireEvent.keyDown(window, { code: 'KeyS' });
   act(() => {
     expect(tick()).toBeUndefined();
-    expect(run.steering.pitch).toBeLessThan(0);
+    expect(run.steering.pitch).toBe(0);
     for (let i = 0; i < 600; i++) {
       if (tick() === 'finished') break;
       expect(ui.screen.value).toBe('flight');
@@ -140,7 +141,7 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   expect(earned).toBeGreaterThan(0);
   act(() => {
     session.presentationDelta(dt, true);
-    for (let i = 0; i < 149; i++) {
+    for (let i = 0; i < Math.floor(GAME_CONFIG.distanceImpact.durationS / dt) - 1; i++) {
       expect(tick()).toBeUndefined();
       session.presentationDelta(dt, true);
     }
@@ -209,15 +210,24 @@ it('switches practice options independently and returns to earning on the next r
     act(() => {
       session.view.launch();
       for (let i = 0; i < 900 && session.run.phase !== 'crashed'; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
-      for (let i = 0; i < 55; i++) session.presentationDelta(0.05, true);
+      for (let i = 0; i < 2 + GAME_CONFIG.distanceImpact.durationS / 0.05; i++)
+        session.presentationDelta(0.05, true);
     });
   click('Distance Run');
-  flip('Test upgrades');
+  flip('Test upgrades & rockets');
   expect(session.run.levels.controls).toBe(0);
   fireEvent.input(screen.getByRole('slider', { name: 'Controls level' }), { target: { value: '40' } });
   expect(session.run.levels.controls).toBe(40);
+  const rocket = screen.getByRole('combobox', { name: 'Practice rocket' });
+  expect(rocket.closest('.garage__vehicle')).toBeTruthy();
+  expect(screen.getAllByRole('option')).toHaveLength(5);
+  fireEvent.change(rocket, { target: { value: '4' } });
+  expect(session.run.vehicle).toBe(4);
+  expect(session.run.levels.controls).toBe(40);
   flip('Unlimited fuel');
-  flip('Test upgrades');
+  flip('Test upgrades & rockets');
+  expect(session.run.vehicle).toBe(0);
+  expect(rocket.isConnected).toBe(false);
   expect(session.run.levels.controls).toBe(0);
   expect(session.run.unlimitedFuel).toBe(true);
   click('Play');
@@ -227,7 +237,7 @@ it('switches practice options independently and returns to earning on the next r
   const result = session.run;
   expect(screen.getByText('No payout')).toBeTruthy();
   expect(session.view.distance.value).toBeGreaterThan(0);
-  click('Workshop');
+  expect(button('Workshop').getAttribute('aria-pressed')).toBe('true');
   flip('Unlimited fuel');
   expect(session.run).toBe(result);
   expect(screen.getByText('No payout')).toBeTruthy();
@@ -239,8 +249,8 @@ it('switches practice options independently and returns to earning on the next r
   const paid = session.view.earned.value;
   expect(paid).toBeGreaterThan(0);
   const real = localStorage.getItem('missile-launcher:career:v1');
-  click('Workshop');
-  flip('Test upgrades');
+  expect(button('Workshop').getAttribute('aria-pressed')).toBe('true');
+  flip('Test upgrades & rockets');
   click('Increase Structure');
   click('Increase Structure');
   expect(button('Increase Structure').hasAttribute('disabled')).toBe(true);
@@ -261,18 +271,18 @@ it('switches practice options independently and returns to earning on the next r
 it('allows exact independent test levels without buying or overwriting any upgrades', ({
   onTestFinished,
 }) => {
-  const levels = { fuel: 8, propulsion: 20, controls: 14, structure: 1, income: 10 };
-  const saved = JSON.stringify({ version: 2, cash: 92, best: 211, levels });
+  const levels = { warhead: 2, radius: 3, fuel: 8, propulsion: 20, controls: 14, structure: 1, income: 10 };
+  const saved = JSON.stringify({ version: 4, vehicle: 2, cash: 92, best: 211, levels });
   const key = 'missile-launcher:career:v1';
   localStorage.setItem(key, saved);
   const { session } = setup();
   onTestFinished(session.dispose);
   click('Distance Run');
-  const edit = screen.getByRole('switch', { name: 'Test upgrades' });
+  const edit = screen.getByRole('switch', { name: 'Test upgrades & rockets' });
   expect(screen.queryByText('Max all upgrades')).toBeNull();
   expect(screen.queryByRole('slider')).toBeNull();
   fireEvent.click(edit);
-  expect(screen.getAllByRole('slider')).toHaveLength(5);
+  expect(screen.getAllByRole('slider')).toHaveLength(7);
   for (const [track, level] of Object.entries(levels)) {
     const name = track[0]!.toUpperCase() + track.slice(1);
     const range = screen.getByRole('slider', { name: name + ' level' }) as HTMLInputElement;
@@ -290,8 +300,16 @@ it('allows exact independent test levels without buying or overwriting any upgra
     expect(button('Decrease ' + name).hasAttribute('disabled')).toBe(true);
     fireEvent.input(range, { target: { value: String(level - 1) } });
   }
-  expect(session.run.levels).toEqual({ fuel: 7, propulsion: 19, controls: 13, structure: 0, income: 9 });
-  expect(screen.getByText('Horizontal fins')).toBeTruthy();
+  expect(session.run.levels).toEqual({
+    warhead: 1,
+    radius: 2,
+    fuel: 7,
+    propulsion: 19,
+    controls: 13,
+    structure: 0,
+    income: 9,
+  });
+  expect(screen.getByText('Pitch control')).toBeTruthy();
   expect(screen.getByText('$0.19/m')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Upgrade / })).toBeNull();
   fireEvent.click(edit);

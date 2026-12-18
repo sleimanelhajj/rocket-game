@@ -1,11 +1,15 @@
 # Game Composition (wiring, run flow, loop)
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. First entry shows a title screen with Play as the only action. The first Play click starts the [voiced opening](opening-film.md) before the launch pad. After visible impact, switch to the workshop. The portal build is opt-in.
+>
+> Owner files include `src/game/{app,arc-session,defence,intro,portal,starter-surface}.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md), [arcade session](arc-run.md), [island-environment](island-environment.md), [controls](controls.md), [camera](camera.md), [screens](screens.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{island-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `src/render/missile/flight-ghost.ts`, `index.html`, `src/game/{flight-presentation,flight-presentation.test}.ts`, `src/render/environment/{sky-weather,civilian-scenery}.ts` |
+| Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{island-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `index.html`, `src/game/{flight-presentation,flight-presentation.test}.ts`, `src/render/environment/{sky-weather,civilian-scenery}.ts` |
 
 ## Distance Run
 
@@ -42,10 +46,10 @@ and reports shockwave after the same delay as surface contact.
 After Distance Run contact, close the wallet once and emit exactly one surface effect.
 Pass the distinct ground, water, shockwave or bounds cause through to the effects system.
 Update the camera before ordering the [ground billows](rocket-effects.md) for presentation. The session
-owns a separate 2.5 s presentation clock. Draw the first visible impact frame at age zero.
+owns a separate 3.4 s presentation clock. Draw the first visible impact frame at age zero.
 Count at most 0.05 s per frame, pausing when hidden, paused or in settings. Play the effect at
-65% speed during that interval. Hold the final camera through results and purchases, with no
-garage projection shift. A new run or exit cancels the pending result.
+90% speed during that interval. Frame the collapse before the next [mission film](ground-campaign.md), then apply the workshop
+projection shift. A new run or exit cancels the pending result.
 The HUD shows the terminal state immediately. Show the stats only once the clock finishes.
 Pass the active Distance Run target to the [tree visibility mask](vegetation.md) each frame
 from departure to results. Clear it for the pad, garage and menu.

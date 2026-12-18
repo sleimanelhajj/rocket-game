@@ -313,8 +313,6 @@ try {
     await click(/Distance Run/i);
     await steps(12);
     // Keep the translucent previous run out of the upgraded silhouette comparison.
-    const ghost = page.getByRole('switch', { name: 'Best ghost' });
-    if ((await ghost.getAttribute('aria-checked')) === 'true') await ghost.click();
     await page.getByRole('switch', { name: 'Test upgrades' }).click();
     const controls = page.getByRole('slider', { name: 'Controls level' });
     await controls.press('End');

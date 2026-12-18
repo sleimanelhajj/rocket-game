@@ -6,5 +6,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; oversc
 .game-root__ui > * { pointer-events: auto; }
 
 /* A captured frame of our own island stays behind the interactive menu during shader preparation. */
-.game-root__canvas.preparing { background: #405763 url('./game/highland-horizon.jpg') center center / cover; }
+.game-root__canvas.preparing {
+  background:
+    linear-gradient(100deg, #081424b0, #08142412 63%),
+    #405763 url('./game/highland-horizon.jpg') center / cover;
+}
 .game-root__canvas.preparing canvas { opacity: 0; }

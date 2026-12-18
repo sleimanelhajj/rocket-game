@@ -2,7 +2,7 @@ import { DEFAULT_CAREER } from '@/config/career';
 import { completeDaily, dayNumber, newBoard, restoreBoard } from './daily-challenges';
 
 const starter = DEFAULT_CAREER.levels;
-const maxed = { fuel: 40, propulsion: 40, controls: 40, income: 40, structure: 2 };
+const maxed = { ...starter, fuel: 40, propulsion: 40, controls: 40, income: 40, structure: 2 };
 
 it('uses the local calendar across midnight, month and leap-day boundaries', () => {
   expect(dayNumber(new Date(1970, 0, 1, 23, 59))).toBe(0);

@@ -1,0 +1,101 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { buildingKey } from '@/sim/world/building-damage';
+import { readCampaign } from './campaign-save';
+import { createCareerStore } from './career';
+
+const strike = { x: -3300 - 73, y: 7, z: 43800 + 162, radius: 25, power: 1 };
+const hit = { ...strike, full: false };
+const lot = buildingKey(-3300 - 76, 43800 + 164);
+const moved = buildingKey(-1650 - 76, 21900 + 164);
+const old = {
+  version: 4,
+  cash: 321,
+  best: 4001,
+  vehicle: 2,
+  completedIds: [1, 37],
+  damage: [[lot, hit]],
+  treeStrikes: [strike],
+};
+const translated = { ...strike, x: -1650 - 73, z: 21900 + 162 };
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('translates only map data, keeping local metres and career fields', () => {
+  const data = readCampaign(old);
+  expect(data.damage.get(moved)).toEqual({ ...translated, full: false });
+  expect(data.treeStrikes).toEqual([translated]);
+  expect(data.career).toMatchObject({ cash: 321, best: 4001, vehicle: 2 });
+  expect(data.completedIds).toEqual([1, 37]);
+});
+
+it('translates a civic office and village clock tower including fractional contact offsets', () => {
+  const towerX = 360 + 64 * Math.sin(134 / 116) - 126;
+  const office = buildingKey(-1740 + 76, 50400 + 356);
+  const tower = buildingKey(towerX, 45400 + 134);
+  const data = readCampaign({
+    damage: [
+      [office, { ...hit, x: -1663, z: 50756 }],
+      [tower, { ...hit, x: towerX + 0.25, z: 45535 }],
+    ],
+  });
+  expect(data.damage.get(buildingKey(-1450 + 76, 24900 + 356))).toMatchObject({ x: -1373, z: 25256 });
+  expect(data.damage.get(buildingKey(towerX - 180, 22700 + 134))?.x).toBeCloseTo(towerX + 0.25 - 180);
+});
+
+it('preserves unknown, conflicting and already marked data', () => {
+  const far = { ...strike, x: -55000, z: 3 };
+  const data = readCampaign({
+    ...old,
+    damage: [
+      [lot, hit],
+      [moved, hit],
+      ['4:8', hit],
+    ],
+    treeStrikes: [far],
+  });
+  expect([...data.damage.keys()]).toEqual([lot, moved, '4:8']);
+  expect(data.treeStrikes).toEqual([far]);
+  for (const mapRevision of [2, 3]) {
+    const marked = readCampaign({ ...old, mapRevision });
+    expect(marked.damage.get(lot)).toEqual(hit);
+    expect(marked.treeStrikes).toEqual([strike]);
+  }
+});
+
+it('migrates reset backups and marks subsequent saves without changing wallet version', () => {
+  let raw = JSON.stringify({ version: 4, best: 4001, beforeReset: old });
+  vi.stubGlobal('localStorage', {
+    getItem: () => raw,
+    setItem: (_: string, value: string) => {
+      raw = value;
+    },
+  });
+  const store = createCareerStore();
+  expect(store.undoReset()).toBe(true);
+  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 2, cash: 321 });
+  expect(store.resetProgress()).toBe(true);
+  const reloaded = createCareerStore();
+  expect(reloaded.undoReset()).toBe(true);
+  expect(reloaded.damage.peek().get(moved)).toEqual({ ...translated, full: false });
+  expect(reloaded.treeStrikes.peek()).toEqual([translated]);
+});
+
+it('keeps permanent IDs while translating contacts on standalone targets', () => {
+  const barracks = { ...hit, x: 1453, z: 47701 };
+  const data = readCampaign({
+    damage: [
+      ['target:4', barracks],
+      ['target:17', hit],
+    ],
+    treeStrikes: [barracks],
+  });
+  expect(data.damage.get('target:4')).toEqual({ ...barracks, x: 728, z: 23851 });
+  expect(data.treeStrikes[0]).toMatchObject({ x: 728, z: 23851 });
+  expect(data.damage.get('target:17')).toEqual(hit);
+});
+it('does not move scars to a different model on the same village plot', () => {
+  const x = 360 + 64 * Math.sin(-5 / 116) - 32;
+  const key = buildingKey(x, 45400 - 5);
+  const houseHit = { ...hit, x, z: 45400 - 5 };
+  expect(readCampaign({ damage: [[key, houseHit]] }).damage.get(key)).toEqual(houseHit);
+});

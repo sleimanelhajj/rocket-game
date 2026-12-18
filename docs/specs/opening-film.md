@@ -1,0 +1,35 @@
+# The last launch site
+
+Status: implemented
+
+Owner files: `scripts/intro.py`, `assets-src/blender/build_broadcast.py`, `assets-src/broadcast/`, `public/assets/intro.webm`, `src/game/intro.ts`, `src/game/app.ts`, `src/game/campaign-flight.test.ts`, `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/ui/screens/city-preview.test.tsx`.
+
+## Opening
+
+Show just Play on the title screen when the film is due. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
+
+## Story and art
+
+An 18-second widescreen dispatch at 24 fps. Show fictional Marshal Voss on a broadcast screen in his occupied capital. Have Voss address the pilot directly, daring them to destroy his radar, buildings and command centers before declaring “You won’t stop me!” Play the in-game impact sound on the first flash at frame 228. Establish that the last launch site is threatened, show the installed radar and ground targets and the player's rocket, then reveal the distant fortified base. Use Blender-authored scenery, original artwork, moving three-dimensional cameras, animated lights and atmospheric effects. Burn in legible captions aligned to [the narration](broadcast-audio.md) for muted playback. Make the film available separately in MP4. Kokoro is used offline. Short [objective films](ground-campaign.md) share this player.
+
+## Render and playback
+
+Use the local [audio workflow](broadcast-audio.md) to prepare the score. Build `assets-src/broadcast/set.glb` using Blender in background mode with `assets-src/blender/build_broadcast.py`. The offline scene in `assets-src/broadcast/sequence.js` reuses the city, launcher, course and campaign GLBs. The display in the first shot shows `Voss.png`, an original generated portrait of the fictional character. The remaining shots use animated cameras, lights and a disintegrating radar. Render with `node assets-src/broadcast/render.mjs <workdir>/broadcast-frames` using installed Chrome and Playwright Core through NODE_PATH. Set FFMPEG to the local executable. Run `python scripts/intro.py <workdir>` with broadcast-score.wav in that directory. Only the 1280 × 720 VP9/Opus WebM ships with the game. Keep the H.264/AAC MP4 beside the local desktop launcher.
+
+The 30-second watchdog restarts on playback progress. End and explicit skip set the v6 marker for this release. A new commit gets a fresh opening followed by the [return to the pad](opening-route.md). Codec or connection errors allow another attempt. When speech playback is blocked, retry muted with captions. The workshop and menu stay inert during playback.
+
+## Changelog
+
+- 2026-12-18 — Verified the single Play action on first entry and removed the menu replay action.
+
+- Extended the taunt, refreshed captions and advanced the marker to v6. Checked all three new captions and decoded 432 frames per format. All 11 campaign flight tests passed. Set H264_ENCODER to libx264 when FFmpeg lacks libopenh264.
+
+- Replaced the soundtrack in both films while retaining the original video streams. Listened to the decoded WebM and MP4, verified 432 frames each and measured stereo peaks of −2.0 and −2.1 dB respectively. Advanced the completion marker to v5. All 11 campaign flight tests passed.
+
+- Recast the opening as a direct threat from Voss. Rendered 432 frames and checked the five captions against the new dialogue in the encoded WebM.
+
+- 2026-12-18 — Chrome rejected the first full-range encode. Re-encoded as limited-range BT.709. Verified unmuted 18.008 s playback, the final frame, skip, manual replay and immediate retry.
+
+- Specified Play-triggered voiced cinematic and replay for the 35-objective campaign.
+
+- Local stream QA decoded exactly 864,000 stereo samples at 48 kHz. The installed FFmpeg reported an Opus packet-header warning at the end of WebM decoding and exited successfully. Chrome delivered the complete 18.008-second film with audio enabled. The desktop MP4 also decoded to the end.

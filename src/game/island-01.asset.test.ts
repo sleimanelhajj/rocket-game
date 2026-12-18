@@ -113,15 +113,21 @@ const course = createDistanceWorld(world);
 describe('Distance Run relief on Island 01', () => {
   const { x, z, heightM, flatRadiusM } = course.launchPad;
   it('restores the original foothills, western shoulder, saddle and skyline at playable distances', () => {
-    expect(course.halfExtent).toBe(100000);
-    expect(course.heightfield.cellSizeM).toBe(200);
+    expect(course.halfExtent).toBe(50000);
+    expect([x, z]).toEqual([0, 26000]);
+    expect(course.heightfield.cellSizeM).toBe(100);
     expect(course.heightfield.heights.length).toBe(hf.heights.length);
-    for (const [dx, ahead] of [[-400,1000], [-1800,2400], [0,4000], [-1400,4600], [1600,5000]] as const) {
+    for (const [dx, ahead] of [[-400,800], [-1800,2400], [0,4000], [-1400,4800], [1600,5000]] as const) {
       const old = world.groundHeightAt(world.launchPad.x + dx, world.launchPad.z - ahead);
       expect(course.groundHeightAt(x + dx, z - ahead)).toBeCloseTo(old, 1);
     }
     expect(course.groundHeightAt(x - 1800, z - 2400)).toBeGreaterThan(300);
-    expect(course.groundHeightAt(x - 1400, z - 4600)).toBeGreaterThan(600);
+    // The Kilbrae plaza now covers part of the ridge. Check the remaining skyline.
+    let peak = 0;
+    for (let dx = -2400; dx <= 0; dx += 100)
+      for (let ahead = 4000; ahead <= 5000; ahead += 100)
+        if (Math.hypot(dx, ahead) <= 5000) peak = Math.max(peak, course.groundHeightAt(x + dx, z - ahead));
+    expect(peak).toBeGreaterThan(600);
     for (let i = 0; i < 32; i++) {
       expect(course.groundHeightAt(x + flatRadiusM * Math.cos(i), z + flatRadiusM * Math.sin(i))).toBeCloseTo(heightM, 2);
     }
@@ -153,15 +159,15 @@ describe('Distance Run relief on Island 01', () => {
       const samples = Array.from({length: 21}, (_, i) => course.groundHeightAt(0, z - start - i * 200));
       return Math.max(...samples) - Math.min(...samples);
     };
-    for (const start of [10000, 20000, 35000, 55000, 75000]) {
+    for (const start of [10000, 15000, 20000, 27500, 37500]) {
       expect(relief(start), 'relief at ' + start).toBeGreaterThan(60);
     }
   });
 });
 
-function runOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>) {
+function runOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>, objective?: number) {
   const racer = new ArcRun(
-    course,
+    objective ? { ...course, targets: course.targets!.filter(t => t.id === objective) } : course,
     course.launchPad,
     { ...DEFAULT_CAREER.levels, ...levels },
     angle,
@@ -178,26 +184,28 @@ function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.l
 }
 
 function referenceCareer(angle: number) {
-  const player = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels } };
+  const opening = runOnIsland(27, {}, 41);
+  expect(opening.hit?.id).toBe(41);
+  const player = { ...DEFAULT_CAREER, cash: opening.hit!.reward + payout(opening.distance, DEFAULT_CAREER), levels: { ...DEFAULT_CAREER.levels } };
   const hits = [];
-  for (let i = 0; i < 4; i++) {
-    const run = runOnIsland(angle, player.levels);
-    hits.push(run.hit?.id ?? null);
-    if (run.hit) break;
-    player.cash += payout(run.distance, player);
+  for (let i = 0; i < 3; i++) {
     for (;;) {
       const { ready, next } = upgradeProgress(player);
       if (!ready || !next) break;
       player.cash -= PRICES[next][player.levels[next]]!;
       player.levels[next]++;
     }
+    const run = runOnIsland(angle, player.levels, 1);
+    hits.push(run.hit?.id ?? null);
+    if (run.hit) break;
+    player.cash += payout(run.distance, player);
   }
   return hits;
 }
 
-it('allows the nearer tank to clear before the old fourth-attempt benchmark', () => {
-  expect(Math.round(course.targets![0]!.range)).toBe(350);
-  const runs = [44, 45, 46, 53, 54, 55].map(referenceCareer);
+it('clears the scout at the default angle and reaches the tank within three tank tries without daily rewards', () => {
+  expect(course.targets!.slice(0,2).map(t=>Math.round(t.range))).toEqual([120,350]);
+  const runs = [44, 45, 46, 50, 53, 54, 55].map(referenceCareer);
   expect(runs.some(hits => hits.slice(0, 3).includes(1))).toBe(true);
   expect(runs.every(hits => hits[0] === null)).toBe(true);
 });

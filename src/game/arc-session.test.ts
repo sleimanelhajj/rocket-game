@@ -12,7 +12,12 @@ const world = {
 beforeEach(() => localStorage.clear());
 it('resets only this garage wallet, restores it across reload and ends undo on Play', () => {
   const ui = createUiStateStore();
-  const saved = { cash: 420, best: 203, levels: { ...DEFAULT_CAREER.levels, controls: 3, income: 1 } };
+  const saved = {
+    vehicle: 0,
+    cash: 420,
+    best: 203,
+    levels: { ...DEFAULT_CAREER.levels, controls: 3, income: 1 },
+  };
   localStorage.setItem('missile-launcher:career:v1', JSON.stringify({ ...saved, version: 2 }));
   localStorage.setItem('unrelated', 'kept');
   const s = createArcSession(world, ui);
@@ -73,9 +78,36 @@ it('credits a run once, closes the wallet during play and restores the improved 
 
 describe('temporary practice options', () => {
   const key = 'missile-launcher:career:v1';
-  const profile = { cash: 137, best: 23, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
+  const profile = { vehicle: 0, cash: 137, best: 23, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
   const saved = JSON.stringify({ version: 2, ...profile });
-  const custom = { fuel: 13, propulsion: 9, controls: 0, income: 40, structure: 2 };
+  const custom = { warhead: 3, radius: 4, fuel: 13, propulsion: 9, controls: 0, income: 40, structure: 2 };
+
+  it.each([0, 1, 2, 3, 4])('previews and launches rocket %i without ownership changes', (index) => {
+    localStorage.setItem(key, saved);
+    const ui = createUiStateStore();
+    const s = createArcSession(world, ui);
+    const { view } = s;
+    ui.openGarage();
+    expect(view.setPracticeVehicle(index)).toBe(false);
+    view.setTestUpgrades(true);
+    view.setPracticeLevel('controls', 40);
+    expect(view.setPracticeVehicle(index)).toBe(true);
+    const preview = s.run;
+    for (const bad of [-1, 5, 1.5, NaN, Infinity]) expect(view.setPracticeVehicle(bad)).toBe(false);
+    expect(s.run).toBe(preview);
+    expect(preview.vehicle).toBe(index);
+    ui.play();
+    expect(view.setPracticeVehicle(1)).toBe(false);
+    view.launch();
+    s.step(NEUTRAL_CONTROLS, 1 / 60);
+    expect(s.run.vehicle).toBe(index);
+    expect(s.run.levels.controls).toBe(40);
+    ui.pause();
+    ui.toMenu();
+    expect(view.career.value).toEqual(profile);
+    expect(localStorage.getItem(key)).toBe(saved);
+    s.dispose();
+  });
 
   it('restores purchased levels when editing ends and keeps unlimited fuel independent', () => {
     localStorage.setItem(key, saved);
@@ -149,17 +181,20 @@ describe('temporary practice options', () => {
     ui.play();
     view.launch();
     for (let i = 0; i < 900 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
-    for (let i = 0; i < 60; i++) s.presentationDelta(0.05, true);
+    for (let i = 0; i < 70; i++) s.presentationDelta(0.05, true);
     expect(ui.screen.value).toBe('crashed');
     const previous = s.run;
     const distance = view.distance.value;
     expect(view.setPracticeLevel('controls', 26)).toBe(true);
+    expect(view.setPracticeVehicle(4)).toBe(true);
+    expect(previous.vehicle).toBe(0);
     expect(view.career.value.levels.controls).toBe(26);
     expect(s.run).toBe(previous);
     expect(previous.levels.controls).toBe(2);
     expect(view.distance.value).toBe(distance);
     ui.restart();
     expect(s.run.levels.controls).toBe(26);
+    expect(s.run.vehicle).toBe(4);
     expect(view.runPractice.value).toBe(true);
     expect(localStorage.getItem(key)).toBe(saved);
     s.dispose();
@@ -295,17 +330,19 @@ it('keeps distance rewards after a Structure failure', () => {
   ui.openGarage();
   ui.play();
   s.view.launch();
-  for (let i = 0; i < 420; i++) s.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
+  // Give the sustained turn clearance before it can curl back into terrain.
+  for (let i = 0; i < 265; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  for (let i = 0; i < 155 && !s.run.damaged; i++) s.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
   expect(s.run.hud().phase).toBe('damaged');
   const atLimit = s.view.distance.value;
-  for (let i = 0; i < 9000 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  for (let i = 0; i < 30000 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
   expect(s.run.phase).toBe('crashed');
   expect(s.run.cause).toBe('ground');
   expect(s.view.distance.value).toBeGreaterThan(atLimit);
   const earned = s.view.earned.value;
   expect(earned).toBeGreaterThan(0);
   expect(s.view.career.value.cash).toBe(earned);
-  for (let i = 0; i < 60; i++) s.presentationDelta(0.05, true);
+  for (let i = 0; i < 70; i++) s.presentationDelta(0.05, true);
   expect(ui.crashCause.value).toBe('structure');
   ui.restart();
   expect(ui.inSession.value).toBe(true);
@@ -332,7 +369,7 @@ it.each(['ground', 'water'] as const)(
     const paid = s.view.earned.value;
     expect(finalRun.cause).toBe(surface);
     expect(s.presentationDelta(0.25, true)).toBe(0);
-    for (let i = 0; i < 20; i++) expect(s.presentationDelta(1, true)).toBeCloseTo(0.0325);
+    for (let i = 0; i < 20; i++) expect(s.presentationDelta(1, true)).toBeCloseTo(0.045);
     ui.pause();
     expect(s.presentationDelta(10, true)).toBe(0);
     ui.openSettings();
@@ -340,16 +377,17 @@ it.each(['ground', 'water'] as const)(
     ui.closeSettings();
     ui.resume();
     for (let i = 0; i < 65; i++) expect(s.presentationDelta(0.05, false)).toBe(0);
-    for (let i = 0; i < 29; i++) s.presentationDelta(0.05, true);
+    for (let i = 0; i < 47; i++) s.presentationDelta(0.05, true);
     expect(ui.screen.value).toBe('flight');
     expect(s.view.buy('fuel')).toBe(false);
     s.presentationDelta(0.05, true);
     expect(ui.screen.value).toBe('crashed');
     for (let i = 0; i < 200; i++) {
       expect(s.step(held, 1 / 60)).toBeUndefined();
-      expect(s.presentationDelta(0.05, true)).toBe(0);
+      expect(s.presentationDelta(0.05, true)).toBe(0.05);
     }
-    expect(s.shopOffset(false)).toBeNull();
+    expect(s.shopOffset(false)).toEqual([0.22, 0]);
+    expect(s.shopOffset(true)).toEqual([0, 0.3]);
     expect(s.view.career.value.cash).toBe(paid);
     expect(s.view.buy('fuel')).toBe(true);
     expect(s.view.earned.value).toBe(paid);
@@ -383,12 +421,12 @@ it('cancels pending results if the player restarts from pause or leaves Distance
   s.dispose();
 });
 
-it('updates the displayed angle only in Distance Run and leaves room for the shop only in the garage', () => {
+it('updates the displayed angle only in Distance Run and leaves room for the shop before takeoff', () => {
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   expect(s.shopOffset(false)).toBeNull();
   ui.openGarage();
-  expect(s.shopOffset(true)).toEqual([0, 0.46]);
+  expect(s.shopOffset(true)).toEqual([0, 0.3]);
   expect(s.shopOffset(false)).toEqual([0.22, 0]);
   const pad = s.run.orientation.clone();
   ui.play();
@@ -406,7 +444,7 @@ it('updates the displayed angle only in Distance Run and leaves room for the sho
 it('settles unshielded Mach loss exactly once and allows a protected retry', () => {
   localStorage.setItem(
     'missile-launcher:career:v1',
-    JSON.stringify({ version: 2, cash: 600, levels: { propulsion: 40, controls: 40, fuel: 40 } }),
+    JSON.stringify({ version: 3, vehicle: 4, cash: 600, levels: { propulsion: 40, controls: 40, fuel: 40 } }),
   );
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
@@ -421,7 +459,7 @@ it('settles unshielded Mach loss exactly once and allows a protected retry', () 
   expect(s.run.cause).toBe('shockwave');
   expect(earned).toBeGreaterThan(0);
   expect(ui.screen.peek()).toBe('flight');
-  for (let i = 0; i < 52; i++) s.presentationDelta(0.05, true);
+  for (let i = 0; i < 70; i++) s.presentationDelta(0.05, true);
   expect(ui.crashCause.peek()).toBe('shockwave');
   expect(s.view.buy('structure')).toBe(true);
   expect(s.view.career.peek().cash).toBe(earned);
@@ -431,4 +469,57 @@ it('settles unshielded Mach loss exactly once and allows a protected retry', () 
   expect(s.run.crossedMach).toBe(true);
   expect(s.run.phase).toBe('cruise');
   s.dispose();
+});
+
+it('credits only a completed reward from the same results screen and blocks repeated requests', async ({
+  onTestFinished,
+}) => {
+  const ui = createUiStateStore();
+  let complete!: (ok: boolean) => void;
+  const ad = vi.fn(
+    () =>
+      new Promise<boolean>((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const session = createArcSession(world, ui, undefined, undefined, ad);
+  onTestFinished(session.dispose);
+  const request = session.view.requestReward!;
+  const finish = () => {
+    session.view.launch();
+    for (let i = 0; i < 900 && session.run.phase !== 'crashed'; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+    for (let i = 0; i < 70; i++) session.presentationDelta(0.05, true);
+    expect(ui.screen.value).toBe('crashed');
+  };
+  ui.openGarage();
+  ui.play();
+  expect(await request('upgrade', 'radius')).toBe(false);
+  expect(ad).not.toHaveBeenCalled();
+  finish();
+  const prior = session.view.career.value;
+  const late = request('upgrade', 'radius');
+  expect(await request('distance')).toBe(false);
+  expect(ad).toHaveBeenCalledTimes(1);
+  ui.restart();
+  complete(true);
+  expect(await late).toBe(false);
+  expect(session.view.career.value).toEqual(prior);
+  finish();
+  const balance = session.view.career.value.cash;
+  const distancePay =
+    session.view.earned.value - session.view.dailyBonus.value - session.view.targetBonus.value;
+  const denied = request('upgrade', 'radius');
+  complete(false);
+  expect(await denied).toBe(false);
+  expect(session.view.career.value.levels.radius).toBe(0);
+  const awarded = request('upgrade', 'radius');
+  complete(true);
+  expect(await awarded).toBe(true);
+  expect(await request('distance')).toBe(false);
+  expect(ad).toHaveBeenCalledTimes(3);
+  expect(session.view.career.value.cash).toBe(balance + distancePay);
+  expect(session.view.rewardBonus?.value).toBe(distancePay);
+  ui.restart();
+  expect(session.run.levels.propulsion).toBe(4);
+  expect(session.run.levels.radius).toBe(4);
 });

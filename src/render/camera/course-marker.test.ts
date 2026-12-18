@@ -4,11 +4,12 @@ import { projectMarker } from './course-marker';
 import { attachTruckRoutes } from '@/sim/world/course-roads';
 import { targetPose } from '@/sim/world/target-course';
 
-it('tracks the road elevation when a truck leaves its starting site', () => {
+it('follows the moving truck throughout the flight', () => {
   const targets = TARGETS.map((t) => ({ ...t, x: t.east, z: -t.north, y: 0, range: 0 }));
   const moving = attachTruckRoutes(targets, (x) => x * 0.12).find((t) => t.road)!;
-  const seconds = moving.route!.durationS / 2;
+  const seconds = 120;
   const p = targetPose(moving, seconds);
+  expect(p).not.toEqual(targetPose(moving, 0));
   const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 1000);
   camera.position.set(p.x, p.y + moving.size[1] / 2, p.z + 100);
   expect(projectMarker(camera, moving, seconds, camera.position)).toMatchObject({

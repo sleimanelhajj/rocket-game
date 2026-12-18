@@ -83,6 +83,7 @@ export function createPebbleLayer(world: IslandWorld) {
       for (const part of models.get('Rock_A') ?? []) {
         const mesh = new InstancedMesh(part.geometry, part.material, cfg.maxCount);
         mesh.receiveShadow = true;
+        mesh.userData.impactKind = 'rock';
         group.add(mesh);
         meshes.push(mesh);
       }

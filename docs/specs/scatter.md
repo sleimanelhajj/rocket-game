@@ -130,6 +130,10 @@ frame during descent, leaving 27 additional trees in their stand-in levels at th
 boundary. No placements were lost.
 
 ## Changelog
+
+- Applied [saved tree falls](civilian-scenery.md#fallen-trees) across near batches, stand-ins and camera refills. Verified that changing altitude after the animation preserves the fallen tree and the number of instances.
+
+- Increase the mapped broadleaf multiplier from 2.45 to 3.3 for Medium and above, retaining the same placement grid, exclusion checks and draw limits. The northern foothills fixture now requires over 1,900 broadleaf roots at High.
 - 2026-12-13 — Skip final placements inside [Distance Run sites](target-course.md), preserving the shared scatter seeds.
 - 2026-12-13 — Implemented altitude thinning, idle high flight and a four-tile descent budget.
   Tested recovery after a short first slice and a sudden drop. Measured §8.1.

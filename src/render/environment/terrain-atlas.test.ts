@@ -49,3 +49,15 @@ it('checks the original maps against the terrain provenance manifest and the Web
   check('cirques', 3072, 3072);
   for (let i = 0; i < 10; i++) check('stratum-' + i, 3072, 2048);
 });
+
+it('bounds the release terrain payload and preserves panel layout', () => {
+  let total = 0;
+  for (const layer of ['cirques', ...Array.from({ length: 10 }, (_, i) => 'stratum-' + i)]) {
+    const path = 'assets/runtime/medium/textures/terrain/highlands/' + layer + '.webp';
+    const bytes = readFileSync(path);
+    expect(bytes.readUInt16LE(26)).toBe(1536);
+    expect(bytes.readUInt16LE(28)).toBe(layer === 'cirques' ? 1536 : 1024);
+    total += bytes.length;
+  }
+  expect(total).toBeLessThan(7_000_000);
+});

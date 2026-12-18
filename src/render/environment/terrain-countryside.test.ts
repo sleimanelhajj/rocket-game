@@ -11,8 +11,8 @@ it('keeps the exact district centres throughout every clearing', () => {
     if (kind === 'wind') continue;
     for (const dx of [-191, 0, 191])
       for (const dz of [-255, 0, 255]) {
-        const i = Math.floor((x + dx) / 1024) + width / 2;
-        const j = Math.floor((z + dz) / 1024) + height / 2;
+        const i = Math.floor((x + dx) / 512) + width / 2;
+        const j = Math.floor((z + dz) / 512) + height / 2;
         const k = (j * width + i) * 4;
         expect(Array.from(data!.slice(k, k + 4))).toEqual([x, z, bend, 1]);
       }
@@ -42,8 +42,8 @@ it('separates connected woodland and farm clearings throughout Distance Run', ()
   let interior = 0;
   let trees = 0;
   let open = 0;
-  for (let x = -98300; x < 98300; x += 901) {
-    for (let z = -98000; z < 98000; z += 1647) {
+  for (let x = -49150; x < 49150; x += 450.5) {
+    for (let z = -49000; z < 49000; z += 823.5) {
       const { edgeM, crop } = sampleField(x, z);
       const cover = woodlandCover(x, z);
       if (cover > 0.65) trees++;

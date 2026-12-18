@@ -79,10 +79,12 @@ describe('graphics quality tiers', () => {
     expect(GRAPHICS_TIERS.medium.pixelRatioCap).toBeLessThanOrEqual(1.5);
   });
 
-  it('suggests low for touch devices and high for every desktop', () => {
+  it('suggests low for touch devices and constrained desktops', () => {
     expect(suggestQualityTier({ coarsePointer: true, hardwareConcurrency: 16 })).toBe('low');
     expect(suggestQualityTier({ coarsePointer: false, hardwareConcurrency: 16 })).toBe('high');
-    expect(suggestQualityTier({ coarsePointer: false, hardwareConcurrency: 4 })).toBe('high');
+    expect(suggestQualityTier({ coarsePointer: false, hardwareConcurrency: 4 })).toBe('low');
+    expect(suggestQualityTier({ coarsePointer: false, hardwareConcurrency: 6 })).toBe('medium');
+    expect(suggestQualityTier({ coarsePointer: false, deviceMemory: 4 })).toBe('low');
     expect(suggestQualityTier({ coarsePointer: false })).toBe('high');
   });
 });

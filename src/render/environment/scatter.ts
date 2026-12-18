@@ -20,6 +20,7 @@ import {
 } from './scatter-placement';
 import type { FocusPoint } from './types';
 import { createDistantCanopy } from './vegetation-canopy';
+import { plantTrees } from './tree-strikes';
 import { nearTreeBatches, TREE_GRID_SIDE } from './vegetation-lod';
 import { VegetationView, uploadVegetation } from './vegetation-view';
 import type { ModelPart, VegetationModels } from './vegetation-models';
@@ -84,8 +85,10 @@ function fillMeshes(meshes: InstancedMesh[], instances: readonly ScatterInstance
     }
   });
   for (const mesh of meshes) {
+    mesh.userData.impactKind = instances[0]?.kind === 'rock' ? 'rock' : 'tree';
     mesh.count = instances.length;
     uploadVegetation(mesh, WIND_MARGIN_M);
+    if (mesh.userData.impactKind === 'tree') plantTrees(mesh);
   }
 }
 
@@ -223,7 +226,7 @@ export function createScatterLayer(
     const lv = profile();
     if (!models || lv.density <= 0) return;
     const excess = Math.max(0, focus.y - world.seaLevel - maxPlacementM);
-    const overhead = !!world.targets?.length && level !== 'low' && models.has('Tree_Pine_E')
+    const overhead = !!world.targets?.length && level !== 'low' && models.has('Tree_Pine_B')
       && focus.y > world.seaLevel + 180 && focus.y < world.seaLevel + 6920;
     if (overhead) {
       canopy ??= createDistantCanopy(group);
@@ -301,7 +304,7 @@ export function createScatterLayer(
   const rebuild = (reuseTiles = false): void => {
     clearMeshes();
     if (!reuseTiles) tiles.clear();
-    group.userData.woodlandReady = !!models?.has('Tree_Pine_E');
+    group.userData.woodlandReady = !!models?.has('Tree_Pine_B');
     filledAt = null;
     coveredAt = null;
     const lv = profile();

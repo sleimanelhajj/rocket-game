@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Implemented |
+| Status | implemented |
 | Stage | 1 |
 | Depends on | [missile-view](missile-view.md), [renderer](renderer.md), [Distance Run](arc-run.md), [game-composition](game-composition.md) |
-| Owner files | `src/config/effects.ts`, `src/render/effects/*` including `rocket-effects.ts`, `trail.ts`, `cloud-tile.ts`, `particle-layer.ts`, `particle-pool.ts`, `exhaust-radiance.ts`, `surface-response.ts`, `ground-impact.ts`, `plume-atlas.ts`, `impact-billows.ts`, `impact-detail.ts` and their tests. Integration in `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/config/game.ts`, `src/sim/arc-run.ts`, `src/sim/world/target-course.test.ts` |
+| Owner files | `src/config/effects.ts`, `src/render/environment/scenery-impact{,.test}.ts`, `src/render/effects/*` including `rocket-effects.ts`, `trail.ts`, `cloud-tile.ts`, `particle-layer.ts`, `particle-pool.ts`, `exhaust-radiance.ts`, `surface-response.ts`, `ground-impact.ts`, `plume-atlas.ts`, `impact-billows.ts`, `impact-detail.ts` and their tests. Integration in `src/render/missile/exhaust-flame.ts`, `src/render/missile/missile-view.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/config/game.ts`, `src/sim/arc-run.ts`, `src/sim/world/target-course.test.ts` |
 
 ## 1. Purpose
 Make the rocket feel powerful: a bright, flickering, layered exhaust flame that lights its surroundings and glows (bloom),
@@ -54,7 +54,7 @@ water splash) on impact. The ground effect uses an original, locally baked textu
    motion and appearance. Populate the replacement meshes immediately without advancing playback.
 8. **Reset**: a new run clears all particles and lights.
 9. Effects never affect the simulation (render only). They pause with the game.
-10. **Crash screen delay**. Distance Run uses the visible 2.5 s playback clock in [game composition](game-composition.md).
+10. **Crash screen delay**. Distance Run uses the visible 3.4 s playback clock in [game composition](game-composition.md).
     Emit ground fire and smoke or water spray once, even when Structure disabled the controls.
     Preserve the final view behind the summary until the player chooses another action.
 11. **Pad dust** (Medium and up). The initial blast also lifts a second ring of ochre grit, spread evenly
@@ -81,7 +81,7 @@ clouds lower to connect the column to the impact. Limit the projected half-heigh
 dust puff to its clearance above the surface. Preserve its width and let it appear round
 when seen from above. Use a 0.04-unit margin, soften the bottom edge of rising smoke
 and vary the density of the dust sectors. Cap this extra layer at
-one instanced draw and hide it during flight. Keep a visible cloud at the end of the 2.5 s
+one instanced draw and hide it during flight. Keep a visible cloud at the end of the 3.4 s
 playback. Hold the frame through pause, quality switches and results. Clear everything on retry.
 Leave the existing splash and midair bursts distinct. No scenery or vehicle edits.
 
@@ -96,8 +96,7 @@ contact and keep the dust on the ground at the site's elevation.
 
 For [course scenery](course-art.md), add a separate delayed pulse with its own
 origin, flash, smoke and embers. Anchor moving objects at the actual contact.
-On a sloping road use the ground at the current contact for the dust floor,
-even when the truck has moved far from its original elevation.
+On a sloping road use the ground at the parked truck contact for the dust floor.
 Share `courseBurstFor(model).delay` with the scenery renderer to coordinate prop removal.
 Return a single `true` from `RocketEffects.update` on the frame the second pulse
 starts so [game audio](run-audio.md) can play its cue. This also applies on Low.
@@ -212,7 +211,7 @@ Resolve `ready` on successful decode or failure so tests can wait for a stable c
 | Prop delay | 0.15–0.34 | effect s | Radar 0.15, barracks 0.17, hangar 0.18, system 0.21, truck 0.23, aircraft A/B 0.25/0.27, tank 0.30, battery 0.34 |
 | First cloud fade on prop contact | 0.14 | effect s | Centred on the second flare |
 | Distance ground flash | 570 / 0.13 | intensity / s | Peak and exponential decay, off on Low |
-| terrain patch | 4.8 / 16 / 0.055 | m / subdivisions / m | radius, grid resolution, surface lift |
+| terrain patch | 4.8 / 16 / 0.29 | m / subdivisions / m | radius, grid resolution, surface lift |
 | splash ring | 1.8 | s | soft white foam |
 | Distance ground heat | 0.66–1.15 | effect s | Stagger cooling, then keep smoke through results |
 | Distance ground dust spread | 5.2–10 | scene units | Staggered sectors around contact |
@@ -308,7 +307,34 @@ a low, irregular rim and continuous rising smoke through results. A repeat run p
 The same production preview showed the impact from a higher-speed run at 40,991 m.
 The separate Ground Impact suite checks sorting, fading, eye height, pause, resets and event isolation.
 
+## Campaign impact
+
+Pass the flight's immutable levels to `crashed`. Default to both zero. Keep the existing
+primary effect at 1× strength. On ground contact scale billow diameter, spread, lift,
+light range and the fitted surface response by Warhead power plus 0.12 per Radius level.
+Scale flash intensity by the square of this factor. Retain particle counts and timers.
+Allow a reaction radius of at least 10 m times Warhead power or the Radius unlock,
+whichever is greater. Stretch the fitted brown earth mark to at least half of that radius
+when Radius is purchased. Keep slope samples and dust coordinates in world units.
+Headquarters uses a second pulse at 0.20 s, spread 2.4, rise 0.9, heat 0.85
+and masonry fade. See [scenery](civilian-scenery.md) for transient instance changes.
+Fit the mark above raised pavement and expose dark fissures in the earth around
+the centre. Keep dust samples relative to the actual ground. Pass the original
+contact elevation to scenery so a roof strike can damage the upper floors.
+Water, airborne effects and out-of-bounds play are unchanged.
+
+- [x] Check default scale, upgraded spread, flash, scar and reset.
+- [x] Verify ground-only damage, instance restoration, textures and disposal.
+
 ## Changelog
+
+- 2026-12-18 — Preserved roof strike altitude and raised the fitted mark above village lanes. Added fissures using the existing noise samples. Verified slope fitting, pause and reset.
+
+- 2026-12-18 — Specified raised pavement scoring and elevated scenery contact.
+
+- 2026-12-18 — Scaled the light, billows and fitted brown earth response. Verified upgrade scaling, reset and the dedicated Headquarters pulse.
+
+- 2026-12-18 — Specified campaign scaling, scorch and transient scenery response.
 
 - 2026-12-15 — Load the full-resolution WebP in the background and keep procedural smoke for impacts that begin before decode.
 
@@ -340,3 +366,36 @@ The separate Ground Impact suite checks sorting, fading, eye height, pause, rese
 - 2026-12-11 — draft
 - 2026-12-11 — implemented: particle pool + emitters (tested), instanced sprite layers, two-layer HDR flame with shock diamonds and engine light, emissive-only bloom, launch blast, explosion/splash, crash-screen delay, near-camera fade
 - 2026-12-12 — presenter: GTAO ambient occlusion (+ denoise) behind the `ambientOcclusion` graphics option; `setBloom` → `setOptions({ bloom, ambientOcclusion })`
+
+## Ground debris contact
+
+Owner files: `src/render/effects/impact-detail.ts`, `impact-detail.test.ts`, `surface-response.ts`. Give heavy debris one short rebound and a settling phase on the fitted ground patch. Use the cached local height and slope at each position. Keep pieces clear of street surfacing. Apply reduced lateral travel after contact, leave faint dark fragments visible through the final shot and restore the batch for retry. Use the existing spark draw and count limits. A distant rooftop burst can fall freely without snapping down to ground level. Keep low quality and water effects unchanged.
+
+- Specified debris rebound, slope contact, bounded settling and no additional ground queries.
+
+- 2026-12-18 — Verified one heavy particle per four streak groups, a damped bounce on the fitted slope and settling without additional terrain queries. Heavy chips use 37% of the generated lift, a 0.32 rebound fraction and a 1.83 s lifetime. Low keeps its zero-particle budget.
+
+## Directional impact pass
+
+Owner files include `src/render/effects/{rocket-effects,impact-billows,ground-impact,impact-detail}.ts` and `src/config/effects.ts`. Retain the particle, texture and draw budgets. Cache the last incoming direction from flight. Bias glowing streaks, ash and fragments forward on glancing hits. Preserve radial spread on vertical hits. Use turbulent, tapering folds and faster cooling on the rim. Keep the flash at the contact point while dust and debris share the terrain reference even for a roof without an objective. Let the remaining smoke fade over the 3.4 s camera hold at 0.9 playback speed. Check placement, pause and seeded animation using short focused checks.
+
+- Planned directional breakup and roof clearance.
+- Implemented incoming-direction bias, tapering wisps and a shared floor offset. Smoke and chips now fade by 3.04 effect seconds. The focused ground, course and fragment checks passed.
+
+## Ground impact scale and colour — implemented
+
+Scale the complete visual footprint from the game radius and warhead strength. Show a short, deep red outer flash with a brighter centre. Expand in the first half second, lift a turbulent smoke crown over a trailing column, let cooler dust run outward at ground level and keep the upper cloud readable until the workshop cut. Neither vehicle bursts nor building dust may erase that column. Keep the current instanced draw budget. Frame the height and spread together, preserving approach direction. Sound, weather, terrain and the damage rules stay separate.
+
+The [NASA Wallops Antares sequence](https://svs.gsfc.nasa.gov/10147) provides an exterior reference for the fireball and rising plume. [SideFX Pyro](https://www.sidefx.com/docs/houdini/news/21/pyro.html) describes the separate ground surge and rising smoke trails. Red is an artistic choice. Distances and times are for the game.
+
+Owner files — src/config/effects.ts, src/render/effects/{ground-impact,impact-billows,impact-detail,rocket-effects,impact-scale.test}.ts, src/render/camera/distance-camera.ts, src/game/app.ts.
+
+### Changelog
+
+- 2026-12-18 — Scale the full ground effect using `power + (radius / 11) × (0.9 + 0.1 × power)`. At maximum upgrades the Sejjil visual multiplier rose from 2.28 to 13.36 and Sarmat from 2.60 to 26. The scar separately covers the footprint. Keep the existing particle budget. The light and fire shift from red to amber, dust spreads along the ground and the smoke crown outlasts the ground dust through the cut at about 3.06 effect seconds. Preserve this first flash when a secondary burst starts.
+
+### Impact centre — implemented
+
+Owner files — `src/render/effects/{impact-billows,rocket-effects,impact-scale.test}.ts`. Anchor the primary hot core and initial light to the contact X/Z across all upgrades. Keep the strongest early cloud centred even on glancing hits. Dust expands around contact while fine debris and later smoke retain their directional motion. Secondary bursts belong to struck props and must not shift the primary footprint. Use a separate activation for the ground camera described in camera.md.
+
+- 2026-12-18 — Anchored the hot core and first light to contact. Kept the target burst separate and checked an impact over Kilbrae in Chrome.

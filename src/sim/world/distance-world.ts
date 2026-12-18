@@ -3,14 +3,15 @@ import { sampleHeight, type Heightfield } from './heightfield';
 import { distanceRelief } from './distance-relief';
 import type { IslandWorld } from './island-world';
 import { prepareTargets } from './target-course';
+import { citySites, type CitySite } from '@/config/city-sites';
 
-export const HORIZONTAL_SCALE = 20;
+export const HORIZONTAL_SCALE = 10;
 
 /** Share the erosion and depth data while keeping the base heightfield immutable. */
 export function createDistanceWorld(
   world: IslandWorld,
   heights = distanceRelief(world, HORIZONTAL_SCALE),
-): IslandWorld {
+): IslandWorld & { readonly cities: readonly CitySite[] } {
   const pad = world.launchPad;
   const halfExtent = world.halfExtent * HORIZONTAL_SCALE;
   const heightfield: Heightfield = {
@@ -27,5 +28,6 @@ export function createDistanceWorld(
     launchPad: { ...pad, x: pad.x * HORIZONTAL_SCALE, z: pad.z * HORIZONTAL_SCALE },
     groundHeightAt: (x, z) => sampleHeight(heightfield, x, z),
   };
-  return { ...course, targets: prepareTargets(course) };
+  const prepared = { ...course, targets: prepareTargets(course) };
+  return { ...prepared, cities: citySites(prepared) };
 }

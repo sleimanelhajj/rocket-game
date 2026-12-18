@@ -1,5 +1,7 @@
 /** Shared positions, grading and arcade contacts. See docs/specs/target-course.md. */
-import { TARGETS, type CourseTarget, type TargetSpec } from '@/config/target-course';
+import { impactRadius, type Career } from '@/config/career';
+import { CIVIC_CENTRES, CITY_FOOTPRINT, CITY_PLAZA, hasCity } from '@/config/city-sites';
+import { SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
 import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
 import { smoothstep } from './heightfield';
@@ -11,21 +13,33 @@ interface Point {
   z: number;
 }
 
-export function targetPose(t: CourseTarget, seconds: number) {
-  if (t.route) return truckPose(t.route, seconds);
-  return { x: t.x, y: t.y, z: t.z, yaw: 0, pitch: 0 };
+type Pose = Point & { yaw: number; pitch: number };
+const moving = (t: CourseTarget) => t.model === 'Truck' || t.model === 'Scout';
+
+export function targetPose(t: CourseTarget & Partial<Pose>, seconds: number): Pose {
+  const { x, y, z, yaw, pitch } = t;
+  if (yaw !== undefined && pitch !== undefined) return { x, y, z, yaw, pitch };
+  const time = Math.max(0, seconds);
+  if (t.model === 'Truck') return truckPose(t, time);
+  const advance = t.model === 'Scout' ? Math.min(SCOUT_RUN.distance, SCOUT_RUN.speed * time) : 0;
+  return { x, y, z: z + advance, yaw: 0, pitch: 0 };
 }
 
-function footprint(t: TargetSpec) {
+/** A resolved contact carries its own rotation and no longer follows a route. */
+function atPose(site: CourseTarget, pose: Pose): CourseTarget {
+  return moving(site) ? { ...site, route: undefined, ...pose } : site;
+}
+
+function footprint(t: CourseTarget) {
+  if (t.city) return CITY_FOOTPRINT;
   if (t.model === 'Hangar') return [300, 155] as const;
-  if (t.model === 'Barracks') return [55, 45] as const;
+  if (t.model === 'Barracks' || t.model === 'Headquarters') return [55, 45] as const;
   return [t.size[0] / 2 + 6, t.size[2] / 2 + 6] as const;
 }
 
 /** Only touch the new Distance Run grid. A graded inner patch meets the original slopes
  * over the next two grid cells. Leave the launch apron and all shoreline cells alone. */
-function grade(world: IslandWorld, t: CourseTarget) {
-  const [w, d] = footprint(t);
+function grade(world: IslandWorld, t: Point, [w, d]: readonly [number, number]) {
   const { heights, verticesPerSide: n, cellSizeM: cell, halfExtentM: half } = world.heightfield;
   const x0 = Math.floor((half + t.x - w) / cell),
     x1 = Math.ceil((half + t.x + w) / cell);
@@ -50,9 +64,10 @@ function grade(world: IslandWorld, t: CourseTarget) {
 }
 
 export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
-  if (world.halfExtent < 60000) return [];
+  if (world.halfExtent < 30000) return [];
   const list: CourseTarget[] = [];
   for (const spec of TARGETS) {
+    if ((spec.model === 'Safehouse' || spec.model === 'Command') && world.source !== 'authored') continue;
     const x = world.launchPad.x + spec.east,
       z = world.launchPad.z - spec.north;
     if (Math.max(Math.abs(x), Math.abs(z)) + world.heightfield.cellSizeM >= world.halfExtent) continue;
@@ -60,33 +75,82 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
     if (y <= world.seaLevel) continue;
     const site = {
       ...spec,
+      city: world.source === 'authored' && hasCity(spec.id),
       x,
-      y: spec.model === 'Tank' ? world.launchPad.heightM : y,
+      y: spec.id === 1 || spec.model === 'Scout' ? world.launchPad.heightM : y,
       z,
       range: Math.hypot(spec.east, spec.north),
     };
-    // Both aircraft use the existing hangar floor.
-    if (!site.road && !site.model.startsWith('Jet')) grade(world, site);
+    // Aircraft share their hangar floor and city vehicles use the existing plaza.
+    const inPlaza = list.some(
+      (t) => t.city && Math.abs(x - t.x) <= CITY_PLAZA.width / 2 && Math.abs(z - t.z) <= CITY_PLAZA.depth / 2,
+    );
+    if (
+      !site.road &&
+      site.model !== 'Command' &&
+      site.model !== 'Safehouse' &&
+      !site.model.startsWith('Jet') &&
+      !inPlaza
+    )
+      grade(world, site, footprint(site));
     list.push(site);
   }
-  return attachTruckRoutes(list, world.groundHeightAt, world);
+  if (world.source === 'authored')
+    for (const { x, z } of CIVIC_CENTRES) {
+      grade(world, { x, z, y: world.groundHeightAt(x, z) }, CITY_FOOTPRINT);
+    }
+  // Roads and city grading can move foundations after the objectives are placed.
+  return attachTruckRoutes(list, world.groundHeightAt, world).map((t) =>
+    t.model === 'Command' ? { ...t, y: world.groundHeightAt(t.x, t.z) } : t,
+  );
 }
 
 /** Reject only final vegetation placements, leaving the deterministic generators untouched. */
 export function onCourseSite(sites: readonly CourseTarget[], x: number, z: number) {
+  let hasDistricts = false;
   for (const t of sites) {
+    if (t.city) hasDistricts = true;
     if (t.route && nearRoad(t.route, x, z)) return true;
     const dx = Math.abs(t.x - x),
       dz = Math.abs(t.z - z);
-    if (dx > 550 || dz > 230) continue;
+    if (dx > 550 || dz > CITY_FOOTPRINT[1]) continue;
     const [w, d] = footprint(t);
     if (dx <= w && dz <= d) return true;
   }
-  return false;
+  return (
+    hasDistricts &&
+    CIVIC_CENTRES.some(
+      (c) => Math.abs(c.x - x) <= CITY_FOOTPRINT[0] && Math.abs(c.z - z) <= CITY_FOOTPRINT[1],
+    )
+  );
+}
+
+/** Evaluate only on ground contact. Return the pose used for scoring so effects agree. */
+export function courseSplash(
+  sites: readonly CourseTarget[],
+  point: Point,
+  seconds: number,
+  levels: Career['levels'],
+): CourseTarget | undefined {
+  const radius = impactRadius(levels.radius);
+  if (!radius) return;
+  let closest = Infinity;
+  let result: CourseTarget | undefined;
+  for (const site of sites) {
+    // A commander is inside the building, above the foundation.
+    const pose = targetPose(site, seconds);
+    const centreY = pose.y + (site.model === 'Safehouse' || site.model === 'Command' ? site.size[1] / 2 : 0);
+    const distance = Math.hypot(point.x - pose.x, point.y - centreY, point.z - pose.z);
+    if (distance <= radius && distance < closest) {
+      closest = distance;
+      result = atPose(site, pose);
+    }
+  }
+  return result;
 }
 
 // Box entry as a fraction of this game tick. A miss returns Infinity.
-function box(
+export function boxEntry(
   ax: number,
   ay: number,
   az: number,
@@ -110,28 +174,43 @@ function box(
   return axis(ax, bx, -w / 2, w / 2) && axis(ay, by, 0, h) && axis(az, bz, -d / 2, d / 2) ? lo : Infinity;
 }
 
+// Inverse of the renderer's YXZ rotation, sampled independently at each end of a tick.
+function localPoint(point: Point, pose: Point & Partial<Pose>) {
+  const x = point.x - pose.x,
+    y = point.y - pose.y,
+    z = point.z - pose.z;
+  if (!pose.yaw && !pose.pitch) return { x, y, z };
+  const yaw = pose.yaw ?? 0,
+    pitch = pose.pitch ?? 0;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const forward = z * c + x * s;
+  return {
+    x: x * c - z * s,
+    y: y * Math.cos(pitch) + forward * Math.sin(pitch),
+    z: forward * Math.cos(pitch) - y * Math.sin(pitch),
+  };
+}
+
 export function courseHit(sites: readonly CourseTarget[], a: Point, b: Point, start: number, end: number) {
   let best: CourseTarget | undefined;
   let at = Infinity;
   for (const t of sites) {
     const [w, h, d] = t.size;
-    const p = t.route ? truckPose(t.route, start) : t;
-    const q = t.route ? targetPose(t, end) : p;
-    if (Math.min(a.y - p.y, b.y - q.y) > h || Math.max(a.y - p.y, b.y - q.y) < 0) continue;
+    const dynamic = moving(t);
+    const p = dynamic ? targetPose(t, start) : t;
+    const q = dynamic ? targetPose(t, end) : t;
+    const margin = dynamic ? d / 2 : 0;
+    if (Math.min(a.y - p.y, b.y - q.y) > h + margin || Math.max(a.y - p.y, b.y - q.y) < -margin) continue;
     if (
       Math.abs(a.x - p.x) > w + d + Math.abs(b.x - a.x) + Math.abs(q.x - p.x) ||
       Math.abs(a.z - p.z) > w + d + Math.abs(b.z - a.z) + Math.abs(q.z - p.z)
     )
       continue;
-    const yaw = 'yaw' in p ? p.yaw : 0;
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw);
-    const ax = (a.x - p.x) * c - (a.z - p.z) * s,
-      az = (a.z - p.z) * c + (a.x - p.x) * s;
-    const bx = (b.x - q.x) * c - (b.z - q.z) * s,
-      bz = (b.z - q.z) * c + (b.x - q.x) * s;
+    const from = localPoint(a, p),
+      to = localPoint(b, q);
     const test = (x: number, z: number, width: number, depth: number) =>
-      box(ax - x, a.y - p.y, az - z, bx - x, b.y - q.y, bz - z, width, h, depth);
+      boxEntry(from.x - x, from.y, from.z - z, to.x - x, to.y, to.z - z, width, h, depth);
     // The central spine, side walls and rear of the open structure are separate from its two bays.
     const entry =
       t.model === 'Hangar'
@@ -139,7 +218,7 @@ export function courseHit(sites: readonly CourseTarget[], a: Point, b: Point, st
         : test(0, 0, w, d);
     if (entry < at) {
       at = entry;
-      best = t;
+      best = dynamic ? atPose(t, targetPose(t, lerp(start, end, entry))) : t;
     }
   }
   return best ? { target: best, at } : undefined;

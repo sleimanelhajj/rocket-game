@@ -1,13 +1,14 @@
 /** Root UI overlay: switches screens from the uiState signals. Spec: docs/specs/screens.md §2.4 */
 import type { ComponentChildren } from 'preact';
-import { batch, useComputed } from '@preact/signals';
+import { batch, useComputed, type ReadonlySignal } from '@preact/signals';
 import '@/ui/theme';
 import { Hud, type HudView } from '@/ui/hud';
-import { bindingLabel, Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
+import { Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
 import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView, PresentationView } from './types';
 import { ReplayBar } from '@/ui/hud/flight-options';
 
 export interface AppShellProps {
+  readonly firstPlay?: ReadonlySignal<boolean>;
   readonly presentation?: PresentationView;
   readonly ui: UiStateView;
   readonly actions: UiActions;
@@ -20,7 +21,16 @@ export interface AppShellProps {
 
 const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused']);
 
-export function AppShell({ ui, actions, hud, settings, controlsSlot, career, presentation }: AppShellProps) {
+export function AppShell({
+  firstPlay,
+  ui,
+  actions,
+  hud,
+  settings,
+  controlsSlot,
+  career,
+  presentation,
+}: AppShellProps) {
   const screen = ui.screen.value;
   const units = useComputed(() => settings.settings.value.units);
   const showFps = useComputed(() => settings.settings.value.showFps);
@@ -45,6 +55,7 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
             actions={actions}
             results={screen === 'crashed'}
             overloaded={ui.crashCause.value === 'structure'}
+            platform={ui.crashCause.value === 'platform'}
             shockwave={ui.crashCause.value === 'shockwave'}
           />
         </div>
@@ -64,11 +75,18 @@ export function AppShell({ ui, actions, hud, settings, controlsSlot, career, pre
           onPause={actions.pause}
           onMainMenu={screen === 'flight' ? leavePad : undefined}
           career={career}
-          launchKey={screen === 'flight' ? bindingLabel(settings.settings.value.keyboard.launch) : undefined}
+          settings={settings.settings.value}
+          active={screen === 'flight'}
           controlsSlot={screen === 'flight' ? controlsSlot : undefined}
         />
       )}
-      {screen === 'menu' && <MainMenu onDistance={career.openGarage} onSettings={actions.openSettings} />}
+      {screen === 'menu' && (
+        <MainMenu
+          firstPlay={firstPlay?.value ? actions.play : undefined}
+          onDistance={career.openGarage}
+          onSettings={actions.openSettings}
+        />
+      )}
       {screen === 'paused' && (
         <PauseMenu
           settings={settings.settings.value}

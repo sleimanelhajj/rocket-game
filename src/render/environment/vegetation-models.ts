@@ -2,7 +2,15 @@
  * Loads the Blender vegetation GLB once and turns every node into drawable parts with vegetation materials
  * (wind, translucency, foliage normals). Shared by the tree scatter and the ground cover. Spec: docs/specs/vegetation.md.
  */
-import { Matrix4, type BufferGeometry, type Material, type Mesh, type Node, type Object3D, type Vector3 } from 'three/webgpu';
+import {
+  Matrix4,
+  type BufferGeometry,
+  type Material,
+  type Mesh,
+  type Node,
+  type Object3D,
+  type Vector3,
+} from 'three/webgpu';
 import { loadModel } from './packed-model';
 import { VEGETATION_CONFIG, type VegetationConfig } from '@/config/vegetation';
 import { createVegetationMaterial } from './wind';
@@ -20,9 +28,17 @@ export type VegetationModels = ReadonlyMap<string, readonly ModelPart[]>;
 const isStatic = (node: string) => /^(Rock|Stump|Limb)_/.test(node);
 /** Main sway amplitude per node; trees use wind.treeAmpM. */
 const ampFor = (node: string, cfg: VegetationConfig): number =>
-  node.startsWith('Tree_') ? cfg.wind.treeAmpM : cfg.wind.grassAmpM * (node.startsWith('Grass_') ? 0.32 : 0.75);
+  node.startsWith('Tree_')
+    ? cfg.wind.treeAmpM
+    : cfg.wind.grassAmpM * (node.startsWith('Grass_') ? 0.32 : 0.75);
 
-function partsOf(root: Object3D, node: string, cfg: VegetationConfig, sunDir: Vector3, weather?: Node<'vec3'>): ModelPart[] {
+function partsOf(
+  root: Object3D,
+  node: string,
+  cfg: VegetationConfig,
+  sunDir: Vector3,
+  weather?: Node<'vec3'>,
+): ModelPart[] {
   root.updateMatrixWorld(true);
   const toRoot = new Matrix4().copy(root.matrixWorld).invert();
   const parts: ModelPart[] = [];
@@ -66,6 +82,16 @@ export async function loadVegetationModels(
     const far = out.get(name + '_Far');
     if (!out.has(name) && far) out.set(name, far);
   }
+  if (cfg.modelUrl.endsWith('vegetation-01.glb')) {
+    for (const [name, original] of [
+      ['Tree_Broadleaf_C_Far', 'Tree_Broadleaf_Far'],
+      ['Tree_Broadleaf_E_Far', 'Tree_Broadleaf_B_Far'],
+      ['Bush_B', 'Bush_A'],
+    ] as const) {
+      const parts = out.get(original);
+      if (parts) out.set(name, parts);
+    }
+  }
   for (const suffix of ['B', 'C', 'E']) {
     const tree = 'Tree_Broadleaf_' + suffix;
     const garden = out.get(tree) ?? out.get(tree + '_Far');
@@ -83,12 +109,17 @@ export function lazyVegetationModels(
 ): () => Promise<VegetationModels> {
   let p: Promise<VegetationModels> | null = null;
   const load = async () => {
+    if (import.meta.env.PROD && cfg.modelUrl === VEGETATION_CONFIG.modelUrl) {
+      return loadVegetationModels(sunDir, { ...cfg, modelUrl: '/assets/models/vegetation-01.glb' }, weather);
+    }
     const full = () => loadVegetationModels(sunDir, cfg, weather);
     if (!onUpgrade || cfg.modelUrl !== VEGETATION_CONFIG.modelUrl) return full();
     const preview = { ...cfg, modelUrl: '/assets/models/vegetation-preview.glb' };
     try {
       const fast = await loadVegetationModels(sunDir, preview, weather);
-      void full().then(onUpgrade).catch((err: unknown) => console.warn('Retaining preview woodland', err));
+      void full()
+        .then(onUpgrade)
+        .catch((err: unknown) => console.warn('Retaining preview woodland', err));
       return fast;
     } catch {
       return full();

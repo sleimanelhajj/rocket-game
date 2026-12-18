@@ -1,0 +1,96 @@
+.mission-film {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10vh 6vw max(5vh, env(safe-area-inset-bottom));
+  color: #fff;
+  font:
+    500 clamp(15px, 2.2vw, 26px)/1.35 system-ui,
+    sans-serif;
+  background: linear-gradient(transparent, rgba(4, 10, 16, 0.86) 62%, #040a10);
+  text-shadow: 0 2px 7px #000;
+  pointer-events: none;
+}
+.mission-film span {
+  display: block;
+  color: #ffba71;
+  font: 700 clamp(11px, 1.25vw, 16px)/1.4 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.mission-film strong {
+  display: block;
+  font-size: clamp(22px, 4vw, 56px);
+  line-height: 1.12;
+  margin: 0.22em 0;
+}
+.mission-film div {
+  max-width: 56ch;
+  color: #e0e7ed;
+}
+@media (orientation: portrait) {
+  .mission-film {
+    padding-bottom: 12vh;
+  }
+}
+
+.opening-route {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  color: white;
+  background: linear-gradient(transparent 55%, #04101c40 68%, #040a10ed);
+  font-family: system-ui, sans-serif;
+  text-shadow: 0 2px 8px #0009;
+}
+.opening-route div {
+  position: absolute;
+  bottom: max(8vh, env(safe-area-inset-bottom));
+  left: 6vw;
+  width: min(88vw, 480px);
+}
+.opening-route span {
+  display: block;
+  color: #ffbd64;
+  letter-spacing: 0.16em;
+  font-size: clamp(11px, 1vw, 15px);
+  text-transform: uppercase;
+  font-weight: 750;
+}
+.opening-route strong {
+  font-size: clamp(30px, 4.5vw, 60px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.opening-route small {
+  margin-left: 0.75em;
+  font-size: clamp(14px, 1.5vw, 21px);
+}
+.opening-route i {
+  display: block;
+  margin-top: 12px;
+  height: 2px;
+  background: linear-gradient(90deg, #ffae3e var(--position), #ffffff59 var(--position));
+}
+.opening-route i::after {
+  display: block;
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  position: relative;
+  left: var(--position);
+  transform: translate(-50%, -3px);
+  background: white;
+}
+.opening-route button {
+  position: absolute;
+  top: max(4%, env(safe-area-inset-top));
+  right: 3%;
+  background: #0a121be0;
+  color: white;
+  border: 1px solid #ffffff58;
+  padding: 10px 17px;
+  font: 600 14px system-ui;
+  border-radius: 5px;
+  cursor: pointer;
+}

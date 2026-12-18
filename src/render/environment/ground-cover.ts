@@ -178,6 +178,7 @@ export function createGroundCoverLayer(
           mesh.castShadow = (level === 'high' || level === 'ultra') && /^(Bush|Stump|Limb)_/.test(name);
           mesh.receiveShadow = true;
           mesh.name = 'ground-cover';
+          mesh.userData.impactKind = 'grass';
           batches.push(mesh);
           group.add(mesh);
           return mesh;
@@ -191,6 +192,7 @@ export function createGroundCoverLayer(
         mesh.count = 0;
         mesh.visible = false;
         mesh.name = 'ground-cover';
+        mesh.userData.impactKind = 'grass';
         batches.push(mesh);
         group.add(mesh);
         distant.set(name, mesh);

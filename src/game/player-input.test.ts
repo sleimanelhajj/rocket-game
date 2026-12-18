@@ -9,135 +9,84 @@ const cleanups: Array<() => void> = [];
 afterEach(() => cleanups.splice(0).forEach((fn) => fn()));
 function fixture() {
   const ui = createUiStateStore();
-  const settings = signal<Settings>(DEFAULT_SETTINGS);
-  const held = new Set<number>();
+  const settings = signal<Settings>({ ...DEFAULT_SETTINGS, mouseEnabled: false, gyroEnabled: true });
   const canvas = document.createElement('canvas');
-  const input = createPlayerInput(canvas, canvas, ui, settings, () => ({
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.has(i), value: Number(held.has(i)) })),
-  }));
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 600);
+  let pad = false;
+  const input = createPlayerInput(canvas, canvas, ui, settings, () => pad);
   cleanups.push(input.dispose);
-  const key = (code: string, opts: KeyboardEventInit = {}) =>
-    window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true, ...opts }));
-  const tick = () => input.sample(1 / 60);
-  return { ui, settings, held, key, tick, canvas };
-}
-it('does not intercept menu keys, preserves throttle and uses live pause and launch after editing', () => {
-  const { ui, settings, key, tick } = fixture();
-  expect(key('Space')).toBe(true);
-  ui.openGarage();
-  ui.play();
-  key('KeyF');
-  const before = tick()?.throttle;
-  expect(before).toBeLessThan(1);
-  key('KeyP');
-  expect(tick()).toBeNull();
-  ui.openSettings();
-  settings.value = {
-    ...settings.value,
-    keyboard: { ...settings.value.keyboard, pause: 'KeyM', launch: 'KeyL' },
+  const point = (type: string, x = 500, y = 300, button = -1) =>
+    canvas.dispatchEvent(
+      new PointerEvent(type, { pointerType: 'mouse', clientX: x, clientY: y, button, cancelable: true }),
+    );
+  return {
+    ui,
+    settings,
+    canvas,
+    point,
+    tick: (dt = 1 / 60) => input.sample(dt),
+    onPad: (v: boolean) => (pad = v),
   };
-  key('Escape');
-  expect(ui.screen.value).toBe('settings');
-  ui.closeSettings();
-  key('KeyP');
-  key('KeyM', { repeat: true });
-  expect(ui.screen.value).toBe('paused');
-  key('KeyM');
-  expect(tick()).toMatchObject({ throttle: before, launch: false });
-  key('KeyL');
-  expect(tick()?.launch).toBe(true);
-  key('KeyM', { ctrlKey: true });
-  expect(ui.screen.value).toBe('flight');
-});
-it('debounces gamepad pause and does not launch from a held capture button', () => {
-  const { ui, settings, held, tick } = fixture();
-  settings.value = { ...settings.value, gamepad: { ...settings.value.gamepad, pause: 8, launch: 5 } };
-  held.add(5);
+}
+it('ignores keyboard, gamepad, desktop tilt and legacy mouse disable preferences', () => {
+  const { ui, point, tick } = fixture();
+  const getGamepads = vi.fn();
+  vi.stubGlobal('navigator', { getGamepads });
+  cleanups.push(() => vi.unstubAllGlobals());
   ui.openGarage();
   ui.play();
-  expect(tick()?.launch).toBe(false);
-  held.clear();
-  tick();
-  held.add(5);
-  expect(tick()?.launch).toBe(true);
-  held.add(8);
-  expect(tick()).toBeNull();
-  expect(tick()).toBeNull();
-  held.clear();
-  tick();
-  held.add(8);
-  tick();
-  expect(ui.screen.value).toBe('flight');
-});
-it('only requests mouse lock when enabled and flying', () => {
-  const { ui, settings, canvas } = fixture();
-  canvas.requestPointerLock = vi.fn().mockResolvedValue(undefined);
-  ui.openGarage();
-  ui.play();
-  canvas.click();
-  expect(canvas.requestPointerLock).not.toHaveBeenCalled();
-  settings.value = { ...settings.value, mouseEnabled: true };
-  canvas.click();
-  ui.pause();
-  canvas.click();
-  expect(canvas.requestPointerLock).toHaveBeenCalledTimes(1);
-});
-it('continues with keyboard controls if the browser blocks the gamepad API', () => {
-  const ui = createUiStateStore();
-  const canvas = document.createElement('canvas');
-  const pad = vi.fn(() => {
-    throw new DOMException('Disabled', 'SecurityError');
-  });
-  vi.stubGlobal('navigator', { getGamepads: pad });
-  try {
-    const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS));
-    cleanups.push(input.dispose);
-    ui.openGarage();
-    ui.play();
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
-    expect(input.sample(1 / 60)?.pitch).toBe(1);
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
-it('calibrates gyro in flight and honors disabling it on resume', () => {
-  const { ui, settings, tick } = fixture();
-  const tilt = (gamma: number) =>
+  for (const code of ['Space', 'KeyW', 'KeyD', 'KeyF', 'KeyP', 'Escape'])
+    window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  for (const gamma of [0, 35])
     window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma }));
-  settings.value = { ...settings.value, gyroEnabled: true };
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0, roll: 0, throttle: 1, launch: false });
+  expect(getGamepads).not.toHaveBeenCalled();
+  point('pointermove', 700, 100);
+  expect(tick()?.yaw).toBeGreaterThan(0);
+});
+it('starts neutral, smooths steering, and recentres after a return or canvas exit', () => {
+  const { ui, point, tick, onPad } = fixture();
   ui.openGarage();
   ui.play();
-  tilt(10);
+  onPad(true);
+  point('pointermove', 900, 300);
   expect(tick()?.yaw).toBe(0);
-  tilt(35);
-  expect(tick()?.yaw).toBe(1);
-  ui.pause();
-  settings.value = { ...settings.value, gyroEnabled: false };
-  ui.resume();
-  tilt(0);
-  tilt(25);
+  onPad(false);
+  point('pointermove', 510, 300);
   expect(tick()?.yaw).toBe(0);
+  point('pointermove', 900, 300);
+  expect(tick()?.yaw).toBeGreaterThan(0);
+  expect(tick()?.yaw).toBeLessThan(1);
+  expect(tick(0.5)?.yaw).toBeCloseTo(1, 2);
+  point('pointermove');
+  expect(tick(1)?.yaw).toBe(0);
+  point('pointermove', 500, 100);
+  expect(tick()?.pitch).toBeGreaterThan(0);
+  point('pointerleave');
+  expect(tick()?.pitch).toBe(0);
 });
-it('uses the same connected standard pad as the remapping dialog', () => {
-  const ui = createUiStateStore();
-  const canvas = document.createElement('canvas');
-  const pad = { axes: [1, 0, 0, 0], buttons: [], connected: true };
-  vi.stubGlobal('navigator', {
-    getGamepads: () => [
-      { ...pad, mapping: '' },
-      { ...pad, mapping: 'standard', axes: [-1, 0, 0, 0] },
-    ],
-  });
-  try {
-    const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS));
-    cleanups.push(input.dispose);
-    ui.openGarage();
-    ui.play();
-    expect(input.sample(1 / 60)?.yaw).toBe(-1);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+it.each(['hold', 'steps'] as const)('recognises both buttons, even between frames, in %s mode', (mode) => {
+  const { ui, point, tick, settings, canvas } = fixture();
+  settings.value = { ...settings.peek(), throttleMode: mode };
+  ui.openGarage();
+  ui.play();
+  expect(point('contextmenu')).toBe(false);
+  const click = (button: number) => {
+    point('pointerdown', 500, 300, button);
+    point('pointerup', 500, 300, button);
+  };
+  click(2);
+  expect(tick()?.throttle).toBeCloseTo(0.9);
+  click(0);
+  expect(tick()?.throttle).toBe(1);
+  point('pointerdown', 500, 300, 2);
+  const held = tick(0.43)?.throttle;
+  expect(held).toBeCloseTo(mode === 'hold' ? 0.7 : 0.9);
+  ui.pause();
+  expect(point('contextmenu')).toBe(true);
+  ui.resume();
+  expect(tick(0.5)?.throttle).toBe(held);
+  expect(document.pointerLockElement).not.toBe(canvas);
 });
 
 it('leaves launch to the native button while retaining the stick and throttle', () => {
@@ -163,73 +112,56 @@ it('leaves launch to the native button while retaining the stick and throttle', 
   expect(tick()).toBeNull();
 });
 
-it('keeps the focused range keyboard accessible without swallowing the default launch action', () => {
-  const { ui, settings, tick, key } = fixture();
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  document.body.appendChild(slider);
-  cleanups.push(() => slider.remove());
-  const adjust = (code: string) =>
-    slider.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        code,
-        key: code,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+it('does not buffer launch or pause beneath the opening movie', () => {
+  const ui = createUiStateStore();
+  const active = signal(false);
+  const canvas = document.createElement('canvas');
+  const input = createPlayerInput(canvas, canvas, ui, signal(DEFAULT_SETTINGS), undefined, active);
+  cleanups.push(input.dispose);
   ui.openGarage();
   ui.play();
-  slider.focus();
-  for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
-    expect(adjust(code)).toBe(true);
-    expect(tick()).toMatchObject({ pitch: 0, yaw: 0 });
-  }
-  expect(adjust('Space')).toBe(false);
-  expect(tick()?.launch).toBe(true);
-  for (const pause of ['Home', 'End', 'PageUp', 'PageDown', 'ArrowUp']) {
-    settings.value = { ...DEFAULT_SETTINGS, keyboard: { ...DEFAULT_SETTINGS.keyboard, pause } };
-    expect(adjust(pause)).toBe(true);
-    expect(ui.screen.value).toBe('flight');
-  }
-  slider.blur();
-  key('ArrowUp');
-  expect(ui.screen.value).toBe('paused');
+  for (const code of ['Space', 'KeyP']) window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  expect(ui.screen.peek()).toBe('flight');
+  expect(input.sample(1 / 60)).toBeNull();
+  active.value = true;
+  expect(input.sample(1 / 60)?.launch).toBe(false);
 });
 
-it.each(['Tab', 'Space', 'Enter', 'NumpadEnter'])(
-  'preserves dialog key %s in paused Distance Run',
-  (pause) => {
-    const { ui, settings, key } = fixture();
-    settings.value = {
-      ...DEFAULT_SETTINGS,
-      keyboard: { ...DEFAULT_SETTINGS.keyboard, pause, launch: 'KeyL' },
-    };
-    ui.openGarage();
-    ui.play();
-    expect(key(pause)).toBe(false);
-    expect(ui.screen.value).toBe('paused');
-    expect(key(pause)).toBe(true);
-    expect(ui.screen.value).toBe('paused');
-    key('Escape');
-    expect(ui.screen.value).toBe('flight');
-  },
-);
-
-it('keeps activation and navigation on focused buttons instead of launching or resuming', () => {
-  const { ui, settings, tick } = fixture();
-  settings.value = { ...DEFAULT_SETTINGS, keyboard: { ...DEFAULT_SETTINGS.keyboard, pause: 'Tab' } };
-  const button = document.createElement('button');
-  document.body.appendChild(button);
-  cleanups.push(() => button.remove());
-  const press = (code: string) =>
-    button.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+it('isolates wheel roll to enabled airborne canvas input and cancels on reversal and pause', () => {
+  const { ui, canvas, settings, tick, onPad, point } = fixture();
+  const wheel = (deltaY: number, deltaMode = 0, ctrlKey = false) =>
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaMode, ctrlKey, cancelable: true }));
   ui.openGarage();
   ui.play();
-  button.focus();
-  expect(press('Space')).toBe(true);
-  expect(tick()?.launch).toBe(false);
+  expect(wheel(-100)).toBe(true);
+  settings.value = { ...settings.peek(), mouseWheelRoll: true };
+  onPad(true);
+  expect(wheel(-100)).toBe(true);
+  onPad(false);
+  expect(wheel(-100, 0, true)).toBe(true);
+  expect(tick()?.roll).toBe(0);
+  point('pointermove', 560);
+  point('pointerdown', 560, 300, 2);
+  expect(wheel(-3, 1)).toBe(false);
+  expect(tick()).toMatchObject({ roll: 1, throttle: 0.9 });
+  expect(tick()?.yaw).toBeGreaterThan(0);
+  wheel(100);
+  expect(tick()?.roll).toBe(-1);
+  for (let i = 0; i < 30; i++) tick();
+  expect(tick()?.roll).toBe(0);
+  wheel(-1, 2);
   ui.pause();
-  expect(press('Tab')).toBe(true);
-  expect(ui.screen.value).toBe('paused');
+  expect(wheel(100)).toBe(true);
+  ui.resume();
+  expect(tick()?.roll).toBe(0);
+});
+
+it('gets useful steering from short moves and stops commanding immediately at centre', () => {
+  const { ui, point, tick } = fixture();
+  ui.openGarage();
+  ui.play();
+  point('pointermove', 560);
+  expect(tick(0.1)?.yaw).toBeGreaterThan(0.35);
+  point('pointermove');
+  expect(tick()?.yaw).toBe(0);
 });

@@ -79,7 +79,7 @@ it('keeps the shadow grid stationary on subtexel motion and eases back to full r
   const lights = createLighting(ENVIRONMENT_CONFIG, GRAPHICS_TIERS.high);
   const { sun } = lights;
   const { shadow } = sun;
-  const pad = new Vector3(0, 12, 52000);
+  const pad = new Vector3(0, 12, 26000);
   const sample = (x: number) => {
     lights.follow({ x, y: 12, z: pad.z }, pad);
     sun.updateMatrixWorld();

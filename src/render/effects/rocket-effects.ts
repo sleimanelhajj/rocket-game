@@ -4,7 +4,9 @@
  */
 import { DirectionalLight, Group, PointLight, Vector3, type Scene, type Texture } from 'three/webgpu';
 import { createRng, type Rng } from '@/core';
-import { EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
+import { createSceneryImpact } from '../environment/scenery-impact';
+import type { Career } from '@/config/career';
+import { impactStyle, EFFECTS_CONFIG, type EffectsConfig, type EffectsTierSettings } from '@/config/effects';
 import type { CourseTarget } from '@/config/target-course';
 import type { SkyState } from '@/config/sky-weather';
 import type { CrashCause } from '@/sim/missile/types';
@@ -41,11 +43,17 @@ export interface RocketEffects {
   /** Resolves after decoding the local plume sheet or selecting the fallback. */
   readonly ready: Promise<void>;
   readonly sheet: Texture;
+  readonly buildingDamaged: boolean;
   readonly heat: HeatState | undefined;
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
   launched(groundPoint: Point3): void;
-  crashed(cause: CrashCause | 'shockwave', at: Point3, hit?: CourseTarget | null): void;
+  crashed(
+    cause: CrashCause | 'shockwave',
+    at: Point3,
+    hit?: CourseTarget | null,
+    levels?: Career['levels'],
+  ): void;
   reset(): void;
   setWeather(state: SkyState): void;
   setTier(tier: EffectsTierSettings): void;
@@ -98,6 +106,7 @@ export function createRocketEffects(
   const sun = scene.getObjectByName('sun');
   const lightDirection = new Vector3(0, 1, 0);
   const lighting = createImpactLight(sun instanceof DirectionalLight ? sun : undefined);
+  const scenery = createSceneryImpact(scene);
   const groundImpact = createGroundImpact(lighting, lightDirection);
   const detail = createImpactDetail(cfg.surface, groundImpact.tile, lighting, groundHeightAt);
   const radiance = createRadiance(groundImpact.tile, cfg.radiance);
@@ -136,6 +145,7 @@ export function createRocketEffects(
   let launched = false,
     ended = false;
   const lastEye = new Vector3();
+  const incoming = new Vector3();
 
   function addBurst(b: Burst) {
     b.smoke.forEach((p) => spawnParticle(layers.smokePool, p));
@@ -143,6 +153,7 @@ export function createRocketEffects(
   }
   function startFlash(at: Point3, style: Flash) {
     flashStyle = style;
+    flash.color.setHex(cfg.light.color);
     flash.position.set(at.x, at.y + 2, at.z);
     flash.distance = style.flashRangeM;
     flashT = 0;
@@ -174,6 +185,9 @@ export function createRocketEffects(
   return {
     root,
     ready: groundImpact.ready,
+    get buildingDamaged() {
+      return scenery.buildingDamaged;
+    },
     get sheet() {
       return groundImpact.sheet;
     },
@@ -189,9 +203,11 @@ export function createRocketEffects(
         lightDirection.subVectors(sun.position, sun.target.position).normalize();
       groundImpact.update(dt, eye, level, detail.groundPlane);
       detail.update(dt, level);
+      scenery.update(dt);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
       if (!ended) {
+        if (s.velocity.lengthSq() > 1) incoming.copy(s.velocity).normalize();
         if (tier.shimmer) updateHeat(heat, s, dt, cfg);
         radiance.update(s, dt);
         trail.emit(s, dt, rng, layers.smokePool, layers.firePool);
@@ -208,7 +224,7 @@ export function createRocketEffects(
       for (const p of padDust(rng, at, tier.dustPuffs, cfg.dust)) spawnParticle(layers.smokePool, p);
       startFlash(at, cfg.ignition);
     },
-    crashed(cause, at, hit) {
+    crashed(cause, at, hit, levels) {
       if (ended) return;
       ended = true;
       heat.strength = flash.intensity = 0;
@@ -217,9 +233,23 @@ export function createRocketEffects(
       trail.reset();
       if (cause === 'ground') {
         pulse = hit ? secondaryPulse(at, hit) : undefined;
-        detail.start(at, false, pulse?.floor);
-        startFlash(at, cfg.groundImpact);
-        groundImpact.start(at, rng, pulse);
+        const { scale, power, reach, scar } = impactStyle(levels);
+        const floor = Math.min(0, (groundHeightAt?.(at.x, at.z) ?? hit?.y ?? at.y) - at.y);
+        detail.start(at, false, floor, scar, incoming, scale);
+        scenery.start(
+          at,
+          reach,
+          power,
+          hit?.model === 'Safehouse' || hit?.model === 'Command' ? hit.id : undefined,
+        );
+        startFlash(at, {
+          ...cfg.groundImpact,
+          flashIntensity: cfg.groundImpact.flashIntensity * scale * scale,
+          flashRangeM: cfg.groundImpact.flashRangeM * scale,
+        });
+        flash.color.setHex(0xff3515);
+        flash.position.y += 1.25 * (scale - 1);
+        groundImpact.start(at, rng, pulse, scale, floor, incoming, scenery.buildingDamaged);
         return;
       } else if (cause === 'water') {
         detail.start(at, true);
@@ -229,8 +259,11 @@ export function createRocketEffects(
       if (burst.flash) startFlash(at, cfg.light);
     },
     reset() {
+      incoming.set(0, 0, 0);
       launched = ended = false;
+      flash.color.setHex(cfg.light.color);
       groundImpact.reset();
+      scenery.reset();
       detail.reset();
       radiance.reset();
       trail.reset();
@@ -264,6 +297,7 @@ export function createRocketEffects(
       detail.dispose();
       radiance.dispose();
       groundImpact.dispose();
+      scenery.reset();
       flash.dispose();
     },
   };

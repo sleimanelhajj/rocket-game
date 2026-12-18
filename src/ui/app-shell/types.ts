@@ -28,22 +28,27 @@ export interface PresentationView {
 
 export interface CareerView extends Pick<PresentationView, 'replayAvailable' | 'startReplay'> {
   readonly targets: readonly CourseTarget[];
+  readonly cityNames?: readonly string[];
+  previewCity?(index: number | null): void;
   readonly selected: ReadonlySignal<number>;
   selectTarget(index: number): void;
   readonly marker: ReadonlySignal<TargetMarker | null>;
   readonly hit: ReadonlySignal<CourseTarget | null>;
-  readonly ringTarget?: ReadonlySignal<CourseTarget | undefined>;
-  readonly followRings?: ReadonlySignal<boolean>;
-  trackRings?(): void;
-  readonly rings?: ReadonlySignal<{ count: number; combo: number; bonus: number; total: number }>;
+  readonly incoming?: ReadonlySignal<{ name: string; seconds: number; hull: number; reward: number } | null>;
+  readonly trackingIncoming?: ReadonlySignal<boolean>;
+  trackIncoming?(): void;
+  readonly distanceDelta?: ReadonlySignal<number | null>;
+  readonly waveBonus?: ReadonlySignal<number>;
+  readonly rewardBonus?: ReadonlySignal<number>;
+  readonly rewardAvailable?: ReadonlySignal<boolean>;
+  requestReward?(kind: 'distance' | 'daily' | 'upgrade', track?: Track): Promise<boolean>;
+  buyVehicle(): boolean;
+  previewUpgrade?(track: Track | 'vehicle' | null): void;
   readonly targetBonus: ReadonlySignal<number>;
   readonly dailyBonus: ReadonlySignal<number>;
   readonly daily: ReadonlySignal<DailyBoard>;
   refreshDaily(): void;
   readonly report: ReadonlySignal<FlightReport | null>;
-  readonly ghostEnabled: ReadonlySignal<boolean>;
-  readonly hasGhost: ReadonlySignal<boolean>;
-  setGhostEnabled(enabled: boolean): void;
   openGarage(): void;
   /** Effective equipment for the next run. The wallet always retains the owned levels. */
   readonly career: ReadonlySignal<Career>;
@@ -53,6 +58,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   /** Latched on Play or Retry so the previous result cannot be reclassified. */
   readonly runPractice: ReadonlySignal<boolean>;
   setTestUpgrades(enabled: boolean): boolean;
+  setPracticeVehicle(vehicle: number): boolean;
   setPracticeLevel(track: Track, level: number): boolean;
   setUnlimitedFuel(enabled: boolean): boolean;
   readonly distance: ReadonlySignal<number>;

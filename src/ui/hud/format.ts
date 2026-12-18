@@ -61,7 +61,7 @@ export function fuelTone(fraction: number): Tone {
 }
 
 export function lossLabel(controlsLevel: number): string {
-  return controlsLevel === 0 ? 'Tip lost' : controlsLevel === 3 ? 'Wing lost' : 'Fin lost';
+  return controlsLevel === 0 ? 'Thrust reduced' : controlsLevel === 3 ? 'Glide damaged' : 'Steering damaged';
 }
 
 export function phaseLabel(phase: string, controlsLevel?: number): string {

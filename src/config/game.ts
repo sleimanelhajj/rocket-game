@@ -7,5 +7,5 @@ export const GAME_CONFIG = Object.freeze({
   /** Minimum wall-clock interval for the HUD frame counter. */
   fpsWindowMs: 500,
   /** Distance Run counts visible frames only. Keep fire and spray visible on slower devices. */
-  distanceImpact: { durationS: 2.5, maxFrameS: 0.05, playbackRate: 0.65 },
+  distanceImpact: { durationS: 3.4, maxFrameS: 0.05, playbackRate: 0.9 },
 });

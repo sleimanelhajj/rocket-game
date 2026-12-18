@@ -222,3 +222,26 @@ describe('Distance Run speed cues', () => {
     expect(scene.children).toHaveLength(0);
   });
 });
+
+it('streams peripheral air trails above Mach one and stops at impact, pause or reduced motion', () => {
+  const { fx, scene, pose, motion } = setup();
+  fx.update(pose, 340, 0.01);
+  const wake = scene.getObjectByName('supersonic-streaks') as Mesh;
+  expect(wake?.visible).toBe(false);
+  fx.update(pose, 500, 3);
+  expect(wake.visible).toBe(true);
+  const pos = wake.geometry.getAttribute('position');
+  const start = Array.from(pos.array);
+  fx.update(pose, 500, 0);
+  expect(Array.from(pos.array)).toEqual(start);
+  fx.update(pose, 1020, 0.03);
+  expect(Array.from(pos.array)).not.toEqual(start);
+  motion.matches = true;
+  fx.update(pose, 1020, 0.03);
+  expect(wake.visible).toBe(false);
+  motion.matches = false;
+  fx.update(pose, 1020, 0.03, true);
+  expect(wake.visible).toBe(false);
+  fx.dispose();
+  expect(scene.children).toHaveLength(0);
+});

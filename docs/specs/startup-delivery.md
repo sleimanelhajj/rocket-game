@@ -1,5 +1,9 @@
 # Startup delivery
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Use the current [portable delivery](performance.md) contract for the campaign. Retain an interactive returning menu while shaders compile. The campaign package omits the earlier WX-17 textures.
+>
+> Owner files include `src/game/{starter-surface,intro,app}.ts, src/core/runtime-assets.ts`.
+
 ## Phase 2.5
 
 Preload the three content-addressed gameplay files alongside the module graph. Publish the real menu and workshop as soon as their stores and world exist. Display an island landscape captured from the game behind them until the first live frame. The status becomes a small progress indicator and failure restores the full retry panel. A menu interaction can finish before the 3D renderer is ready.

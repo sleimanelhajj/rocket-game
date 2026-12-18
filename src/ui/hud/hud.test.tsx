@@ -45,6 +45,7 @@ function makeCareer(testUpgrades = false, unlimitedFuel = false) {
     practice: signal(testUpgrades || unlimitedFuel),
     runPractice: signal(testUpgrades || unlimitedFuel),
     setTestUpgrades: vi.fn(),
+    setPracticeVehicle: vi.fn(),
     setPracticeLevel: vi.fn(),
     setUnlimitedFuel: vi.fn(),
   } satisfies CareerView;
@@ -55,16 +56,7 @@ function showPractice(testUpgrades: boolean, unlimitedFuel: boolean) {
   hud.phase.value = 'prelaunch';
   const units = signal<UnitSystem>('metric');
   const career = makeCareer(testUpgrades, unlimitedFuel);
-  render(
-    <Hud
-      hud={hud}
-      units={units}
-      showFps={signal(false)}
-      onPause={vi.fn()}
-      career={career}
-      launchKey="Space"
-    />,
-  );
+  render(<Hud hud={hud} units={units} showFps={signal(false)} onPause={vi.fn()} career={career} active />);
   return { hud, units, career };
 }
 

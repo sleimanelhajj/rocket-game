@@ -1,5 +1,9 @@
 # Terrain Material (textured ground)
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Production uses 512 px layers and 768 px relief from local authoring atlases. Resolve the starter material before shader preparation when available.
+>
+> Owner files include `scripts/pack-terrain.py, src/render/environment/{terrain-material,terrain-atlas,highland-sky-range}.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |

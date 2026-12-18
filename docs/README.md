@@ -1,7 +1,7 @@
 # Tactical Missile Launcher — Documentation (Source of Truth)
 
 > **Distance Run** is the sole playable mode. The workshop, optional practice, island course,
-> career and replay share the same fictional WX-17 artwork and arcade simulation.
+> career and replay share five Blender exteriors and fictional arcade handling. See the [stage record](stages/stage-01-flight-sandbox.md) and [exterior research](research/campaign-exteriors.md).
 
 [Highland environment, streaming and asset register](highland-environment.md) covers Phase 2 artwork, licenses, build steps and review captures.
 
@@ -37,7 +37,9 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | Spec | Status | Stage | Built by |
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
-| [Sky rings](specs/sky-rings.md) | implemented | 1 | `src/game/sky-rings.ts` |
+| [Highlands campaign, defence and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,defence,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
+| [Portable build, quality selection and streaming](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
+| [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/game/{portal,career}.ts` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
 | [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
 | [Architecture](specs/architecture.md) | approved | 1 | — |
@@ -45,28 +47,45 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Core (loop, events, math, contracts)](specs/core.md) | implemented | 1 | `src/core` |
 | [Environment (two islands, weather, roads and altitude-aware shadows)](specs/island-environment.md) | implemented | 1 | `src/sim/world`, `src/render/environment` |
 | [Renderer (adaptive drawing buffer)](specs/renderer.md) | implemented | 1 | `src/render/core` |
-| [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | implemented | 1 | `src/render/missile/career-cosmetics.ts` |
-| [Distance Run (speed-based steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
-| [Distance Run course, truck routes, first clears and lower awards for 5–10](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
+| [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | archived | 1 | `src/render/missile/career-cosmetics.ts` |
+| [Distance Run (high-speed mouse steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
+| [Running scout](specs/scout.md) | implemented | 1 | `assets-src/blender/build_scout.py`, `src/render/environment/scout.ts` |
+| [Road and city trucks](specs/truck-motion.md) | implemented | 1 | `src/sim/world/{course-roads,target-course}.ts` |
+| [Command room briefing](specs/command-film.md) | implemented | 1 | `assets-src/blender/build_command.py`, `scripts/command.py` |
+| [Scout briefing](specs/scout-film.md) | implemented | 1 | `assets-src/broadcast/scout.mjs`, `scripts/command.py` |
+| [First Play and 30 km return flight](specs/opening-route.md) | implemented | 1 | `src/game/{app,intro,opening-route}.ts`, `src/render/camera/opening-route.ts` |
+| [Campaign pacing, vehicle costs and reward simulations](specs/campaign-pacing.md) | implemented | 1 | `src/config/career.ts`, `src/game/campaign-pacing.test.ts` |
+| [Headquarters and research center films](specs/research-films.md) | implemented | 1 | `assets-src/broadcast/city-films.mjs`, `scripts/city-films.mjs` |
+| [Compact island save migration](specs/map-migration.md) | implemented | 1 | `src/game/{campaign-save,map-migration.test}.ts` |
+| [Commander objectives, collapse camera and mission films](specs/ground-campaign.md) | implemented | 1 | `src/game/{app,intro}.ts`, `assets-src/broadcast/intel.js` |
+| [Eleven cities, destructible towers and paired military objectives](specs/city-sites.md) | implemented | 1 | `src/config/city-sites.ts`, `src/sim/world/structure-contact.ts` |
+| [City meshes and Blender skyscrapers](specs/city-art.md) | implemented | 1 | `assets-src/blender/build_city.py`, `public/assets/models/city.glb` |
+| [Pocket parks](specs/city-gardens.md) | implemented | 1 | `src/render/environment/city-gardens.ts` |
+| [District rendering, pedestrians and workshop preview](specs/city-view.md) | implemented | 1 | `src/render/environment/city-{view,walkers}.ts`, `src/ui/screens/target-list.tsx` |
+| [Terrain refresh and launch preparation](specs/loading-stalls.md) | implemented | 1 | `src/render/environment/terrain-surface.ts`, `src/render/effects/warm-scene.ts` |
+| [Opening film with synchronized radar hit and extended dialogue](specs/opening-film.md) | implemented | 1 | `assets-src/broadcast/`, `src/game/intro.ts`, `scripts/intro.py` |
+| [Marshal Voss narration, vocal tremor and soundtrack](specs/broadcast-audio.md) | implemented | 1 | `assets-src/audio/{narrator,broadcast}.py` |
+| [40 objectives, 23 city missions and 30 km finale](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
-| [Post-flight peaks and personal-best ghost](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx`, `src/render/missile/flight-ghost.ts` |
+| [Post-flight peaks](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx` |
 | [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
-| [WX-17 Blender artwork](specs/distance-hero.md) | implemented | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
-| [PBR authoring](specs/hero-materials.md) | implemented | 1 | `assets-src/textures/distance-hero/` |
+| [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
+| [PBR authoring](specs/hero-materials.md) | archived | 1 | `assets-src/textures/distance-hero/` |
 | [Startup delivery](specs/startup-delivery.md) | implemented | 1 | `src/game/startup-downloads.ts`, `scripts/build-startup.mjs` |
 | [Visual review](specs/distance-art-review.md) | implemented | 1 | `scripts/hero-review.mjs`, `scripts/round-check.mjs` |
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
-| [Spatial flight sound, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
-| [Distance Run speed cues and brief crossing impulse](specs/speed-effects.md) | implemented | 1 | `src/render/effects/speed-effects.ts` |
-| [Career (162 upgrades, $298,380 in course bonuses, reset, practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
-| [Controls (bindings, steering, throttle recovery and adaptive touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
-| [Camera (pad, chase, pullback and live view distance)](specs/camera.md) | implemented | 1 | `src/render/camera` |
+| [Flight sound, rising loudness across 15 fleet blasts, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
+| [Distance Run Mach crossing and sustained speed streaks](specs/speed-effects.md) | implemented | 1 | `src/render/effects/{speed-effects,speed-wake}.ts` |
+| [Release-specific campaign career (8–40 impact levels, $1,109,820 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
+| [Controls (cursor steering, wheel roll, throttle and touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
+| [Camera (pad, chase, pullback and scaled impact shake)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
 | [HUD (View menu, cockpit gauges, touch feedback, markers and flight warnings)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
-| [Screens (upgrade workshop, previews, centered results, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
-| [Settings (v3 migration and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
+| [Screens (upgrade workshop, previews, results, reset, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
+| [Settings (v5 migration, wheel roll and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
 | [Game composition (loading, run flow, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
 | [Flight presentation, camera options and cinematic replay](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
+| [Persistent fallen trees, building damage and rubble](specs/building-damage.md) | implemented | 1 | `src/sim/world/building-damage.ts`, `src/render/environment/{settled-buildings,tree-strikes}.ts`, `src/game/campaign-save.ts` |
 | [Civilian scenery, winding roads and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |
 | [Daylight, clouds and changing weather](specs/sky-weather.md) | implemented | 1 | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,weather-effects}.ts` |
 | [Terrain authoring (Blender height maps and Distance Run worker)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightfield.ts`, `src/game/load-terrain.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts` |
@@ -77,7 +96,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Atmosphere (valley haze, moving sun and layered clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
 | [Scatter (altitude culling, descent, course clearances and tile budgets)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
 | [Vegetation (wind, culling, site, village and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
-| [Rocket effects (heat shimmer, dust, ground impact and road-level secondary bursts)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
+| [Rocket effects (centred flash, rising smoke and radius-scaled impacts)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
 | [Vehicle views, pad angle preview and replay animation](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
 | [Graphics settings (adaptive resolution, presets and benchmarks)](specs/graphics-settings.md) | implemented | 1 | `src/render/core/adaptive-resolution.ts`, `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |
 

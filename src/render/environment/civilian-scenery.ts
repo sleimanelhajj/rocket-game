@@ -1,4 +1,5 @@
-/** Visual-only settlements. See docs/specs/civilian-scenery.md. */
+/** Settlement rendering. See docs/specs/civilian-scenery.md. */
+import { plantTrees } from './tree-strikes';
 import {
   Group,
   InstancedMesh,
@@ -16,6 +17,9 @@ import {
   type Scene,
 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { settledBuildings } from './settled-buildings';
+import { NO_DAMAGE, OUTBUILDINGS, type DamageMap } from '@/sim/world/building-damage';
+import { STRUCTURE_BOXES } from '@/config/civilian-sites';
 import { roadMaterial } from './road-surface';
 import { loadModel } from './packed-model';
 import type { IslandWorld } from '@/sim/world';
@@ -36,6 +40,11 @@ const gardens = new WeakMap<Scene, PlantLibrary>();
 /** Borrow the island's models. Their owner handles materials, geometry and wind. */
 export function registerVillagePlants(scene: Scene, models: PlantLibrary) {
   gardens.set(scene, models);
+}
+
+/** Borrow the current island library without creating a second vegetation loader. */
+export function borrowVillagePlants(scene: Scene) {
+  return gardens.get(scene)?.();
 }
 
 export function createCivilianScenery(scene: Scene, world: IslandWorld) {
@@ -59,6 +68,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     plantsFrom: undefined as PlantLibrary | undefined,
     rotor: null as InstancedMesh | null,
     rotorTime: Number.NaN,
+    ruins: undefined as ReturnType<typeof settledBuildings> | undefined,
   }));
   const resources = new Set<{ dispose(): void }>();
   let disposed = false,
@@ -110,6 +120,8 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     if (strip) material.alphaTest = 0.42;
   }
   type Site = (typeof plots)[number];
+  const plantMatrix = new Matrix4(),
+    plantScale = new Vector3();
   const hedgeCrowns = new Map<BufferGeometry, BufferGeometry>();
   // Only the garden trees need a second set of instances when high
   // detail arrives. The island owns the source meshes, this layer owns the distant crowns.
@@ -144,6 +156,8 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
           for (const part of parts) {
             const batch = new InstancedMesh(part.geometry, part.material, group.length);
             batch.name = 'Garden ' + key;
+            batch.userData.impactKind =
+              key.startsWith('Garden_') || key.startsWith('Tree_') ? 'tree' : 'grass';
             if (key.startsWith('Garden_')) site.treeBatches.push(batch);
             const grass = key.startsWith('Grass');
             batch.receiveShadow = true;
@@ -152,13 +166,14 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
             group.forEach(({ x, z, yaw, scale = 1 }, i) => {
               batch.setMatrixAt(
                 i,
-                new Matrix4()
+                plantMatrix
                   .makeRotationY(yaw)
-                  .scale(new Vector3(scale, scale, scale))
+                  .scale(plantScale.setScalar(scale))
                   .setPosition(x - site.plot.x, world.groundHeightAt(x, z) - 0.09, z - site.plot.z),
               );
             });
             (grass ? site.meadow : site.group).add(batch);
+            if (batch.userData.impactKind === 'tree') plantTrees(batch);
             if (foliage) {
               batch.computeBoundingSphere();
               detail.push(batch);
@@ -173,6 +188,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
             }
             const proxy = new InstancedMesh(crown, foliage.material, group.length);
             proxy.name = 'Hedge ' + key;
+            proxy.userData.impactKind = 'grass';
             proxy.receiveShadow = true;
             const m = new Matrix4();
             for (let i = 0; i < group.length; i++) {
@@ -220,6 +236,8 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
   function build(site: (typeof plots)[number]) {
     const { plot, group } = site;
     group.position.set(plot.x, 0, plot.z);
+    const ruins = (site.ruins = settledBuildings(group));
+    resources.add(ruins);
     root.add(group);
     group.add(site.meadow);
     const surfaces = plotSurfaces(plot, world);
@@ -237,6 +255,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     site.trees = dressing.plants.filter((p) => p.model.startsWith('Garden_'));
     site.pendingPlants = dressing.plants;
     const spans = utilityLines(dressing.props, plot.x, plot.z, world);
+    spans.userData.impactKind = 'wires';
     group.add(spans);
     resources.add(spans.geometry);
     resources.add(spans.material);
@@ -248,6 +267,13 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
       const mesh = new InstancedMesh(part.geometry, walls, items.length);
       resources.add(mesh);
       mesh.name = name;
+      const structure = STRUCTURE_BOXES[name] ?? OUTBUILDINGS[name];
+      mesh.userData.impactKind = structure && name !== 'Turbine' ? 'building' : 'prop';
+      if (structure) mesh.userData.box = structure;
+      if (!structure && name !== 'Rotor') {
+        if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+        mesh.userData.box = part.geometry.boundingBox.getSize(new Vector3()).toArray();
+      }
       mesh.castShadow = mesh.receiveShadow = true;
       items.forEach(({ x, z, yaw, lift = 0, pitch, slope }, i) => {
         const matrix = new Matrix4().makeRotationY(yaw);
@@ -260,6 +286,16 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
           z - plot.z + (rotor ? 5 : 0),
         );
         mesh.setMatrixAt(i, matrix);
+        if (mesh.userData.impactKind === 'building') {
+          if (name === 'ClockTower') {
+            const command = world.targets?.find((t) => t.model === 'Command' && t.x === x && t.z === z);
+            if (command) {
+              mesh.userData.safehouseIndex = i;
+              mesh.userData.safehouseId = command.id;
+            }
+          }
+          ruins.add(mesh, i, x, z);
+        }
       });
       if (name === 'Rotor') site.rotor = mesh;
       group.add(mesh);
@@ -267,10 +303,11 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
   }
   const matrix = new Matrix4(),
     hub = new Vector3();
-  function update(active: boolean, focus: FocusPoint, seconds: number) {
+  function update(active: boolean, focus: FocusPoint, seconds: number, damage: DamageMap = NO_DAMAGE) {
     if (disposed) return;
     root.visible = active;
     if (!active) return;
+    let nearest: Site | undefined;
     for (const site of plots) {
       const { plot, group } = site;
       const d2 = (plot.x - focus.x) ** 2 + (plot.z - focus.z) ** 2 + (site.y - focus.y) ** 2;
@@ -281,13 +318,18 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
         requested = true;
         void load();
       }
-      if (!source) continue;
-      if (!group.parent) build(site);
       site.distance = Math.sqrt(d2);
+      if (!group.parent && (!nearest || site.distance < nearest.distance)) nearest = site;
+    }
+    if (!source) return;
+    if (nearest) build(nearest);
+    for (const site of plots) {
+      if (!site.group.visible || !site.group.parent) continue;
+      site.ruins?.update(damage);
       for (const hedge of site.hedges) setHedgeDistance(hedge, site.distance);
       plant(site);
       const rotor = site.rotor;
-      if (!rotor || site.rotorTime === seconds) continue;
+      if (!rotor || rotor.userData.impacted || site.rotorTime === seconds) continue;
       site.rotorTime = seconds;
       for (let i = 0; i < rotor.count; i++) {
         rotor.getMatrixAt(i, matrix);

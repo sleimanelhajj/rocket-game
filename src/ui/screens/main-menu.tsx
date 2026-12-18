@@ -3,11 +3,12 @@ import { Button, IconPlay, IconSettings, Screen, Stack } from '@/ui/components';
 import './screens.css';
 
 export interface MainMenuProps {
+  readonly firstPlay?: () => void;
   readonly onDistance: () => void;
   readonly onSettings: () => void;
 }
 
-export function MainMenu({ onSettings, onDistance }: MainMenuProps) {
+export function MainMenu({ onSettings, onDistance, firstPlay }: MainMenuProps) {
   return (
     <Screen title="Main menu" backdrop="none" class="island-menu">
       <Stack gap="xl" align="center">
@@ -18,12 +19,14 @@ export function MainMenu({ onSettings, onDistance }: MainMenuProps) {
           </h1>
         </header>
         <Stack gap="sm" class="screen-actions">
-          <Button size="lg" icon={<IconPlay />} onClick={onDistance} autoFocus fullWidth>
-            Distance Run
+          <Button size="lg" icon={<IconPlay />} onClick={firstPlay ?? onDistance} autoFocus fullWidth>
+            {firstPlay ? 'Play' : 'Distance Run'}
           </Button>
-          <Button size="lg" variant="secondary" icon={<IconSettings />} onClick={onSettings} fullWidth>
-            Settings
-          </Button>
+          {!firstPlay && (
+            <Button size="lg" variant="secondary" icon={<IconSettings />} onClick={onSettings} fullWidth>
+              Settings
+            </Button>
+          )}
         </Stack>
       </Stack>
     </Screen>

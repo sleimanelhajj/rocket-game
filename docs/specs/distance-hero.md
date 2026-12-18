@@ -1,8 +1,12 @@
 # Distance Run · WX-17 artwork
 
+> **2026-12-18 · Archived** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Archived the single-vehicle art reference. The campaign release excludes these assets.
+>
+> Owner files include `src/render/missile/fleet.ts`.
+
 | Field | Value |
 |---|---|
-| Status | implemented |
+| Status | archived |
 | Stage | 1 |
 | Depends on | [View](missile-view.md), [career cosmetics](career-cosmetics.md) |
 | Owner files | `assets-src/blender/build_distance_hero.py`, `hero_mesh.py`, `hero_trim.py`, `hero_materials.py`, `assets-src/distance-hero.blend`, `public/assets/models/tomahawk.glb` |

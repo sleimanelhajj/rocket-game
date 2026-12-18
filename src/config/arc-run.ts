@@ -2,8 +2,9 @@
 export const ARC = {
   overloadSeconds: 0.8,
   // Game pacing thresholds for the HUD challenge, independent of the Play sandbox.
-  load: { startsAt: 180, fullAt: 600, fullTurn: 0.14 },
-  startAngle: 20,
+  load: { startsAt: 180, fullAt: 600, fullTurnFraction: 0.86 },
+  fastSteering: { turnRate: 1.2, response: 20, release: 26 },
+  startAngle: 27,
   maxAngle: 85,
   ignitionSeconds: 0.5,
   hold: 0.5,
@@ -19,9 +20,9 @@ export const ARC = {
   slowFallFadeS: 2,
   glideResponse: 1.9,
   starterResponse: 1.1,
-  starterPitch: 0.155,
-  starterRoll: 0.15,
-  starterYaw: 0.12 / 0.65,
+  starterPitch: 0.31,
+  starterRoll: 0.3,
+  starterYaw: 0.36,
   damage: { tipSteering: 0.8, surfaceSteering: 0.2, tipPace: 0.4, tipSlowdown: 0.85 },
 } as const;
 

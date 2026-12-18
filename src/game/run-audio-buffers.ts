@@ -1,13 +1,6 @@
 /** One cache per Web Audio context. Spec: docs/specs/run-audio.md */
+import { BLASTS, type Cue } from './run-audio-blasts';
 export const ROLL = { seconds: 5.3, seamS: 0.09, attackS: 0.035, releaseS: 0.012 };
-
-type Burst = readonly [onsetMs: number, cutoffHz: number, decayMs: number, gain: number, attackMs?: number];
-type Cue = {
-  durationS: number;
-  delaysMs: readonly [left: number, right: number];
-  layers: readonly Burst[];
-  flecks: number;
-};
 
 const CROSSING: Cue = {
   durationS: 1.15,
@@ -36,23 +29,28 @@ const PROP_BURST: Cue = {
   ],
   flecks: 18,
 };
-const IMPACT: Cue = {
-  durationS: 2.35,
-  delaysMs: [113, 151],
+// Structural cracks give way to successive slab impacts, then smaller rubble.
+const COLLAPSE: Cue = {
+  durationS: 2.1,
+  delaysMs: [83, 127],
   layers: [
-    [0, 5600, 12, 0.78],
-    [0, 640, 67, 1.1],
-    [0, 95, 175, 1.4],
-    [36, 220, 160, 0.52],
-    [110, 105, 435, 0.32],
-    [249, 165, 130, 0.32, 20],
-    [490, 105, 120, 0.18, 20],
-    [861, 86, 155, 0.12, 20],
-    [1334, 62, 200, 0.06, 20],
+    [62, 2150, 26, 0.28],
+    [108, 650, 65, 0.23],
+    [143, 113, 230, 0.32, 55],
+    [263, 1870, 37, 0.21],
+    [322, 240, 130, 0.38, 12],
+    [487, 86, 210, 0.53, 16],
+    [516, 920, 93, 0.26, 7],
+    [689, 310, 89, 0.29],
+    [820, 126, 184, 0.36, 11],
+    [853, 1460, 54, 0.18],
+    [1037, 260, 120, 0.23, 6],
+    [1192, 87, 135, 0.15, 8],
+    [1331, 450, 62, 0.085],
+    [1538, 291, 48, 0.065],
   ],
-  flecks: 12,
+  flecks: 62,
 };
-
 function noiseSequence(seed: number) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -91,9 +89,9 @@ function renderCue(rate: number, cue: Cue) {
   const buffer = [dry, new Float32Array(dry.length)];
   const frames = (ms: number) => Math.round((rate * ms) / 1000);
   const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
-  const random = noiseSequence(0x813f3d);
+  const random = noiseSequence(cue.seed ?? 0x813f3d);
 
-  function burst([onsetMs, cutoffHz, decayMs, gain, attackMs = 0.7]: Burst) {
+  function burst([onsetMs, cutoffHz, decayMs, gain, attackMs = 0.7]: Cue['layers'][number]) {
     const cutoff = pole(cutoffHz);
     const decay = Math.exp(-1000 / (rate * decayMs));
     const start = frames(onsetMs);
@@ -110,12 +108,18 @@ function renderCue(rate: number, cue: Cue) {
   }
   cue.layers.forEach(burst);
   for (let i = 0; i < cue.flecks; i++) {
+    if (cue === COLLAPSE) {
+      const scatter = random();
+      burst([
+        180 + 1510 * scatter,
+        390 + 2450 * random(),
+        5 + 23 * random(),
+        (0.035 + 0.12 * random()) * (1 - 0.82 * scatter),
+      ]);
+      continue;
+    }
     const startMs = 80 + 750 * random();
     burst([startMs, 1000 + 3000 * random(), 3 + 8 * random(), 0.02 + 0.055 * random()]);
-    if (cue === PROP_BURST) {
-      // Small high, uneven clinks leave a little space between the larger impacts.
-      tone(dry, rate, startMs, 950 + 2750 * random(), 0.033, 0.075);
-    }
   }
 
   // Keep the initial hit centred. Spread the low, diffuse echoes across the stereo field.
@@ -138,31 +142,6 @@ function renderCue(rate: number, cue: Cue) {
     }
   });
   return buffer;
-}
-
-function tone(
-  samples: Float32Array,
-  rate: number,
-  onsetMs: number,
-  hz: number,
-  decayS: number,
-  gain: number,
-) {
-  const start = Math.round((onsetMs * rate) / 1000);
-  const end = Math.min(samples.length, start + Math.round(7 * decayS * rate));
-  for (let i = start; i < end; i++) {
-    const t = (i - start) / rate;
-    const env = gain * Math.min(1, t / 0.002) * Math.exp(-t / decayS);
-    const phase = 2 * Math.PI * hz * t;
-    samples[i] = (samples[i] ?? 0) + env * (Math.sin(phase) + 0.24 * Math.sin(2.61 * phase));
-  }
-}
-
-function renderScore(rate: number) {
-  const samples = new Float32Array(Math.round(0.48 * rate));
-  tone(samples, rate, 0, 784, 0.044, 0.125);
-  tone(samples, rate, 90, 1175, 0.055, 0.11);
-  return [samples];
 }
 
 function makeNoise(rate: number, channels: number) {
@@ -226,17 +205,50 @@ function renderRoll(rate: number) {
   return [left, right];
 }
 
+// Match the attack, body and distant roll separately. One stereo gain per
+// region preserves the centred attack and the timing of the reflections.
+function renderBlast(rate: number, cue: Cue, rank: number) {
+  const channels = renderCue(rate, cue);
+  const split = Math.round(0.25 * rate);
+  function trim(from: number, to: number, top: number, stepDb: number) {
+    let sum = 0;
+    for (const data of channels) for (let i = from; i < to; i++) sum += data[i]! ** 2;
+    const rms = Math.sqrt(sum / (channels.length * (to - from)));
+    return (top * 10 ** (((rank - 14) * stepDb) / 20)) / rms;
+  }
+  const attack = trim(0, split, 0.75, 1.55);
+  const body = trim(split, rate, 0.55, 2.35);
+  const roll = trim(rate, Math.round(1.9 * rate), 0.28, 4.0);
+  const ramp = Math.round(0.025 * rate);
+  for (const data of channels) {
+    for (let i = 0; i < data.length; i++) {
+      const a = Math.min(1, Math.max(0, (i - split + ramp) / (2 * ramp)));
+      const b = Math.min(1, Math.max(0, (i - rate + ramp) / (2 * ramp)));
+      const x = data[i]! * (attack + a * (body - attack) + b * (roll - body));
+      data[i] = Math.abs(x) <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((Math.abs(x) - 0.8) * 5));
+    }
+  }
+  return channels;
+}
+
 export function synthesize(rate: number) {
   return {
     noise: makeNoise(rate, 1),
     weather: makeNoise(rate, 2),
     roll: renderRoll(rate),
     crossing: renderCue(rate, CROSSING),
-    impact: renderCue(rate, IMPACT),
+    blasts: BLASTS.map(
+      ([base, mid, full], i) =>
+        [
+          renderBlast(rate, base, i * 3),
+          renderBlast(rate, mid, i * 3 + 1),
+          renderBlast(rate, full, i * 3 + 2),
+        ] as const,
+    ),
     debris: renderCue(rate, PROP_BURST),
     ignition: renderCue(rate, IGNITION),
     water: renderCue(rate, SPLASH),
-    score: renderScore(rate),
+    collapse: renderCue(rate, COLLAPSE),
   };
 }
 
@@ -253,10 +265,10 @@ export function renderSounds(ctx: AudioContext, samples = synthesize(ctx.sampleR
     weather: load(samples.weather),
     roll: load(samples.roll),
     crossing: load(samples.crossing),
-    impact: load(samples.impact),
+    blasts: samples.blasts.map(([base, mid, full]) => [load(base), load(mid), load(full)] as const),
     debris: load(samples.debris),
     ignition: load(samples.ignition),
     water: load(samples.water),
-    score: load(samples.score),
+    collapse: load(samples.collapse),
   };
 }

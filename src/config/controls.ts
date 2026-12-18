@@ -44,7 +44,13 @@ export interface ControlsConfig {
       readonly throttle: NormalizedRect;
     };
   };
-  readonly mouse: { readonly enabled: boolean; readonly sensitivity: number; readonly recenterPerS: number };
+  readonly mouse: {
+    readonly sensitivity: number;
+    readonly radiusFraction: number;
+    readonly deadZone: number;
+    readonly expo: number;
+    readonly responsePerS: number;
+  };
   readonly gyro: { readonly enabled: boolean; readonly maxTiltDeg: number; readonly deadZone: number };
 }
 
@@ -77,6 +83,12 @@ export const CONTROLS_CONFIG: ControlsConfig = {
       throttle: { x0: 0.85, y0: 0.15, x1: 1, y1: 0.65 },
     },
   },
-  mouse: { enabled: false, sensitivity: 0.004, recenterPerS: 2 },
+  mouse: {
+    sensitivity: DEFAULT_SETTINGS.mouseSensitivity,
+    radiusFraction: 0.21,
+    deadZone: 0.08,
+    expo: 0.12,
+    responsePerS: 32,
+  },
   gyro: { enabled: false, maxTiltDeg: 25, deadZone: 0.08 },
 };

@@ -21,6 +21,7 @@ export interface Settings {
   readonly yawSensitivity: number;
   readonly rollSensitivity: number;
   readonly mouseEnabled: boolean;
+  readonly mouseWheelRoll: boolean;
   readonly mouseSensitivity: number;
   readonly gyroEnabled: boolean;
   readonly throttleMode: ThrottleMode;
@@ -52,7 +53,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   pitchSensitivity: 1,
   yawSensitivity: 1,
   rollSensitivity: 1,
-  mouseEnabled: false,
+  mouseEnabled: true,
+  mouseWheelRoll: false,
   mouseSensitivity: 0.004,
   gyroEnabled: false,
   throttleMode: 'hold',
@@ -67,6 +69,6 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 });
 
 /** Bump when the Settings shape changes and add a migration in src/game/settings/settings-schema.ts */
-export const SETTINGS_SCHEMA_VERSION = 4;
+export const SETTINGS_SCHEMA_VERSION = 5;
 export const SETTINGS_STORAGE_KEY = 'missile-launcher:settings';
 export const SETTINGS_SAVE_DEBOUNCE_MS = 300;

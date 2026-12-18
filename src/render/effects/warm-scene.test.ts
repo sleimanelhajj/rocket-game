@@ -22,3 +22,22 @@ it('makes the actual dormant draws compilable without firing an event and restor
   expect(m.count).toBe(0);
   expect(m.frustumCulled).toBe(true);
 });
+
+it('prepares the campaign pose, terrain and course in that order before compiling any draws', async () => {
+  const calls: string[] = [];
+  const { warmPad } = await import('./warm-scene');
+  const prepare = () => {
+    calls.push('prepare');
+    return Promise.resolve();
+  };
+  await warmPad(
+    {
+      frame: () => calls.push('pose'),
+      terrain: () => calls.push('terrain'),
+      course: () => calls.push('course'),
+    },
+    [],
+    prepare,
+  );
+  expect(calls).toEqual(['pose', 'terrain', 'course', 'prepare']);
+});

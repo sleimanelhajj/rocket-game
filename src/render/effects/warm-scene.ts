@@ -29,3 +29,15 @@ export async function warmScene(groups: readonly Object3D[], compile: () => Prom
     for (const undo of restore) undo();
   }
 }
+
+/** Put the launch site in the camera frustum before compiling the material passes. */
+export function warmPad(
+  pad: { frame(): void; terrain(): void; course(): void },
+  groups: readonly Object3D[],
+  compile: () => Promise<void>,
+) {
+  pad.frame();
+  pad.terrain();
+  pad.course();
+  return warmScene(groups, compile);
+}

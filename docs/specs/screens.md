@@ -1,11 +1,13 @@
 # Screens & App Shell
 
+> 2026-12-18 — The [campaign controls](controls.md#campaign-controls) supersede historical binding and key hints below. Use a mouse or touch guide on Pause and in Settings.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/hud/flight-options.tsx` |
+| Owner files | `src/ui/hud/{career-hud,hud,target-marker}.tsx`, `src/ui/hud/{hud,target-marker}.css`, `src/ui/hud/target-marker.test.tsx`, `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/hud/hud.test.tsx`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
 [Flight options and replay](flight-presentation.md) are available in Distance Run. Replay keeps the game in `crashed` and temporarily hides the result and live HUD.
@@ -14,10 +16,10 @@ The menus around a flight (main menu, pause, crash, settings) and the root overl
 right one based on the `uiState` store. All screens are compositions of ui-kit components.
 
 ## 2. Behaviour
-The [course picker](target-course.md) uses the remaining list. Count it in the Targets tab,
+The [course picker](target-course.md) shows the current objective. Count active sites in the Targets tab,
 show “All targets cleared” when empty and keep the last hit in the flight summary.
 
-1. `uiState.screen` ∈ `menu` · `garage` · `flight` · `paused` · `crashed` · `settings`. Initial: `menu`.
+1. `uiState.screen` ∈ `menu` · `garage` · `flight` · `paused` · `crashed` · `settings`. New players enter `flight` on the pad.
 2. Transitions (pure function `transition(state, action)`; invalid actions are ignored → same state):
 
 | From | Action | To | Side info |
@@ -90,14 +92,14 @@ secondary alias requires confirmation (Move). Its owner retains the primary, whi
 
 ## 9. Distance Run garage and results (implemented)
 ### Workshop
-Keep the Garage, Targets and Daily navigation. Give the workshop a clear title, a balance
-strip, a row per upgrade with its level, benefit and price, then the ghost and practice
+Keep the Garage, Targets and Daily navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
+strip, a row per upgrade with its level, benefit and price, then the practice
 controls. Keep Play or Retry accessible while scrolling the workshop.
 
 The name of each career upgrade opens a comparison without spending cash. Show the
 current and next level with their benefits, including changes to equipment. Only one
 comparison opens at a time. Keep it current after buying and close it on entering
-practice. A completed track shows only the installed benefit. Animate the change
+practice. A completed track shows only the installed benefit. Show the first compatible vehicle on a locked track. Exclude unavailable tracks from the maxed count. Animate the change
 in the comparison and level fill without continuous motion or timers, respecting
 reduced motion. The price button stays separate and is the only way to purchase.
 
@@ -107,25 +109,22 @@ Display the nearest purchase and its remaining cost beside Upgrades with a progr
 When the balance covers at least one item, show how many upgrades are ready. Show
 completion when all tracks are full. Refresh immediately on purchases and reset.
 
-In the garage header offer Reset when cash, upgrades or cleared targets exist. The inline
-confirmation names all three, explains that the next career starts at the tank, and offers
+In both the garage and post-flight workshop offer Reset whenever career progress exists. The inline
+confirmation names all three, explains that the next career starts at the advance scout, and offers
 Cancel (initial focus, also Escape) and Reset. Cancelling keeps the current selection.
 After confirmation refresh the target count and selection immediately.
 Remove play and purchase actions during confirmation. After reset, offer Undo reset in the
-same place until the next career Play. Never offer reset on the results screen.
+same place until the next career Play. A confirmed results reset opens the 122mm garage and clears the old report. Keep settings, best distance and daily progress. Restore trees and buildings.
 Open the workshop from Distance Run. Keep it available from the result screen. The translucent upgrade panel sits beside the 3D view,
 leaving 56% of the width clear on desktop. At widths ≤940 px or heights ≤620 px use compact spacing.
-In portrait at widths ≤760 CSS px, it becomes a scrollable
-bottom sheet up to 62% of the viewport height. Keep the main action within reach while scrolling.
-With the normal save active on a 319 × 780 portrait viewport, keep all five initial upgrade rows
-fully visible above the footer. Compact the row padding on phones, retaining 44 px tap targets.
-Allow scroll for smaller screens, warnings or results.
+In portrait at widths ≤760 CSS px, use a scrollable bottom sheet up to 62% of the viewport height for the garage and 78% for results. Keep the main action within reach while scrolling.
+Retain 44 px tap targets and allow the list to scroll.
 The garage shows Distance Run, Main menu and Play. Results show last distance and earnings, Retry (restart)
 and Main menu. Hide the flight HUD on results. Both workshop views show cash, best distance, income per metre,
 and a visible warning if progress cannot persist. Display distances in the selected units, retaining
 the per-metre rate used by the economy.
 
-The five tracks use [career](career.md) prices. Show their current level, the benefit of the next level
+The seven tracks use [career](career.md) prices. Show their current level, the benefit of the next level
 and a disabled price when funds are insufficient. Maximum level shows Max. Use the same shop on both
 screens and report successful upgrades accessibly. Use a compact numeric level counter per track.
 Show current and next Fuel in seconds, Propulsion in m/s, and Income to two decimals per metre.
@@ -141,13 +140,13 @@ Display the complete price even at 319 CSS px.
 - [x] Verify 40-level prices and benefits, both Structure purchases and the pre-purchase shield warning in `app-shell.test.tsx`.
 
 ### 9.1. Distance Run practice (implemented)
-Offer independent **Test upgrades** and **Unlimited fuel** switches in the garage and results.
-Both start off. Either enables practice for the next run. Test upgrades starts with the owned
-levels. Replace purchase buttons with minus, a whole-level slider and plus for each of Fuel,
-Propulsion, Controls, Structure and Income. Show the level, cap and current benefit on each row.
+Offer independent **Test upgrades & rockets** and **Unlimited fuel** switches in the garage and results.
+Both start off. Either enables practice for the next run. Test upgrades & rockets starts with the owned
+rocket and levels. Offer a labelled Practice rocket selector beside the current vehicle name, above the upgrade sliders, with all five names in fleet order. Update the workshop preview and next launch without changing ownership. Replace purchase buttons with minus, a whole-level slider and plus for each of Fuel,
+Propulsion, Controls, Structure, Income, Warhead and Radius. Show the level, cap and current benefit on each row.
 Disable steps at the limits. Show the test Income rate without crediting any earnings.
 Preview the fuel level even with Unlimited fuel enabled and show that fuel is unlimited.
-Remember edits on Retry. Turning Test upgrades off discards edits immediately.
+Remember edits on Retry. Turning Test upgrades & rockets off discards edits immediately.
 Show that practice leaves career cash and best distance unchanged. Show the active levels and
 benefits, hide the career rate, purchase prompts, reset and undo, and keep Play, Retry and Main menu.
 Turning both off restores career controls and the saved levels. Keep the finished run’s distance,
@@ -164,12 +163,8 @@ keeps purchases and releases flight controls.
 
 ## 11. Post-animation Distance Run results (implemented)
 Show the results only when the game transitions to `crashed` after the end animation.
-Centre a compact panel with the flight summary and primary Retry action both horizontally
-and vertically on every viewport. Keep the scene of the final impact behind the panel. Show
-the bonus breakdown up front. Show Main menu and Workshop as secondary actions, and
-Watch replay only for a recorded flight. Opening Workshop reveals the existing garage,
-target and daily sections without restarting. Press Workshop again to restore the compact results.
-Keep Retry available in the expanded view and preserve the original result and earnings.
+Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, double daily bonus or up to four permanent levels on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
+On the pad, guide launch with the active input. After launch, introduce steering then fuel management. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
 Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
 “Structure limit” on overload, otherwise “Flight complete”. Pin a non-interactive summary at the
 top of the panel above the scrollable shop. Label the career values “Distance” and “Earned (USD)”.
@@ -177,7 +172,7 @@ Practice uses the labels in §9.1.
 Below distance and earnings, display peak speed and peak altitude as plain text in the
 selected units (m/s and m, or mph and ft). Distance already shows the furthest whole metre
 reached. Remove the graphs, fuel history, chart heading and flight time slider. Preserve
-the bonus breakdown, the ghost switch and focus on the summary.
+the bonus breakdown and focus on the summary.
 After resizing or rotating the viewport, keep Retry reachable. Scroll exceptionally tall
 summaries within the available safe area. The expanded workshop scrolls independently.
 Keep enough space for at least one editable row on a 640 × 360 landscape display.
@@ -191,9 +186,16 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 
 - [x] Test the arrival transition, units, balances after a purchase, focus and repeated keys.
 - [x] Verify the recorded loss survives Controls purchases and clears for a fresh run.
-- [x] Test the compact results, optional replay, workshop disclosure and return to results.
+- [x] Test the direct workshop, optional replay and return to results.
 
 ## Changelog
+
+- 2026-12-18 — Removed the opening replay button. Verified the Play-only title and return to normal navigation in `src/ui/app-shell/app-shell.test.tsx` and both regular menu actions in `src/ui/screens/city-preview.test.tsx`.
+- 2026-12-18 — The vehicle row shows the practice selector so the fixed footer cannot cover it. Reset confirmation includes building damage.
+- 2026-12-18 — Added the Practice rocket selector to the workshop and results. Tested switching to a locked rocket with custom levels and restoring the owned rocket while Unlimited fuel stays on.
+
+- 2026-12-18 — Distinguish 2.5× distance pay from the capped upgrade bundle and double daily reward.
+- 2026-12-18 — Integrated the workshop into results, added vehicle progression, track preview callbacks, optional paid-run rewards, upgrade distance comparison and victory. Updated launch hints, campaign numbering, incoming alerts and launcher damage. Checked the UI with unit tests and isolated Chrome layouts at 319 × 780, 390 × 844, 640 × 360 and 1280 × 720.
 - 2026-12-15 - Made Distance Run the sole playable route and retained workshop, replay, practice and settings.
 - 2026-12-15 — Add independent audio levels and reduced motion.
 
@@ -247,3 +249,24 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - 2026-12-12 — specified control capture, settings and live pause hints.
 - 2026-12-09 — created and implemented (Stage 1)
 - 2026-12-11 — graphics presets now Low/Medium/High/Ultra with per-option overrides (SettingsScreen uses the `GraphicsSettings` section: preset + toggles + option rows); see [graphics-settings](graphics-settings.md)
+
+## Campaign steering labels
+The [fleet](campaign-flight.md) has fixed exterior equipment. Describe controls by handling (pitch, yaw and roll, improved glide) instead of promising new physical parts. Show reduced thrust or steering after an overload without claiming a specific part is absent on a hull that may lack that part. Owners include src/ui/hud/format.ts and src/ui/screens/garage.tsx.
+
+- 2026-12-18 — Updated control previews and overload feedback to match the new fleet.
+
+## District preview and opening (implemented)
+
+Owner files: `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/game/app.ts` and [city view](city-view.md). The first title screen offers Play alone. Play starts the opening automatically and goes directly to the pad. Later menus offer Distance Run and Settings. There is no separate replay action. The workshop target list offers a toggle for each district and restores the previous view on exit.
+
+In portrait reserve space beneath the title. Use the campaign launcher position for menu and workshop, preserving the same island through transitions. The root view offset is 0.30 frame heights for the workshop vehicle, 0.24 for districts.
+
+## Campaign priority
+
+Owner files: `src/ui/screens/{garage,target-list}.tsx`, `target-list.css`. Show the active ground objective, course position, distance and payout above the workshop stats. Show an unobtrusive live countdown only during an actual visit. Label the four trucks and the advance scout as moving. A campaign save keeps its ground objective on screen while a visitor approaches.
+
+- 2026-12-18 — Verified Play, Skip, manual replay, active ground objective, parked truck labels, optional incoming countdown and district previews. The [opening film](opening-film.md) gets a fresh first Play after the version change.
+
+- 2026-12-18 — Added the career reset confirmation to the results workshop. Checked the 122 mm garage and Undo reset in Chrome.
+
+- 2026-12-18 — Verified the scout marker, moving truck labels, campaign reset, desktop wheel toggle and the checked state after reload.

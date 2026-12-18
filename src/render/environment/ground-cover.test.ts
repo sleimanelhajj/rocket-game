@@ -117,13 +117,13 @@ it('budgets cells on the first frame, model upgrade, world switch and return fro
       ['Bush_A', part],
     ]),
   );
-  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 100000, cellsPerSide: 50 });
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 50000, cellsPerSide: 50 });
   world.heightfield.heights.fill(30);
   const layer = createGroundCoverLayer(world, () => models);
   const at = (z: number, y = 35) => layer.update({ x: 0, y, z });
   try {
     layer.setQuality(getGraphicsSettings('ultra'));
-    at(52000);
+    at(26000);
     await models;
     expect(generate).toHaveBeenCalledTimes(6);
     expect(layer.instanceCount()).toBeGreaterThan(0);
@@ -137,7 +137,7 @@ it('budgets cells on the first frame, model upgrade, world switch and return fro
     expect(layer.instanceCount()).toBeGreaterThan(0);
     generate.mockClear();
     layer.setWorld(world);
-    at(52000);
+    at(26000);
     expect(generate).toHaveBeenCalledTimes(6);
     const target = placement.groundCoverCellsAround(0, -15000, 180, 32);
     at(-15000, 500);

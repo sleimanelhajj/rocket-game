@@ -1,6 +1,37 @@
 # Asset credits
 
-Every asset in the game is listed here with its source and license (see `docs/specs/asset-pipeline.md`).
+## Campaign release register
+
+The Vite production inventory includes seven packed GLBs. Project-authored scenery uses scanned materials from [Poly Haven under CC0 1.0](https://polyhaven.com/license). The linked ledgers identify artists and source pages. The earlier inventory below includes retired assets retained locally.
+
+| Delivered media | Provenance and modifications | Source record |
+|---|---|---|
+| campaign-fleet.glb.pack | Five original Blender exteriors. The builder imports no manufacturer models or photos. | [Builder](../assets-src/blender/build_campaign.py), [scene](../assets-src/campaign-fleet.blend) |
+| launcher-01.glb.pack, range-apron.glb.pack, course-01.glb.pack | Original launcher, range, targets, vehicles and structures | [Launcher](../assets-src/blender/build_launcher_01.py), [range](../assets-src/blender/build_range_art.py), [course](../assets-src/blender/build_course_01.py) |
+| city.glb.pack | Original metric district buildings, props and pedestrians, with seven distance variants | [Blender script](../assets-src/blender/build_city.py), [art notes](../docs/specs/city-art.md) |
+| civilian-01.glb.pack and nine rural maps | Project village meshes, procedural wear and eight Poly Haven sets | [Materials](../docs/rural-assets.md), [source checksums](../assets-src/rural/sources.json) |
+| vegetation-01.glb.pack and two woodland PNGs | Compact project woodland and original canopy art | [Woodland ledger](../docs/woodland-assets.md) |
+| Island metadata, contact data, three outer bands and two fallback packs | Original height and mask data, reversibly encoded | [Blender scene](../assets-src/island-01.blend), [packer](../scripts/build-island.mjs) |
+| Ten strata, two starters and cirques WebP | Authored relief and ten Poly Haven scan sets | [Layers and artists](../docs/geology-assets.md), [digests](../assets-src/textures/highlands/sources.sha256) |
+| Three apron maps | Project weathering and markings, Dirty Concrete by Rob Tuytel, Poly Haven CC0 | [Source](https://polyhaven.com/a/dirty_concrete), [builder](../scripts/build-apron.mjs) |
+| plumes.webp, particle effects and procedural materials | Original baked impact frames and shaders | [Baker](../assets-src/textures/impact/bake.mjs), [effects](../src/render/effects) |
+| Flight and weather cues | Original synthesized Web Audio | [Sound synthesis](../src/game/run-audio-buffers.ts) |
+| intel/*.webm | Original fictional characters shown as generated surveillance stills on a 3D screen and original game models. | [Film source](../assets-src/broadcast/intel.js) |
+| intro.webm | Original generated portrait of fictional Marshal Voss on a Blender display, campaign models, original music and Kokoro bm_george synthetic speech. Arial and Segoe UI rendered into frames. See [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). No voice model is distributed. | [Scene](../assets-src/broadcast/sequence.js), [audio](../docs/specs/broadcast-audio.md), [encoder](../scripts/intro.py), [Microsoft font FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) |
+| highland-horizon.jpg | Original 1280 × 720 frame of Sarmat over the valley in the morning profile view. Recorded from the local production canvas in Chrome using an isolated unlocked test save. | [Loading still](../src/game/highland-horizon.jpg) |
+
+### Loading frame provenance
+
+The source is the project's silent landscape submission preview, `preview-landscape.mp4`, SHA-256 `7caedc3324e99f4346e563105596c43e954602435c06074093a302eb81dcae32`. Frame 204, counting from zero, occurs at 6.80 seconds. FFmpeg extracted that frame with Lanczos scaling and JPEG quality 3. The resulting 78,225-byte file has SHA-256 `ba785b6796bed4f7050469e181f3f92346d1ae81e2e437c2d599429d7633816d`.
+
+### Distribution checks
+
+- The local city build contains 52 files totalling 24,062,083 bytes including the 18-second introduction and NOTICE.txt. Remeasure the submitted revision.
+- NOTICE.txt includes software notices for Three.js, meshoptimizer, fflate, Preact, Signals, Signals Core and idb-keyval. The optional [CrazyGames SDK](../docs/specs/portal.md) loads remotely only for opted-in builds.
+- Production excludes Blender sources, uncompressed model copies, WX-17 upgrades, art-direction boards and external reference material.
+- This register documents reviewed sources. Trademark clearance and authoring environment terms remain outside the inventory. The [FFmpeg mirror](https://github.com/FFmpeg/FFmpeg) was checked for tool provenance. [Cinetic](https://github.com/Leonxlnx/cinetic) was reviewed as a reference only. No Cinetic code or recordings were imported. The local FFmpeg executable resides under an ANSYS Student installation. No ANSYS software ships in the build.
+
+## Earlier project inventory
 
 ## 3D models
 

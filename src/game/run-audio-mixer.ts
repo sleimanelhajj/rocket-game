@@ -57,6 +57,10 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   rush.gain.value = rollGain.gain.value = 0;
   let moving = false;
   let pace = 0;
+  const impactGains = [ctx.createGain(), ctx.createGain()] as const;
+  // The chase camera pulls back in proportion to blast size. Keep the scored
+  // stereo blast at the player, while rubble and secondary cues stay in world space.
+  for (const gain of impactGains) gain.connect(effects);
 
   function start(buffer: AudioBuffer, destination?: AudioNode, rate = 1) {
     const source = ctx.createBufferSource();
@@ -134,15 +138,26 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
       scene.flight.move(p);
       start(sounds.ignition, scene.launch.input, rate);
     },
-    impact(p: Point, water: boolean, rate: number) {
+    impact(p: Point, water: boolean, rate: number, size = 0, vehicle = 0) {
       scene.contact.move(p);
       engine(0);
       movement(0);
-      start(water ? sounds.water : sounds.impact, scene.contact.input, rate);
+      if (water) {
+        start(sounds.water, scene.contact.input, rate);
+        return;
+      }
+      const [base, mid, full] = sounds.blasts[vehicle] ?? sounds.blasts[0]!;
+      const upper = size > 0.5;
+      const blend = upper ? 2 * size - 1 : 2 * size;
+      const [a, b] = impactGains;
+      a.gain.value = Math.cos((blend * Math.PI) / 2);
+      b.gain.value = Math.sin((blend * Math.PI) / 2);
+      if (blend < 1) start(upper ? mid : base, a, rate);
+      if (blend > 0) start(upper ? full : mid, b, rate);
     },
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),
-    score: (rate: number) => start(sounds.score, effects, rate),
+    collapse: (rate: number) => start(sounds.collapse, scene.contact.input, rate),
     silence() {
       outdoors.stop();
       stopEffects();

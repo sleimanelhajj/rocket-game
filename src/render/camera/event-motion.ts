@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from '@/config/progression';
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three/webgpu';
 
 type Event = 'launch' | 'impact';
@@ -18,8 +19,17 @@ export function eventMotion(camera: PerspectiveCamera) {
     changed = false;
   }
   return {
-    start(type: Event, at: { x: number; y: number; z: number }) {
+    start(
+      type: Event,
+      at: { x: number; y: number; z: number },
+      levels?: { warhead: number; radius: number },
+    ) {
       cue = cues[type];
+      if (type === 'impact' && levels) {
+        // The automatic impact camera can sit hundreds of metres back on the widest effects.
+        const gain = (levels.warhead + levels.radius) / (2 * MAX_LEVEL);
+        cue = { duration: 0.48 + 0.7 * gain, pitch: 0.008 + 0.032 * gain, reach: 30 + 1450 * gain };
+      }
       elapsed = 0;
       source.set(at.x, at.y, at.z);
     },
@@ -38,6 +48,7 @@ export function eventMotion(camera: PerspectiveCamera) {
       changed = true;
       camera.rotateX(scale * Math.cos(49 * elapsed));
       camera.rotateY(scale * 0.38 * Math.sin(73 * elapsed));
+      if (cue.pitch > cues.impact.pitch) camera.rotateZ(scale * 0.23 * Math.sin(33 * elapsed));
     },
     restore,
     reset() {

@@ -13,9 +13,10 @@ export function flightView(
   mode: CameraChoice,
   seconds: number,
   terrain: GroundHeightFn,
+  length = 5.6,
 ) {
   const eye = camera.position;
-  const fit = Math.max(1, 0.9 / camera.aspect);
+  const fit = Math.max(1, 0.9 / camera.aspect) * Math.max(0.75, length / 9);
   forward.set(0, 0, 1).applyQuaternion(pose.orientation);
   if (mode === 'orbit') {
     const azimuth = seconds * 0.32 + 0.65;

@@ -168,13 +168,15 @@ export function getGraphicsSettings(tier: QualityTier, overrides: GraphicsOverri
 export interface DeviceHints {
   /** True for touch-first devices (matchMedia('(pointer: coarse)')). */
   readonly coarsePointer: boolean;
-  /** navigator.hardwareConcurrency (may be undefined). */
+  /** Browser-provided estimates. Memory is in GiB. */
+  readonly deviceMemory?: number | undefined;
   readonly hardwareConcurrency?: number | undefined;
 }
 
 export function suggestQualityTier(hints: DeviceHints): QualityTier {
-  // measured GPU time: high ≈ medium on desktops (renderer.md §5), so every desktop starts on high
-  return hints.coarsePointer ? 'low' : 'high';
+  const { hardwareConcurrency: cores, deviceMemory: memory } = hints;
+  if (hints.coarsePointer || (cores && cores <= 4) || (memory && memory <= 4)) return 'low';
+  return cores && cores <= 6 ? 'medium' : 'high';
 }
 
 /** Bound the backing buffer of large screens. Fixed-resolution overrides stay exact. */

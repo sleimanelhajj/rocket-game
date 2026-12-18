@@ -1,5 +1,11 @@
 # HUD (in-flight heads-up display)
 
+> 2026-12-18 · Implemented the desktop neutral ring in src/ui/hud/hud.tsx with a diameter matching the configured mouse dead zone. When enabled, wheel roll appears in the steering hint in src/ui/hud/career-hud.tsx.
+
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Show the current objective, optional approaching unit and remaining hull. Show overload effects by handling consequence.
+>
+> Owner files include `src/ui/hud/{target-marker,career-hud}.tsx, src/ui/hud/format.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
@@ -78,7 +84,7 @@ factor. Group thousands with commas. Reuse this format for the [results and gara
 The economy always pays per whole metre, independent of display units. Retain the signed dollar
 amount for both settings.
 Before launch (`prelaunch` in flight), show an angle slider 0–85° above the horizon, 1° steps, starting
-at 20°, and a Launch button. The keyboard hint follows the active binding, initially Space.
+at 20°, and a Launch button. Use the [mouse and touch controls](controls.md#campaign-controls) and show mouse thrust directions in flight.
 Keep the touch throttle accessible. Stop pointer presses at the launch panel so they do not also
 activate touch flight controls. Remove the panel during pause, in flight after launch, and on results.
 Show the current arcade G reading and
@@ -86,8 +92,8 @@ Structure limit. The [career](career.md) starts at 7 G and the second upgrade co
 9 G arcade scale. Show OVER LIMIT only when the displayed tenth exceeds the current limit.
 Equality, including 7.0 / 7 G and 9.0 / 9 G, has a normal tone. Reserve space below the top bar for side
 readouts on narrow devices, isolate the Pause button from touch, and show full throttle immediately on retry.
-After sustained overload, replace the phase text with one compact warning naming the lost part.
-Controls ranges 0, 1–13, 14–27 and 28–40 show “TIP LOST”, “FIN LOST”, “FIN LOST” and “WING LOST”
+After sustained overload, replace the phase text with one compact warning describing the effect.
+Controls ranges 0, 1–13, 14–27 and 28–40 show “THRUST REDUCED”, “STEERING DAMAGED”, “STEERING DAMAGED” and “GLIDE DAMAGED”
 respectively. Continue showing the live throttle and fuel gauges and touch controls during
 the `damaged` phase. Damage does not imply loss of power or controls.
 Use “IMPACT” when the run reaches `crashed`. Suppress the secondary fuel message for those two

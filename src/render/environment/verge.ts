@@ -151,6 +151,7 @@ function bed(coast: boolean) {
   const shapes = [gravel(0, coast), gravel(4, coast), tuft(coast, true, 93), tuft(coast, false, 891)];
   const batches = shapes.map((g, i) => {
     const m = new InstancedMesh(g, i < 2 ? mineral : vegetation, sizes[i]!);
+    m.userData.impactKind = i < 2 ? 'rock' : 'grass';
     m.count = 0;
     m.receiveShadow = true;
     m.castShadow = coast;

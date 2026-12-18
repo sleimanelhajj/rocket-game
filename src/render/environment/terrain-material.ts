@@ -71,7 +71,7 @@ export function createSmoothTerrainGeometry(
   g.setAttribute('normal', new BufferAttribute(d.normals, 3));
   g.setAttribute('splat', new BufferAttribute(d.splat, 4));
   g.setAttribute('drainage', new BufferAttribute(d.drainage, 2));
-  if (masks) depositSource.set(g, masks.deposit);
+  if (masks) depositSource.set(g, { deposit: masks.deposit, seaLevelM, layers });
   g.setIndex(new BufferAttribute(d.indices, 1));
   g.computeBoundingSphere();
   return g;
@@ -91,7 +91,7 @@ const SETS = [
   'scree',
 ] as const;
 type Scan = (typeof SETS)[number];
-const SIZE = 1024;
+const SIZE = import.meta.env.PROD ? 512 : 1024;
 
 /** Packing the layers into arrays leaves samplers free for the sky probe and shadows. */
 function readArray(data: Uint8Array, color: boolean) {

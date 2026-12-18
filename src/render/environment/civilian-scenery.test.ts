@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, MeshBasicMaterial, Scene, Matrix4, type InstancedMesh, type Mesh } from 'three/webgpu';
+import { BoxGeometry, MeshBasicMaterial, Scene, Matrix4, InstancedMesh, type Mesh } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { vi } from 'vitest';
 import {
@@ -20,6 +20,7 @@ import {
   plotSurfaces,
 } from './civilian-plots';
 import { registerVillagePlants, createCivilianScenery } from './civilian-scenery';
+import { setTreeStrikes } from './tree-strikes';
 
 const bytes = (file: string) => new Uint8Array(readFileSync('public/assets/' + file)).buffer;
 const meta = JSON.parse(readFileSync('public/assets/terrain/island-01.json', 'utf8')) as HeightmapMeta;
@@ -32,9 +33,13 @@ const world = createDistanceWorld(
 );
 
 it('keeps the plots dry, clear of existing routes, reserved for buildings and distributed from start to finish', () => {
-  expect(civilianPlots.some((p) => p.z > 51000)).toBe(true);
-  expect(civilianPlots.some((p) => p.z < -6000)).toBe(true);
-  expect(onCivilianSite(0, 52000)).toBe(false);
+  for (const kind of ['village', 'farm', 'wind'])
+    expect(civilianPlots.filter((p) => p.kind === kind)).toHaveLength(8);
+  const buildings = civilianPlots.flatMap(plotBuildings).filter((b) => b.model !== 'Rotor');
+  expect(buildings).toHaveLength(336);
+  expect(civilianPlots[0]).toEqual({ x: -400, z: 25260, kind: 'village', bend: 36 });
+  expect(civilianPlots.some((p) => p.z < -3000)).toBe(true);
+  expect(onCivilianSite(0, 26000)).toBe(false);
   for (const plot of civilianPlots) {
     for (const { x, z, model, yaw } of plotBuildings(plot)) {
       const width = model === 'GrainStore' ? 17 : model === 'Turbine' || model === 'Rotor' ? 6 : 10;
@@ -44,6 +49,7 @@ it('keeps the plots dry, clear of existing routes, reserved for buildings and di
             x + dx * Math.cos(yaw) + dz * Math.sin(yaw),
             z - dx * Math.sin(yaw) + dz * Math.cos(yaw),
           );
+          expect(ground).toBeGreaterThan(world.seaLevel);
           expect(
             Math.abs(world.groundHeightAt(x, z) - ground),
             model + ' at ' + JSON.stringify(plot),
@@ -51,7 +57,14 @@ it('keeps the plots dry, clear of existing routes, reserved for buildings and di
         }
       expect(onCivilianSite(x, z)).toBe(true);
       expect(world.groundHeightAt(x, z), JSON.stringify(plot)).toBeGreaterThan(0);
-      expect(onCourseSite(world.targets!, x, z), JSON.stringify(plot)).toBe(false);
+      expect(
+        onCourseSite(
+          world.targets!.filter((t) => t.model !== 'Command'),
+          x,
+          z,
+        ),
+        JSON.stringify(plot),
+      ).toBe(false);
     }
     const surfaces = plotSurfaces(plot, world);
     expect(surfaces.length).toBeGreaterThan(2);
@@ -74,7 +87,15 @@ it('keeps the plots dry, clear of existing routes, reserved for buildings and di
         x += plot.x;
         z += plot.z;
         error = Math.max(error, Math.abs(y - world.groundHeightAt(x, z)));
-        if (y <= 0 || onCourseSite(world.targets!, x, z) || !onCivilianSite(x, z)) {
+        if (
+          y <= 0 ||
+          onCourseSite(
+            world.targets!.filter((t) => t.model !== 'Command'),
+            x,
+            z,
+          ) ||
+          !onCivilianSite(x, z)
+        ) {
           throw new Error('Bad surface at ' + [x, y, z] + ' in ' + JSON.stringify(plot));
         }
       }
@@ -104,7 +125,7 @@ it('releases the optional model if the environment closes during loading', async
   const scene = new Scene();
   const layer = createCivilianScenery(scene, world);
   try {
-    layer.update(true, { x: 0, y: 30, z: 52000 }, 0);
+    layer.update(true, { x: 0, y: 30, z: 26000 }, 0);
     layer.dispose();
     await Promise.resolve();
     expect(dispose).toHaveBeenCalledTimes(1);
@@ -144,13 +165,18 @@ it('loads original art only near active settlements, animates rotors and release
     layer.update(true, here, 0);
     await Promise.resolve();
     layer.update(true, here, 1);
+    expect(scene.getObjectByName('Civilian scenery')!.children).toHaveLength(1);
     const rotor = scene.getObjectByName('Rotor') as InstancedMesh;
+    scene.traverse((node) => {
+      if (node instanceof InstancedMesh) expect(node.userData.impactKind, node.name).toBeTruthy();
+    });
     expect(rotor.isInstancedMesh).toBe(true);
     expect(rotor.count).toBeGreaterThan(1);
     const first = new Matrix4(),
       next = new Matrix4();
     rotor.getMatrixAt(0, first);
     layer.update(true, here, 2);
+    expect(scene.getObjectByName('Civilian scenery')!.children).toHaveLength(2);
     rotor.getMatrixAt(0, next);
     expect(first.equals(next)).toBe(false);
     expect(first.elements.slice(12)).toEqual(next.elements.slice(12));
@@ -223,6 +249,54 @@ it('follows the agricultural parcel seams while keeping trees off roads and hous
   }
 });
 
+it('replants fallen village trees at the same world root when the detail model changes', async () => {
+  const site = civilianPlots.find((p) => p.kind === 'farm')!;
+  const tree = dressVillage(site, world).plants.find((p) => p.model.startsWith('Garden_'))!;
+  const { x, z, model } = tree;
+  const scene = new Scene();
+  const geometry = new BoxGeometry(3, 8, 3);
+  const material = new MeshBasicMaterial();
+  const parts = [{ geometry, material }];
+  registerVillagePlants(
+    scene,
+    async () =>
+      new Map([
+        [model, parts],
+        ['Tree_Broadleaf_' + model.slice(-1) + '_Far', parts],
+      ]),
+  );
+  const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(await art());
+  const layer = createCivilianScenery(scene, world);
+  const focus = { x: site.x, y: world.groundHeightAt(site.x, site.z), z: site.z };
+  const read = () => {
+    const mesh = scene.getObjectByName('Garden ' + model) as InstancedMesh;
+    const pose = new Matrix4();
+    mesh.getMatrixAt(0, pose);
+    return { pose, mesh };
+  };
+  try {
+    setTreeStrikes(scene, [{ x, y: world.groundHeightAt(x, z), z, radius: 3, power: 1 }]);
+    layer.update(true, focus, 0);
+    await Promise.resolve();
+    layer.update(true, focus, 1);
+    await Promise.resolve();
+    const near = read();
+    expect(near.pose.elements[5]).toBeCloseTo(0);
+    layer.update(true, { ...focus, x: site.x + 400 }, 2);
+    await Promise.resolve();
+    const far = read();
+    expect(far.mesh).not.toBe(near.mesh);
+    expect(far.pose).toEqual(near.pose);
+    setTreeStrikes(scene, []);
+    expect(read().pose.elements[5]).toBeGreaterThan(0);
+  } finally {
+    layer.dispose();
+    material.dispose();
+    geometry.dispose();
+    load.mockRestore();
+  }
+});
+
 it('retains every bush at the same transform across the hedge transition', async () => {
   const gltf = await art();
   const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
@@ -266,5 +340,16 @@ it('retains every bush at the same transform across the hedge transition', async
     material.dispose();
     geometry.dispose();
     load.mockRestore();
+  }
+});
+
+it('keeps the opening clock tower visible above the terrain from the pad', () => {
+  const tower = plotBuildings(civilianPlots[0]!).find((b) => b.model === 'ClockTower')!;
+  const pad = world.launchPad;
+  const top = world.groundHeightAt(tower.x, tower.z) + 39;
+  for (let i = 1; i < 100; i++) {
+    const t = i / 100;
+    const ground = world.groundHeightAt(tower.x * t, pad.z + t * (tower.z - pad.z));
+    expect(ground).toBeLessThan(pad.heightM + t * (top - pad.heightM));
   }
 });

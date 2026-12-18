@@ -10,10 +10,12 @@ import { createFlatMaterial } from '@/render/materials';
 import { buildMissileProfile } from './missile-profile';
 import { createExhaustFlame, type ExhaustFlame } from './exhaust-flame';
 import { socketPositionInModel } from './vehicle-placement';
+import { createFleet } from './fleet';
+import type { Track } from '@/config/career';
 import { createSpentBoosters } from './spent-booster';
 
 export interface MissileVisualState {
-  readonly snapshot: KinematicSnapshot;
+  readonly snapshot: KinematicSnapshot & { ageS?: number };
   readonly throttle: number;
   readonly engineOn: boolean;
   readonly visible: boolean;
@@ -25,6 +27,10 @@ export interface MissileVisualState {
   readonly boosterAttached?: boolean;
   /** Seeking a presentation must not advance the live debris clock. */
   readonly replay?: boolean;
+  vehicle?: number;
+  preview?: { track: Track | 'vehicle' | null; time: number };
+  steering?: { pitch: number; yaw: number; roll: number };
+  damaged?: boolean;
 }
 
 export interface MissileView {
@@ -50,7 +56,12 @@ interface Staging {
 
 const LOCAL_EXHAUST_DIR = new Vector3(0, 0, -1);
 
-function wrapView(object: Group, flame: ExhaustFlame, staging: Staging, disposeModel: () => void): MissileView {
+function wrapView(
+  object: Group,
+  flame: ExhaustFlame,
+  staging: Staging,
+  disposeModel: () => void,
+): MissileView {
   object.add(flame.object);
   const spent = createSpentBoosters();
   let attached = true;
@@ -58,18 +69,30 @@ function wrapView(object: Group, flame: ExhaustFlame, staging: Staging, disposeM
   return {
     object,
     debris: spent.root,
-    update({ snapshot, throttle, engineOn, visible, timeS, propulsion, boosterAttached = true, replay = false }) {
+    update({
+      snapshot,
+      throttle,
+      engineOn,
+      visible,
+      timeS,
+      propulsion,
+      boosterAttached = true,
+      replay = false,
+    }) {
       object.visible = visible;
       object.position.copy(snapshot.position);
       object.quaternion.copy(snapshot.orientation);
       object.updateMatrixWorld();
       if (staging.booster) {
-        if (!replay && attached && !boosterAttached && visible) spent.separate(staging.booster, snapshot.velocity);
+        if (!replay && attached && !boosterAttached && visible)
+          spent.separate(staging.booster, snapshot.velocity);
         staging.booster.visible = boosterAttached;
       }
       if (!replay) attached = boosterAttached;
       const mode = propulsion ?? (engineOn ? 'booster' : 'off');
-      flame.object.position.copy(mode === 'cruise' || !staging.booster ? staging.cruiseNozzle : staging.boosterNozzle);
+      flame.object.position.copy(
+        mode === 'cruise' || !staging.booster ? staging.cruiseNozzle : staging.boosterNozzle,
+      );
       flame.update(throttle, engineOn && mode !== 'off', timeS, mode === 'cruise' ? 'turbofan' : 'rocket');
       object.updateMatrixWorld();
       if (!replay) {
@@ -101,6 +124,7 @@ function wrapView(object: Group, flame: ExhaustFlame, staging: Staging, disposeM
  * template), so dispose() only frees the flame.
  */
 export function createGlbMissileView(template: Object3D): MissileView {
+  if (template.getObjectByName('Grad')) return createFleet(template);
   const object = new Group();
   object.name = 'missile';
   const model = template.clone(true);

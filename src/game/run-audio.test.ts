@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { signal } from '@preact/signals';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { TARGETS } from '@/config/target-course';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
+import { DEFAULT_CAREER, VEHICLES } from '@/config/career';
 import { createUiStateStore } from './stores';
 import { createRunAudio } from './run-audio';
 import { synthesize } from './run-audio-buffers';
@@ -65,9 +67,65 @@ const flight = {
   cause: 'ground',
 } as const;
 const crash = { ...flight, engineOn: false, phase: 'crashed' } as const;
+
+it.each([44100, 48000, 96000])('builds a progressively stronger body and distant roll at %i Hz', (rate) => {
+  const bank = synthesize(rate);
+  const stops = bank.blasts.flat();
+  expect(stops).toHaveLength(15);
+  stops.forEach((stop, index) => {
+    stop.forEach((samples, channel) => {
+      const previous = stops[index - 1]?.[channel];
+      const energy = (data: Float32Array, start: number, end: number) =>
+        data.subarray(start * rate, end * rate).reduce((sum, value) => sum + value * value, 0);
+      if (previous)
+        for (const [start, end, ratio] of [
+          [0, 0.25, 1.1],
+          [0.25, 1, 1.25],
+          [1, 1.9, 1.25],
+          [0, 2.35, 1.35],
+        ] as const)
+          expect(energy(samples, start, end), 'stop ' + index + ' at ' + start).toBeGreaterThan(
+            ratio * energy(previous, start, end),
+          );
+      expect(samples.every((s) => Math.abs(s) <= 1)).toBe(true);
+      expect(samples.at(-1)).toBeCloseTo(0);
+      expect(samples.length / rate / 0.97).toBeLessThan(2.5);
+    });
+  });
+});
+
+it('reaches three distinct cached stops per vehicle and keeps water independent', () => {
+  const { audio, ctx, play, ui } = setup();
+  play();
+  const unique = new Set<AudioBuffer>();
+  const water = new Set<AudioBuffer>();
+  VEHICLES.forEach(({ cap }, vehicle) => {
+    const floor = VEHICLES[vehicle - 1]?.cap ?? 0;
+    function hit(warhead: number, radius: number, splash = false) {
+      ui.pause();
+      ui.restart();
+      const before = bursts(ctx).length;
+      const levels = { ...DEFAULT_CAREER.levels, warhead, radius };
+      audio.update({ ...crash, vehicle, levels, cause: splash ? 'water' : 'ground' });
+      return bursts(ctx).slice(before);
+    }
+    const mid = (floor + cap) / 2;
+    const stops = [floor, mid, cap].map((level) => {
+      const result = hit(level, level);
+      expect(result).toHaveLength(1);
+      unique.add(result[0]!);
+      return result[0]!;
+    });
+    expect(hit(0, 40)).toEqual(stops.slice(0, 2));
+    expect(hit(40, 0)).toEqual(stops.slice(1));
+    water.add(hit(cap, cap, true)[0]!);
+  });
+  expect(unique.size).toBe(15);
+  expect(water.size).toBe(1);
+});
 const gesture = () => window.dispatchEvent(new Event('pointerdown'));
 const cleanup: Array<() => void> = [];
-function setup(ambient?: () => boolean) {
+function setup(ambient?: () => boolean, muted = signal(false)) {
   const ctx = new Context();
   const ctor = vi.fn(
     class {
@@ -79,7 +137,7 @@ function setup(ambient?: () => boolean) {
   vi.stubGlobal('AudioContext', ctor);
   const ui = createUiStateStore();
   const settings = signal(DEFAULT_SETTINGS);
-  const audio = createRunAudio(ui, settings, ambient);
+  const audio = createRunAudio(ui, settings, ambient, muted);
   cleanup.push(audio.dispose);
   function play() {
     ui.openGarage();
@@ -298,7 +356,7 @@ it.each([44_100, 48_000, 96_000])(
     ctx.sampleRate = rate;
     play();
     audio.update({ ...flight, crossedMach: true });
-    audio.update({ ...crash, crossedMach: true });
+    audio.update({ ...crash, vehicle: 3, crossedMach: true });
     const sounds = bursts(ctx);
     expect(sounds).toHaveLength(2);
     const boom = sounds[0]!;
@@ -329,6 +387,34 @@ it.each([44_100, 48_000, 96_000])(
   },
 );
 
+it.each(['Tank', 'Barracks', 'Headquarters', 'Hangar'])('plays only physical sounds on %s hits', (model) => {
+  const { audio, ctx, play } = setup();
+  play();
+  const hit = { ...TARGETS[0]!, model, x: 1, y: 2, z: 3, range: 4 };
+  audio.update({ ...crash, hit });
+  expect(bursts(ctx).map((b) => b.duration)).toEqual([2.35]);
+  audio.propBurst();
+  audio.propBurst();
+  expect(bursts(ctx).map((b) => b.duration)).toEqual(model === 'Tank' ? [2.35, 1.15] : [2.35, 1.15, 2.1]);
+  if (model !== 'Tank') {
+    audio.collapse();
+    const sounds = bursts(ctx);
+    expect(sounds).toHaveLength(3);
+    expect(sounds[2]!.duration).toBe(2.1);
+    expect(rms(sounds[2]!, 0.5, 0.95)).toBeGreaterThan(0.06);
+    expect(rms(sounds[2]!, 1.1, 1.35)).toBeGreaterThan(0.015);
+    expect(rms(sounds[2]!, 2.04, 2.1)).toBeLessThan(0.005);
+  }
+});
+it('layers one collapse on a scenery impact without any score sample', () => {
+  expect(synthesize(44100)).not.toHaveProperty('score');
+  const { audio, ctx, play } = setup();
+  play();
+  audio.update(crash);
+  audio.collapse();
+  audio.collapse();
+  expect(bursts(ctx).map((b) => b.duration)).toEqual([2.35, 2.1]);
+});
 it('uses a distinct cached prop cue on the secondary flash and respects mute and pause', () => {
   const { audio, ctx, play, settings, ui } = setup();
   play();
@@ -479,27 +565,23 @@ it('anchors ignition and impact, follows the camera and moves the audible engine
   }
 });
 
-it('plays a single dry chime per new score and stops only the muted channel', () => {
+it('stops only the muted channel without playing score cues in flight', () => {
   const { audio, ctx, play, settings } = setup(() => true);
   play();
   audio.environment(50, 0);
   const wind = ctx.createBufferSource.mock.results[0]?.value;
-  audio.update(flight, 1);
-  audio.update(flight, 1);
+  audio.update(flight);
+  audio.update(flight);
   const engine = ctx.createBufferSource.mock.results.find((s) => s.value.loop && s.value !== wind)?.value;
-  const [ping] = bursts(ctx);
-  expect(ping?.duration).toBeCloseTo(0.48);
-  expect(rms(ping!, 0, 0.08)).toBeGreaterThan(0.02);
+  expect(bursts(ctx)).toHaveLength(0);
   settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0 };
   expect(engine.stop).toHaveBeenCalledOnce();
   expect(wind.stop).not.toHaveBeenCalled();
-  audio.update(flight, 2);
+  audio.update(flight);
   settings.value = { ...DEFAULT_SETTINGS, ambienceVolume: 0 };
   expect(wind.stop).toHaveBeenCalledOnce();
-  audio.update(flight, 2);
-  expect(bursts(ctx)).toHaveLength(1);
-  audio.update(flight, 3);
-  expect(bursts(ctx)[1]).toBe(ping);
+  audio.update(flight);
+  expect(bursts(ctx)).toHaveLength(0);
 });
 
 it('drops interrupted sources without re-triggering queued launches or prop sounds', () => {
@@ -534,4 +616,17 @@ it('closes a partial graph if buffer setup fails and tries again on a later gest
   audio.update(flight);
   expect(ctor).toHaveBeenCalledTimes(2);
   expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+});
+
+it('respects portal mute before and after an audio gesture', () => {
+  const muted = signal(true);
+  const { play, audio, ctor, ctx } = setup(undefined, muted);
+  play();
+  expect(ctor).not.toHaveBeenCalled();
+  muted.value = false;
+  gesture();
+  audio.update(flight);
+  expect(ctx.createBufferSource).toHaveBeenCalled();
+  muted.value = true;
+  expect(ctx.createBufferSource.mock.results[0]?.value.stop).toHaveBeenCalled();
 });

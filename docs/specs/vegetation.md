@@ -1,5 +1,9 @@
 # Vegetation (realistic trees, distance stand-ins, wind, ground cover)
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Use vegetation-01 in production to avoid a second live woodland rebuild. Development can inspect the detailed set.
+>
+> Owner files include `src/render/environment/{scatter,vegetation-models,packed-model}.ts, scripts/runtime-delivery.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |

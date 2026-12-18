@@ -161,11 +161,18 @@ it('upgrades v3 mute and controls without losing them and persists independent c
   const migrated = migrateSettings({ version: 3, data: saved });
   expect(migrated).toMatchObject({ ...saved, effectsVolume: 1, ambienceVolume: 0.65, reducedMotion: false });
   const next = { ...migrated, effectsVolume: 0.3, ambienceVolume: 0, reducedMotion: true };
-  expect(serializeSettings(next).version).toBe(4);
+  expect(serializeSettings(next).version).toBe(5);
   expect(migrateSettings(serializeSettings(next))).toEqual(next);
   expect(sanitizeSettings({ effectsVolume: 2, ambienceVolume: -1, reducedMotion: 1 })).toMatchObject({
     effectsVolume: 1,
     ambienceVolume: 0,
     reducedMotion: false,
   });
+});
+
+it('preserves prior settings and saves an explicit wheel opt-in', () => {
+  const previous = migrateSettings({ version: 4, data: { invertY: true } });
+  expect(previous).toMatchObject({ invertY: true, mouseWheelRoll: false });
+  const enabled = { ...previous, mouseWheelRoll: true };
+  expect(migrateSettings(serializeSettings(enabled))).toEqual(enabled);
 });

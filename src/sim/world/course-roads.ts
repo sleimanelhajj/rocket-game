@@ -9,9 +9,6 @@ type Point = { x: number; z: number; halfWidth: number };
 type HeightAt = IslandWorld['groundHeightAt'];
 const STEP = 8;
 const LEAD_IN = 8;
-const STOP_SHORT = 12;
-const SPEED = 22;
-const BRAKE_SECONDS = 4;
 const TILE = 64;
 const CLEARANCE = 13;
 const tileKey = (ix: number, iz: number) => ix * 65536 + iz;
@@ -20,34 +17,30 @@ const tileKey = (ix: number, iz: number) => ix * 65536 + iz;
 // parallel, narrowing to the two halves of the driveway at the apron edge.
 const APPROACHES = {
   valley: [
-    [-1660, 2090],
-    [-1180, 1850],
-    [-980, 1350],
-    [-680, 980],
-    [-310, 777],
-    [-90, 644],
-    [-18, 480],
+    [-785, 960],
+    [-525, 820],
+    [-225, 740],
+    [-60, 540],
     [-8, 360],
     [-8, 216],
   ],
   ridge: [
-    [6200, -12400],
-    [5500, -11500],
-    [5310, -10040],
-    [4460, -8750],
-    [4500, -7550],
-    [3620, -6420],
-    [3250, -4960],
-    [2560, -3940],
-    [2050, -2480],
-    [1760, -1200],
-    [1570, -490],
-    [1470, 320],
-    [1190, 750],
-    [780, 970],
-    [370, 846],
-    [105, 650],
-    [18, 480],
+    [3100, -6200],
+    [2750, -5750],
+    [2655, -5020],
+    [2230, -4375],
+    [2250, -3775],
+    [1810, -3210],
+    [1625, -2480],
+    [1280, -1970],
+    [1025, -1240],
+    [880, -600],
+    [785, -245],
+    [750, 160],
+    [555, 445],
+    [290, 625],
+    [95, 570],
+    [18, 440],
     [8, 360],
     [8, 216],
   ],
@@ -147,38 +140,7 @@ function buildRoute(points: Point[], heightAt: HeightAt, terrain?: RoadRoute['te
       rightY: heightAt(x + dx, z + dz),
     };
   });
-  const durationS = (length - STOP_SHORT - LEAD_IN) / SPEED + BRAKE_SECONDS / 2;
-  return { rows, length, durationS, terrain, ...indexRoad(rows) };
-}
-
-export function truckPose(route: RoadRoute, seconds: number) {
-  const { rows, durationS, length } = route;
-  const time = clamp(seconds, 0, durationS);
-  const left = durationS - time;
-  const distance =
-    left < BRAKE_SECONDS
-      ? length - STOP_SHORT - (SPEED * left * left) / (2 * BRAKE_SECONDS)
-      : rows[1]!.distance + SPEED * time;
-  let lo = 1,
-    hi = rows.length - 1;
-  while (lo + 1 < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (rows[mid]!.distance <= distance) lo = mid;
-    else hi = mid;
-  }
-  const a = rows[lo]!,
-    b = rows[hi]!;
-  const f = clamp((distance - a.distance) / (b.distance - a.distance), 0, 1);
-  const x = lerp(a.x, b.x, f),
-    z = lerp(a.z, b.z, f);
-  const turn = b.yaw - a.yaw;
-  return {
-    x,
-    z,
-    y: route.terrain?.groundHeightAt(x, z) ?? lerp(a.y, b.y, f),
-    yaw: a.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * f,
-    pitch: lerp(a.pitch, b.pitch, f),
-  };
+  return { rows, length, terrain, ...indexRoad(rows) };
 }
 
 export function attachTruckRoutes(
@@ -227,7 +189,7 @@ function gradeRoads(world: IslandWorld, paths: Map<CourseTarget, Point[]>, base:
   const radius = Math.ceil(reach / cell);
   for (const [truck, path] of paths) {
     const ridge = truck.road === 'ridge' ? ridgeProfile(path, world.groundHeightAt) : undefined;
-    const climb = ridge ? 4650 : 3100;
+    const climb = ridge ? 2400 : 1450;
     let remaining = 0;
     for (let i = path.length - 1; i >= 0; i--) {
       const p = path[i]!;
@@ -263,4 +225,67 @@ function gradeRoads(world: IslandWorld, paths: Map<CourseTarget, Point[]>, base:
       continue;
     heights[k] = lerp(height, heights[k]!, smoothstep(cell * Math.SQRT2 + 12, reach, gap));
   }
+}
+
+/** Shared route samples for the marker, collision model and vehicle. */
+export function truckPose(t: CourseTarget, seconds: number) {
+  if (!t.route) return supplyPose(t, seconds);
+  const { rows, length, terrain } = t.route;
+  const distance = Math.min(length, rows[1]!.distance + seconds * 14);
+  let lo = 1,
+    hi = rows.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1;
+    if (rows[mid]!.distance <= distance) lo = mid;
+    else hi = mid;
+  }
+  const a = rows[lo]!,
+    b = rows[hi]!;
+  const f = (distance - a.distance) / (b.distance - a.distance);
+  const x = lerp(a.x, b.x, f),
+    z = lerp(a.z, b.z, f);
+  const angle = b.yaw - a.yaw;
+  return {
+    x,
+    z,
+    y: terrain?.groundHeightAt(x, z) ?? lerp(a.y, b.y, f),
+    yaw: a.yaw + f * Math.atan2(Math.sin(angle), Math.cos(angle)),
+    pitch: lerp(a.pitch, b.pitch, f),
+  };
+}
+
+// Relative to the plaza centre. Mirror the same rounded circuit for Kilbrae.
+// Street centres are at 108 m intervals east/west and 96 m north/south.
+const radius = 12;
+const bend = (radius * Math.PI) / 2;
+const approach = 17 + bend + 68;
+const lap = 2 * (84 + 168) + 4 * bend;
+function supplyPose(t: CourseTarget, seconds: number) {
+  const side = t.id === 31 ? -1 : 1;
+  const pose = (x: number, z: number, yaw: number) => ({
+    x: t.x + side * (x - 40),
+    z: t.z + (z + 29),
+    y: t.y,
+    yaw: side * yaw,
+    pitch: 0,
+  });
+  const arc = (x: number, z: number, from: number, travel: number) => {
+    const yaw = from + travel / radius;
+    return pose(x - radius * Math.cos(yaw), z + radius * Math.sin(yaw), yaw);
+  };
+  let s = seconds * 8;
+  if (s < 17) return pose(40, -29 + s, 0);
+  if (s < 17 + bend) return arc(52, -12, 0, s - 17);
+  if (s < approach) return pose(52 + s - 17 - bend, 0, Math.PI / 2);
+  s = (s - approach) % lap;
+  // Each half-lap is a straight, a corner, the longer straight and another corner.
+  const back = s >= lap / 2;
+  if (back) s -= lap / 2;
+  const heading = back ? -Math.PI / 2 : Math.PI / 2;
+  if (s < 84) return pose(back ? 204 - s : 120 + s, back ? -192 : 0, heading);
+  s -= 84;
+  if (s < bend) return arc(back ? 120 : 204, back ? -180 : -12, heading, s);
+  s -= bend;
+  if (s < 168) return pose(back ? 108 : 216, back ? -180 + s : -12 - s, back ? 0 : Math.PI);
+  return arc(back ? 120 : 204, back ? -12 : -180, back ? 0 : Math.PI, s - 168);
 }

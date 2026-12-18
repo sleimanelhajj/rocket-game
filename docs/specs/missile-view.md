@@ -1,5 +1,9 @@
 # Missile & Launcher Views
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. The campaign-fleet GLB and the original launcher are the shipping pair. Earlier single-model nodes, finishes and reveals below describe archived artwork.
+>
+> Owner files include `src/render/missile/{fleet,vehicle-models,missile-view}.ts, src/game/campaign-flight.test.ts`.
+
 | Field | Value |
 |---|---|
 | Status | implemented |

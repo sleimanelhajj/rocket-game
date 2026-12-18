@@ -1,5 +1,11 @@
 # Settings
 
+> **2026-12-18 · Implemented** · [Campaign controls](controls.md#campaign-controls) supersede earlier binding behaviour. Keep legacy saved fields for compatibility. Desktop settings expose mouse, pitch and yaw sensitivity, invert Y and Hold or Steps thrust. Only touch devices offer tilt steering.
+>
+> Owner files include `src/config/settings-defaults.ts` and `src/ui/screens/controls-settings.tsx`.
+>
+> 2026-12-18 · Implemented and tested schema v5. Desktop Controls persist a Mouse wheel roll toggle, default off for existing and new players.
+
 | Field | Value |
 |---|---|
 | Status | implemented |
@@ -70,7 +76,7 @@ Language, cloud sync, auto-detecting quality from measured FPS.
 
 ## 8. Schema v3 (implemented)
 Replace sensitivity with pitchSensitivity, yawSensitivity, rollSensitivity (each inherits old value or 1).
-Keep invertY. Add mouseEnabled and gyroEnabled (false), mouseSensitivity (0.004, range 0.001–0.02 step
+Keep invertY. Add mouseEnabled (true for new settings) and gyroEnabled (false), mouseSensitivity (0.004, range 0.001–0.02 step
 0.001), throttleMode ('hold' default or 'steps'), keyboard and gamepad maps from controls §9.
 Migrate v2 without dropping graphics overrides, units, volume or FPS. Accept only supported physical
 KeyboardEvent.code values (letters, digits, arrows, punctuation, numpad, F1–F12, Shift, editing/navigation,

@@ -15,9 +15,9 @@ import { countryValues } from './terrain-countryside';
 type V2 = Node<'vec2'>;
 type F = Node<'float'>;
 
-// One kilometre lookup bins cover the full support of each curved clearing.
+// 512 m lookup bins cover the full support of each curved clearing.
 // The authored districts are disjoint. Store exact metres, not a rasterized edge.
-const BIN = 1024;
+const BIN = 512;
 const WIDTH = 32;
 const HEIGHT = 128;
 export function plotBins() {

@@ -28,14 +28,9 @@ it('retains unmodified contact geometry when a remote sediment patch arrives', (
   lod.refreshSurface();
   lod.update(focus, 8000);
   const after = (lod.group.children as Mesh[]).map((m) => m.geometry);
-  expect(after.filter((g) => before.includes(g))).toHaveLength(3);
-  expect(build).toHaveBeenCalledTimes(5);
-  expect(
-    after
-      .find((g) => !before.includes(g))!
-      .getAttribute('drainage')
-      .getY(0),
-  ).toBe(0.5);
+  expect(after.filter((g) => before.includes(g))).toHaveLength(4);
+  expect(build).toHaveBeenCalledTimes(4);
+  expect(after.map((g) => g.getAttribute('drainage').getY(0)).sort()).toEqual([0, 0, 0, 0.5]);
   lod.dispose();
 });
 

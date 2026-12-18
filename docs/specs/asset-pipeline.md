@@ -1,5 +1,9 @@
 # Art & 3D Asset Pipeline
 
+> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. The five metric models, two aircraft and named animation pivots live in a single Blender scene with vertex colours. Rebuild with Blender 5.3 in background mode from the repository root using --python assets-src/blender/build_campaign.py.
+>
+> Owner files include `assets-src/blender/build_campaign.py, assets-src/campaign-fleet.blend, public/assets/models/campaign-fleet.glb`.
+
 | Field | Value |
 |---|---|
 | Status | draft — awaiting user approval |

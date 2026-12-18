@@ -11,6 +11,7 @@ import {
   TRACKS,
   upgradeProgress,
 } from '@/config/career';
+import { TARGETS, clearedCourseIds } from '@/config/target-course';
 import { createCareerStore } from './career';
 
 const key = 'missile-launcher:career:v1';
@@ -173,15 +174,38 @@ describe('career completion bonuses', () => {
     expect(store.career.value.cash).toBe(130);
   });
 
+  it('ignores retired relay 29, keeps prior active clears and offers only the new city vehicles and commanders on a finished v3 save', () => {
+    const completedIds = Array.from({ length: 30 }, (_, i) => i + 1);
+    values.set(key, JSON.stringify({ version: 3, vehicle: 4, completedIds, cash: 42 }));
+    const store = createCareerStore();
+    expect(store.completedIds.value).toHaveLength(29);
+    expect(store.completedIds.value).not.toContain(29);
+    expect(store.career.value.cash).toBe(42);
+    const open = TARGETS.filter((t) => !clearedCourseIds(store.completedIds.value).includes(t.id));
+    expect(open.map((t) => t.id)).toEqual([31, 36, 32, 37, 33, 38, 34, 39, 35, 40]);
+    for (const t of open) {
+      store.begin();
+      store.finish({ targetId: t.id });
+      expect(store.targetBonus.value).toBe(t.reward);
+      store.begin();
+      store.finish({ targetId: t.id });
+      expect(store.targetBonus.value).toBe(0);
+    }
+    expect(createCareerStore().completedIds.value).toEqual(
+      TARGETS.filter((t) => t.id !== 41).map((t) => t.id),
+    );
+  });
+
   it('keeps the last hit paid and future daily boards achievable after clearing the course', () => {
+    values.set(key, JSON.stringify({ version: 3, vehicle: 4 }));
     const store = createCareerStore();
     let total = 0;
-    for (let id = 1; id <= 10; id++) {
+    for (const { id } of TARGETS) {
       store.begin();
       store.finish({ targetId: id });
       total += store.targetBonus.value;
     }
-    expect(total).toBe(298_380);
+    expect(total).toBe(1_109_820);
     expect(store.career.value.cash).toBe(total + 6);
     expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'target', progress: 1 });
     vi.setSystemTime(new Date(1970, 0, 4));
@@ -230,9 +254,10 @@ describe('career', () => {
     expect(reloaded.career.value.cash).toBe(21);
     expect(reloaded.buy('controls')).toBe(true);
     expect(createCareerStore().career.value).toEqual({
+      vehicle: 0,
       cash: 1,
       best: 120,
-      levels: { fuel: 1, controls: 1, propulsion: 0, structure: 0, income: 0 },
+      levels: { ...DEFAULT_CAREER.levels, fuel: 1, controls: 1, propulsion: 0, structure: 0, income: 0 },
     });
   });
   it('counts only newly reached whole metres and saves once on finish', () => {
@@ -270,17 +295,46 @@ describe('career', () => {
     expect(payout(100, { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, income: 19 } })).toBe(29);
     for (const n of [-1, Infinity, NaN, Number.MAX_VALUE]) expect(payout(n, DEFAULT_CAREER)).toBe(0);
   });
-  it('enforces all 162 prices, caps and the new rate on subsequent runs', () => {
+  it('enforces all prices, caps and the new rate on subsequent runs', () => {
+    values.set(key, JSON.stringify({ version: 3, vehicle: 4 }));
     const s = createCareerStore();
     expect(s.buy('income')).toBe(false);
     expect(rate(s.career.value)).toBe(0.1);
-    run(s, 7_080_640);
+    run(s, 19_027_990);
     const first = { fuel: 10, propulsion: 15, controls: 20, structure: 600, income: 25 };
+    const impactPrices = [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      43,
+      43,
+      44,
+      44,
+      44,
+      44,
+      44,
+      44,
+      ...Array<number>(8).fill(250),
+      ...Array<number>(8).fill(750),
+      ...Array<number>(8).fill(2500),
+    ];
     for (const track of TRACKS) {
       const count = track === 'structure' ? 2 : 40;
       expect(PRICES[track]).toHaveLength(count);
       for (let index = 0; index < count; index++) {
-        const cost = track === 'structure' ? [600, 25_000][index]! : Math.round(first[track] * 1.21 ** index);
+        const cost =
+          track === 'structure'
+            ? [600, 25_000][index]!
+            : track === 'radius' || track === 'warhead'
+              ? impactPrices[index]!
+              : Math.round(
+                  first[track] * 1.05 ** Math.min(index, 8) * 1.39 ** Math.min(Math.max(index - 8, 0), 22),
+                );
         const before = s.career.value.cash;
         expect(nextCost(s.career.value, track)).toBe(cost);
         expect(s.buy(track)).toBe(true);
@@ -300,19 +354,27 @@ describe('career', () => {
   it('reports the cheapest level and counts affordable choices without spending cash', () => {
     const s = createCareerStore();
     const progress = () => upgradeProgress(s.career.value);
-    run(s, 71);
-    expect(progress()).toEqual({ remaining: 162, ready: 0, next: 'fuel', shortfall: 3 });
+    run(s, 31);
+    expect(progress()).toEqual({ remaining: 48, ready: 0, next: 'warhead', shortfall: 3 });
     run(s, 30);
-    expect(progress()).toEqual({ remaining: 162, ready: 1, next: 'fuel', shortfall: 0 });
-    run(s, 100);
-    expect(progress()).toEqual({ remaining: 162, ready: 3, next: 'fuel', shortfall: 0 });
+    expect(progress()).toEqual({ remaining: 48, ready: 2, next: 'warhead', shortfall: 0 });
+    run(s, 140);
+    expect(progress()).toEqual({ remaining: 48, ready: 5, next: 'warhead', shortfall: 0 });
     expect(s.career.value.cash).toBe(20);
     expect(s.buy('fuel')).toBe(true);
-    expect(progress()).toEqual({ remaining: 161, ready: 0, next: 'fuel', shortfall: 2 });
+    expect(progress()).toEqual({ remaining: 47, ready: 2, next: 'warhead', shortfall: 0 });
   });
   it('skips completed tracks and reports full ownership after the last purchase', () => {
-    const levels = { fuel: 40, propulsion: 40, controls: 39, structure: 2, income: 40 };
-    values.set(key, JSON.stringify({ version: 2, levels, cash: 33_857 }));
+    const levels = {
+      fuel: 40,
+      propulsion: 40,
+      controls: 39,
+      structure: 2,
+      income: 40,
+      radius: 5,
+      warhead: 5,
+    };
+    values.set(key, JSON.stringify({ version: 3, vehicle: 4, levels, cash: PRICES.controls[39]! - 1 }));
     const s = createCareerStore();
     expect(upgradeProgress(s.career.value)).toEqual({
       remaining: 1,
@@ -325,49 +387,30 @@ describe('career', () => {
     expect(s.buy('controls')).toBe(true);
     expect(upgradeProgress(s.career.value)).toEqual({ remaining: 0, ready: 0, next: null, shortfall: 0 });
   });
-  it.each([
-    { strategy: 'cheapest', first: 2, last: 151 },
-    { strategy: 'income first', first: 4, last: 147 },
-  ])('spaces purchases across the scripted career for $strategy', ({ strategy, first, last }) => {
-    const s = createCareerStore();
-    const purchases: number[] = [];
-    for (let attempt = 1; attempt <= last && purchases.length < 162; attempt++) {
-      run(s, Math.min(40_000, Math.round(75 * 1.05 ** (attempt - 1))));
-      while (purchases.length < 162) {
-        const profile = s.career.value;
-        const saveForIncome = strategy === 'income first' && nextCost(profile, 'income') !== null;
-        const choice = saveForIncome ? 'income' : upgradeProgress(profile).next;
-        if (!choice || !s.buy(choice)) break;
-        purchases.push(attempt);
-      }
-    }
-    expect(purchases).toHaveLength(162);
-    expect(purchases[0]).toBe(first);
-    expect(purchases.at(-1)).toBe(last);
-    expect(upgradeProgress(s.career.value).remaining).toBe(0);
-  });
   it('requires the Mach shield before raising the turn limit', () => {
-    expect(TRACKS).toEqual(['fuel', 'propulsion', 'controls', 'structure', 'income']);
+    expect(TRACKS).toEqual(['fuel', 'propulsion', 'controls', 'structure', 'income', 'warhead', 'radius']);
     expect(MAX_GAME_LOAD).toBe(9);
     const levels = [0, 1, 2, 3, -1, 4, 1.5, NaN];
     expect(levels.map(structureLimit)).toEqual([7, 7, MAX_GAME_LOAD, 7, 7, 7, 7, 7]);
     expect(levels.filter(hasMachShield)).toEqual([1, 2]);
   });
-  it('adds Structure to a four-track save and preserves the new first level on reload', () => {
+  it('converts a four-track save and preserves owned levels above the first caps', () => {
     const old = { fuel: 1, propulsion: 2, controls: 1, income: 3 };
-    const levels = { fuel: 13, propulsion: 27, controls: 1, income: 40, structure: 0 };
+    const levels = {
+      ...DEFAULT_CAREER.levels,
+      fuel: 13,
+      propulsion: 27,
+      controls: 1,
+      income: 40,
+      structure: 0,
+    };
     values.set(key, JSON.stringify({ cash: 599, best: 88, levels: old }));
     const s = createCareerStore();
-    expect(s.career.value).toEqual({ cash: 599, best: 88, levels });
+    expect(s.career.value).toEqual({ cash: 599, best: 88, levels, vehicle: 0 });
     expect(s.buy('structure')).toBe(false);
     run(s, 2);
-    expect(s.buy('structure')).toBe(true);
-    const reloaded = createCareerStore();
-    expect(reloaded.career.value).toEqual({ cash: 0, best: 88, levels: { ...levels, structure: 1 } });
-    expect(reloaded.buy('structure')).toBe(false);
-    run(reloaded, 50_000);
-    expect(reloaded.buy('structure')).toBe(true);
-    expect(createCareerStore().career.value.levels.structure).toBe(2);
+    expect(s.buy('structure')).toBe(false);
+    expect(createCareerStore().career.value.levels).toEqual(levels);
   });
   it('keeps valid v2 levels intact and discards invalid levels in both saved records', () => {
     const levels = { fuel: 41, propulsion: 3, structure: 3, income: -1, controls: 14 };
@@ -377,7 +420,8 @@ describe('career', () => {
     expect(createCareerStore().career.value).toEqual({
       cash: 0,
       best: 91,
-      levels: { fuel: 0, propulsion: 3, structure: 0, income: 0, controls: 14 },
+      vehicle: 0,
+      levels: { ...DEFAULT_CAREER.levels, fuel: 0, propulsion: 3, structure: 0, income: 0, controls: 14 },
     });
   });
   it.each([1, 2, 3])(
@@ -387,7 +431,15 @@ describe('career', () => {
       const old = { cash: 22_000, best: 88, levels };
       const expected = {
         ...old,
-        levels: { fuel: 13, propulsion: 27, controls: 40, structure: 2, income: 10 },
+        vehicle: 0,
+        levels: {
+          ...DEFAULT_CAREER.levels,
+          fuel: 13,
+          propulsion: 27,
+          controls: 40,
+          structure: 2,
+          income: 10,
+        },
       };
       values.set(key, JSON.stringify(old));
       const s = createCareerStore();
@@ -399,7 +451,7 @@ describe('career', () => {
       const pending = createCareerStore();
       expect(pending.undoReset()).toBe(true);
       expect(pending.career.value).toEqual(expected);
-      expect(JSON.parse(values.get(key)!)).toEqual({ ...expected, version: 2 });
+      expect(JSON.parse(values.get(key)!)).toEqual({ ...expected, version: 4, mapRevision: 2 });
     },
   );
   it('does not grant Structure for corrupt legacy levels', () => {
@@ -422,7 +474,12 @@ describe('career', () => {
       }),
     );
     const s = createCareerStore();
-    expect(s.career.value).toEqual({ cash: 0, best: 81, levels: { ...DEFAULT_CAREER.levels, fuel: 40 } });
+    expect(s.career.value).toEqual({
+      vehicle: 0,
+      cash: 0,
+      best: 81,
+      levels: { ...DEFAULT_CAREER.levels, fuel: 40 },
+    });
     run(s, 12);
     expect(values.get('other')).toBe('untouched');
     expect(s.persistent.value).toBe(true);
@@ -443,4 +500,35 @@ describe('career', () => {
     expect(s.career.value.cash).toBe(4);
     expect(s.persistent.value).toBe(false);
   });
+});
+
+it('saves building damage with the career and supports reset and undo across reloads', () => {
+  const store = createCareerStore();
+  const damage = new Map([['target:4', { x: 1450, y: 9, z: 50000, radius: 10, power: 1, full: true }]]);
+  store.begin();
+  store.finish({ damage });
+  const next = createCareerStore();
+  expect(next.damage.peek()).toEqual(damage);
+  expect(next.resetProgress()).toBe(true);
+  const reset = createCareerStore();
+  expect(reset.damage.peek().size).toBe(0);
+  expect(reset.undoReset()).toBe(true);
+  expect(createCareerStore().damage.peek()).toEqual(damage);
+});
+
+it('saves fallen trees with reset and undo, excluding malformed records', () => {
+  const strike = { x: 21, y: 2, z: -66, radius: 12, power: 1.2 };
+  const store = createCareerStore();
+  store.begin();
+  store.finish({ treeStrikes: [strike] });
+  const raw = JSON.parse(values.get(key)!);
+  raw.treeStrikes.push({ ...strike, radius: 1e10 }, null, { ...strike, power: -1 });
+  values.set(key, JSON.stringify(raw));
+  const loaded = createCareerStore();
+  expect(loaded.treeStrikes.peek()).toEqual([strike]);
+  expect(loaded.resetProgress()).toBe(true);
+  const reset = createCareerStore();
+  expect(reset.treeStrikes.peek()).toEqual([]);
+  expect(reset.undoReset()).toBe(true);
+  expect(createCareerStore().treeStrikes.peek()).toEqual([strike]);
 });

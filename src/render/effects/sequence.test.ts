@@ -83,7 +83,7 @@ it('fits a single dark patch to a slope once, keeps it on pause and reserves foa
   mark.updateWorldMatrix(true, false);
   for (let i = 0; i < verts.count; i++) {
     const p = new Vector3().fromBufferAttribute(verts, i).applyMatrix4(mark.matrixWorld);
-    expect(p.y - slope(p.x, p.z)).toBeCloseTo(0.055, 4);
+    expect(p.y - slope(p.x, p.z)).toBeCloseTo(0.29, 4);
   }
   slope.mockClear();
   fx.update(pose(29, false), 0, eye);

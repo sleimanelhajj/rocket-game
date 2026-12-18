@@ -4,25 +4,25 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
-Select Distance Run from the existing main menu to enter a one-rocket arcade career.
+New players join [the campaign](campaign-flight.md) at the first launch. Returning players use Distance Run.
 Distance Run scales the horizontal course and adds a dedicated camera, sound and speed effects.
 Use game motion in fictional units. No real vehicle parameters.
 
 ## 2. Run
-Start in the garage. Play or retry resets the gate and throttle. The angle persists between runs in
-this session (0–85° relative to the horizon, whole degrees, default 20). Angle editing is locked after
+Play or retry resets the throttle and prepares the current hull. The angle persists between runs in
+this session (0–85° relative to the horizon, whole degrees, default 27). Angle editing is locked after
 departure. Both the launch button and the mapped launch action start a run. Flight controls affect
 the current run only. Record peak horizontal displacement from spawn, never path length. Award on every
 whole metre per career.md in normal career runs. Practice runs leave the saved career untouched.
 Settle at an unprotected first Mach crossing, first contact, boundary exit, restart, quit or page exit.
-Show the explosion or splash for 2.5 seconds of visible playback before presenting the final
-distance and USD earned over the impact scene. Results and purchases preserve the final pose,
+Show the explosion or splash for 3.4 seconds of visible playback before presenting the final
+distance and USD earned in the workshop. Results and purchases preserve the recorded flight,
 run id and totals. Only a deliberate retry returns to the pad. Preserve paid upgrades across reloads.
-Freeze simulation and pending results while paused or in settings. Show the original launch view in the garage.
+Freeze simulation and pending results while paused or in settings. Show the current vehicle in the workshop.
 On pagehide, bank only a partial career run. From flight, return via pause to the menu so a cached page cannot resume a closed run.
 Expose the existing nonnegative height above the current surface as `ArcRun.altitudeM`.
 Share this value between the HUD and [peak summary](flight-history.md) so collecting
@@ -36,7 +36,7 @@ first site is reachable and that a clear can happen before the previous benchmar
 
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
 game with a fixed score threshold of 340 m/s per Mach.
-Use the [20× course](island-environment.md), its pad and surface for both play and display.
+Use the [10× course](island-environment.md), its pad and surface for both play and display.
 At 1,020 m/s one ordinary tick travels at most 17 m on the 200 m terrain grid. Refine
 a contact segment with 10 bisections and keep both snapshots on the final pose.
 
@@ -44,7 +44,7 @@ a contact segment with 10 bisections and keep both snapshots on the final pose.
 |---|---|
 | Fuel | 4 + 0.8 seconds per level of full power, 36 at level 40 |
 | Speed cap | Round `42 × (1020 / 42) ^ (level / 40)` to a whole m/s |
-| Controls unlocks | Horizontal fins at 1, vertical fins at 14, wing at 28, full command response at 40 |
+| Controls unlocks | Pitch at 1, yaw and roll at 14, improved glide at 28, full command response at 40 |
 | Structure | Base 7 G, first purchase permits Mach 1, second raises the game limit to 9 G |
 | Turn warning | Scale from 1 to 9 with actual steering and speed from 180 to 600 m/s. One break after 0.8 s continuously above limit |
 | Full throttle | Smoothly approach the current speed cap from rest. Response goes from 0.85 to 0.22 per second with level. Ease ignition over 0.5 s |
@@ -79,7 +79,7 @@ terminal descent over two seconds with a cubic smoothstep. Climbing, applying po
 or having an active wing glide resets the timer. Preserve the six-second wing benefit
 and its two-second fade before counting. Idle and empty fuel use the same behaviour.
 
-Ease horizontal motion to zero and vertical motion toward a downward pace of 120 game
+Damp horizontal travel exponentially at 0.007/s with glide or 0.016/s otherwise. Ease vertical motion toward a downward pace of 120 game
 m/s plus 7.5 per Propulsion level at 0.25 per second. At level 40 this gives 420 m/s.
 The curve keeps early upgrades below the first Mach threshold even on the longest
 drop and lets the longest max-level climb finish within 210 seconds. The Structure
@@ -89,13 +89,9 @@ purchase has no effect on the pace. Limit any increase in downward speed in this
 movement orientation to the blended motion and keep the HUD speed and actual motion in sync.
 Reapplying power must use the current speed. Releasing it again starts a new coast.
 
-At Controls 0, increase game input response by 10% on all three axes and raise
-the pitch share from 15% to 15.5%. Keep the roll share at 15% and yaw at 0.12/0.65
-so buying the first unlock never lowers either ceiling. Leave every purchased
-level unchanged. From the first
-unlock pitch interpolates from 64% to full over the 40 levels. From the second unlock
-yaw and roll use the same rule starting at 58%. For the turn meter, 0.14 radians of
-player-caused heading change per second fills the turning component. Multiply by the
+Starter pitch, roll and yaw shares are 31%, 30% and 36%. From the first unlock pitch interpolates from 64% to full over the 40 levels. From the second unlock
+yaw and roll use the same rule starting at 58%. A visible player-caused turn at 86% of
+the stronger intact pitch or yaw rate fills the turning component. Multiply by the
 speed fraction and square to compute the share of the eight points above baseline.
 
 The G meter is a rounded, bounded **game score** for a visible change of direction due to
@@ -113,13 +109,9 @@ The 50% hold, fixed Mach threshold and destructive crossing are game rules.
 
 ### 3.1 Local pitch and yaw
 
-At every Controls level, steering follows the displayed roll. A quarter roll turns pitch
+At every Controls level, raw simulation commands follow the displayed roll. Desktop cursor steering compensates for bank before applying those commands. A quarter roll turns pitch
 into a sideways input and yaw into a vertical input. A half roll reverses both. Rotate
-all three local commands together in the same order and direction as in `4870145`. At maximum
-Controls and full power, check the actual change in orientation against `4870145` at equal
-starting pose, speed, fuel fraction and input history. The existing arcade glide, downward
-drift, throttle scaling and straight-up and straight-down limits still apply. Keep
-automatic motion in world space. Roll alone must preserve the path and score 1 G.
+all three local commands together. Use pitch and yaw response 15/s with a 10% starter bonus, and 24/s on release. Roll keeps 8/s and 18/s. In fleet order, handling multipliers are 1, 1.14, 0.91, 0.97 and 0.86. Propulsion response multipliers are 1, 1.08, 0.87, 0.91 and 0.96. Authority grows from rest to 22 m/s. Preserve the existing turn allowance through 180 m/s. From 180 to 600 m/s blend smoothly to 1.2 radians/s for pitch and yaw, with response rising to 20/s and release to 26/s. Keep mouse smoothing and centre precision. At top speed, half a second at 60% of mouse radius should turn the first vehicle with full Controls at least 10 degrees and remain safe when sustained. Roll permits 2.2 radians/s at full authority. Keep automatic motion in world space. Roll alone must preserve the path and score 1 G.
 Use the resulting orientation as the base pose, the forward direction for movement and the
 original local commands for the fin animations. Avoid a sudden flip at vertical.
 
@@ -150,7 +142,7 @@ and start each retry without an offset.
 ## 4. Acceptance
 - [x] Verify a smooth empty-tank pose across all four stages, bank, damage, interpolation,
       pause, impact and retry. Verify that manual idle and powered travel remain unchanged.
-- [x] Compare banked pitch, yaw and mixed inputs with `4870145` in both roll directions and inverted.
+- [x] Check local banked pitch, yaw and mixed inputs in both roll directions and inverted.
 - [x] Verify unrolled controls, roll alone, held input near vertical and release after rolling.
 - [x] Verify practice fuel, manual throttle cuts and restarts, and unchanged ordinary depletion.
 - [x] Verify smooth convergence from above and below the terminal pace, including an idle drop,
@@ -161,7 +153,17 @@ and start each retry without an offset.
 - [x] Test protected and unprotected crossings, including delayed results, payment and retry.
 - [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and command parity.
 - [x] Keep camera framing, pad artwork, explicit retry and menu exit.
-- [x] Exercise the 20× island with real level data and measure career pacing.
+- [x] Exercise the 10× island with real level data and measure career pacing.
+
+## Verification of high-speed steering
+
+2026-12-18 · Implemented and tested across all five vehicles in src/game/arc-mouse.test.ts. Convert cursor directions to local commands before simulation so right remains right in the level chase view during a bank. Keep touch and raw simulation commands bank-relative. Aim for a reversal within 100 ms for every vehicle even with starter controls.
+
+In the previous tuning at 992 m/s with Controls 40 and Structure 1, the fixed-step test held the default mouse
+at 60% radius horizontally. In half a second the turn increased from 3.4° to 11.6°
+and lateral travel from 11.7 m to 43.3 m. After 1.5 seconds the new run held 2.9 G
+and remained intact. The previous run had already lost a control surface.
+Moving to the opposite side reversed the turn in six ticks (100 ms).
 
 ## Verification of empty-tank descents
 
@@ -251,6 +253,10 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- The compact campaign uses the 10× terrain with a 30 km finale. Vehicle flight limits remain unchanged.
+
+- 2026-12-18 — Implemented banked steering, per-vehicle handling, idle carry and the bounded glide. Tomahawk has the glide benefit from purchase. Idle ascent tapers after one second. The grace period for sinking is eight seconds with glide and three otherwise.
 - 2026-12-15 - Restore the fixed-step behaviour from 4870145. Keep Distance Run as the sole playable route.
 - 2026-12-13 — Verified the closer first site and updated the elevation for contacts along the roads.
 - 2026-12-13 — Implemented a 10% faster starter response and a 15.5% pitch share.

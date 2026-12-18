@@ -111,13 +111,59 @@ export class DistanceCamera {
     this.stabilizeRoll();
   }
 
-  /** Follow the last segment once, then hold the eye and FOV through the effect. */
-  impact(finalPosition: Vector3): void {
+  platformImpact(pad: Vector3): void {
+    this.follow = 0;
+    this.camera.position.copy(pad);
+    this.camera.position.y += 8;
+    this.camera.position.z += 22;
+    this.camera.up.copy(UP);
+    this.camera.lookAt(pad);
+  }
+  private readonly blastStart = new Vector3();
+  private readonly blastEye = new Vector3();
+  private readonly blastAim = new Vector3();
+
+  /** Preserve the approach direction, then reveal the extent of a ground collapse. */
+  impact(finalPosition: Vector3, size = 0, age = 0): void {
     if (this.follow > 0) {
       this.displacement.subVectors(finalPosition, this.previousSubject);
       this.camera.position.addScaledVector(this.displacement, this.follow);
       clampAboveGround(this.camera.position, this.groundHeightAt, CAMERA_CONFIG.groundClearanceM);
       this.follow = 0;
+    }
+    if (size > 0) {
+      const { camera, blastEye, blastStart, blastAim } = this;
+      if (age === 0) {
+        blastStart.copy(camera.position);
+        const ground = this.groundHeightAt(finalPosition.x, finalPosition.z);
+        const focusY = Math.max(ground + size * 0.16, (ground + finalPosition.y) * 0.5);
+        blastAim.copy(finalPosition).setY(focusY);
+        blastEye.subVectors(blastStart, finalPosition).setY(0);
+        if (blastEye.lengthSq() < 0.1) blastEye.set(0.3, 0, 1);
+        const range = size * Math.max(1, 0.84 / camera.aspect);
+        blastEye
+          .normalize()
+          .multiplyScalar(range * 1.04)
+          .add(blastAim);
+        blastEye.y = Math.max(finalPosition.y + range * 0.38, focusY + range * 0.63);
+        clampAboveGround(blastEye, this.groundHeightAt, CAMERA_CONFIG.groundClearanceM);
+      }
+      // Get clear of the expanding core immediately on large impacts, then
+      // follow the smoke upward without a second abrupt camera move.
+      const big = MathUtils.smoothstep(size, 30, 150);
+      const blend = this.reducedMotion?.matches ? 1 : 1 - (1 - big * 0.36) * Math.exp(-age * 5.8);
+      camera.position.lerpVectors(blastStart, blastEye, blend);
+      camera.up.copy(UP);
+      this.aim.lerpVectors(finalPosition, blastAim, blend);
+      const rise = this.reducedMotion?.matches ? 0.85 : MathUtils.smoothstep(age, 0.18, 2.6);
+      this.aim.y += size * (0.2 + big * 0.154) * rise;
+      // Widen the final composition to keep the foot and crown in shot.
+      // Portrait already has extra clearance for horizontal spread.
+      const widen = Math.min(1, camera.aspect) * (0.11 + 0.17 * big) * rise;
+      camera.position.addScaledVector(this.lead.subVectors(camera.position, this.aim), widen);
+      clampAboveGround(camera.position, this.groundHeightAt, CAMERA_CONFIG.groundClearanceM);
+      camera.lookAt(this.aim);
+      return;
     }
     this.camera.lookAt(finalPosition);
     this.stabilizeRoll();

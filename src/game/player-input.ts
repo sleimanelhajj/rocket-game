@@ -1,163 +1,65 @@
-/** Flight-only input lifetime and UI edges. Specs: controls §9 and game-composition §2. */
+/** Flight input lifetime. See controls.md. */
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
-import { keyboardCodes } from '@/config/bindings';
 import { CONTROLS_CONFIG } from '@/config/controls';
-import {
-  GamepadSource,
-  GyroSource,
-  InputManager,
-  isButtonNavigation,
-  isRangeAdjustment,
-  KeyboardSource,
-  MouseSource,
-  TouchSource,
-  type GamepadLike,
-} from '@/input';
+import { GyroSource, InputManager, MouseSource, TouchSource } from '@/input';
 import type { UiStore } from './stores';
-
-type PadReader = () => GamepadLike | undefined;
-const DIALOG_KEYS = new Set(['Tab', 'Enter', 'NumpadEnter', 'Space']);
-function browserPadReader(): PadReader {
-  let unavailable = false;
-  return () => {
-    if (unavailable) return undefined;
-    try {
-      return navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? undefined;
-    } catch {
-      // Permissions Policy can disable this API even when getGamepads exists.
-      unavailable = true;
-      return undefined;
-    }
-  };
-}
-
-// A newly assigned button may still be down when settings closes. Wait for release before using it.
-function releasedButtons(read: PadReader) {
-  const blocked = new Set<number>();
-  read()?.buttons.forEach((b, i) => {
-    if (b.pressed || b.value > CONTROLS_CONFIG.gamepad.triggerDeadZone) blocked.add(i);
-  });
-  return () => {
-    const pad = read();
-    if (!pad) {
-      blocked.clear();
-      return [];
-    }
-    if (!blocked.size) return [pad];
-    const buttons = pad.buttons.map((button, index) => {
-      if (!blocked.has(index)) return button;
-      if (!button.pressed && button.value <= CONTROLS_CONFIG.gamepad.triggerDeadZone) blocked.delete(index);
-      return { pressed: false, value: 0 };
-    });
-    return [{ axes: pad.axes, buttons }];
-  };
-}
-
-function flightDevices(root: HTMLElement, canvas: HTMLCanvasElement, s: Settings, read: PadReader) {
-  const touch = new TouchSource(root);
-  const manager = new InputManager([
-    new KeyboardSource(window, keyboardCodes(s.keyboard)),
-    new GamepadSource({
-      config: { ...CONTROLS_CONFIG.gamepad, buttons: s.gamepad },
-      getGamepads: releasedButtons(read),
-    }),
-    touch,
-  ]);
-  manager.setSettings({
-    invertY: s.invertY,
-    pitchSensitivity: s.pitchSensitivity,
-    yawSensitivity: s.yawSensitivity,
-    rollSensitivity: s.rollSensitivity,
-    throttleMode: s.throttleMode,
-  });
-  if (s.mouseEnabled)
-    manager.add(
-      new MouseSource(window, {
-        config: { ...CONTROLS_CONFIG.mouse, enabled: true, sensitivity: s.mouseSensitivity },
-        isLocked: () => document.pointerLockElement === canvas,
-      }),
-    );
-  if (s.gyroEnabled) manager.add(new GyroSource(window, { ...CONTROLS_CONFIG.gyro, enabled: true }));
-  return { manager, touch };
-}
+import type { ControlState } from '@/core';
 
 export function createPlayerInput(
   root: HTMLElement,
   canvas: HTMLCanvasElement,
   ui: UiStore,
   settings: ReadonlySignal<Settings>,
-  read: PadReader = browserPadReader(),
+  onPad: () => boolean = () => false,
+  ready?: ReadonlySignal<boolean>,
+  horizonControls?: (controls: ControlState) => ControlState,
 ) {
-  let devices: ReturnType<typeof flightDevices> | undefined;
+  let mouse: MouseSource | undefined;
+  let manager: InputManager | undefined;
+  let touch: TouchSource | undefined;
   let throttle = CONTROLS_CONFIG.initialThrottle;
-  let pauseHeld = false;
-  const toggle = () => (ui.screen.value === 'flight' ? ui.pause() : ui.resume());
-  function pauseKey(e: KeyboardEvent) {
-    if (ui.screen.value !== 'flight' && ui.screen.value !== 'paused') return;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (e.code !== settings.value.keyboard.pause && e.code !== 'Escape') return;
-    if (isButtonNavigation(e.target, e.code)) return;
-    if (isRangeAdjustment(e.target, e.code)) return;
-    if (ui.screen.value === 'paused' && DIALOG_KEYS.has(e.code)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    toggle();
-  }
-  window.addEventListener('keydown', pauseKey, true);
-
-  const release = () => {
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
-  };
-  async function lock() {
-    try {
-      await canvas.requestPointerLock?.();
-      if (ui.screen.value !== 'flight' || !settings.value.mouseEnabled) release();
-    } catch {
-      // A browser may deny pointer lock. Retain keyboard input and allow another click.
-    }
-  }
-
   const stop = effect(() => {
-    const screen = ui.screen.value;
-    if (screen !== 'paused' && screen !== 'flight') return;
+    if (ready?.value === false || ui.screen.value !== 'flight') return;
     const s = settings.value;
-    pauseHeld = read()?.buttons[s.gamepad.pause]?.pressed ?? false;
-    if (screen !== 'flight') return;
-    const active = flightDevices(root, canvas, s, read);
-    active.manager.resetThrottle(throttle);
-    devices = active;
-    if (s.mouseEnabled) canvas.addEventListener('click', lock);
+    touch = new TouchSource(root);
+    mouse = new MouseSource(canvas, {
+      onPad,
+      wheelRoll: s.mouseWheelRoll,
+      sensitivity: s.mouseSensitivity,
+      repeat: s.throttleMode === 'hold',
+    });
+    // Mouse holds generate timed steps. The touch slider always supplies an absolute value.
+    manager = new InputManager([touch, mouse], {
+      settings: {
+        invertY: s.invertY,
+        pitchSensitivity: s.pitchSensitivity,
+        yawSensitivity: s.yawSensitivity,
+        throttleMode: 'steps',
+      },
+    });
+    if (s.gyroEnabled && window.matchMedia?.('(pointer: coarse)').matches)
+      manager.add(new GyroSource(window, { ...CONTROLS_CONFIG.gyro, enabled: true }));
+    manager.resetThrottle(throttle);
     return () => {
-      canvas.removeEventListener('click', lock);
-      release();
-      active.manager.dispose();
-      devices = undefined;
+      manager?.dispose();
+      manager = undefined;
+      touch = undefined;
+      mouse = undefined;
     };
   });
   return {
     sample(dt: number) {
-      if (ui.screen.value !== 'flight' && ui.screen.value !== 'paused') return null;
-      const pressed = read()?.buttons[settings.value.gamepad.pause]?.pressed ?? false;
-      const rising = pressed && !pauseHeld;
-      pauseHeld = pressed;
-      if (rising) {
-        toggle();
-        return null;
-      }
-      if (!devices) return null;
-      const controls = devices.manager.sample(dt);
+      if (!manager) return null;
+      const controls = manager.sample(dt);
       throttle = controls.throttle;
-      return controls;
+      return mouse?.steering && horizonControls ? horizonControls(controls) : controls;
     },
     resetThrottle() {
       throttle = CONTROLS_CONFIG.initialThrottle;
-      devices?.manager.resetThrottle(throttle);
+      manager?.resetThrottle(throttle);
     },
-    getVisual: () => devices?.touch.getVisual() ?? { stick: null, throttleActive: false },
-    dispose() {
-      stop();
-      window.removeEventListener('keydown', pauseKey, true);
-    },
+    getVisual: () => touch?.getVisual() ?? { stick: null, throttleActive: false },
+    dispose: stop,
   };
 }

@@ -63,6 +63,8 @@ it('runs the worker entry point, transfers the exact result and leaves Play usab
     expect(scope.postMessage.mock.lastCall![0].byteLength).toBe(0);
     worker.onmessage!({ data: reply });
     const wide = await loading;
+    expect(wide.halfExtent).toBe(world.halfExtent * 10);
+    expect(wide.heightfield.cellSizeM).toBe(world.heightfield.cellSizeM * 10);
     expect(wide.heightfield.heights).toBe(reply);
     expect(wide.heightfield).toEqual(expected.heightfield);
     expect(wide.masks).toBe(world.masks);

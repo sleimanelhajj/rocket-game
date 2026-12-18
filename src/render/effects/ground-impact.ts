@@ -98,7 +98,7 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   const turbulence = coarse.rb.sub(0.5).add(fine.rb.sub(0.5).mul(0.31));
   const phase = p.x.mul(4.1).add(seed.mul(28)).sub(time.mul(3.9));
   const curl = vec2(phase.mul(0.6).cos(), phase.sin()).mul(strand.mul(0.097));
-  const warp = turbulence.mul(dust.mul(0.13).add(0.22).add(strand.mul(0.12)));
+  const warp = turbulence.mul(dust.mul(0.1).add(0.29).add(strand.mul(0.14)));
   const warped = uv().add(warp).add(curl).clamp(0.01, 0.99);
   const sprite = vec2(warped.x, warped.y.oneMinus());
   const first = atlas.sheet.sample(sprite.add(index).div(PLUME_COLUMNS));
@@ -113,7 +113,14 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   const open = smoothstep(0.13, 0.81, time.add(seed.mul(0.19))).mul(strand);
   const wear = smoothstep(0.62, 1.63, time).max(dust).max(open);
   const fray = smoothstep(0.21, 0.86, inner.add(folds.mul(1.14)).add(fine.r.sub(0.5).mul(0.52)));
-  const density = coverage.mul(mix(float(1), fray, wear)).mul(smoothstep(0.7, 1, radius).oneMinus());
+  // Pinch the advancing edge of each spray and break up the silhouette
+  // with the same advected fields as the interior. No extra texture reads.
+  const jet = vec2(p.x, p.y.mul(p.x.add(1).mul(strand).mul(0.57).add(1)));
+  const rim = jet.length().sub(folds.mul(0.41)).add(fine.r.sub(0.5).mul(0.17));
+  const density = coverage
+    .mul(mix(float(1), fray, wear.max(0.24)))
+    .mul(smoothstep(0.54, 0.97, rim).oneMinus())
+    .mul(smoothstep(0.91, 1, radius).oneMinus());
   const base = smoothstep(0, height.mul(0.116).add(0.025), clearance);
   // Thin the ground veil towards its ragged outer edge. A little unoccluded
   // haze between the folds keeps small areas from reading as solid islands.
@@ -131,7 +138,7 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   const relief = shade.add(p.x.sub(p.y).mul(0.15)).add(folds.mul(0.16));
   const light = relief.add(sunward.mul(0.42)).add(coverage.oneMinus().mul(0.11)).clamp();
   const ambient = fill.mul(relief.clamp().mul(0.052).add(0.008));
-  const soot = ambient.add(key.mul(light.mul(light).mul(0.155)));
+  const soot = ambient.add(key.mul(light.mul(light).mul(0.215)));
   const earth = vec3(0.31, 0.219, 0.141).mul(fill.mul(0.47).add(key.mul(light.mul(0.65))));
 
   // Hot valleys, dark folded crests and small yellow-white tips. Sharpen the
@@ -143,9 +150,15 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   const orange = ember.mul(ember);
   const gold = orange.mul(orange);
   const peak = smoothstep(1.23, 1.88, core);
-  const fire = vec3(orange.mul(3.48), gold.mul(0.71), gold.mul(gold).mul(0.028)).add(
+  const hot = vec3(orange.mul(3.48), gold.mul(0.71), gold.mul(gold).mul(0.028)).add(
     vec3(1.81, 1.47, 0.49).mul(peak),
   );
+  // A red opening, bright folds at the centre, then a short orange burn.
+  const ignition = smoothstep(0.23, 0.66, time).oneMinus();
+  const crimson = vec3(ember.mul(3.45), gold.mul(0.017), gold.mul(0.002)).add(
+    vec3(1.95, 0.31, 0.038).mul(peak.mul(peak)),
+  );
+  const fire = mix(hot, crimson, ignition);
   const spark = vec3(4.1, 1.12, 0.063).mul(heat).mul(mask);
   const reflected = heat.clamp().mul(shade.oneMinus()).mul(inner);
   const nearCore = smoothstep(1.5, 8.6, proximity).oneMinus();
@@ -185,11 +198,19 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
     get age() {
       return age;
     },
-    start(at: Point3, rng: Rng, pulse?: ReturnType<typeof secondaryPulse>) {
+    start(
+      at: Point3,
+      rng: Rng,
+      pulse?: ReturnType<typeof secondaryPulse>,
+      scale = 1,
+      floor?: number,
+      incoming?: Point3,
+      collapse = false,
+    ) {
       reset();
       atlas.start();
       mesh.position.set(at.x, at.y, at.z);
-      group = createBillows(rng, pulse);
+      group = createBillows(rng, pulse, scale, floor, incoming, collapse);
     },
     update(dt: number, eye: Point3 | undefined, level: EffectsLevel, groundPlane: GroundPlane) {
       if (!group || (mesh.visible && dt <= 0 && level === quality)) return;

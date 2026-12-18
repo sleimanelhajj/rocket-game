@@ -61,3 +61,32 @@ it('admits one optional job per paint window and keeps urgent work ahead of refi
   expect(started).toEqual(['local', 'terrain', 'remote']);
   expect(frames).toHaveLength(0);
 });
+
+it('serves a packed-only build relative to a nested page and skips nonexistent raw requests', () => {
+  const packs = { 'models/test.glb.pack': { original: 'f/test.glb.pack' } };
+  const url = (path: string) => resolveAsset(path, './', packs, 'ultra');
+  expect(url('/assets/models/test.glb.pack')).toBe('./assets/f/test.glb.pack');
+  expect(url('./assets/models/test.glb.pack')).toBe('./assets/f/test.glb.pack');
+  expect(() => url('/assets/models/test.glb')).toThrow('Unavailable packed asset');
+});
+
+it('holds heavy scenery through flight without delaying active targets', async () => {
+  const frames: (() => void)[] = [];
+  const queue = detailQueue((next) => frames.push(next));
+  const started: string[] = [];
+  queue.release();
+  const trees = queue.request(2, true).then(() => started.push('trees'));
+  queue.inFlight(true);
+  frames.shift()!();
+  await Promise.resolve();
+  expect(started).toEqual([]);
+  const target = queue.request(2).then(() => started.push('target'));
+  frames.shift()!();
+  await target;
+  expect(started).toEqual(['target']);
+  expect(frames).toHaveLength(0);
+  queue.inFlight(false);
+  frames.shift()!();
+  await trees;
+  expect(started).toEqual(['target', 'trees']);
+});

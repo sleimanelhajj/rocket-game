@@ -86,3 +86,9 @@ Gameplay damage, audio, HUD state and changes to the vehicle or scenery are sepa
 - 2026-12-12 — Specified the Distance Run presentation cues before implementation.
 - 2026-12-12 — Implemented two lightweight ribbons, transient camera movement and
   a crossing latch. Seven unit tests cover presentation behaviour and lifecycle.
+
+## Sustained supersonic flight — implemented
+
+Owner files — `src/render/effects/{speed-effects,speed-wake}.ts` and adjacent tests. Retain the one-shot crossing. Add sparse tapered air streaks streaming past the periphery above Mach 1. Their length, intensity and motion increase smoothly with speed. Keep the centre clear of streaks for steering. Reuse one mesh. Freeze at zero delta, hide for reduced motion, subsonic flight, impact and menus. Release on disposal.
+
+- 2026-12-18 — Implemented a single reusable mesh for the supersonic wake. Checked the Mach 2.49 cruise view in Chrome and tested visibility, pause and disposal.
