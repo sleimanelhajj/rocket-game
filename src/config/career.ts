@@ -30,11 +30,11 @@ export const VEHICLES = [
   { name: '122mm', price: 0, cap: 8, structure: 0 },
   { name: 'Tomahawk', price: 100, cap: 16, structure: 0 },
   { name: 'Khorramshahr', price: 500, cap: 24, structure: 1 },
-  { name: 'Sejjil', price: 12500, cap: 32, structure: 1 },
-  { name: 'Sarmat', price: 50000, cap: 40, structure: 2 },
+  { name: 'Sejjil', price: 3000, cap: 32, structure: 1 },
+  { name: 'Sarmat', price: 6500, cap: 40, structure: 2 },
 ] as const;
 export const IMPACT_STEPS = 8;
-const IMPACT_PRICES = [50, 350, 2_000, 6_000, 20_000].flatMap((budget) => {
+const IMPACT_PRICES = [160, 500, 2400, 6000, 7000].flatMap((budget) => {
   const base = Math.floor(budget / IMPACT_STEPS);
   const remainder = budget % IMPACT_STEPS;
   return Array.from({ length: IMPACT_STEPS }, (_, i) => (i < IMPACT_STEPS - remainder ? base : base + 1));
@@ -72,18 +72,19 @@ export function canBuyVehicle(profile: Career) {
   );
 }
 
+// Match each eight-level band to the distance earnings of its vehicle.
 const prices = (first: number) =>
   Array.from({ length: MAX_LEVEL }, (_, level) => {
-    // Keep starter upgrades affordable and stop compounding before the final vehicle.
-    const starter = Math.min(level, VEHICLES[0].cap);
-    return Math.round(first * 1.05 ** starter * 1.39 ** (Math.min(level, 30) - starter));
+    const tier = Math.floor(level / VEHICLES[0].cap);
+    const multiplier = [1, 5, 25, 60, 85][tier]!;
+    return Math.round(first * multiplier * 1.05 ** (level % VEHICLES[0].cap));
   });
 
 export const PRICES: Readonly<Record<Track, readonly number[]>> = {
   fuel: prices(10),
   propulsion: prices(15),
   controls: prices(20),
-  structure: [600, 25_000],
+  structure: [600, 3000],
   income: prices(25),
   warhead: IMPACT_PRICES,
   radius: IMPACT_PRICES,

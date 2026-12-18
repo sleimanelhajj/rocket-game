@@ -39,6 +39,17 @@ it('shows only pointer flight controls and retained sensitivity on desktop', () 
   expect(settings.value).toMatchObject({ mouseSensitivity: 0.009, yawSensitivity: 2, throttleMode: 'steps' });
 });
 
+it('switches steering without hiding shared mouse controls', () => {
+  const { settings } = setup();
+  fireEvent.click(screen.getByRole('radio', { name: 'WASD' }));
+  expect(settings.value.steering).toBe('wasd');
+  expect(screen.queryByLabelText(/mouse sensitivity/i)).toBeNull();
+  expect(screen.getByText(/W.*S.*pitch/i)).toBeTruthy();
+  expect(screen.getByText('Right click')).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Mouse' }));
+  expect(screen.getByLabelText(/mouse sensitivity/i)).toBeTruthy();
+});
+
 it('requests gyro access only for enabling, and honours a later disable', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   const request = vi.fn(async () => true);

@@ -2,6 +2,7 @@
 import type { Settings } from '@/config/settings-defaults';
 export function BindingTable({ settings }: { settings: Settings }) {
   const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  const keys = settings.steering === 'wasd';
   const rows = [
     ['Launch', 'Set the angle and select Launch'],
     [
@@ -10,9 +11,11 @@ export function BindingTable({ settings }: { settings: Settings }) {
         ? settings.gyroEnabled
           ? 'Tilt or drag the stick'
           : 'Drag the left stick'
-        : 'Move the mouse away from centre',
+        : keys
+          ? 'W/S pitch · A/D turn'
+          : 'Move the mouse away from centre',
     ],
-    ['Stop steering', touch ? 'Release the stick' : 'Return to the centre ring'],
+    ['Stop steering', touch ? 'Release the stick' : keys ? 'Release the keys' : 'Return to the centre ring'],
     ['More thrust', touch ? 'Slide THR up' : 'Left click'],
     ['Less thrust', touch ? 'Slide THR down' : 'Right click'],
   ];

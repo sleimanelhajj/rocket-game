@@ -32,7 +32,7 @@ water splash) on impact. The ground effect uses an original, locally baked textu
    - Spawn count per frame = distance-based (`trailSpacingM`) + time-based minimum, with a fractional carry so the
      trail stays continuous at any speed or frame rate (`trailSpawnCount`, pure, tested).
    - Spawn positions are spread evenly along the segment travelled this frame (no gaps at 250 m/s).
-   - Each puff: starts small and light grey, slightly orange-lit near the nozzle, grows, drifts up (`buoyancy`) and
+   - Each puff: starts dense and warm white near the nozzle, grows, drifts up (`buoyancy`) and
      with wind, slows by drag, fades out over its lifetime.
 5. **Launch blast** (on `launched`): burst of ground-hugging dust/smoke puffs spreading radially from the launcher,
    plus a short flash of fire particles and a light flash.
@@ -66,6 +66,8 @@ water splash) on impact. The ground effect uses an original, locally baked textu
     engine is off, after reset or behind the camera. Zero elapsed time freezes the ripple.
 
 ### 2.13 Distance Run ground impact
+
+At warhead level 16 and above, show a raised, translucent white pressure front expanding ahead of dust for 0.86 s. Follow the fitted terrain grid with a bright crest and soft trailing edge. Allow one reusable ring draw on every tier, with no additional terrain queries, simulation or audio events. Pause, expire and reset with the impact. Exclude water, midair and out-of-bounds events.
 
 Use one primary event at the interpolated contact point. The two provided video references inform the
 sequence. Take the low outward sweep and rising dark smoke from the first impact in the aerial
@@ -189,9 +191,9 @@ Resolve `ready` on successful decode or failure so tests can wait for a stable c
 | trail.spacingM | 1.6 | m | one puff per this distance |
 | trail.minRatePerS | 30 | 1/s | |
 | trail.lifeS | 4.5 | s | |
-| trail.startColor / endColor | 0.88,0.81,0.71 → 0.55,0.61,0.67 | linear RGB | |
-| trail.startAlpha / cruise fraction | 0.46 / 0.50 | — | × throttle |
-| trail.startSizeM / endSizeM / cruise fraction | 0.86 / 6.6 / 0.76 | m / m / — | |
+| trail.startColor / endColor | 1.21,1.18,1.12 → 0.96,0.99,1.02 | linear RGB | |
+| trail.startAlpha / cruise fraction | 0.76 / 0.74 | — | × throttle |
+| trail.startSizeM / endSizeM / cruise fraction | 1.14 / 7.8 / 0.86 | m / m / — | |
 | trail rise time / initial stretch | 0.044 / 4.4 | s / m | fades into the expanding cloud |
 | trail dispersal jitter / drag response | ±0.60 / 1.35 | m/s / per s | independent per axis, extension decays exponentially |
 | camera fade | 1.8 → 6.2 + 0.8 × diameter | m | fully transparent at the inner distance |
@@ -399,3 +401,11 @@ Owner files — src/config/effects.ts, src/render/effects/{ground-impact,impact-
 Owner files — `src/render/effects/{impact-billows,rocket-effects,impact-scale.test}.ts`. Anchor the primary hot core and initial light to the contact X/Z across all upgrades. Keep the strongest early cloud centred even on glancing hits. Dust expands around contact while fine debris and later smoke retain their directional motion. Secondary bursts belong to struck props and must not shift the primary footprint. Use a separate activation for the ground camera described in camera.md.
 
 - 2026-12-18 — Anchored the hot core and first light to contact. Kept the target burst separate and checked an impact over Kilbrae in Chrome.
+
+- 2026-12-18 — Implemented denser white boost and cruise smoke and the level 16 ground shockwave. Verified particle count, density, threshold, pause, expiry, and reset in trail.test.ts and rocket-effects.test.ts. Owners include src/render/effects/ground-shockwave.ts and src/config/effects.ts.
+
+### Large impact smoke
+
+Scale the optical density of cooling, airborne primary billows with the size of the burst. Preserve a dark core under the red flash, a light ash-white crown, and visibly shaded folds as the column rises. Keep the outer dust sweep, sparks and secondary collapses independent. Use existing samples and instances. Owners — `src/render/effects/ground-impact.ts`, `src/render/effects/ground-impact.test.ts`.
+
+- 2026-12-18 — Verified the scaled impact cloud in Chrome during ignition, ascent and dispersal. The ground wave and amber mission zone remain independent.

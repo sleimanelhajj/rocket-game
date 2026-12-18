@@ -125,9 +125,12 @@ describe('Distance Run', () => {
   const toggle = (name: string) => screen.getByRole('switch', { name });
   const workshop = () => fireEvent.click(button(/^Workshop$/));
 
-  it('starts from Play alone and restores normal navigation after the opening', () => {
+  it('selects steering before Play and restores normal navigation after the opening', () => {
     const firstPlay = signal(true);
-    const { actions, view } = setup('menu', firstPlay);
+    const { actions, view, settings } = setup('menu', firstPlay);
+    fireEvent.click(screen.getByRole('radio', { name: 'WASD' }));
+    expect(settings.update).toHaveBeenCalledWith({ steering: 'wasd' });
+    expect(actions.play).not.toHaveBeenCalled();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(button(/^Play$/));
     expect(actions.play).toHaveBeenCalledOnce();
@@ -196,7 +199,7 @@ describe('Distance Run', () => {
     });
     expect(button(/^2\.5× distance pay$/i)).toBeTruthy();
     fireEvent.click(button(/^Preview Radius$/));
-    fireEvent.click(button(/up to \+4 per track.*2× distance pay/i));
+    fireEvent.click(button(/\+1 per open track.*2× distance pay/i));
     expect(view.requestReward).toHaveBeenCalledWith('upgrade', 'radius');
     act(() => {
       view.runPractice.value = true;
@@ -222,6 +225,11 @@ describe('Distance Run', () => {
     });
     expect(screen.getByText(/move mouse to steer/i)).toBeTruthy();
     expect(screen.getByText(/left \+ .*right − thrust/i)).toBeTruthy();
+    act(() => {
+      settings.settings.value = { ...settings.settings.value, steering: 'wasd' };
+    });
+    expect(screen.getByText(/WASD to steer/i)).toBeTruthy();
+    expect(document.querySelector('.hud__centre')).toBeNull();
     act(() => {
       hud.fuelFraction.value = 0.35;
     });
@@ -259,7 +267,7 @@ describe('Distance Run', () => {
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
-        cash: 25000,
+        cash: 3000,
         vehicle: 4,
         levels: { ...DEFAULT_CAREER.levels, structure: 1 },
       };
@@ -317,14 +325,14 @@ describe('Distance Run', () => {
     const fuel = toggle('Unlimited fuel');
     expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(fuel.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('4 ready')).toBeTruthy();
+    expect(screen.getByText('2 ready')).toBeTruthy();
     fireEvent.click(fuel);
     expect(fuel.getAttribute('aria-checked')).toBe('true');
     expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('Unlimited')).toBeTruthy();
     expect(screen.getByText('90 m')).toBeTruthy();
     expect(screen.getByText('$17')).toBeTruthy();
-    expect(screen.queryByText('4 ready')).toBeNull();
+    expect(screen.queryByText('2 ready')).toBeNull();
     expect(screen.queryByText(/\/m$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^upgrade/i })).toBeNull();
@@ -344,7 +352,7 @@ describe('Distance Run', () => {
     expect(start === 'garage' ? actions.play : actions.restart).toHaveBeenCalledOnce();
 
     fireEvent.click(edit);
-    expect(screen.getByText('4 ready')).toBeTruthy();
+    expect(screen.getByText('2 ready')).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(false);
     if (start === 'garage') expect(button(/undo reset/i)).toBeTruthy();
     fireEvent.click(button(/main menu/i));
@@ -419,16 +427,16 @@ describe('Distance Run', () => {
 
   it('offers a cash goal, ready purchases and completion as progress changes', () => {
     const { view } = setup('garage');
-    expect(screen.getByText(/Warhead · \$6 to go/)).toBeTruthy();
+    expect(screen.getByText(/Fuel · \$10 to go/)).toBeTruthy();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 3 };
     });
     expect((screen.getByRole('progressbar') as HTMLProgressElement).value).toBe(3);
-    expect(screen.getByText(/Warhead · \$3 to go/)).toBeTruthy();
+    expect(screen.getByText(/Fuel · \$7 to go/)).toBeTruthy();
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 17 };
     });
-    expect(screen.getByText('4 ready')).toBeTruthy();
+    expect(screen.getByText('2 ready')).toBeTruthy();
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -537,14 +545,14 @@ describe('Distance Run', () => {
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
-        cash: 25000,
+        cash: 3000,
         vehicle: 4,
         levels: { ...DEFAULT_CAREER.levels, structure: 1 },
       };
     });
     expect(screen.getByLabelText('Level 1 of 2')).toBeTruthy();
     expect(screen.getByText('7 G → 9 G')).toBeTruthy();
-    fireEvent.click(button(/^Upgrade Structure \$25,000$/));
+    fireEvent.click(button(/^Upgrade Structure \$3,000$/));
     expect(view.buy).toHaveBeenCalledTimes(2);
     act(() => {
       view.career.value = {

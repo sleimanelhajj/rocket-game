@@ -50,7 +50,8 @@ IndexedDB (`idb-keyval`) with a schema version so future versions can migrate ol
 | `showFps` | `false` | — | bool | HUD FPS readout |
 | `effectsVolume`, `ambienceVolume` | 1, 0.65 | fraction | 0–1, step 0.05 | separate effects and outdoor sound levels |
 | `reducedMotion` | `false` | — | bool | suppress extra camera motion, also respect OS preference |
-| `SETTINGS_SCHEMA_VERSION` | 4 | — | — | bump + add migration on shape change |
+| `steering` | `mouse` | — | mouse · wasd | Desktop steering, ignore legacy mouseEnabled |
+| `SETTINGS_SCHEMA_VERSION` | 6 | — | — | bump + add migration on shape change |
 | `SETTINGS_STORAGE_KEY` | `missile-launcher:settings` | — | — | IndexedDB key |
 | `SETTINGS_SAVE_DEBOUNCE_MS` | 300 | ms | 0–2000 | |
 
@@ -105,3 +106,5 @@ Keep the flight View menu's separate environmental audio preference independent 
 - 2026-12-11 — schema v2: `ultra` tier + `graphicsOverrides` (migration v1→v2); see [graphics-settings](graphics-settings.md)
 - 2026-12-12 — `options.defaults` (first-run / reset values): the game starts on the device-suggested graphics preset
 - 2026-12-12 — implemented schema v3, including independent axes, device preferences, throttle mode and repaired maps.
+
+- 2026-12-18 — Implemented desktop steering selection. Tested steering persistence and fallback to Mouse for old or invalid settings in schema v6. Owners include src/game/settings/settings-schema.ts and its tests.

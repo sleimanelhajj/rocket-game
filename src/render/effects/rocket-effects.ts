@@ -14,6 +14,7 @@ import { blastParticles, explosionParticles, padDust, type Burst, type Point3 } 
 import { createTrail } from './trail';
 import { createRadiance } from './exhaust-radiance';
 import { createImpactDetail } from './impact-detail';
+import { createShockwave } from './ground-shockwave';
 import { createGroundImpact } from './ground-impact';
 import { createImpactLight } from './impact-light';
 import { secondaryPulse } from './impact-billows';
@@ -29,7 +30,7 @@ import { createParticleLayer, type ParticleLook } from './particle-layer';
 
 export interface RocketEffectsState {
   readonly engineOn: boolean;
-  /** 'cruise' (turbofan) leaves only a faint haze and no nozzle fire. Default 'booster'. */
+  /** 'cruise' (turbofan) leaves a narrower white trail and no nozzle fire. Default 'booster'. */
   readonly propulsion?: 'booster' | 'cruise' | 'off';
   readonly throttle: number;
   readonly nozzle: Vector3;
@@ -109,6 +110,7 @@ export function createRocketEffects(
   const scenery = createSceneryImpact(scene);
   const groundImpact = createGroundImpact(lighting, lightDirection);
   const detail = createImpactDetail(cfg.surface, groundImpact.tile, lighting, groundHeightAt);
+  const wave = createShockwave(cfg.pressureFront, detail.groundPlane);
   const radiance = createRadiance(groundImpact.tile, cfg.radiance);
   const look = {
     tile: groundImpact.tile,
@@ -124,6 +126,7 @@ export function createRocketEffects(
   flash.name = 'event-light';
   flash.castShadow = false;
   root.add(
+    wave.mesh,
     detail.group,
     detail.mark,
     radiance.mesh,
@@ -203,6 +206,7 @@ export function createRocketEffects(
         lightDirection.subVectors(sun.position, sun.target.position).normalize();
       groundImpact.update(dt, eye, level, detail.groundPlane);
       detail.update(dt, level);
+      wave.update(dt);
       scenery.update(dt);
       stepParticles(layers.smokePool, dt, wind);
       stepParticles(layers.firePool, dt, wind);
@@ -236,6 +240,7 @@ export function createRocketEffects(
         const { scale, power, reach, scar } = impactStyle(levels);
         const floor = Math.min(0, (groundHeightAt?.(at.x, at.z) ?? hit?.y ?? at.y) - at.y);
         detail.start(at, false, floor, scar, incoming, scale);
+        if ((levels?.warhead ?? 0) >= cfg.pressureFront.minWarhead) wave.start(at, floor, scar);
         scenery.start(
           at,
           reach,
@@ -265,6 +270,7 @@ export function createRocketEffects(
       groundImpact.reset();
       scenery.reset();
       detail.reset();
+      wave.mesh.visible = false;
       radiance.reset();
       trail.reset();
       heat.strength = heat.timeS = 0;
@@ -295,6 +301,7 @@ export function createRocketEffects(
       scene.remove(root);
       layers.dispose();
       detail.dispose();
+      wave.dispose();
       radiance.dispose();
       groundImpact.dispose();
       scenery.reset();

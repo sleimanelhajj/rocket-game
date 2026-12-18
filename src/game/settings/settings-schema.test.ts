@@ -41,6 +41,13 @@ describe('sanitizeSettings', () => {
 });
 
 describe('migrateSettings', () => {
+  it('remembers WASD but defaults old and invalid preferences to mouse', () => {
+    expect(migrateSettings(serializeSettings({ ...DEFAULT_SETTINGS, steering: 'wasd' })).steering).toBe(
+      'wasd',
+    );
+    expect(migrateSettings({ version: 5, data: { mouseEnabled: false } }).steering).toBe('mouse');
+    expect(sanitizeSettings({ steering: 'other' }).steering).toBe('mouse');
+  });
   it('returns defaults for undefined (nothing saved)', () => {
     expect(migrateSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
@@ -161,7 +168,7 @@ it('upgrades v3 mute and controls without losing them and persists independent c
   const migrated = migrateSettings({ version: 3, data: saved });
   expect(migrated).toMatchObject({ ...saved, effectsVolume: 1, ambienceVolume: 0.65, reducedMotion: false });
   const next = { ...migrated, effectsVolume: 0.3, ambienceVolume: 0, reducedMotion: true };
-  expect(serializeSettings(next).version).toBe(5);
+  expect(serializeSettings(next).version).toBe(SETTINGS_SCHEMA_VERSION);
   expect(migrateSettings(serializeSettings(next))).toEqual(next);
   expect(sanitizeSettings({ effectsVolume: 2, ambienceVolume: -1, reducedMotion: 1 })).toMatchObject({
     effectsVolume: 1,

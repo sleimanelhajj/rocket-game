@@ -16,12 +16,12 @@ it('uses fixed Distance Run cameras and a 120-frame route only for its explicit 
   expect(benchmarkViews('?perf=1&course=distance-test')).toBe(VIEWS);
   const views = benchmarkViews('?perf=1&course=distance');
   expect(views.map((v) => v.eye)).toEqual([
-    [6, 17, 26018],
-    [0, 220, 25000],
-    [0, 1100, 22400],
+    [6, 17, 17568],
+    [0, 220, 16550],
+    [0, 1100, 13950],
   ]);
-  expect(routeZ(0)).toBe(26000);
-  expect(routeZ(119)).toBe(23977);
+  expect(routeZ(0)).toBe(17550);
+  expect(routeZ(119)).toBe(15527);
 });
 
 it('uses nearest rank p95 without masking invalid moving frame times', () => {

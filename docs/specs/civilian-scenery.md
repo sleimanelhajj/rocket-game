@@ -9,7 +9,7 @@
 
 ## Scope
 
-Distance Run gains settled valleys along the island from the opening kilometre to the far end. Keep eight villages, eight farms and eight wind farms at full local scale on the 100 km island. Preserve all 336 structures, counting each turbine and its rotor as one. Keep the first village 400 m west and 740 m ahead of the pad. Use 512 m terrain lookup cells so neighboring farm and village clearings stay distinct. Mix slate and clay tiled farmhouses with village clock towers, grain stores and working wind farms. Place these visual landmarks on dry ground clear of existing course sites and roads. Leave Play, procedural fallback terrain, terrain elevations, rewards and existing routes unchanged.
+Distance Run gains settled valleys along the island from the opening kilometre to the far end. Keep eight villages, eight farms and eight wind farms at full local scale on the 67.5 km island. Preserve all 336 structures, counting each turbine and its rotor as one. Keep the first village 200 m west and 630 m ahead of the pad. Use 512 m terrain lookup cells so neighboring farm and village clearings stay distinct. Mix slate and clay tiled farmhouses with village clock towers, grain stores and working wind farms. Place these visual landmarks on dry ground clear of existing course sites and roads. Leave Play, procedural fallback terrain, terrain elevations, rewards and existing routes unchanged.
 
 ## Rendering
 
@@ -92,6 +92,8 @@ Run `blender --background --factory-startup --python-exit-code 1 --python assets
 Check authored placement against the real Distance terrain and routes, five-metre foundation depth, surface conformity, model names, motion, distance gating and teardown. Keep the existing road tests passing.
 
 ## Changelog
+
+- 2026-12-18 — Repositioned eight villages, eight wind farms and eight farms. Checked 336 structures for dry ground, suitable slopes and clearance from the course.
 
 - Implemented persistent fallen trees for streamed woodland, villages and city parks. Verified the first fall direction, culling bounds, exact restoration, delayed model delivery and near/far swaps, including the farm at (−660, 49100).
 

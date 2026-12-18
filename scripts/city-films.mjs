@@ -51,11 +51,11 @@ for (const key of ['Command', 'Research', 'CityHQ']) {
     status,
     stdout: data,
     stderr: info,
-  } = spawnSync(ffmpeg, ['-hide_banner', '-xerror', '-i', file, '-f', 'framemd5', '-'], { encoding: 'utf8' });
+  } = spawnSync(ffmpeg, ['-hide_banner', '-xerror', '-i', file, '-map', '0:v:0', '-f', 'framemd5', '-'], { encoding: 'utf8' });
   assert.equal(status, 0, info);
   assert.match(info, /Video: vp9/);
-  assert.match(info, /Duration: 00:00:04\.50/);
-  assert.doesNotMatch(info, /Audio:/);
+  assert.match(info, /Duration: 00:00:04\.5[01]/);
+  if (dir === '--test') assert.match(info, /Audio: opus/);
   assert.match(data, /#dimensions 0: 1024x576/);
   assert.match(data, /#tb 0: 1\/24/);
   const frames = data

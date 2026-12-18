@@ -7,12 +7,14 @@ Distance Run is the playable campaign. Practice uses reversible settings in its 
 | Area | Current spec | Owner files |
 |---|---|---|
 | First flight, film, fleet and defence | [Campaign](../specs/campaign-flight.md) | src/game/{app,intro,defence,arc-session}.ts, src/render/missile/fleet.ts, assets-src/blender/build_campaign.py |
+| Desktop steering selection | [Controls](../specs/controls.md), [settings](../specs/settings.md) | src/game/player-input.ts, src/game/settings/, src/ui/screens/ |
 | Arcade steering and camera | [Run](../specs/arc-run.md), [camera](../specs/camera.md) | src/sim/arc-run.ts, src/game/player-input.ts, src/render/camera/ |
 | Opening and narration | [Film](../specs/opening-film.md), [audio](../specs/broadcast-audio.md) | assets-src/broadcast/, assets-src/audio/, src/game/intro.ts |
-| Five cities and ten urban objectives | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
+| Eleven cities along the 20 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
-| 35 stationary sites, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
-| Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
+| 30 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
+| Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
 | Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
 
 ## Verification
@@ -20,6 +22,18 @@ Distance Run is the playable campaign. Practice uses reversible settings in its 
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### Last Stand and the 20 km campaign
+
+The [30-objective course](../specs/target-course.md) starts with the scout, a tank and radar. Two trucks follow graded roads. Eleven cities and 24 civilian sites share the [67.5 km landscape](../specs/island-environment.md). Playable flight range is 20 km from the pad. Map revision 3 relocates saved damage and tree strikes, including reset backups.
+
+Players choose [Mouse or WASD](../specs/controls.md) before Play or in Settings. Schema 6 keeps Mouse as the default. Touch input remains available on mobile. [Flight effects](../specs/rocket-effects.md) include denser exhaust, white impact clouds and a ground shockwave from Warhead 16.
+
+[Distance earnings](../specs/career.md) fund five vehicle tiers. First clears add $2,710 in total. An optional upgrade video grants one level per open track and an extra copy of distance pay. The [timing model](../specs/campaign-pacing.md) checks that Sarmat and Warhead 40 are available before the last mission.
+
+The [loading cover and mission films](../specs/last-stand.md) introduce the campaign. The fortress shield blocks direct hits. Select the Nuclear option in the workshop and reach the marked ground zone to trigger the nine-second ending.
+
+### Previous city campaign
 
 - 2026-12-18 — City revision. All 35 campaign goals stay still. Optional visitors move during upgrades at 3–5 minute intervals and pass harmlessly in the workshop. Removed the best-run ghost and hit chime. Added a narrated opening on Play, five districts with ten objectives, moving pedestrians, damage reactions, ground debris and building sounds. Scripted estimates are 57.40 minutes without videos and 51.49 with twelve early rewards. A real mobile device, human completion times and a hosted portal trial remain unverified.
 - Verified 1,067 tests in 141 files, TypeScript, ESLint, standalone and Basic builds. Standalone 24,062,083 bytes and Basic 24,063,163 bytes, each across 52 files. Basic ZIP 23,011,964 bytes. Chrome played 18.008 seconds of film and returned to the pad. Desktop and touch emulation covered the workshop, previews, launch and retry.
@@ -74,3 +88,5 @@ Chrome verified the production starter flight and tank briefing. Isolated browse
 Each new production commit starts the [career](../specs/career.md) and broadcast from zero. Reloading the same release keeps progress. Settings remain shared. First Play starts the narrated video and an [11-second camera flight](../specs/opening-route.md) from Voss’s base to the launch pad. The camera travels across the live island, with distance in the player’s selected units. The subsequent menu offers Distance Run and Settings. There is no separate video button. Reduced motion shows the command center briefly before cutting to the pad.
 
 Chrome checks covered desktop and portrait layouts, automatic playback on Play, a skipped film, the base-to-pad transition, old-save isolation and menu restoration after reload. The 80% timing model now estimates about 39 minutes without ads and 29.91 minutes with eight successful reward offers. Vitest passed 1,127 tests across 150 files. Type checking and ESLint passed.
+
+- 2026-12-18 — Verified the 20 km course with 1,147 tests, TypeScript, lint and a production build. Chrome exercised the starter flight through the tank briefing. A staged approach verified the final zone, scored film and victory screen. Simulated completion took 39.78 minutes without ads and 31.42 minutes with eight rewarded videos. Real-player timing remains open.

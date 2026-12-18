@@ -31,7 +31,13 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
     return null;
   const touch = touchScreen();
   const slow = touch ? 'Slide THR down' : 'Right click';
-  const steer = touch ? (settings.gyroEnabled ? 'Tilt to steer' : 'Drag to steer') : 'Move mouse to steer';
+  const steer = touch
+    ? settings.gyroEnabled
+      ? 'Tilt to steer'
+      : 'Drag to steer'
+    : settings.steering === 'wasd'
+      ? 'WASD to steer'
+      : 'Move mouse to steer';
   const save = hud.fuelFraction.value < 0.5 && !view.unlimitedFuel.value;
   return (
     <small class="hud__coach">

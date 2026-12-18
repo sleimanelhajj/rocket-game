@@ -56,7 +56,7 @@ it.each(sites)('keeps $name parks off roads, occupied lots, walks and objectives
   const p = surface.geometry.getAttribute('position');
   expect(p.count).toBeGreaterThan(0);
   expect(targets.filter((t) => Math.hypot(t.x - site.x, t.z - site.z) < 100)).toHaveLength(
-    CIVIC_CENTRES.some((c) => c.name === site.name) ? 0 : 2,
+    CIVIC_CENTRES.some((c) => c.name === site.name) ? 0 : 1,
   );
   const outside = (x: number, z: number, margin: number) => {
     const clear = (cx: number, cz: number, w: number, d: number) =>

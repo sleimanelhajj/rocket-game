@@ -1,6 +1,6 @@
 # Controls / Input
 
-> **2026-12-18 · Current campaign** · The mouse and touch contract below supersedes the historical device reference. Keyboard and gamepad adapters remain isolated from gameplay.
+> **2026-12-18 · Current campaign** · The mouse and touch contract below supersedes the historical device reference. Only desktop WASD steering uses keyboard input.
 >
 > Owner files include `src/game/player-input.ts, src/game/player-input.test.ts, src/config/settings-defaults.ts`.
 
@@ -13,7 +13,7 @@
 
 ## Campaign controls
 
-Use the mouse alone on desktop. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Never bind flight commands to keyboard events or poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
+Select Mouse (default) or WASD on desktop before first Play or in Controls. In WASD mode ignore cursor movement, use W/S to pitch up/down and A/D to turn left/right relative to the horizon. Opposite keys cancel. Accept fresh presses only after launch. Clear held keys on blur, pause, retry and mode changes. Both modes retain mouse thrust and wheel roll. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Leave other keys alone and never poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
 
 After launch move the pointer relative to the canvas centre. At default sensitivity 0.004 use 21% of the shorter side for full deflection and a radial neutral zone of 8% of that radius. Apply 12% cubic response and exponential smoothing at 32/s. Snap to neutral in the centre ring. Map cursor steering to the horizon even when banked. Clear input on exit, pause, blur, cancellation or retry. Touch and pen retain the floating stick and absolute slider.
 
@@ -188,3 +188,5 @@ Touch keeps distinct simultaneous drag and throttle pointers. Use one eighth of 
 - 2026-12-09 — created (draft)
 - 2026-12-09 — implemented: pure mapping + merge, InputManager, Keyboard/Gamepad/Touch/Mouse/Gyro sources; 58 tests.
   DOM adapters are tested against a plain Node `EventTarget` (no jsdom needed). `ControlState` shape unchanged.
+
+- 2026-12-18 — Implemented desktop steering selection. Verified WASD steering, opposed inputs, pad gating, blur, pause, thrust and roll in player-input.test.ts. Owners include src/input/devices/{keyboard,mouse}-source.ts and src/config/controls.ts.

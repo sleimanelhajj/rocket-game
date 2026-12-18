@@ -37,9 +37,9 @@ it('keeps the plots dry, clear of existing routes, reserved for buildings and di
     expect(civilianPlots.filter((p) => p.kind === kind)).toHaveLength(8);
   const buildings = civilianPlots.flatMap(plotBuildings).filter((b) => b.model !== 'Rotor');
   expect(buildings).toHaveLength(336);
-  expect(civilianPlots[0]).toEqual({ x: -400, z: 25260, kind: 'village', bend: 36 });
-  expect(civilianPlots.some((p) => p.z < -3000)).toBe(true);
-  expect(onCivilianSite(0, 26000)).toBe(false);
+  expect(civilianPlots[0]).toEqual({ x: -200, z: 16920, kind: 'village', bend: 36 });
+  expect(civilianPlots.some((p) => p.z < -2000)).toBe(true);
+  expect(onCivilianSite(0, 17550)).toBe(false);
   for (const plot of civilianPlots) {
     for (const { x, z, model, yaw } of plotBuildings(plot)) {
       const width = model === 'GrainStore' ? 17 : model === 'Turbine' || model === 'Rotor' ? 6 : 10;
@@ -125,7 +125,7 @@ it('releases the optional model if the environment closes during loading', async
   const scene = new Scene();
   const layer = createCivilianScenery(scene, world);
   try {
-    layer.update(true, { x: 0, y: 30, z: 26000 }, 0);
+    layer.update(true, { x: 0, y: 30, z: 17550 }, 0);
     layer.dispose();
     await Promise.resolve();
     expect(dispose).toHaveBeenCalledTimes(1);

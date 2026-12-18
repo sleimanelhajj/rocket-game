@@ -19,13 +19,13 @@ import {
 import { civilianPlots, plotBuildings, type Plot } from '@/config/civilian-sites';
 import { CITY_BOXES, citySites } from '@/config/city-sites';
 import { dressVillage } from '@/config/village-dressing';
-import { TARGETS } from '@/config/target-course';
+import { COURSE_PAD_Z, TARGETS } from '@/config/target-course';
 
 import { releaseKey } from './release-key';
 
 export const STORAGE_KEY = releaseKey('missile-launcher:career:v1');
 export const VERSION = 4;
-export const MAP_REVISION = 2;
+export const MAP_REVISION = 3;
 
 export function supportsVehicles(version: unknown) {
   return version === 3 || version === VERSION;
@@ -129,6 +129,42 @@ const plotOrigins = [
   [730, -6800],
 ] as const;
 
+// The second map halved all five campaign cities and standalone sites,
+// but moved civic districts and rural plots individually.
+const previousCivic = [
+  [-1450, 24900],
+  [1900, 25300],
+  [-1100, 20250],
+  [1150, 15000],
+  [-1100, 9250],
+  [1120, 1600],
+] as const;
+const previousPlots = [
+  [-400, 25260],
+  [390, 25150],
+  [-450, 24150],
+  [180, 22700],
+  [-305, 22075],
+  [570, 19870],
+  [-670, 17500],
+  [2605, 18265],
+  [390, 15700],
+  [-2310, 16500],
+  [-620, 12900],
+  [-4325, 12100],
+  [615, 10620],
+  [4050, 10800],
+  [-325, 8500],
+  [-5885, 7690],
+  [450, 6225],
+  [5600, 5600],
+  [-280, 4050],
+  [6490, 2130],
+  [300, 950],
+  [-520, -875],
+  [7115, -1260],
+  [365, -3400],
+] as const;
 type Shift = { x: number; z: number; dx: number; dz: number; width: number; depth: number };
 function reaches(hit: TreeStrike, s: Shift) {
   return Math.abs(hit.x - s.x) <= s.width + hit.radius && Math.abs(hit.z - s.z) <= s.depth + hit.radius;
@@ -141,23 +177,26 @@ function translate<T extends TreeStrike>(hit: T, shift: Shift) {
 function readScars(data: Record<string, unknown>, revision: unknown) {
   const damage = readDamage(data.damage);
   const treeStrikes = readStrikes(data.treeStrikes);
-  if ((revision !== undefined && revision !== 1) || (!damage.size && !treeStrikes.length))
+  if ((revision !== undefined && revision !== 1 && revision !== 2) || (!damage.size && !treeStrikes.length))
     return { damage, treeStrikes };
 
   const shifts: Shift[] = [];
   const lots = new Map<string, { dest: string; shift: Shift }>();
-  for (const [id, x, z] of [
+  const factor = revision === 2 ? 0.5 : 1;
+  for (const [id, oldX, oldZ] of [
     [4, 1450, 47700],
     [7, -11200, 17400],
     [25, 12000, 13800],
     [30, 0, -8000],
   ] as const) {
     const t = TARGETS.find((t) => t.id === id)!;
+    const x = oldX * factor,
+      z = oldZ * factor;
     const shift = {
       x,
       z,
       dx: t.east - x,
-      dz: 26000 - t.north - z,
+      dz: COURSE_PAD_Z - t.north - z,
       width: t.size[0] / 2,
       depth: t.size[2] / 2,
     };
@@ -169,9 +208,12 @@ function readScars(data: Record<string, unknown>, revision: unknown) {
   const flat = { groundHeightAt: () => 0, seaLevel: 0, halfExtent: 50000, source: 'authored' };
   const targets = Array.from(cityOrigins.keys(), (id) => {
     const t = TARGETS.find((t) => t.id === id)!;
-    return { ...t, x: t.east, z: 26000 - t.north, y: 0, range: 0 };
+    return { ...t, x: t.east, z: COURSE_PAD_Z - t.north, y: 0, range: 0 };
   });
-  const origins = [...cityOrigins.values(), ...civicOrigins];
+  const origins = [
+    ...Array.from(cityOrigins.values(), ([x, z]) => [x * factor, z * factor] as const),
+    ...(revision === 2 ? previousCivic : civicOrigins),
+  ];
   for (const [i, site] of citySites({ ...flat, targets }).entries()) {
     const [x, z] = origins[i]!;
     const shift = { x, z, dx: site.x - x, dz: site.z - z, width: 448, depth: 400 };
@@ -185,7 +227,7 @@ function readScars(data: Record<string, unknown>, revision: unknown) {
   function buildings(plot: Plot) {
     return [...plotBuildings(plot), ...dressVillage(plot, flat).props.filter((p) => OUTBUILDINGS[p.model])];
   }
-  for (const [i, [x, z]] of plotOrigins.entries()) {
+  for (const [i, [x, z]] of (revision === 2 ? previousPlots : plotOrigins).entries()) {
     const plot = civilianPlots[i]!;
     const shift = { x, z, dx: plot.x - x, dz: plot.z - z, width: 260, depth: 480 };
     shifts.push(shift);

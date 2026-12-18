@@ -5,7 +5,7 @@ import type { IslandWorld } from './island-world';
 import { prepareTargets } from './target-course';
 import { citySites, type CitySite } from '@/config/city-sites';
 
-export const HORIZONTAL_SCALE = 10;
+export const HORIZONTAL_SCALE = 6.75;
 
 /** Share the erosion and depth data while keeping the base heightfield immutable. */
 export function createDistanceWorld(

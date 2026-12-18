@@ -42,12 +42,12 @@ const plans = new Map([
 ]);
 // Standalone districts use island coordinates. Their seeds never enter the objective list.
 export const CIVIC_CENTRES = [
-  { name: 'Westburn', id: 101, x: -1450, z: 24900 },
-  { name: 'Eastbank', id: 102, x: 1900, z: 25300 },
-  { name: 'Lochside', id: 103, x: -1100, z: 20250 },
-  { name: 'Bracken', id: 104, x: 1150, z: 15000 },
-  { name: 'Northgate', id: 105, x: -1100, z: 9250 },
-  { name: 'Stonecross', id: 106, x: 1120, z: 1600 },
+  { name: 'Westburn', id: 101, x: -1650, z: 13900 },
+  { name: 'Eastbank', id: 102, x: 2350, z: 15750 },
+  { name: 'Lochside', id: 103, x: 1150, z: 12900 },
+  { name: 'Bracken', id: 104, x: 1150, z: 10150 },
+  { name: 'Northgate', id: 105, x: -1100, z: 6300 },
+  { name: 'Stonecross', id: 106, x: 1120, z: 1150 },
 ] as const;
 export const CITY_FOOTPRINT = [448, 400] as const;
 export const CITY_PLAZA = { width: 104, depth: 88 } as const;

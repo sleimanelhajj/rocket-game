@@ -40,7 +40,7 @@ it('forwards exactly the local write to the optional portal adapter', () => {
   expect(send).toHaveBeenCalledWith(saved);
   expect(send).toHaveBeenCalledOnce();
 });
-it('keeps the original impact milestones and budgets with eight distinct purchases per vehicle', () => {
+it('keeps the impact milestones and revised budgets with eight distinct purchases per vehicle', () => {
   for (let level = 1; level <= 40; level++) {
     expect(impactPower(level)).toBeCloseTo(1 + level * 0.025);
     expect(impactRadius(level)).toBeGreaterThan(impactRadius(level - 1));
@@ -48,7 +48,7 @@ it('keeps the original impact milestones and budgets with eight distinct purchas
   expect(impactRadius(28)).toBe(95);
   for (const track of ['warhead', 'radius'] as const) {
     expect(VEHICLES.map(({ cap }) => PRICES[track].slice(cap - 8, cap).reduce((a, b) => a + b, 0))).toEqual([
-      50, 350, 2000, 6000, 20000,
+      160, 500, 2400, 6000, 7000,
     ]);
   }
 });
@@ -74,7 +74,7 @@ it.each([false, true])('migrates v3 Sejjil levels exactly once (undo %s)', (undo
 it('requires every vehicle cap in order, charges for each vehicle and keeps permanent levels', () => {
   const s = createCareerStore();
   s.begin();
-  s.advance(19_658_990);
+  s.advance(1_634_750);
   s.finish();
   expect(VEHICLES.map((v) => v.name)).toEqual(['122mm', 'Tomahawk', 'Khorramshahr', 'Sejjil', 'Sarmat']);
   expect(impactPower(0)).toBe(1);
@@ -137,11 +137,11 @@ it('reports distance change once after upgrades and grants exactly one confirmed
   s.finish({ targetId: 1, waveBonus: 17 });
   expect(s.distanceDelta.value).toBeNull();
   expect(s.waveBonus.value).toBe(17);
-  expect(s.earned.value).toBe(21 + 180 + 14 + 17);
+  expect(s.earned.value).toBe(21 + 15 + 14 + 17);
   expect(s.buy('income')).toBe(true);
   expect(s.grantReward('distance')).toBe(true);
   expect(s.rewardBonus.value).toBe(31);
-  expect(s.earned.value).toBe(52 + 180 + 14 + 17);
+  expect(s.earned.value).toBe(52 + 15 + 14 + 17);
   expect(s.grantReward('daily')).toBe(false);
   expect(createCareerStore().rewardAvailable.value).toBe(false);
   s.begin();
@@ -154,7 +154,7 @@ it('reports distance change once after upgrades and grants exactly one confirmed
   expect(s.grantReward('upgrade', 'structure')).toBe(false);
   expect(s.grantReward('upgrade', 'warhead')).toBe(true);
   expect(s.grantReward('upgrade', 'radius')).toBe(false);
-  expect(createCareerStore().career.value.levels.warhead).toBe(4);
+  expect(createCareerStore().career.value.levels.warhead).toBe(1);
   s.begin();
   s.advance(222);
   s.finish({});
@@ -170,15 +170,15 @@ it('reports distance change once after upgrades and grants exactly one confirmed
   expect(s.grantReward('upgrade', 'radius')).toBe(false);
 });
 
-it('adds up to four permanent levels to each open track plus distance pay without bypassing caps', () => {
+it('adds one permanent level to each open track plus distance pay without bypassing caps', () => {
   const store = createCareerStore();
-  for (const expected of [4, 8]) {
+  for (const expected of [1, 2, 3, 4, 5, 6, 7, 8]) {
     store.begin();
     store.advance(150);
     store.finish({});
     const cash = store.career.value.cash;
     expect(store.grantReward('upgrade', 'propulsion')).toBe(true);
-    const pay = expected === 4 ? 15 : 21;
+    const pay = Math.floor(1.5 * (9 + expected));
     expect(store.rewardBonus.value).toBe(pay);
     expect(store.career.value.cash).toBe(cash + pay);
     expect(createCareerStore().career.value.levels).toEqual({
@@ -204,7 +204,7 @@ it('keeps migrated levels above the current caps when claiming an upgrade bundle
   store.advance(150);
   store.finish({});
   expect(store.grantReward('upgrade')).toBe(true);
-  expect(store.career.value.levels).toMatchObject({ controls: 40, structure: 1, fuel: 4 });
+  expect(store.career.value.levels).toMatchObject({ controls: 40, structure: 1, fuel: 1 });
 });
 it('doubles just the earned daily reward and cannot replay it after reset', () => {
   const s = createCareerStore();

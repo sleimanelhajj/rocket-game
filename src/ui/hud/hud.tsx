@@ -168,7 +168,7 @@ export function Hud({
     <div class={onPad ? 'hud hud--distance hud--pad' : 'hud hud--distance'}>
       {controlsSlot !== undefined && <div class="hud__controls">{controlsSlot}</div>}
       {active && hud.phase.value !== 'crashed' && <TargetMarker view={career} units={units.value} />}
-      {active && !onPad && hud.phase.value !== 'crashed' && (
+      {active && !onPad && settings?.steering !== 'wasd' && hud.phase.value !== 'crashed' && (
         <span
           aria-hidden="true"
           class="hud__centre"

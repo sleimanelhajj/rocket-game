@@ -82,6 +82,7 @@ export function AppShell({
       )}
       {screen === 'menu' && (
         <MainMenu
+          settings={settings}
           firstPlay={firstPlay?.value ? actions.play : undefined}
           onDistance={career.openGarage}
           onSettings={actions.openSettings}

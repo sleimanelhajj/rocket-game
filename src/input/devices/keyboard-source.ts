@@ -52,6 +52,7 @@ export class KeyboardSource implements InputSource {
   constructor(
     private readonly target: EventTarget,
     private readonly bindings: KeyBindings = CONTROLS_CONFIG.keyboard,
+    private readonly enabled: () => boolean = () => true,
   ) {
     this.bound = boundCodes(bindings);
     target.addEventListener('keydown', this.onKeyDown);
@@ -59,10 +60,18 @@ export class KeyboardSource implements InputSource {
     target.addEventListener('blur', this.onBlur);
   }
 
+  private activeAxes = false;
+  get steering() {
+    return this.activeAxes;
+  }
+
   read(): DeviceFrame {
+    if (!this.enabled()) this.onBlur();
     const throttleStep = this.throttleStep;
     this.throttleStep = 0;
-    return { ...mapKeyboard(this.pressed, this.bindings), launch: this.launchLatch.consume(), throttleStep };
+    const frame = mapKeyboard(this.pressed, this.bindings);
+    this.activeAxes = !!(frame.pitch || frame.yaw);
+    return { ...frame, launch: this.launchLatch.consume(), throttleStep };
   }
 
   dispose(): void {
@@ -74,7 +83,15 @@ export class KeyboardSource implements InputSource {
 
   private readonly onKeyDown = (e: Event): void => {
     const k = e as unknown as KeyLike;
-    if (k.ctrlKey || k.altKey || k.metaKey || e.defaultPrevented || !this.bound.has(k.code)) return;
+    if (
+      !this.enabled() ||
+      k.ctrlKey ||
+      k.altKey ||
+      k.metaKey ||
+      e.defaultPrevented ||
+      !this.bound.has(k.code)
+    )
+      return;
     if (isButtonNavigation(e.target, k.code)) return;
     if (isRangeAdjustment(e.target, k.code)) return;
     k.preventDefault();

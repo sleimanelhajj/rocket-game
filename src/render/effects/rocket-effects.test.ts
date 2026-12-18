@@ -1,3 +1,4 @@
+import { DEFAULT_CAREER } from '@/config/career';
 import { Scene, Vector3 } from 'three/webgpu';
 import { EFFECTS_CONFIG, EFFECTS_TIERS } from '@/config/effects';
 import { createRocketEffects, type RocketEffectsState } from './rocket-effects';
@@ -19,6 +20,37 @@ describe('rocket effects', () => {
     const before = fx.counts().smoke;
     fx.update({ ...burning(200), engineOn: false }, 1 / 60);
     expect(fx.counts().smoke).toBeLessThanOrEqual(before);
+    fx.dispose();
+  });
+
+  it('expands and fades a separate pressure front only on large ground hits', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
+    const front = fx.root.getObjectByName('ground-shockwave')!;
+    const s = { ...burning(0), engineOn: false };
+    const hit = (cause: 'ground' | 'water' | 'outOfBounds' | 'shockwave', warhead: number) => {
+      fx.reset();
+      fx.crashed(cause, s.nozzle, null, { ...DEFAULT_CAREER.levels, warhead });
+      fx.update(s, 0.1);
+    };
+    for (const cause of ['water', 'outOfBounds', 'shockwave'] as const) {
+      hit(cause, 40);
+      expect(front.visible).toBe(false);
+    }
+    hit('ground', 15);
+    expect(front.visible).toBe(false);
+    hit('ground', 16);
+    expect(front.visible).toBe(true);
+    const initial = front.scale.x;
+    fx.update(s, 0);
+    expect(front.scale.x).toBe(initial);
+    fx.update(s, 0.3);
+    expect(front.scale.x).toBeGreaterThan(initial);
+    fx.update(s, 0.5);
+    expect(front.visible).toBe(false);
+    hit('ground', 40);
+    expect(front.scale.x).toBeGreaterThan(initial);
+    fx.reset();
+    expect(front.visible).toBe(false);
     fx.dispose();
   });
 
@@ -57,7 +89,10 @@ describe('rocket effects', () => {
       fx.setTier(tier);
       expect(fx.counts()).toEqual(before);
       expect(fx.root.getObjectByName('particles_fire')).toMatchObject({ visible: true, count: before.fire });
-      expect(fx.root.getObjectByName('particles_smoke')).toMatchObject({ visible: true, count: before.smoke });
+      expect(fx.root.getObjectByName('particles_smoke')).toMatchObject({
+        visible: true,
+        count: before.smoke,
+      });
       fx.update(off, 0);
       expect(fx.counts()).toEqual(before);
     }
@@ -86,5 +121,4 @@ describe('rocket effects: propulsion modes', () => {
     expect(run('cruise').fire).toBe(0);
     expect(run('cruise').smoke).toBeGreaterThan(0);
   });
-
 });

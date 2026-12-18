@@ -25,19 +25,8 @@ const APPROACHES = {
     [-8, 216],
   ],
   ridge: [
-    [3100, -6200],
-    [2750, -5750],
-    [2655, -5020],
-    [2230, -4375],
-    [2250, -3775],
-    [1810, -3210],
-    [1625, -2480],
-    [1280, -1970],
-    [1025, -1240],
-    [880, -600],
-    [785, -245],
-    [750, 160],
-    [555, 445],
+    [520, 710],
+    [390, 660],
     [290, 625],
     [95, 570],
     [18, 440],
@@ -229,7 +218,7 @@ function gradeRoads(world: IslandWorld, paths: Map<CourseTarget, Point[]>, base:
 
 /** Shared route samples for the marker, collision model and vehicle. */
 export function truckPose(t: CourseTarget, seconds: number) {
-  if (!t.route) return supplyPose(t, seconds);
+  if (!t.route) return { x: t.x, y: t.y, z: t.z, yaw: 0, pitch: 0 };
   const { rows, length, terrain } = t.route;
   const distance = Math.min(length, rows[1]!.distance + seconds * 14);
   let lo = 1,
@@ -252,40 +241,4 @@ export function truckPose(t: CourseTarget, seconds: number) {
     yaw: a.yaw + f * Math.atan2(Math.sin(angle), Math.cos(angle)),
     pitch: lerp(a.pitch, b.pitch, f),
   };
-}
-
-// Relative to the plaza centre. Mirror the same rounded circuit for Kilbrae.
-// Street centres are at 108 m intervals east/west and 96 m north/south.
-const radius = 12;
-const bend = (radius * Math.PI) / 2;
-const approach = 17 + bend + 68;
-const lap = 2 * (84 + 168) + 4 * bend;
-function supplyPose(t: CourseTarget, seconds: number) {
-  const side = t.id === 31 ? -1 : 1;
-  const pose = (x: number, z: number, yaw: number) => ({
-    x: t.x + side * (x - 40),
-    z: t.z + (z + 29),
-    y: t.y,
-    yaw: side * yaw,
-    pitch: 0,
-  });
-  const arc = (x: number, z: number, from: number, travel: number) => {
-    const yaw = from + travel / radius;
-    return pose(x - radius * Math.cos(yaw), z + radius * Math.sin(yaw), yaw);
-  };
-  let s = seconds * 8;
-  if (s < 17) return pose(40, -29 + s, 0);
-  if (s < 17 + bend) return arc(52, -12, 0, s - 17);
-  if (s < approach) return pose(52 + s - 17 - bend, 0, Math.PI / 2);
-  s = (s - approach) % lap;
-  // Each half-lap is a straight, a corner, the longer straight and another corner.
-  const back = s >= lap / 2;
-  if (back) s -= lap / 2;
-  const heading = back ? -Math.PI / 2 : Math.PI / 2;
-  if (s < 84) return pose(back ? 204 - s : 120 + s, back ? -192 : 0, heading);
-  s -= 84;
-  if (s < bend) return arc(back ? 120 : 204, back ? -180 : -12, heading, s);
-  s -= bend;
-  if (s < 168) return pose(back ? 108 : 216, back ? -180 + s : -12 - s, back ? 0 : Math.PI);
-  return arc(back ? 120 : 204, back ? -12 : -180, back ? 0 : Math.PI, s - 168);
 }

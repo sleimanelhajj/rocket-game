@@ -27,6 +27,14 @@ function capture(fps: number) {
   return smoke;
 }
 
+it('builds a dense white exhaust trail at full boost without more puffs', () => {
+  const p = capture(60);
+  expect(Math.min(...p.alpha.slice(0, p.alive))).toBeGreaterThan(0.6);
+  expect(Math.min(p.r0[0]!, p.g0[0]!, p.b0[0]!)).toBeGreaterThan(1);
+  expect(Math.min(p.r1[0]!, p.g1[0]!, p.b1[0]!)).toBeGreaterThan(0.9);
+  expect(p.alive).toBe(150);
+});
+
 it('ages each puff from its own crossing, with equivalent motion at 30 and 144 Hz far from the origin', () => {
   const a = capture(30),
     b = capture(144);

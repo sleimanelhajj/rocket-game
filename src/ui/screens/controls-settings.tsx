@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { MOUSE_SENSITIVITY_LIMITS, SENSITIVITY_LIMITS, type Settings } from '@/config/settings-defaults';
 import { SegmentedControl, Slider, Toggle } from '@/ui/components';
+import { SteeringChoice } from './steering-choice';
 import { BindingTable } from './binding-table';
 
 export const formatSensitivity = (v: number): string => `×${v.toFixed(2)}`;
@@ -30,6 +31,7 @@ export function ControlsSettings({ settings, onChange, requestGyro }: ControlsPr
   };
   return (
     <>
+      <SteeringChoice settings={settings} onChange={onChange} />
       <BindingTable settings={settings} />
       <Toggle label="Invert Y" checked={settings.invertY} onChange={(invertY) => onChange({ invertY })} />
       {(['pitch', 'yaw'] as const).map((axis) => {
@@ -46,7 +48,7 @@ export function ControlsSettings({ settings, onChange, requestGyro }: ControlsPr
           />
         );
       })}
-      {!touch && (
+      {!touch && settings.steering === 'mouse' && (
         <Slider
           label="Mouse sensitivity"
           value={settings.mouseSensitivity}

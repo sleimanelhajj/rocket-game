@@ -257,7 +257,7 @@ The [fleet](campaign-flight.md) has fixed exterior equipment. Describe controls 
 
 ## District preview and opening (implemented)
 
-Owner files: `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/game/app.ts` and [city view](city-view.md). The first title screen offers Play alone. Play starts the opening automatically and goes directly to the pad. Later menus offer Distance Run and Settings. There is no separate replay action. The workshop target list offers a toggle for each district and restores the previous view on exit.
+Owner files: `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/game/app.ts` and [city view](city-view.md). The first title screen offers a Steering switch (Mouse or WASD) above Play on desktop. Keep Play alone on touch. Repeat the switch in Controls and update the pause guide, flight hint and mouse centre ring for the selected scheme. Play starts the opening automatically and goes directly to the pad. Later menus offer Distance Run and Settings. There is no separate replay action. The workshop target list offers a toggle for each district and restores the previous view on exit.
 
 In portrait reserve space beneath the title. Use the campaign launcher position for menu and workshop, preserving the same island through transitions. The root view offset is 0.30 frame heights for the workshop vehicle, 0.24 for districts.
 
@@ -270,3 +270,5 @@ Owner files: `src/ui/screens/{garage,target-list}.tsx`, `target-list.css`. Show 
 - 2026-12-18 — Added the career reset confirmation to the results workshop. Checked the 122 mm garage and Undo reset in Chrome.
 
 - 2026-12-18 — Verified the scout marker, moving truck labels, campaign reset, desktop wheel toggle and the checked state after reload.
+
+- 2026-12-18 — Implemented desktop steering selection. Tested Mouse and WASD selection and matching hints. Owners include src/ui/screens/{steering-choice,controls-settings,binding-table}.tsx, src/ui/screens/screens.css, src/ui/hud/{career-hud,hud}.tsx and the app-shell and controls-settings tests.

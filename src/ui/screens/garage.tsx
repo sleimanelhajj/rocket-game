@@ -29,6 +29,7 @@ import {
 import { Button, cx, IconBack, IconButton, IconPlay, IconRestart, Toggle } from '@/ui/components';
 import type { CareerView, UiActions } from '@/ui/app-shell/types';
 import { cash, formatDistance, formatSpeed, lossLabel } from '@/ui/hud/format';
+import { canEquip, COURSE_RANGE } from '@/config/finale';
 import { MissionBrief, TargetList } from './target-list';
 import { DailyChallenges, watchDate } from './daily-challenges';
 import './garage.css';
@@ -312,7 +313,7 @@ function RewardOffers({ view, selected }: { view: CareerView; selected: Track | 
       )}
       {upgrade && (
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => claim('upgrade', upgrade)}>
-          Up to +4 per track · 2× distance pay
+          +1 per open track · 2× distance pay
         </Button>
       )}
       {upgrade && <small>Permanent upgrades stop at this vehicle’s limits.</small>}
@@ -378,22 +379,28 @@ function RunSummary({
       : { value: Math.round(report.peakSpeedMps), unit: 'm/s' });
   // Purchases in this panel apply to the next run only.
   const [loss] = useState(() => lossLabel(controlStage(view.career.peek().levels.controls)));
-  const heading = victory(view)
-    ? 'Victory · Marshal Voss defeated'
+  const heading = view.intercepted?.value
+    ? 'Intercepted by the shield'
+    : victory(view)
+      ? 'Victory · Marshal Voss defeated'
+      : platform
+        ? 'Launcher destroyed'
+        : shockwave
+          ? 'Mach 1 shockwave'
+          : overloaded
+            ? 'Structure limit'
+            : view.distance.value >= COURSE_RANGE
+              ? 'Map boundary reached'
+              : 'Flight complete';
+  const detail = view.intercepted?.value
+    ? 'The base is sealed. Follow the amber marker.'
     : platform
-      ? 'Launcher destroyed'
+      ? 'Retry repairs the launcher'
       : shockwave
-        ? 'Mach 1 shockwave'
+        ? 'Structure · Mach 1 shield required'
         : overloaded
-          ? 'Structure limit'
-          : 'Flight complete';
-  const detail = platform
-    ? 'Retry repairs the launcher'
-    : shockwave
-      ? 'Structure · Mach 1 shield required'
-      : overloaded
-        ? loss
-        : null;
+          ? loss
+          : null;
   // Keep held launch keys off the buttons, and announce the result before the shop.
   useLayoutEffect(() => summary.current?.focus({ preventScroll: true }), []);
   return (
@@ -525,9 +532,9 @@ function ConfirmReset({ close, reset }: { close(): void; reset(): void }) {
       <div class="garage__content">
         <h2 id="reset-title">Reset cash, upgrades and targets?</h2>
         <p>
-          Start again with the 122mm rocket against the advance scout. All buildings and trees will be restored.
-          You’ll keep your best distance, daily progress and settings. You can undo this until your next
-          career run.
+          Start again with the 122mm rocket against the advance scout. All buildings and trees will be
+          restored. You’ll keep your best distance, daily progress and settings. You can undo this until your
+          next career run.
         </p>
       </div>
       <div class="garage__actions" ref={cancel}>
@@ -640,6 +647,27 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, p
                     </div>
                   )}
                   <MissionBrief view={view} units={units} />
+                  {view.setNuclear &&
+                    (view.targets[view.selected.value]?.id === 30 ||
+                      (profile.vehicle === 4 && !!view.targets.length)) && (
+                      <div class="garage__finale">
+                        <Toggle
+                          label="Nuclear warhead"
+                          checked={!!view.nuclear?.value}
+                          onChange={view.setNuclear}
+                          disabled={!canEquip(profile)}
+                          description={
+                            !canEquip(profile)
+                              ? 'Final mission · Requires Sarmat and Warhead 40'
+                              : view.targets[view.selected.value]?.id !== 30
+                                ? 'Available for the last mission'
+                                : view.nuclear?.value
+                                  ? 'Hit the amber zone outside the blue shield.'
+                                  : 'Equip to defeat Voss. His shield blocks direct hits.'
+                          }
+                        />
+                      </div>
+                    )}
                   <div class="garage__stats">
                     <div>
                       <span>Cash</span>

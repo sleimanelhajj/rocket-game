@@ -68,7 +68,7 @@ it('opens a bright core before the rolling outer lobes and aligns moving sparks 
 
 it('distinguishes every model, uses vehicle contact and keeps the dust on the ground', () => {
   const styles = sites.map((t) => secondaryPulse(point, t));
-  expect(new Set(styles.map((s) => s.style)).size).toBe(10);
+  expect(new Set(styles.map((s) => s.style)).size).toBe(8);
   expect(styles.every((s) => s.style.delay >= 0.15 && s.style.delay <= 0.34)).toBe(true);
   for (const t of sites) {
     const pulse = secondaryPulse(point, t);

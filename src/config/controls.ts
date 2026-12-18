@@ -14,6 +14,19 @@ export interface NormalizedRect {
 
 export type KeyBindings = ReturnType<typeof keyboardCodes>;
 
+export const WASD_STEERING: KeyBindings = {
+  pitchUp: ['KeyW'],
+  pitchDown: ['KeyS'],
+  yawLeft: ['KeyA'],
+  yawRight: ['KeyD'],
+  rollLeft: [],
+  rollRight: [],
+  throttleUp: [],
+  throttleDown: [],
+  pause: [],
+  launch: [],
+};
+
 export type ControlSettings = Pick<
   Settings,
   'invertY' | 'pitchSensitivity' | 'yawSensitivity' | 'rollSensitivity' | 'throttleMode'

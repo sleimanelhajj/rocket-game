@@ -121,3 +121,11 @@ describe('single ground impact', () => {
     fx.dispose();
   });
 });
+
+it('ramps white cloud density with burst scale without washing out small strikes', async () => {
+  const { plumeDensity } = await import('./ground-impact');
+  expect(plumeDensity(1)).toBe(0);
+  expect(plumeDensity(4)).toBeGreaterThan(0);
+  expect(plumeDensity(4)).toBeLessThan(plumeDensity(12));
+  expect(plumeDensity(26)).toBe(1);
+});

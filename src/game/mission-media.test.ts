@@ -1,0 +1,16 @@
+import { readFileSync, readdirSync } from 'node:fs';
+it('ships a landscape loading cover and loads it from the initial page', () => {
+  expect(readFileSync('index.html', 'utf8')).toContain('loading.jpg');
+  expect(readFileSync('src/game/loading.jpg').length).toBeGreaterThan(10000);
+});
+it('scores every mission film and delivers a nine second finale', () => {
+  for (const file of readdirSync('public/assets/intel').filter((f) => f.endsWith('.webm'))) {
+    const data = readFileSync('public/assets/intel/' + file);
+    expect(data.includes(Buffer.from('A_OPUS')), file).toBe(true);
+    if (file === 'end.webm') {
+      const d = data.indexOf(Buffer.from([0x44, 0x89, 0x88]));
+      expect(data.readDoubleBE(d + 3)).toBeGreaterThanOrEqual(9000);
+    }
+  }
+  expect(readFileSync('assets-src/broadcast/sequence.js', 'utf8')).toContain('20 KM');
+});

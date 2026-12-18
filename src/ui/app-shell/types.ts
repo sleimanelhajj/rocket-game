@@ -53,6 +53,9 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   /** Effective equipment for the next run. The wallet always retains the owned levels. */
   readonly career: ReadonlySignal<Career>;
   readonly testUpgrades: ReadonlySignal<boolean>;
+  readonly nuclear?: ReadonlySignal<boolean>;
+  readonly intercepted?: ReadonlySignal<boolean>;
+  setNuclear?(enabled: boolean): boolean;
   readonly unlimitedFuel: ReadonlySignal<boolean>;
   readonly practice: ReadonlySignal<boolean>;
   /** Latched on Play or Retry so the previous result cannot be reclassified. */

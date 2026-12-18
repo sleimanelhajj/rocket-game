@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { signal } from '@preact/signals';
+import { briefing, victoryWash, missionVolume } from './intro';
+import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+});
+afterEach(() => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+it('plays the finale at the effects level, holds one wash to first playback and follows portal mute', async () => {
+  const muted = signal(false);
+  const volume = missionVolume({ ...DEFAULT_SETTINGS, masterVolume: 0.7, effectsVolume: 0.4 });
+  const wash = victoryWash(document.body, false);
+  const done = briefing(document.body, muted, volume, null, wash);
+  const video = document.querySelector('video')!;
+  expect(document.querySelector('.mission-film')).toBeNull();
+  expect(video.src).toContain('end.webm');
+  expect(video.volume).toBeCloseTo(0.28);
+  expect(video.muted).toBe(false);
+  expect(wash.isConnected).toBe(true);
+  video.dispatchEvent(new Event('playing'));
+  expect(wash.isConnected).toBe(false);
+  muted.value = true;
+  expect(video.muted).toBe(true);
+  muted.value = false;
+  expect(video.muted).toBe(false);
+  video.dispatchEvent(new Event('ended'));
+  await done;
+});
+it('dims the wash and recovers sound from a blocked autoplay attempt', async () => {
+  const wash = victoryWash(document.body, true);
+  expect(Number(wash.style.opacity)).toBeLessThan(0.4);
+  const play = vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error());
+  const done = briefing(document.body, signal(false), 1, null, wash);
+  const video = document.querySelector('video')!;
+  await Promise.resolve();
+  expect(video.muted).toBe(true);
+  expect(play).toHaveBeenCalledTimes(2);
+  const sound = document.querySelector('button')!;
+  expect(sound.hidden).toBe(false);
+  sound.click();
+  expect(video.muted).toBe(false);
+  video.dispatchEvent(new Event('error'));
+  await done;
+  expect(wash.isConnected).toBe(false);
+});
+
+it('keeps a mission muted at zero effects volume even when the portal unmutes', async () => {
+  const muted = signal(true);
+  const done = briefing(document.body, muted, missionVolume({ ...DEFAULT_SETTINGS, effectsVolume: 0 }), null);
+  const video = document.querySelector('video')!;
+  muted.value = false;
+  expect(video.muted).toBe(true);
+  expect(video.volume).toBe(0);
+  expect(document.querySelector('button')!.hidden).toBe(true);
+  video.dispatchEvent(new Event('ended'));
+  await done;
+});

@@ -6,6 +6,7 @@ import {
   MOUSE_SENSITIVITY_LIMITS,
   SENSITIVITY_LIMITS,
   SETTINGS_SCHEMA_VERSION,
+  STEERING_MODES,
   THROTTLE_MODES,
   UNIT_SYSTEMS,
   type NumberLimits,
@@ -43,6 +44,8 @@ export const MIGRATIONS: ReadonlyArray<(data: RawRecord) => RawRecord> = [
   }),
   // v4 → v5: wheel roll is opt-in.
   (data) => ({ mouseWheelRoll: false, ...data }),
+  // v5 → v6: legacy mouseEnabled never selected a steering scheme.
+  (data) => ({ ...data, steering: DEFAULT_SETTINGS.steering }),
 ];
 
 function isRecord(value: unknown): value is RawRecord {
@@ -107,6 +110,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     pitchSensitivity: pickNumber(r.pitchSensitivity, SENSITIVITY_LIMITS, d.pitchSensitivity),
     yawSensitivity: pickNumber(r.yawSensitivity, SENSITIVITY_LIMITS, d.yawSensitivity),
     rollSensitivity: pickNumber(r.rollSensitivity, SENSITIVITY_LIMITS, d.rollSensitivity),
+    steering: pickEnum(r.steering, STEERING_MODES, d.steering),
     mouseEnabled: pickBool(r.mouseEnabled, d.mouseEnabled),
     mouseWheelRoll: pickBool(r.mouseWheelRoll, d.mouseWheelRoll),
     mouseSensitivity: pickNumber(r.mouseSensitivity, MOUSE_SENSITIVITY_LIMITS, d.mouseSensitivity),

@@ -41,6 +41,7 @@ import type { Point3 } from './emitters';
 export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector3) {
   const tile = cloudTile();
   let age = 0;
+  const thickness = uniform(0);
   const key = uniform(lighting.key);
   const fill = uniform(lighting.fill);
   const sun = cameraViewMatrix.mul(vec4(uniform(lightDirection), 0));
@@ -132,7 +133,10 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
     .mul(smoothstep(0.07, 0.38, time));
   const skirt = foot.mul(haze).mul(0.31);
   const cloudMask = mix(density.max(skirt), dustMask, smoothstep(0.6, 1, dust));
-  const opacity = mix(cloudMask, mask, fleck).mul(alpha).mul(base).mul(open.mul(0.67).oneMinus());
+  // Build optical depth in the cooling column, keeping gaps in the dust and edges.
+  const ash = thickness.mul(smoothstep(0.21, 0.9, time)).mul(smoothstep(0, 0.4, dust).oneMinus());
+  const body = mix(cloudMask, cloudMask.mul(2.6).clamp(), ash);
+  const opacity = mix(body, mask, fleck).mul(alpha).mul(base).mul(open.mul(0.67).oneMinus());
   // Remove part of the atlas's fixed upper-left bias. Preserve its small-scale
   // occlusion and relight the broad folds and their fine rim from the sky.
   const relief = shade.add(p.x.sub(p.y).mul(0.15)).add(folds.mul(0.16));
@@ -165,7 +169,8 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   const spill = smoothstep(0.04, 0.74, time).oneMinus().mul(nearCore);
   const bounce = reflected.mul(0.67).add(spill.mul(dust.add(0.19)));
   const shadow = foot.mul(nearCore).mul(0.55).oneMinus();
-  material.colorNode = mix(soot, earth, dust)
+  const white = vec3(0.93, 0.95, 0.99).mul(light.mul(0.63).add(0.32));
+  material.colorNode = mix(mix(soot, white, ash.mul(0.92)), earth, dust)
     .add(vec3(0.42, 0.088, 0.012).mul(bounce))
     .mul(shadow);
   material.opacityNode = opacity;
@@ -208,6 +213,7 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
       collapse = false,
     ) {
       reset();
+      thickness.value = plumeDensity(scale);
       atlas.start();
       mesh.position.set(at.x, at.y, at.z);
       group = createBillows(rng, pulse, scale, floor, incoming, collapse);
@@ -250,4 +256,8 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
       tile.dispose();
     },
   };
+}
+
+export function plumeDensity(scale: number) {
+  return clamp((scale - 1) / 11, 0, 1);
 }

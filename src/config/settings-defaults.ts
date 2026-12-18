@@ -11,7 +11,11 @@ export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 export const THROTTLE_MODES = ['hold', 'steps'] as const;
 export type ThrottleMode = (typeof THROTTLE_MODES)[number];
 
+export const STEERING_MODES = ['mouse', 'wasd'] as const;
+export type SteeringMode = (typeof STEERING_MODES)[number];
+
 export interface Settings {
+  readonly steering: SteeringMode;
   readonly graphicsQuality: GraphicsQuality;
   /** Per-option changes on top of the preset; cleared when a preset is picked. */
   readonly graphicsOverrides: GraphicsOverrides;
@@ -53,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   pitchSensitivity: 1,
   yawSensitivity: 1,
   rollSensitivity: 1,
+  steering: 'mouse',
   mouseEnabled: true,
   mouseWheelRoll: false,
   mouseSensitivity: 0.004,
@@ -69,6 +74,6 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 });
 
 /** Bump when the Settings shape changes and add a migration in src/game/settings/settings-schema.ts */
-export const SETTINGS_SCHEMA_VERSION = 5;
+export const SETTINGS_SCHEMA_VERSION = 6;
 export const SETTINGS_STORAGE_KEY = 'missile-launcher:settings';
 export const SETTINGS_SAVE_DEBOUNCE_MS = 300;

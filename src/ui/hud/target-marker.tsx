@@ -7,6 +7,7 @@ import './target-marker.css';
 type MarkerView = Pick<
   CareerView,
   | 'career'
+  | 'nuclear'
   | 'incoming'
   | 'trackingIncoming'
   | 'trackIncoming'
@@ -57,7 +58,17 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
               : 'Incoming'}
             {!view.runPractice.value && <b> +{cash(t.reward)}</b>}
           </small>
-          {locked && <small class="course-alert">Requires Sarmat</small>}
+          {'id' in t && t.id === 30 && (
+            <small class="course-alert">
+              {locked || view.career.value.vehicle !== 4
+                ? 'Requires Sarmat'
+                : view.career.value.levels.warhead < 40
+                  ? 'Requires Warhead 40'
+                  : view.nuclear?.value
+                    ? 'Hit the amber zone'
+                    : 'Equip Nuclear in garage'}
+            </small>
+          )}
           {threat && (
             <small class="course-alert">
               {tracking ? 'Impact' : threat.name} · {Math.ceil(threat.seconds)} s

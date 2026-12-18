@@ -75,7 +75,7 @@ it.each([true, false])(
     };
     render(<Garage {...props} />);
     expect(screen.getByText(/Tank/)).toBeTruthy();
-    expect(screen.queryByText('Target +$180') !== null).toBe(!practice);
+    expect(screen.queryByText('Target +$15') !== null).toBe(!practice);
     const summary = screen.getByRole('region', { name: 'Flight complete' });
     expect(summary.textContent).toContain('Top speed');
     expect(summary.textContent).toContain('Peak altitude');
@@ -106,7 +106,7 @@ it('retires hits on retry and reload, ignoring attempts to skip the active objec
   expect(s.view.hit.value).toBe(site);
   expect(s.view.targets).toEqual([radar]);
   expect(s.view.targets[s.view.selected.value]).toBe(radar);
-  expect(s.view.targetBonus.value).toBe(180);
+  expect(s.view.targetBonus.value).toBe(site.reward);
   hud.publish(s.run.hud());
   expect(hud.phase.value).toBe('crashed');
   for (let i = 0; i < 500; i++) s.presentationDelta(1 / 30, true);
@@ -163,7 +163,7 @@ it('resumes a completed 30-site career at the city vehicles and commanders and k
     presentation.stopReplay();
     ui.restart();
   }
-  expect(s.completedIds.value).toHaveLength(40);
+  expect(s.completedIds.value).toHaveLength(30);
   expect(s.completedIds.value).not.toContain(29);
   expect(s.view.targets).toEqual([]);
   s.dispose();
@@ -189,7 +189,7 @@ it('places the active city marker at rubble height after collateral damage and i
 
 it('blocks later sites in career and makes the whole course playable in practice', () => {
   const ui = createUiStateStore();
-  const targets = TARGETS.map((target, i) => ({ ...site, ...target, x: i * 200 }));
+  const targets = TARGETS.slice(0,-1).map((target, i) => ({ ...site, ...target, x: i * 200 }));
   const s = createArcSession({ ...world, targets }, ui);
   ui.openGarage();
   const contact = (index: number) => {
@@ -297,7 +297,7 @@ it('offers targets and daily challenges while preserving the garage controls', (
   const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   click(/^Targets/i);
   expect(screen.getByText('Tank')).toBeTruthy();
-  expect(screen.getByText('$180')).toBeTruthy();
+  expect(screen.getByText('$15')).toBeTruthy();
   click(/^Daily/i);
   expect(screen.getByText(/Daily challenges/i)).toBeTruthy();
   click(/^Garage$/i);

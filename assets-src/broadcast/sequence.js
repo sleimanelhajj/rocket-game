@@ -295,7 +295,7 @@ window.drawFrame = (t) => {
     'OCCUPIED DISTRICT',
     'OCCUPIED DISTRICT',
     'SOUTHERN HIGHLANDS',
-    'NORTH RIDGE    /    60 KM',
+    'NORTH RIDGE    /    20 KM',
   ][shot];
   const opacity = Math.min(1, Math.max(0, (t - (shot === 2 ? 4.55 : start)) / 0.3));
   ctx.globalAlpha = opacity;
@@ -333,4 +333,9 @@ if (location.search === '?intel') {
   await (
     await import('./intel.js')
   ).intel({ renderer, scene, groups, place, camera, sun, red, blue, sky, transmission, screen, ctx });
+}
+
+if (location.search === '?finale') {
+  window.drawFrame = undefined;
+  await (await import('./finale.js')).shoot({renderer, scene, groups, camera, sun, red, blue, sky, screen, ctx, loader, place});
 }

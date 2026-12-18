@@ -6,6 +6,7 @@ import { mouseAim, stepMouseStick } from '../mapping/mouse-mapping';
 export interface MouseSourceOptions {
   readonly onPad: () => boolean;
   readonly sensitivity: number;
+  readonly steer?: boolean;
   readonly repeat: boolean;
   readonly wheelRoll: boolean;
 }
@@ -76,7 +77,7 @@ export class MouseSource implements InputSource {
     }
     // A chorded button change comes through as pointermove, without a new press.
     if (e.button !== -1 && this.held && e.buttons !== (this.held === 1 ? 1 : 2)) this.held = 0;
-    if (this.options.onPad()) return;
+    if (this.options.steer === false || this.options.onPad()) return;
     this.aim = mouseAim(e.clientX, e.clientY, this.canvas.getBoundingClientRect(), this.options.sensitivity);
   };
   read(dt: number): DeviceFrame {

@@ -25,23 +25,18 @@ const original = grid.heights.slice();
 const wide = createDistanceWorld(base);
 const sites = wide.targets!;
 
-it('places 40 distinct rewards on dry land up to the final base at 30 km, preserving Play', () => {
-  expect(sites).toHaveLength(40);
-  expect(sites[0]).toMatchObject({ id: 41, model: 'Scout', reward: 90, north: 120, east: 0 });
-  expect(new Set(sites.map((t) => t.id)).size).toBe(40);
-  expect(sites.map((t) => Math.round(t.range))).toEqual([
-    120, 350, 781, 849, 1154, 1563, 1667, 2269, 3168, 3518, 4420, 4461, 4475, 5630, 5661, 7732, 7772, 7566,
-    8772, 9966, 11105, 12270, 13487, 13527, 13326, 13518, 18184, 18185, 16433, 18173, 20020, 20060, 19887,
-    19699, 23903, 23942, 23755, 24390, 28754, 30000,
+it('places 30 distinct rewards on dry land up to the final base at 20 km, preserving Play', () => {
+  expect(sites.map((t) => t.id)).toEqual([
+    41, 1, 2, 3, 6, 16, 18, 11, 12, 13, 4, 14, 36, 5, 17, 37, 20, 22, 38, 23, 7, 24, 25, 39, 26, 27, 40, 28,
+    10, 30,
   ]);
-  expect(sites.at(-1)).toMatchObject({ name: 'Marshal Voss’s base', range: 30000 });
+  expect(sites[0]).toMatchObject({ id: 41, model: 'Scout', reward: 10, north: 120, east: 0 });
+  expect(sites.at(-1)).toMatchObject({ id: 30, name: 'Marshal Voss’s base', range: 20000 });
   expect(sites.map((t) => t.reward)).toEqual([
-    90, 180, 350, 1350, 6600, 3400, 4200, 10500, 6100, 7600, 9400, 9600, 9900, 18000, 13500, 15800, 16000,
-    16500, 18000, 25500, 22500, 25000, 27500, 28000, 28500, 30500, 33750, 56250, 33000, 56250, 41000, 41500,
-    42000, 44500, 48000, 48500, 49000, 51500, 90000, 120000,
+    10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 130, 140,
+    150, 165, 180, 200, 250,
   ]);
-  expect(Math.min(...sites.map((t) => t.x))).toBeLessThan(-5000);
-  expect(Math.max(...sites.map((t) => t.x))).toBeGreaterThan(8000);
+  expect(sites.every((t) => t.range <= 20000)).toBe(true);
   expect(sites.every((t) => t.reward > 0)).toBe(true);
   for (const site of sites) {
     expect(site.y).toBeGreaterThan(wide.seaLevel);
@@ -77,16 +72,16 @@ it('keeps the runway level and the building and apron at their authored position
       expect(onCourseSite(sites, apron.x + x, apron.z + z)).toBe(true);
     }
   const base = sites.find((t) => t.model === 'Barracks')!;
-  expect(base).toMatchObject({ east: 725, north: 2150, x: 725, z: 23850 });
+  expect(base).toMatchObject({ east: 725, north: 2150, x: 725, z: 15400 });
   expect(base.y).toBeGreaterThan(wide.seaLevel);
   for (const x of [-47, 47])
     for (const z of [-36, 36]) expect(wide.groundHeightAt(base.x + x, base.z + z)).toBeCloseTo(base.y, 2);
 });
 
-it('moves four trucks and the Scout while keeping static landmarks fixed', () => {
+it('moves two trucks and the Scout while keeping static landmarks fixed', () => {
   const base = sites.find((t) => t.model === 'Barracks')!;
   expect(sites.filter((t) => t.route)).toHaveLength(2);
-  expect(sites.filter((t) => t.model === 'Truck')).toHaveLength(4);
+  expect(sites.filter((t) => t.model === 'Truck')).toHaveLength(2);
   for (const t of sites) {
     const pose = targetPose(t, 0);
     expect(pose).toMatchObject({ x: t.x, y: t.y, z: t.z });
@@ -142,13 +137,9 @@ it('keeps the paved approaches continuous, passable and clear without emptying t
     expect(onCourseSite(sites, site.x - 120, site.z)).toBe(false);
   }
 });
-it('follows the distant hills on the ridge approach without moving either start', () => {
-  const ridge = sites.find((t) => t.road === 'ridge')!;
-  expect(ridge.y).toBeCloseTo(95.37, 0);
-  expect(sites.find((t) => t.road === 'valley')!.y).toBeCloseTo(65, 0);
-  const rows = ridge.route!.rows;
-  const heights = rows.slice(0, Math.floor(rows.length / 2)).map((r) => r.y);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(35);
+it('grounds both roads at their authored starts', () => {
+  for (const t of sites.filter((t) => t.route))
+    expect(targetPose(t, 0).y).toBeCloseTo(wide.groundHeightAt(t.x, t.z), 3);
 });
 it('uses the road elevation at the parked prop for the impact effect', () => {
   const truck = sites.find((t) => t.road)!;
@@ -164,8 +155,8 @@ it('uses the road elevation at the parked prop for the impact effect', () => {
   expect(run.hit?.id).toBe(t.id);
   expect(run.hit?.y).toBeCloseTo(wide.groundHeightAt(run.position.x, run.position.z), 4);
 });
-it('keeps the bays open, distinguishes both jets, the hangar and empty ground', () => {
-  for (const t of sites.filter((t) => t.model.startsWith('Jet') || t.model === 'Hangar')) {
+it('keeps the bays open, distinguishes the hangar from empty ground', () => {
+  for (const t of sites.filter((t) => t.model === 'Hangar')) {
     const start = { x: t.x, y: t.y + 60, z: t.z };
     expect(courseHit(sites, start, { ...start, y: t.y }, 1, 1)?.target).toBe(t);
     expect(courseHit(sites, start, { ...start, y: t.y + 35 }, 1, 1)).toBeUndefined();

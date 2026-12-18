@@ -48,7 +48,7 @@ it('shows the ground objective above the workshop with a separate visitor countd
     targets: [{ ...target, range: 2000 }],
   } as unknown as CareerView;
   const ui = render(<MissionBrief view={view} units="metric" />);
-  expect(ui.container.textContent).toContain(`05 / ${TARGETS.length}`);
+  expect(ui.container.textContent).toContain(`04 / ${TARGETS.length}`);
   expect(ui.container.textContent).toContain(target.name);
   expect(ui.container.textContent).toContain('F-16 fighter · 25 s');
   ui.unmount();

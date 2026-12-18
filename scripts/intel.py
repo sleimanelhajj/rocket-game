@@ -8,7 +8,7 @@ work = Path(sys.argv[1])
 out = Path(__file__).resolve().parents[1]/'public/assets/intel'
 out.mkdir(parents=True,exist_ok=True)
 for shot in sorted((work/'intel-frames').iterdir()):
-    if not shot.is_dir():
+    if not shot.is_dir() or shot.name == 'end':
         continue
     count = 120 if shot.name.startswith('host') else 72
     if not all((shot/f'{n:04d}.jpg').exists() for n in range(count)):

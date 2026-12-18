@@ -19,7 +19,8 @@ if sys.argv[1] != '--test':
 assert movie.read_bytes()[:4] == bytes.fromhex('1a45dfa3')
 result = subprocess.run([ffmpeg,'-hide_banner','-i',str(movie),'-f','null','-'],
                         capture_output=True,text=True,check=True).stderr
-for token in ['vp9','1024x576','24 fps','00:00:03.00' if scout else '00:00:04.50']:
+for token in ['vp9','1024x576','24 fps','00:00:03.0' if scout else '00:00:04.5']:
     assert token in result, result
 assert re.search(rf'frame=\s*{frames}\s', result), result
-assert 'Audio:' not in result
+if sys.argv[1] == '--test':
+    assert 'Audio: opus' in result

@@ -9,9 +9,10 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const dest = path.resolve(process.argv[2]);
 await mkdir(dest, { recursive: true });
 const command = process.argv[3] === 'command';
+const finale = process.argv[3]?.startsWith('finale');
 const intel = process.argv[3]?.startsWith('intel');
 const host = createServer(async (req, res) => {
-  if (req.url === '/' || req.url === '/?intel') {
+  if (req.url === '/' || req.url === '/?intel' || req.url === '/?finale') {
     res.setHeader('content-type', 'text/html');
     res.end(
       '<link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script><script type="module" src="/assets-src/broadcast/' +
@@ -50,7 +51,9 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text().slice(0, 175));
   });
-  await page.goto('http://127.0.0.1:' + host.address().port + (intel ? '/?intel' : '/'));
+  await page.goto(
+    'http://127.0.0.1:' + host.address().port + (intel ? '/?intel' : finale ? '/?finale' : '/'),
+  );
   await page.waitForFunction(() => window.drawFrame !== undefined);
   if (intel) {
     const shots = [
@@ -69,7 +72,6 @@ try {
       'host38',
       'host39',
       'host40',
-      'end',
     ];
     const selected = process.argv[4];
     if (selected && !shots.includes(selected)) throw new Error('Unknown shot ' + selected);
@@ -88,9 +90,15 @@ try {
       console.log(key);
     }
   } else
-    for (const frame of process.argv[3] === 'preview'
-      ? [23, 137, 237, 290, 380]
-      : Array.from({ length: command ? 108 : 432 }, (_, i) => i)) {
+    for (const frame of finale
+      ? process.argv[3] === 'finale-preview'
+        ? [10, 40, 70, 93, 116, 134, 150, 175, 194, 209]
+        : Array.from({ length: 216 }, (_, i) => i)
+      : process.argv[3] === 'ridge'
+        ? Array.from({ length: 112 }, (_, i) => i + 320)
+        : process.argv[3] === 'preview'
+          ? [23, 137, 237, 290, 380]
+          : Array.from({ length: command ? 108 : 432 }, (_, i) => i)) {
       const jpg = await page.evaluate((t) => window.drawFrame(t), frame / 24);
       await writeFile(path.join(dest, String(frame).padStart(4, '0') + '.jpg'), Buffer.from(jpg, 'base64'));
     }

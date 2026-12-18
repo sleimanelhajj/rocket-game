@@ -12,3 +12,5 @@ Skip intro or a failed video still leads to the route. Skip flight, Escape and S
 ## Changelog
 
 - Added a single Play action for the first visit per build, release-specific broadcast markers, the live 30 km return with skippable distance overlay and direct pad handoff. Verified full playback on a phone-sized viewport and a skipped broadcast on desktop Chrome.
+
+- 2026-12-18 — The live opening now follows the 20 km route to the pad. Verified the skip and first launch in the production preview.

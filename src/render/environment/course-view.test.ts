@@ -221,18 +221,7 @@ it.each(buildings)(
     view.update(true, at, 0, null, [site.id], 0.1, 0, 1, saved);
     expect(writes).not.toHaveBeenCalled();
     expect(building.geometry).toBe(broken);
-    if (hangar) {
-      const jets = targets.filter((item) => item.model.startsWith('Jet'));
-      for (const jet of jets) {
-        const plane = mesh(scene, 'course-prop-' + jet.id);
-        expect(plane.visible).toBe(true);
-        expect(plane.geometry).toBe(mesh(gltf.scene, jet.model).geometry);
-        expect(heightAt(jet.x - site.x, jet.z - site.z)).toBeLessThan(plane.position.y - building.position.y);
-      }
-      view.update(true, at, 0, null, [site.id, jets[0]!.id], 0);
-      expect(mesh(scene, 'course-prop-' + jets[0]!.id).visible).toBe(false);
-      expect(mesh(scene, 'course-prop-' + jets[1]!.id).visible).toBe(true);
-    }
+
     view.update(true, site, 0, null, []);
     expect(building.geometry).toBe(source);
     view.update(true, at, 1, site, [], 0.49);
@@ -350,7 +339,7 @@ it('brings the two approaches side by side up to the original gate without closi
   const roads = trucks.map((t) => mesh(scene, 'course-road-' + t.id));
   for (const [index, road] of roads.entries()) {
     expect(road.visible).toBe(true);
-    expect(mesh(scene, 'course-prop-' + trucks[index]!.id).visible).toBe(trucks[index]!.road === 'valley');
+    expect(mesh(scene, 'course-prop-' + trucks[index]!.id).visible).toBe(true);
     road.updateMatrixWorld();
     const side = index === 0 ? -1 : 1;
     for (const dz of [135, 312]) {
@@ -405,7 +394,7 @@ it('keeps moving trucks on sloping roads and culls vehicles separately from road
       expect(direction.z).toBeCloseTo(Math.cos(p.yaw) * Math.cos(p.pitch));
     }
     const gate = truck.route!.rows.at(-1)!;
-    view.update(true, { ...gate, x: gate.x + 1500 }, 0, null);
+    view.update(true, { ...gate, z: gate.z - 1800 }, 0, null);
     expect(road.visible).toBe(true);
     expect(vehicle.visible).toBe(false);
     view.update(true, { x: 50000, y: 0, z: 50000 }, 0, null);
@@ -466,7 +455,7 @@ it('loads on demand, shares artwork and follows elapsed time, impact and retry',
   expect(load).toHaveBeenCalledExactlyOnceWith('/assets/models/course-01.glb');
   const other = mesh(scene, 'course-prop-' + trucks[1]!.id);
   expect(other.geometry).toBe(truck().geometry);
-  expect(other.visible).toBe(false);
+  expect(other.visible).toBe(true);
   const expected = targetPose(first, 5);
   expect(truck().position.x).toBeCloseTo(expected.x);
   expect(truck().position.z).toBeCloseTo(expected.z);
@@ -557,13 +546,13 @@ it('retains roads and fallback markers after a failed load without retrying ever
 it('shows temporary damage at a second objective without clearing it, including a direct miss', async () => {
   const gltf = await asset();
   vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
-  const scene = new Scene(),
-    view = createCourseView(scene, targets);
   const objective = targets.find((t) => t.id === 16)!;
-  const other = targets.find((t) => t.id === 31)!;
+  const other = { ...first, route: undefined, x: objective.x + 40, z: objective.z - 29, y: objective.y };
+  const scene = new Scene(),
+    view = createCourseView(scene, [objective, other]);
   view.update(true, objective, 0, null);
   await Promise.resolve();
-  const truck = mesh(scene, 'course-prop-31');
+  const truck = mesh(scene, 'course-prop-' + other.id);
   const intact = truck.geometry;
   view.update(true, objective, 0, objective, [16], 0.6, 70);
   expect(truck.visible).toBe(true);
@@ -578,23 +567,5 @@ it('shows temporary damage at a second objective without clearing it, including 
   view.update(true, other, 0, null);
   expect(truck.geometry).toBe(intact);
   expect(truck.visible).toBe(true);
-  view.dispose();
-});
-
-it('draws plaza trucks at their timed street positions without adding roads', async () => {
-  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(await asset());
-  const scene = new Scene();
-  const view = createCourseView(scene, targets);
-  view.update(true, first, 0, null);
-  await Promise.resolve();
-  for (const t of targets.filter((t) => t.model === 'Truck' && !t.road)) {
-    const p = targetPose(t, 30);
-    view.update(true, p, 30, null);
-    const truck = mesh(scene, 'course-prop-' + t.id);
-    expect(truck.position.x).toBeCloseTo(p.x);
-    expect(truck.position.z).toBeCloseTo(p.z);
-    expect(truck.rotation.y).toBeCloseTo(p.yaw);
-    expect(scene.getObjectByName('course-road-' + t.id)).toBeUndefined();
-  }
   view.dispose();
 });

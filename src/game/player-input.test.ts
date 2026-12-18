@@ -44,6 +44,37 @@ it('ignores keyboard, gamepad, desktop tilt and legacy mouse disable preferences
   point('pointermove', 700, 100);
   expect(tick()?.yaw).toBeGreaterThan(0);
 });
+it('isolates WASD from mouse aim and preserves thrust and roll', () => {
+  const { ui, settings, point, canvas, tick, onPad } = fixture();
+  settings.value = { ...settings.value, steering: 'wasd', mouseWheelRoll: true };
+  const press = (code: string, repeat = false) =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, repeat }));
+  ui.openGarage();
+  ui.play();
+  onPad(true);
+  press('KeyA');
+  onPad(false);
+  press('KeyA', true);
+  point('pointermove', 900, 500);
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0 });
+  press('KeyW');
+  press('KeyA');
+  point('pointerdown', 500, 300, 2);
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+  expect(tick()).toMatchObject({ pitch: 1, yaw: -1, roll: 1, throttle: 0.9 });
+  press('KeyD');
+  press('KeyS');
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0 });
+  for (const code of ['KeyW', 'KeyA']) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+  expect(tick()).toMatchObject({ pitch: -1, yaw: 1 });
+  window.dispatchEvent(new Event('blur'));
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0 });
+  press('KeyS');
+  ui.pause();
+  ui.resume();
+  expect(tick()?.pitch).toBe(0);
+});
+
 it('starts neutral, smooths steering, and recentres after a return or canvas exit', () => {
   const { ui, point, tick, onPad } = fixture();
   ui.openGarage();

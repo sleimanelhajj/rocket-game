@@ -25,17 +25,20 @@ const world = createDistanceWorld(
 );
 const contact = createStructureContact(world);
 
-it('varies the opening and preserves building counts and retains the remaining rewards', () => {
-  expect(TARGETS.slice(0, 6).map((t) => t.model)).toEqual([
+it('front-loads all seven small targets and ties commander plots to the launch site', () => {
+  expect(TARGETS.slice(0, 7).map((t) => t.model)).toEqual([
     'Scout',
     'Tank',
-    'Command',
     'Radar',
     'Truck',
-    'Command',
+    'Truck',
+    'Tank',
+    'Radar',
   ]);
-  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(1109820);
-  expect(TARGETS.filter((t) => t.model === 'Barracks')).toHaveLength(4);
+  expect(TARGETS.slice(7).every((t) => !['Truck', 'Scout', 'Radar', 'Tank'].includes(t.model))).toBe(true);
+  expect(TARGETS.filter((t) => t.plot).every((t) => t.plot?.includes('launch site'))).toBe(true);
+  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(2710);
+  expect(TARGETS.filter((t) => t.model === 'Barracks')).toHaveLength(2);
   expect(TARGETS.some((t) => t.id === 29)).toBe(false);
   expect(readFileSync('public/assets/intel/Command.webm').readUInt32BE(0)).toBe(0x1a45dfa3);
 });
@@ -78,7 +81,7 @@ it('uses actual village and office lots, including contacts, demolition and subs
   }
 });
 
-it('spreads 23 missions across all eleven cities and keeps all 40 contact volumes live', () => {
+it('spreads 18 missions across all eleven cities and keeps all 30 contact volumes live', () => {
   const sites = world.targets!;
   const districts = citySites(world).map((city) =>
     sites.filter(
@@ -87,7 +90,7 @@ it('spreads 23 missions across all eleven cities and keeps all 40 contact volume
   );
   expect(districts).toHaveLength(11);
   expect(districts.every((goals) => goals.length > 0)).toBe(true);
-  expect(districts.flat()).toHaveLength(23);
+  expect(districts.flat()).toHaveLength(18);
   for (const site of sites) {
     const pose = targetPose(site, 2);
     const from = { ...pose, y: pose.y + site.size[1] + 2 };

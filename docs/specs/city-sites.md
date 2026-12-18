@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course](target-course.md), [Civilian scenery](civilian-scenery.md) |
-| Owner files | `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
+| Owner files | `src/render/environment/city-gardens.test.ts`, `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
 
 ## Layout
 
@@ -25,7 +25,7 @@ Use eight by eight blocks on a 108 × 96 m grid. Set 16 m streets around the blo
 
 Grade a 448 × 400 m half-extent into the existing target area, excluding vegetation. Use the existing shore and apron protection and two-cell blend. A 600 m radius encloses each district. The shared layout supplies world coordinates, base elevation, yaw in radians, road rectangles, a plaza flag and walker origins and displacements.
 
-Start a second military vehicle on each of the five original plazas, 29 m north and 40 m farther east or west from the centre, on the same side as the city. Tanks remain on the level patch. Supply trucks follow the [street circuit](truck-motion.md). The [course table](target-course.md#course) gives the names, IDs and separate first-clear awards. After the original objective, activate the vehicle for a separate flight. Previously completed careers retain their existing clears.
+Keep one objective per original plaza. The [course table](target-course.md#course) gives the remaining objectives and first-clear awards.
 
 ## Contacts
 
@@ -47,9 +47,11 @@ Use swept boxes at authored yaw for all static city models, including parked car
 
 - [x] Verify dry, level streets and footprints, clear sidewalks and no building overlaps on Island 01.
 - [x] Check swept contacts after a clear, saved obstruction removal and the existing settlements.
-- [x] Check 23 urban contacts across eleven cities and test [campaign progression](campaign-pacing.md) separately.
+- [x] Check 18 urban contacts across eleven cities and test [campaign progression](campaign-pacing.md) separately.
 
 ## Changelog
+
+- 2026-12-18 — Moved all eleven districts and kept all 2,222 building lots. Checked 18 urban objectives and one remaining plaza objective per original district.
 
 - Added objectives in all districts without duplicating a building. Verified 2,222 urban building lots, four city commanders, three city headquarters and two research centers.
 
@@ -71,4 +73,4 @@ Use swept boxes at authored yaw for all static city models, including parked car
 
 ### Compact map — implemented
 
-Preserve each local street grid and building count. Keep vehicle clearances, routes, safehouses, rubble, level foundations and existing building scales. Fit the eleven districts to the 10× Distance Run grid. Reuse individual high rises, offices and depots as objectives. Test direct contacts, persisted destruction and multi-building damage at large game radii. Owners include `src/config/{target-course,city-sites}.ts`, `src/sim/world/command-posts.test.ts` and `src/render/environment/city-view.ts`.
+Preserve each local street grid and building count. Keep vehicle clearances, routes, safehouses, rubble, level foundations and existing building scales. Fit the eleven districts to the 6.75× Distance Run grid. Reuse individual high rises, offices and depots as objectives. Test direct contacts, persisted destruction and multi-building damage at large game radii. Owners include `src/config/{target-course,city-sites}.ts`, `src/sim/world/command-posts.test.ts` and `src/render/environment/city-view.ts`.

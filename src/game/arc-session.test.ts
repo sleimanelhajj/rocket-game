@@ -335,7 +335,9 @@ it('keeps distance rewards after a Structure failure', () => {
   for (let i = 0; i < 155 && !s.run.damaged; i++) s.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
   expect(s.run.hud().phase).toBe('damaged');
   const atLimit = s.view.distance.value;
-  for (let i = 0; i < 30000 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
+  // Coast to the ground before the 20 km boundary ends this damaged run.
+  for (let i = 0; i < 30000 && s.run.phase !== 'crashed'; i++)
+    s.step({ ...NEUTRAL_CONTROLS, throttle: 0 }, 1 / 60);
   expect(s.run.phase).toBe('crashed');
   expect(s.run.cause).toBe('ground');
   expect(s.view.distance.value).toBeGreaterThan(atLimit);
@@ -520,6 +522,6 @@ it('credits only a completed reward from the same results screen and blocks repe
   expect(session.view.career.value.cash).toBe(balance + distancePay);
   expect(session.view.rewardBonus?.value).toBe(distancePay);
   ui.restart();
-  expect(session.run.levels.propulsion).toBe(4);
-  expect(session.run.levels.radius).toBe(4);
+  expect(session.run.levels.propulsion).toBe(1);
+  expect(session.run.levels.radius).toBe(1);
 });

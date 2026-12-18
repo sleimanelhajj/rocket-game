@@ -48,7 +48,7 @@ function warmup(enabled: boolean) {
 
 const GESTURES = ['pointerdown', 'pointerup', 'keydown'] as const;
 type SoundFrame = Pick<ArcRun, 'engineOn' | 'throttle' | 'phase' | 'cause' | 'crossedMach'> &
-  Partial<Pick<ArcRun, 'position' | 'hit' | 'levels' | 'vehicle'>>;
+  Partial<Pick<ArcRun, 'position' | 'hit' | 'levels' | 'vehicle' | 'wonFinale'>>;
 const ORIGIN = { x: 0, y: 0, z: 0 };
 
 export function createRunAudio(
@@ -118,14 +118,16 @@ export function createRunAudio(
     if (mixer.ctx.state !== 'running') void mixer.ctx.resume().catch(() => undefined);
   }
 
-  function impact({ position, cause, levels, vehicle = 0 }: SoundFrame) {
+  function impact({ position, cause, levels, vehicle = 0, wonFinale }: SoundFrame, practice: boolean) {
     if (crashed) return;
     crashed = true;
     const floor = VEHICLES[vehicle - 1]?.cap ?? 0;
     const cap = VEHICLES[vehicle]?.cap ?? VEHICLES[0].cap;
     const progress = (level: number) => Math.min(1, Math.max(0, (level - floor) / (cap - floor)));
     const size = levels ? 0.6 * progress(levels.warhead) + 0.4 * progress(levels.radius) : 0;
-    if (cause !== 'outOfBounds')
+    if (wonFinale && !practice) {
+      effects()?.impact(position ?? ORIGIN, false, variation(), 1, VEHICLES.length - 1, true);
+    } else if (cause !== 'outOfBounds')
       effects()?.impact(position ?? ORIGIN, cause === 'water', variation(), size, vehicle);
     else effects()?.engine(0);
   }
@@ -160,7 +162,7 @@ export function createRunAudio(
       effects()?.propBurst(masonry);
       if (masonry) collapse();
     },
-    update(run: SoundFrame) {
+    update(run: SoundFrame, practice = false) {
       const fx = effects();
       fx?.engine(run.engineOn ? run.throttle : 0);
       if (run.crossedMach && !crossed) {
@@ -169,7 +171,7 @@ export function createRunAudio(
       }
 
       if (run.phase === 'crashed' && !crashed) {
-        impact(run);
+        impact(run, practice);
         if (run.hit) {
           masonry = !!courseBurstFor(run.hit.model).masonry;
         }

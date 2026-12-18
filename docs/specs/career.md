@@ -76,7 +76,7 @@ Clear run-specific signals on next launch or reset.
 ### 2.3 Optional reward
 
 Allow one grant after a completed career flight. On confirmed success only, pay 2.5 times the
-distance component (round down the bonus), double the daily component when positive, or permanently raise every available track by up to four levels without spending cash.
+distance component (round down the bonus), double the daily component when positive, or permanently raise every available track by one level without spending cash.
 Include one additional copy of that flight's distance pay with an upgrade grant.
 Keep imported levels above the current caps. Hide the upgrade reward if all tracks are at cap. Never bypass a vehicle cap. Add cash grants to
 `earned` and report separately as `rewardBonus`. A rejected grant changes nothing.
@@ -84,6 +84,8 @@ Starting another career attempt, reset, reload or a successful grant ends eligib
 Practice and abandoned runs never qualify. No reward is necessary for progression.
 
 ## 3. Parameters
+
+Set prices per vehicle so even flights that miss their target fund upgrades. Distance should supply at least 90% of non-video earnings over the course. Allow a practiced player to buy Sarmat and reach Warhead 40 before clearing the final objective.
 | Track | First price | Cap | Old levels 0, 1, 2, 3 become |
 |---|---:|---:|---|
 | Fuel | $10 | 40 | 0, 13, 27, 40 |
@@ -91,28 +93,28 @@ Practice and abandoned runs never qualify. No reward is necessary for progressio
 | Controls | $20 | 40 | 0, 1, 14, 40 |
 | Structure | $600 | 2 | 0, 2, 2, 2 |
 | Income | $25 | 40 | 0, 10, 20, 40 |
-| Warhead | $6 | 40 | 0 |
-| Radius | $6 | 40 | 0 |
+| Warhead | $20 | 40 | 0 |
+| Radius | $20 | 40 | 0 |
 
 | Vehicle index | Label | Entry cost | Fuel, Propulsion, Controls, Income cap | Structure cap | Warhead and Radius cap |
 |---:|---|---:|---:|---:|---:|
 | 0 | 122mm | Free | 8 | 0 | 8 |
 | 1 | Tomahawk | $100 | 16 | 0 | 16 |
 | 2 | Khorramshahr | $500 | 24 | 1 | 24 |
-| 3 | Sejjil | $12,500 | 32 | 1 | 32 |
-| 4 | Sarmat | $50,000 | 40 | 2 | 40 |
+| 3 | Sejjil | $3,000 | 32 | 1 | 32 |
+| 4 | Sarmat | $6,500 | 40 | 2 | 40 |
 
 Each vehicle adds eight levels to both impact tracks. Split each track's tier budget
-($50, $350, $2,000, $6,000, $20,000) evenly into whole dollars, adding one dollar to
+($160, $500, $2,400, $6,000, $7,000) evenly into whole dollars, adding one dollar to
 the last purchases for any remainder. Warhead adds 0.025× per level from 1× to 2×.
 Radius starts at direct contact only and interpolates linearly between 0, 12, 30,
 65, 125 and 240 game metres at levels 0, 8, 16, 24, 32 and 40.
 
-For Fuel, Propulsion, Controls and Income multiply the first price by 1.05 for each
-owned level through eight, then by 1.39 per level through thirty. Hold prices constant from level thirty onward.
-Round once to the nearest dollar. The two Structure purchases are
-the Mach 1 shield at $600, then a 7 G to 9 G limit increase at $25,000. Only the second
-raises the arcade limit. The 242 levels cost $1,902,799 combined, plus $63,100 for four vehicles.
+For Fuel, Propulsion, Controls and Income, use the first price multiplied by 1, 5, 25, 60
+or 85 in successive bands of eight levels. Within a band, multiply by 1.05 for each level
+already owned in that band. Round once to the nearest dollar. The two Structure purchases are
+the Mach 1 shield at $600, then a 7 G to 9 G limit increase at $3,000. Only the second
+raises the arcade limit. The 242 levels cost $153,375 combined, plus $10,100 for four vehicles.
 
 Each whole metre pays 10 cents plus 1 cent per Income level, up to 50 cents. Round down
 once on the running total for this attempt. Compute in integer cents before conversion to
@@ -128,7 +130,7 @@ and zero for every count. This calculation never spends cash or changes the prof
 
 ### Pacing scenario
 
-See [Island campaign timing](campaign-pacing.md) for the full 40-objective simulation,
+See [Island campaign timing](campaign-pacing.md) for the full 30-objective simulation,
 including playback, shop time, defence interruptions and accuracy assumptions.
 
 ## 4. Interfaces
@@ -158,7 +160,7 @@ to the optional portal save adapter. Local play survives unavailable portal serv
 
 ## 7. Acceptance criteria
 - [x] Start fresh on a new release and preserve the active save on reload.
-- [x] Verify all 40 first-clear bonuses separately from daily, wave and distance earnings.
+- [x] Verify all 30 first-clear bonuses separately from daily, wave and distance earnings.
 - [x] Exercise each vehicle gate and reset/undo with permanent upgrades.
 - [x] Reject invalid claims, double claims, over-cap grants and claims during a flight.
 - [x] Set each track independently in either direction, reject invalid edits, preserve the completed flight and restore purchased levels.
@@ -176,6 +178,8 @@ to the optional portal save adapter. Local play survives unavailable portal serv
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- Rebalanced all five vehicle bands around distance income. The 30 first clears add $2,710 combined. A confirmed upgrade video now grants one level per open track plus one copy of distance earnings.
 
 - 2026-12-18 — Scoped production saves to each deployed commit and verified same-release reload, undo and daily isolation.
 

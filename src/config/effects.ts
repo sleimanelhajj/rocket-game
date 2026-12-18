@@ -86,6 +86,7 @@ export const EFFECTS_CONFIG = Object.freeze({
   },
   ignition: { flashIntensity: 225, flashDecayS: 0.095, flashRangeM: 12 },
   radiance: { lengthM: 2.55, widthM: 0.86, decayS: 0.74, spillIntensity: 7, rangeM: 4 },
+  pressureFront: { minWarhead: 16, lifeS: 0.86, radiusM: 15.8 },
   surface: { radiusM: 4.8, segments: 16, liftM: 0.29, foamLifeS: 1.8 },
   /** Bloom runs on the emissive buffer only, so threshold can be 0. */
   bloom: { strength: 0.46, radius: 0.36, threshold: 0 },
@@ -105,8 +106,8 @@ export const EFFECTS_CONFIG = Object.freeze({
     spacingM: 1.6,
     minRatePerS: 30,
     lifeS: 4.5,
-    startSizeM: 0.86,
-    endSizeM: 6.6,
+    startSizeM: 1.14,
+    endSizeM: 7.8,
     stretchM: 4.4,
     jitterMps: 0.6,
     riseS: 0.044,
@@ -116,12 +117,12 @@ export const EFFECTS_CONFIG = Object.freeze({
     /** Fraction of the missile's velocity a puff keeps (opposite of exhaust direction is added separately). */
     inheritVelocity: 0.05,
     exhaustSpeedMps: 25,
-    startColor: [0.88, 0.81, 0.71] as Vec3,
-    endColor: [0.55, 0.61, 0.67] as Vec3,
-    startAlpha: 0.46,
+    startColor: [1.21, 1.18, 1.12] as Vec3,
+    endColor: [0.96, 0.99, 1.02] as Vec3,
+    startAlpha: 0.76,
     /** Keep a thinner thread visible during cruise in the chase camera. */
-    cruiseAlphaScale: 0.5,
-    cruiseSizeScale: 0.76,
+    cruiseAlphaScale: 0.74,
+    cruiseSizeScale: 0.86,
   },
   blast: {
     puffs: 60,

@@ -6,6 +6,7 @@ import { hasMachShield, MAX_GAME_LOAD, structureLimit, type Career } from '@/con
 import { ARC, holdsSpeed } from '@/config/arc-run';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
 import { turnRateCapRadPerS, rollRateCapRadPerS, massKg, smoothstep } from './flight';
+import { insideShield, inZone, type Finale } from '@/config/finale';
 import type { WorldQuery } from './world/types';
 import type { CourseTarget } from '@/config/target-course';
 import type { DamageMap } from './world/building-damage';
@@ -14,7 +15,7 @@ import { courseHit, courseSplash } from './world/target-course';
 
 type Pad = { x: number; z: number; heightM: number };
 type Phase = 'prelaunch' | 'cruise' | 'coast' | 'crashed';
-type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'platform';
+type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'platform' | 'shield';
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** Same eased stick response as Play, with a per-upgrade ceiling. */
@@ -72,10 +73,21 @@ export class ArcRun {
   throttle = 1;
   cause: Result = 'ground';
   hit: CourseTarget | null = null;
+  get intercepted() {
+    return this.cause === 'shield';
+  }
+  get finale() {
+    return this.world.finale;
+  }
+  get wonFinale() {
+    return !!this.finale?.armed && this.hit === this.finale.base;
+  }
 
   constructor(
     private readonly world: WorldQuery & {
       readonly targets?: readonly CourseTarget[];
+      readonly finale?: Finale;
+      readonly rangeLimit?: number;
       readonly damage?: DamageMap;
       readonly wrecks?: readonly CourseTarget[];
     },
@@ -123,7 +135,10 @@ export class ArcRun {
     return Math.max(0, 1 - this.spent / this.capacity);
   }
   get distance() {
-    return Math.hypot(this.position.x - this.pad.x, this.position.z - this.pad.z);
+    return Math.min(
+      this.world.rangeLimit ?? Infinity,
+      Math.hypot(this.position.x - this.pad.x, this.position.z - this.pad.z),
+    );
   }
   get altitudeM() {
     return Math.max(0, this.position.y - this.ground);
@@ -420,6 +435,8 @@ export class ArcRun {
     const height = this.world.groundHeightAt(p.x, p.z);
     this.ground = Math.max(height, sea);
     p.y = this.ground;
+    const goal = this.finale;
+    if (height > sea && goal?.active && goal.armed && inZone(goal.zone, p)) this.hit = goal.base;
     return this.finish(height <= sea ? 'water' : 'ground');
   }
 
@@ -474,6 +491,12 @@ export class ArcRun {
     const power = this.useCharge(dt);
     const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
     this.updateModelRotation(dt);
+    if (this.finale && insideShield(this.finale.base, this.position)) {
+      return this.finish('shield');
+    }
+    if (this.world.rangeLimit && this.distance >= this.world.rangeLimit) {
+      return this.finish('outOfBounds');
+    }
     const obstruction = this.structure(this.prior, this.position);
     if (this.world.targets?.length) {
       const hit = courseHit(this.world.targets, this.prior, this.position, this.priorAge, this.elapsed);

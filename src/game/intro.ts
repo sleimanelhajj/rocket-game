@@ -1,4 +1,5 @@
 import { effect, type ReadonlySignal } from '@preact/signals';
+import type { Settings } from '@/config/settings-defaults';
 import { assetUrl } from '@/core/runtime-assets';
 
 import type { CourseTarget } from '@/config/target-course';
@@ -7,21 +8,18 @@ import './briefing.css';
 
 const seen = releaseKey('missile-launcher:broadcast:v6');
 
-function objectiveCard(next: CourseTarget | null) {
+function objectiveCard(next: CourseTarget) {
   const card = document.createElement('section');
   card.className = 'mission-film';
   const label = document.createElement('span');
   const title = document.createElement('strong');
   const detail = document.createElement('div');
-  label.textContent = next
-    ? next.plot
-      ? 'Intercept   /   Eliminate commander'
-      : 'Next objective'
-    : 'Campaign complete';
-  title.textContent = next ? next.name : 'The siege is over';
+  label.textContent = next.plot ? 'Intercept   /   Eliminate commander' : 'Next objective';
+  title.textContent = next.name;
   detail.textContent =
-    next?.plot ??
-    (next ? '$' + next.reward.toLocaleString('en-US') + ' reward' : 'All ground objectives cleared.');
+    next.id === 30
+      ? 'Equip Nuclear · Hit the amber zone outside the shield'
+      : (next.plot ?? '$' + next.reward.toLocaleString('en-US') + ' reward');
   card.append(label, title, detail);
   return card;
 }
@@ -32,12 +30,26 @@ export function needsBriefing() {
     return true;
   }
 }
+export function missionVolume({ masterVolume, effectsVolume }: Settings) {
+  return masterVolume * effectsVolume;
+}
+
+export function victoryWash(parent: HTMLElement, reduced: boolean) {
+  const wash = parent.ownerDocument.createElement('div');
+  wash.style.cssText = 'position:fixed;inset:0;z-index:9998;pointer-events:none;background:#fffcea';
+  wash.style.opacity = reduced ? '0.22' : '0.54';
+  if (!reduced) wash.animate?.([{ opacity: 1 }, { opacity: 0.54 }], { duration: 600, easing: 'ease-out' });
+  parent.ownerDocument.body.append(wash);
+  return wash;
+}
+
 /** A blocked codec or an interrupted connection can never trap the player. */
 export function briefing(
   parent: HTMLElement,
   mute: ReadonlySignal<boolean>,
   volume: number,
   next?: CourseTarget | null,
+  wash?: HTMLElement,
 ) {
   const mission = next !== undefined;
   const panel = document.createElement('div');
@@ -54,8 +66,8 @@ export function briefing(
   sound.textContent = 'Sound on';
   let silent = false;
   const off = effect(() => {
-    film.muted = mission || mute.value || silent;
-    sound.hidden = mission || mute.value;
+    film.muted = mute.value || silent || !volume;
+    sound.hidden = mute.value || !volume;
   });
   for (const b of [skip, sound])
     b.style.cssText =
@@ -63,8 +75,14 @@ export function briefing(
   const row = document.createElement('div');
   row.style.cssText = 'position:absolute;right:3%;top:max(4%,env(safe-area-inset-top));display:flex;gap:8px';
   row.append(sound, skip);
-  panel.append(film, row);
-  if (mission) panel.append(objectiveCard(next));
+  panel.append(film);
+  if (wash) {
+    wash.style.zIndex = 'auto';
+    panel.append(wash);
+    film.onplaying = () => wash.remove();
+  }
+  panel.append(row);
+  if (next) panel.append(objectiveCard(next));
   // The fixed game root has its own stacking context below the loading screen.
   parent.ownerDocument.body.append(panel);
   return new Promise<void>((resolve) => {
@@ -74,7 +92,7 @@ export function briefing(
       closed = true;
       clearTimeout(timeout);
       off();
-      film.ontimeupdate = null;
+      film.ontimeupdate = film.onplaying = null;
       film.pause();
       film.removeAttribute('src');
       panel.remove();
@@ -104,14 +122,14 @@ export function briefing(
     skip.focus();
     sound.onclick = () => {
       silent = !silent;
-      film.muted = mute.peek() || silent;
+      film.muted = mute.peek() || silent || !volume;
       sound.textContent = silent ? 'Sound off' : 'Sound on';
     };
     film.onended = () => finish();
     film.onerror = () => finish(false);
     const clip = next?.briefing ?? (next?.plot ? 'host' + next.id : (next?.model ?? 'end'));
     film.src = assetUrl(mission ? '/assets/intel/' + clip + '.webm' : '/assets/intro.webm');
-    if (mission) film.muted = true;
+
     void film.play().catch(() => {
       if (closed) return;
       silent = true;

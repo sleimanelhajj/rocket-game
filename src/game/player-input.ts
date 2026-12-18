@@ -1,8 +1,8 @@
 /** Flight input lifetime. See controls.md. */
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
-import { CONTROLS_CONFIG } from '@/config/controls';
-import { GyroSource, InputManager, MouseSource, TouchSource } from '@/input';
+import { CONTROLS_CONFIG, WASD_STEERING } from '@/config/controls';
+import { GyroSource, InputManager, KeyboardSource, MouseSource, TouchSource } from '@/input';
 import type { UiStore } from './stores';
 import type { ControlState } from '@/core';
 
@@ -15,6 +15,7 @@ export function createPlayerInput(
   ready?: ReadonlySignal<boolean>,
   horizonControls?: (controls: ControlState) => ControlState,
 ) {
+  let keyboard: KeyboardSource | undefined;
   let mouse: MouseSource | undefined;
   let manager: InputManager | undefined;
   let touch: TouchSource | undefined;
@@ -25,6 +26,7 @@ export function createPlayerInput(
     touch = new TouchSource(root);
     mouse = new MouseSource(canvas, {
       onPad,
+      steer: s.steering === 'mouse',
       wheelRoll: s.mouseWheelRoll,
       sensitivity: s.mouseSensitivity,
       repeat: s.throttleMode === 'hold',
@@ -38,6 +40,10 @@ export function createPlayerInput(
         throttleMode: 'steps',
       },
     });
+    if (s.steering === 'wasd') {
+      keyboard = new KeyboardSource(window, WASD_STEERING, () => !onPad());
+      manager.add(keyboard);
+    }
     if (s.gyroEnabled && window.matchMedia?.('(pointer: coarse)').matches)
       manager.add(new GyroSource(window, { ...CONTROLS_CONFIG.gyro, enabled: true }));
     manager.resetThrottle(throttle);
@@ -46,6 +52,7 @@ export function createPlayerInput(
       manager = undefined;
       touch = undefined;
       mouse = undefined;
+      keyboard = undefined;
     };
   });
   return {
@@ -53,7 +60,9 @@ export function createPlayerInput(
       if (!manager) return null;
       const controls = manager.sample(dt);
       throttle = controls.throttle;
-      return mouse?.steering && horizonControls ? horizonControls(controls) : controls;
+      return (mouse?.steering || keyboard?.steering) && horizonControls
+        ? horizonControls(controls)
+        : controls;
     },
     resetThrottle() {
       throttle = CONTROLS_CONFIG.initialThrottle;

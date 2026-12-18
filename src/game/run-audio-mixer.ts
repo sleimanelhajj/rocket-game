@@ -138,7 +138,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
       scene.flight.move(p);
       start(sounds.ignition, scene.launch.input, rate);
     },
-    impact(p: Point, water: boolean, rate: number, size = 0, vehicle = 0) {
+    impact(p: Point, water: boolean, rate: number, size = 0, vehicle = 0, victory = false) {
       scene.contact.move(p);
       engine(0);
       movement(0);
@@ -154,6 +154,8 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
       b.gain.value = Math.sin((blend * Math.PI) / 2);
       if (blend < 1) start(upper ? mid : base, a, rate);
       if (blend > 0) start(upper ? full : mid, b, rate);
+      // Pitch down a second copy through the same limited effects bus.
+      if (victory) start(full, effects, rate * 0.58);
     },
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),

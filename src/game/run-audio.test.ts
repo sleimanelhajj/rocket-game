@@ -630,3 +630,22 @@ it('respects portal mute before and after an audio gesture', () => {
   muted.value = true;
   expect(ctx.createBufferSource.mock.results[0]?.value.stop).toHaveBeenCalled();
 });
+
+it('adds one low blast layer only on a campaign victory', () => {
+  const { audio, ctx, play, ui } = setup();
+  play();
+  const victory = {
+    ...crash,
+    wonFinale: true,
+    vehicle: 4,
+    levels: { ...DEFAULT_CAREER.levels, warhead: 40, radius: 40 },
+  };
+  audio.update(victory);
+  audio.update(victory);
+  expect(bursts(ctx)).toHaveLength(2);
+  expect(ctx.createBufferSource.mock.results.some((s) => s.value.playbackRate.value < 0.7)).toBe(true);
+  ui.pause();
+  ui.restart();
+  audio.update(victory, true);
+  expect(bursts(ctx)).toHaveLength(3);
+});

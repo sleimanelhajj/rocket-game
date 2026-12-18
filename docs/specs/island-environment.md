@@ -5,12 +5,12 @@
 | Status      | implemented                                                                                                                |
 | Stage       | 1                                                                                                                          |
 | Depends on  | [architecture](architecture.md), [tech-stack](tech-stack.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
-| Owner files | `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `island-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`, `src/sim/world/{distance-world,target-course,target-course.test}.ts`, `src/sim/world/course-roads.ts`, `src/render/environment/{civilian-scenery,civilian-plots,sky-weather,weather-effects}.ts` |
+| Owner files | `src/game/perf{,.test}.ts`, `src/config/environment.ts`, `src/sim/world/**`, `src/render/environment/**`, `src/render/materials/**`. Distance Run uses `distance-world.ts`, `distance-relief.ts`, `island-environment.ts`, `src/game/load-distance-world.ts`, their tests, `src/game/distance-relief.worker.ts`, `src/game/island-01.asset.test.ts` and `src/game/app.ts`, `src/sim/world/{distance-world,target-course,target-course.test}.ts`, `src/sim/world/course-roads.ts`, `src/render/environment/{civilian-scenery,civilian-plots,sky-weather,weather-effects}.ts` |
 
 ## 1. Purpose
 
 Stage 1 uses one Blender-authored island with a procedural fallback. The authored area spans
-10 km per side in the menu and 100 km per side in Distance Run. In each view, the rendered
+10 km per side in the menu and 67.5 km per side in Distance Run. In each view, the rendered
 terrain and collision queries share the same height samples and map coordinates. The
 sky, lighting, sea and fog use the same assets and settings in both modes.
 
@@ -80,9 +80,9 @@ match the flat vertices shared with the apron. Follow the broad changes in
 elevation along the ridge road, smoothing short bumps between the starting
 site and the climb to the gate. Blend both shoulders back into the hills.
 
-Use the same Island 01 data at 10 times the horizontal span in Distance Run. The authored
-10 km square becomes a 100 km square with 100 m cells. The launch point moves from (0, 2,600)
-to (0, 26,000) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
+Use the same Island 01 data at 6.75 times the horizontal span in Distance Run. The authored
+10 km square becomes a 67.5 km square with 67.5 m cells. The launch point moves from (0, 2,600)
+to (0, 17,550) in XZ. Preserve sea level, the coastline, water depths, the 12 m pad height,
 80 m pad clearance, marker and model dimensions. Apply the same horizontal multiplier to the
 procedural fallback. Keep Island 01's original elevations unchanged.
 
@@ -270,6 +270,8 @@ call took 33.46 ms. Generation overlaps resource loading and never runs in the f
 Both relief builds produced the same height array checksum.
 
 ## Changelog
+
+- 2026-12-18 — Scaled the Distance Run grid to 67.5 km across and moved the benchmark views with the pad. Verified unchanged shorelines, pad height, terrain sampling and resource reuse.
 - 2026-12-15 — Implemented the apron in `src/render/environment/apron.ts` and the stabilized shadow projection in `lighting.ts`. Checked the material and reverse views on WebGPU and WebGL2.
 - 2026-12-15 — Specified stable near-pad shadows, lower sunlight and a single weathered apron material.
 - 2026-12-13 — Added [civilian settlements](civilian-scenery.md) to Distance Run and [sky options](sky-weather.md) to both modes.

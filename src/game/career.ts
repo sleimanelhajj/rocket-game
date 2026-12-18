@@ -26,7 +26,6 @@ import {
 import { clearedCourseIds, TARGETS, targetUnlocked } from '@/config/target-course';
 import { completeDaily, dayNumber, newBoard, restoreBoard, savedBoard } from './daily-challenges';
 
-const REWARD_LEVELS = 4;
 export type RewardKind = 'distance' | 'daily' | 'upgrade';
 export interface CareerStore {
   readonly career: ReadonlySignal<Career>;
@@ -237,7 +236,7 @@ export function createCareerStore(): CareerStore {
       for (const key of TRACKS) {
         const cap = trackCap(current, key);
         if (levels[key] >= cap) continue;
-        levels[key] = Math.min(cap, levels[key] + REWARD_LEVELS);
+        levels[key]++;
         advanced = true;
       }
       if (!advanced) return false;

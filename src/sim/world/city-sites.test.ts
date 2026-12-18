@@ -10,7 +10,7 @@ import {
 } from './index';
 import { damageAfter, buildingKey, NO_DAMAGE } from './building-damage';
 import { createStructureContact } from './structure-contact';
-import { courseHit, onCourseSite, targetPose } from './target-course';
+import { onCourseSite } from './target-course';
 import { nearRoad } from './course-roads';
 import { ArcRun } from '@/sim/arc-run';
 import { DEFAULT_CAREER } from '@/config/career';
@@ -29,22 +29,11 @@ const world = createDistanceWorld(island);
 const sites = citySites(world);
 const targets = world.targets ?? [];
 
-it('provides a separate objective and open approach in each plaza', () => {
-  const contact = createStructureContact(world);
-  for (const [i, site] of sites.slice(0, 5).entries()) {
-    const index = targets.findIndex((t) => t.x === site.x && t.z === site.z);
-    const extra = targets[index + 1];
-    if (!extra) throw Error(site.name);
-    expect(extra.id).toBe(31 + i);
-    expect(['Truck', 'Tank']).toContain(extra.model);
-    expect(extra.route).toBeUndefined();
-    expect(Math.abs(extra.x - site.x)).toBe(40);
-    expect(site.z - extra.z).toBe(29);
-    expect(extra.y).toBeCloseTo(world.groundHeightAt(site.x, site.z), 3);
-    const start = { ...extra, y: extra.y + 2, z: extra.z + 55 };
-    const end = { ...extra, y: extra.y + 2 };
-    expect(contact(start, end)).toBe(Infinity);
-    expect(courseHit(targets, start, end, 0, 1)?.target.id).toBe(extra.id);
+it('retains a single objective on each of the five original plazas', () => {
+  for (const site of sites.slice(0, 5)) {
+    const plaza = targets.filter((t) => Math.abs(t.x - site.x) <= 52 && Math.abs(t.z - site.z) <= 44);
+    expect(plaza).toHaveLength(1);
+    expect(plaza[0]?.city).toBe(true);
   }
 });
 
@@ -149,39 +138,4 @@ it('keeps each static contact after clearing the course, with open avenues and s
     }
   }
   expect([...models].sort()).toEqual(Object.keys(CITY_BOXES).sort());
-});
-
-it('keeps each supply truck on the paving and clear of city objects and walker paths', () => {
-  for (const t of targets.filter((t) => t.model === 'Truck' && !t.road)) {
-    const city = sites.find((c) => Math.hypot(c.x - t.x, c.z - t.z) < 60)!;
-    let previous = targetPose(t, 0);
-    for (let tick = 1; tick <= 1000; tick++) {
-      const p = targetPose(t, tick / 10);
-      expect(Math.hypot(p.x - previous.x, p.z - previous.z)).toBeCloseTo(0.8, 1);
-      previous = p;
-      for (const u of [-2.5, 2.5])
-        for (const v of [-6, 6]) {
-          const x = p.x + Math.cos(p.yaw) * u + Math.sin(p.yaw) * v;
-          const z = p.z - Math.sin(p.yaw) * u + Math.cos(p.yaw) * v;
-          expect(
-            city.roads.some((r) => Math.abs(x - r.x) <= r.width / 2 && Math.abs(z - r.z) <= r.depth / 2),
-            JSON.stringify(p),
-          ).toBe(true);
-        }
-      for (const o of city.objects) {
-        const [width, , depth] = CITY_BOXES[o.model]!;
-        const dx = Math.abs(o.x - p.x) - (Math.abs(Math.sin(o.yaw)) > 0.5 ? depth : width) / 2;
-        const dz = Math.abs(o.z - p.z) - (Math.abs(Math.sin(o.yaw)) > 0.5 ? width : depth) / 2;
-        if (dx > 7 || dz > 7) continue;
-        expect(
-          dx > Math.abs(Math.cos(p.yaw)) * 2.5 + Math.abs(Math.sin(p.yaw)) * 6 ||
-            dz > Math.abs(Math.sin(p.yaw)) * 2.5 + Math.abs(Math.cos(p.yaw)) * 6,
-          JSON.stringify({ o, p }),
-        ).toBe(true);
-      }
-      expect(
-        city.walkers.every((w) => Math.abs(w.z - p.z) > 7 || p.x < w.x - 7 || p.x > w.x + w.dx + 7),
-      ).toBe(true);
-    }
-  }
 });

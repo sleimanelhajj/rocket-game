@@ -916,3 +916,10 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
     transition: none;
   }
 }
+
+.garage__finale {
+  border-inline-start: 3px solid #ffb85a;
+  padding: 10px 14px;
+  background: #ffb85a0e;
+  margin-block: 8px;
+}

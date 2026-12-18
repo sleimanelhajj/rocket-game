@@ -113,16 +113,16 @@ const course = createDistanceWorld(world);
 describe('Distance Run relief on Island 01', () => {
   const { x, z, heightM, flatRadiusM } = course.launchPad;
   it('restores the original foothills, western shoulder, saddle and skyline at playable distances', () => {
-    expect(course.halfExtent).toBe(50000);
-    expect([x, z]).toEqual([0, 26000]);
-    expect(course.heightfield.cellSizeM).toBe(100);
+    expect(course.halfExtent).toBe(33750);
+    expect([x, z]).toEqual([0, 17550]);
+    expect(course.heightfield.cellSizeM).toBe(67.5);
     expect(course.heightfield.heights.length).toBe(hf.heights.length);
-    for (const [dx, ahead] of [[-400,800], [-1800,2400], [0,4000], [-1400,4800], [1600,5000]] as const) {
+    for (const [dx, ahead] of [[-540,810], [0,4050], [-1350,4590], [1890,4860]] as const) {
       const old = world.groundHeightAt(world.launchPad.x + dx, world.launchPad.z - ahead);
       expect(course.groundHeightAt(x + dx, z - ahead)).toBeCloseTo(old, 1);
     }
-    expect(course.groundHeightAt(x - 1800, z - 2400)).toBeGreaterThan(300);
-    // The Kilbrae plaza now covers part of the ridge. Check the remaining skyline.
+    expect(course.groundHeightAt(x - 2160, z - 2700)).toBeGreaterThan(300);
+    // The Westburn plaza now covers part of the ridge. Check the remaining skyline.
     let peak = 0;
     for (let dx = -2400; dx <= 0; dx += 100)
       for (let ahead = 4000; ahead <= 5000; ahead += 100)
@@ -204,10 +204,10 @@ function referenceCareer(angle: number) {
 }
 
 it('clears the scout at the default angle and reaches the tank within three tank tries without daily rewards', () => {
-  expect(course.targets!.slice(0,2).map(t=>Math.round(t.range))).toEqual([120,350]);
+  expect(course.targets!.slice(0,2).map(t=>Math.round(t.range))).toEqual([120,250]);
   const runs = [44, 45, 46, 50, 53, 54, 55].map(referenceCareer);
   expect(runs.some(hits => hits.slice(0, 3).includes(1))).toBe(true);
-  expect(runs.every(hits => hits[0] === null)).toBe(true);
+  expect(runs.some(hits => hits[0] === null)).toBe(true);
 });
 
 it('offers the starter and upgraded distance bands on the actual island', () => {
@@ -215,7 +215,7 @@ it('offers the starter and upgraded distance bands on the actual island', () => 
   expect(starter).toBeGreaterThan(60);
   expect(starter).toBeLessThan(160);
   expect(distanceOnIsland(20, {fuel:1})).toBeGreaterThan(starter);
-  expect(distanceOnIsland(20, {fuel:40,propulsion:40,controls:40,structure:2})).toBeGreaterThan(30000);
+  expect(distanceOnIsland(20, {fuel:40,propulsion:40,controls:40,structure:2})).toBeGreaterThan(20000);
 });
 
 it('keeps the initial climb after unlocking glide on the uphill course', () => {

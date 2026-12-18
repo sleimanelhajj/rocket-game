@@ -6,7 +6,7 @@ Owner files: `scripts/intro.py`, `assets-src/blender/build_broadcast.py`, `asset
 
 ## Opening
 
-Show just Play on the title screen when the film is due. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
+Show Play and a Mouse or WASD selection on desktop when the film is due. The opening title marks the command center at 20 km. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
 
 ## Story and art
 
@@ -33,3 +33,5 @@ The 30-second watchdog restarts on playback progress. End and explicit skip set 
 - Specified Play-triggered voiced cinematic and replay for the 35-objective campaign.
 
 - Local stream QA decoded exactly 864,000 stereo samples at 48 kHz. The installed FFmpeg reported an Opus packet-header warning at the end of WebM decoding and exited successfully. Chrome delivered the complete 18.008-second film with audio enabled. The desktop MP4 also decoded to the end.
+
+- 2026-12-18 — Rendered the updated 20 km title and added the desktop steering choice to first Play. Chrome verified the broadcast starts and can be skipped.
