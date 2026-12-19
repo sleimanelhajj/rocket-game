@@ -314,13 +314,7 @@ describe('long unpowered descents', () => {
 });
 
 describe('empty-tank display pose', () => {
-  it.each([
-    [0, 78],
-    [1, 70],
-    [14, 62],
-    [28, 50],
-    [40, 50],
-  ])('softens the displayed descent at Controls %i without changing the fall', (controls, pitch) => {
+  it.each([0, 1, 14, 28, 40])('tracks the descent at Controls %i', (controls) => {
     const run = play(45, { controls }, {}, 240);
     run.position.y = 36000;
     const previous = run.snapshot(1).orientation.clone();
@@ -342,10 +336,7 @@ describe('empty-tank display pose', () => {
     expect(frame.velocity).toEqual(run.velocity);
     const nose = new Vector3(0, 0, 1).applyQuaternion(frame.orientation);
     const pathAngle = Math.atan2(-run.velocity.y, run.velocity.z) * RAD2DEG;
-    expect(Math.atan2(-nose.y, nose.z) * RAD2DEG).toBeCloseTo(
-      pathAngle - (90 - pitch) * (pathAngle / 90) ** 2,
-      2,
-    );
+    expect(Math.atan2(-nose.y, nose.z) * RAD2DEG).toBeCloseTo(pathAngle, 2);
   });
 
   it('preserves the last heading and bank through interpolation, pause, impact and retry', () => {
@@ -361,7 +352,9 @@ describe('empty-tank display pose', () => {
     for (let i = 0; i < 60 * 60; i++) run.step(quiet, dt);
     const before = run.snapshot(1).orientation.clone();
     const nose = new Vector3(0, 0, 1).applyQuaternion(before);
-    expect(Math.atan2(nose.x, nose.z)).toBeCloseTo(heading, 5);
+    expect(nose.y).toBeCloseTo(-1, 5);
+    const side = new Vector3(1, 0, 0).applyQuaternion(before);
+    expect(Math.atan2(-side.z, side.x)).toBeCloseTo(heading, 5);
     run.step({ ...quiet, roll: 1 }, dt);
     const after = run.snapshot(1).orientation.clone();
     expect(after.angleTo(before)).toBeGreaterThan(0);
@@ -373,22 +366,19 @@ describe('empty-tank display pose', () => {
     expect(run.step(quiet, dt)).toBe('finished');
     const final = run.snapshot(0).orientation.clone();
     expect(run.snapshot(1).orientation).toEqual(final);
-    expect(final.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(40, 2);
+    expect(final.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(0, 2);
     const retry = new ArcRun(world, pad, levels, 45, rotated);
     expect(retry.snapshot(0).orientation.angleTo(retry.orientation)).toBeLessThan(1e-7);
   });
 
-  it('uses the starter pose after losing the wing benefit', () => {
+  it('tracks the descent after losing the wing benefit', () => {
     const run = play(20, fast, {}, 320);
     for (let i = 0; i < 56; i++) run.step({ ...quiet, yaw: 1 }, dt);
     expect(run.damaged).toBe(true);
     run.position.y = 100000;
     for (let i = 0; i < 120 * 60; i++) run.step(quiet, dt);
     expect(run.phase).toBe('coast');
-    expect(run.snapshot(1).orientation.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(
-      12 * ((Math.asin(-run.velocity.y / run.velocity.length()) * RAD2DEG) / 90) ** 2,
-      2,
-    );
+    expect(run.snapshot(1).orientation.angleTo(run.orientation) * RAD2DEG).toBeCloseTo(0, 2);
   });
 });
 

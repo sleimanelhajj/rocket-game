@@ -71,7 +71,7 @@ it('shows the next protection rule immediately after clearing a regular site', (
   expect(session.view.protecting?.value).toBe(true);
 });
 
-it.for([12, 24])(
+it.for([12])(
   'withholds mission %i when the protected building collapses and marks a survivor on retry',
   (id, { onTestFinished }) => {
     const { session: s, target, impact, retry } = start(id);

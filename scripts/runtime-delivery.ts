@@ -1,3 +1,4 @@
+import { missionFilms } from '../src/config/mission-media.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -82,9 +83,8 @@ export function runtimeDelivery(): Plugin {
       ])
         add('models/' + name + '.glb');
       if (existsSync(resolve(root, 'public/assets/intro.webm'))) add('intro.webm');
-      for (const name of readdirSync(resolve(root, 'public/assets/intel'))) {
-        if (/^[a-z0-9]+\.webm$/i.test(name)) add('intel/' + name);
-      }
+      for (const clip of ['column-order', 'base-fallen']) add('audio/' + clip + '.mp3');
+      for (const name of missionFilms) add('intel/' + name + '.webm');
       add('textures/impact/plumes.webp');
       for (const dir of [
         'terrain',

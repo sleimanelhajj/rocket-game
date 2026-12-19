@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Status | implemented |
-| Owner files | `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/highland-horizon.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts` |
+| Owner files | `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/loading.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts` |
 
 ## Behaviour
 
-- Show a locally recorded campaign frame during shader preparation. Keep its JPEG below 180,000 bytes and record the source video, frame index and SHA-256 digest in the campaign asset register.
+- Show a locally recorded campaign frame during shader preparation. Reuse the landscape cover documented in the [release review](release-review.md) and [asset register](../../assets/CREDITS.md).
 
 - Keep the production folder below 50,000,000 bytes. Resolve assets relative to the HTML. Emit only the Medium texture derivative where available, then High or the original. Ship binary geometry and fallback height data once in gzip form. Retry failed packs once and support missing native gzip with Three's bundled decoder. Preserve source exports for development.
 - On first launch select Low for touch, up to four logical processors or up to 4 GiB reported memory. Select Medium for five or six processors, otherwise High. Ignore missing hints and respect saved settings.
@@ -32,7 +32,7 @@ Owner files also include scripts/pack-terrain.py, src/render/environment/{terrai
 
 
 ## First launch readiness
-Prepare the campaign pad and course before shader compilation. Present a single Play button for a fresh player. Keep flight input disabled during the [opening](opening-film.md), which is fetched on Play only when the film is due. Allow Escape to skip the intro. A returning player can continue to use the menu during warmup. Owner files include src/game/intro.ts, src/game/player-input.ts and src/game/app.ts.
+Prepare the campaign pad and course before shader compilation. Show Play and the locked Sandbox for a fresh player. Keep flight input disabled during the [opening](opening-film.md), which is fetched on Play only when the film is due. Allow Escape to skip the intro. A returning player can continue to use the menu during warmup. Owner files include src/game/intro.ts, src/game/player-input.ts and src/game/app.ts.
 
 
 The introductory video and Skip button mount alongside the loading panel above it. The fixed game container creates its own stacking context. Never nest the video there. Restore the loading layer on skip if initial preparation is still pending.
@@ -54,7 +54,12 @@ Local headless Chrome 159 at 1280 × 720 with the 19,864,352 byte standalone bui
 
 The intermediate 24.08 MB build with full woodland had a 3.4 s first workshop gap. Larger frame gaps remain under investigation. These are single runs in a controlled local browser. No physical phone, Chromebook, hosted portal or GPU time claim is implied.
 
+## First-play budget
+
+In CrazyGames builds admit starter terrain, silhouettes and contact geometry during the intro. Hold optional stratum downloads until the first interactive pad. Still spread decoding over frames and defer heavy uploads during flight. Package just the active mission films and both radio cues. Owner files include `src/config/mission-media.ts`, `scripts/runtime-delivery.ts`, `src/core/runtime-assets.ts` and `src/game/app.ts`.
+
 ## Changelog
+- Added the portal first-play detail budget and the 22-mission asset roster.
 
 - 2026-12-18 — Removed the menu replay path for loading the opening film.
 

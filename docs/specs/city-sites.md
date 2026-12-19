@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course](target-course.md), [Civilian scenery](civilian-scenery.md) |
-| Owner files | `src/render/environment/{city-gardens.test,city-view,city-view.test,road-surface}.ts`, `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
+| Owner files | `src/render/environment/{city-gardens.test,city-view,city-view.test,road-surface}.ts`, `src/config/{city-sites,target-course}.ts`, `src/sim/world/{distance-world,settled-terrain,target-course,structure-contact,city-sites.test}.ts`, `src/game/campaign-pacing.test.ts` |
 
 ## Layout
 
@@ -23,7 +23,7 @@ Westburn and Eastbank flank the opening flight beyond the first small village. L
 
 Start with eight by eight blocks on a 108 × 96 m grid. Set 16 m streets around the blocks and a 22 m north–south avenue through a 104 × 88 m square. Keep the plaza clear. Buildings on an approach can absorb hits until demolished. Vary building density, skylines and curb parking by district. Keep people on straight sidewalks clear of vehicle lanes. The plaza, street life and variation between buildings draw on the [Cinematic City overview](https://github.com/Prithvi-Web/cinematic-city-blender). All positions and models are original.
 
-Grade a 665 × 400 m half-extent into the existing target area, excluding vegetation. Use the existing shore and apron protection and two-cell blend. A 770 m radius encloses each district. The shared layout supplies world coordinates, base elevation, yaw in radians, road rectangles, a plaza flag and walker origins and displacements.
+Grade a 665 × 400 m half-extent into the existing target area, excluding vegetation. Keep the existing shore and apron protection. Blend the edges into the surrounding relief over several hundred metres while preserving foundations, kerbs and road profiles. A 770 m radius encloses each district. The shared layout supplies world coordinates, base elevation, yaw in radians, road rectangles, a plaza flag and walker origins and displacements.
 
 Keep one objective per city. Kilbrae has the plaza radar, and the other cities use actual buildings. The [course table](target-course.md#course) gives the remaining objectives and first-clear awards.
 
@@ -56,6 +56,8 @@ The 11 districts have 2,714 buildings, an increase of 492. Two columns of cities
 Give all eleven towns distinct street outlines with corner cutbacks and varied neighbourhood widths. Add winding east–west links, a village spur and an airfield approach. Road grading must preserve the airport, building foundations and village contacts.
 
 ## Changelog
+
+- 2026-12-19 — Blended the edges of the actual occupied blocks into the hills across up to 12 grid cells. Verified road kerbs, building footprints, rural edges and selective full detail on the course.
 
 - 2026-12-18 — Verified 11 different outlines and 14 graded links including three crossings, the airfield and two villages.
 

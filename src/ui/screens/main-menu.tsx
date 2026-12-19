@@ -7,11 +7,12 @@ import './screens.css';
 export interface MainMenuProps {
   readonly settings?: SettingsView;
   readonly firstPlay?: () => void;
+  readonly onSandbox?: () => void;
   readonly onDistance: () => void;
   readonly onSettings: () => void;
 }
 
-export function MainMenu({ onSettings, onDistance, firstPlay, settings }: MainMenuProps) {
+export function MainMenu({ onSandbox, onSettings, onDistance, firstPlay, settings }: MainMenuProps) {
   return (
     <Screen title="Main menu" backdrop="none" class="island-menu">
       <Stack gap="xl" align="center">
@@ -27,6 +28,34 @@ export function MainMenu({ onSettings, onDistance, firstPlay, settings }: MainMe
           )}
           <Button size="lg" icon={<IconPlay />} onClick={firstPlay ?? onDistance} autoFocus fullWidth>
             {firstPlay ? 'Play' : 'Distance Run'}
+          </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            fullWidth
+            disabled={!onSandbox}
+            onClick={onSandbox}
+            icon={
+              <svg
+                class="ui-icon"
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d={
+                    onSandbox
+                      ? 'M3 21V9h7v12H3ZM10 21V3h7v18ZM17 21V12h4v9Z'
+                      : 'M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3m-4 4v3'
+                  }
+                />
+              </svg>
+            }
+          >
+            Sandbox
+            {!onSandbox && <small class="sandbox-lock">Win career to unlock</small>}
           </Button>
           {!firstPlay && (
             <Button size="lg" variant="secondary" icon={<IconSettings />} onClick={onSettings} fullWidth>

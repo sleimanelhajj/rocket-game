@@ -47,20 +47,9 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     ...emptyCourseView(),
     targets: [] as CourseTarget[],
     canCompare: signal(false),
-    mode: signal<'daily' | 'sandbox' | null>(null),
+    mode: signal<'sandbox' | null>(null),
     sandboxUnlocked: signal(false),
-    scenario: signal({
-      day: 5,
-      vehicle: 0,
-      metric: 'distance' as const,
-      goalM: 750,
-      toleranceM: 0,
-      bestM: null,
-      complete: false,
-    }),
-    scenarioScoreM: signal(0),
     startSandbox: vi.fn(() => true),
-    startScenario: vi.fn(() => true),
     exitMode: vi.fn(() => true),
     outcome: signal<string | null>(null),
     conserve: signal(false),
@@ -153,7 +142,7 @@ describe('Distance Run', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'WASD' }));
     expect(settings.update).toHaveBeenCalledWith({ steering: 'wasd' });
     expect(actions.play).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect((button(/Sandbox/) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button(/^Play$/));
     expect(actions.play).toHaveBeenCalledOnce();
     expect(view.openGarage).not.toHaveBeenCalled();
@@ -163,6 +152,12 @@ describe('Distance Run', () => {
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(button(/^Distance Run$/)).toBeTruthy();
     expect(button(/^Settings$/)).toBeTruthy();
+    act(() => {
+      view.sandboxUnlocked.value = true;
+    });
+    fireEvent.click(button(/^Sandbox$/));
+    expect(view.openGarage).toHaveBeenCalledBefore(view.startSandbox);
+    expect(view.startSandbox).toHaveBeenCalledOnce();
   });
 
   it('keeps rocket requirements visible across workshop sections', () => {
@@ -177,7 +172,7 @@ describe('Distance Run', () => {
       fireEvent.click(shortcut);
       expect(document.activeElement?.id).toBe('category-' + category);
     }
-    fireEvent.click(button(/^Daily/));
+    fireEvent.click(button(/^Targets/));
     expect(screen.getByRole('region', { name: 'Campaign progress' })).toBe(progress);
     expect(button(/^Buy vehicle Tomahawk/)).toBeTruthy();
   });
@@ -193,7 +188,11 @@ describe('Distance Run', () => {
       impactFrames.value = [document.createElement('canvas'), document.createElement('canvas')];
       view.career.value = { ...DEFAULT_CAREER, cash: 20 };
     });
-    expect(button(/^Preview Fuel$/).contains(screen.getByRole('img', { name: 'Recommended' }))).toBe(true);
+    expect(screen.queryByRole('img', { name: 'Recommended' })).toBeNull();
+    const purchases = screen.getAllByRole('button', { name: /^Upgrade / }) as HTMLButtonElement[];
+    expect(purchases.filter((button) => !button.disabled).length).toBeGreaterThan(1);
+    for (const button of purchases)
+      expect(!!button.closest('.garage__upgrade--ready')).toBe(!button.disabled);
     expect(screen.getByText(/124 m short/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Compare site|Before|After/ })).toBeNull();
     const pair = screen.getByRole('group', { name: 'Impact comparison' });
@@ -209,23 +208,10 @@ describe('Distance Run', () => {
     expect(view.buy).not.toHaveBeenCalled();
   });
 
-  it('offers a loaner in Daily and reserves the sandbox for victory', () => {
-    const { view } = setup('garage');
-    expect(screen.queryByRole('button', { name: 'Sandbox' })).toBeNull();
-    fireEvent.click(button(/^Daily/));
-    fireEvent.click(button(/Fly daily/i));
-    expect(view.startScenario).toHaveBeenCalledOnce();
-    fireEvent.click(button(/^Garage/));
-    act(() => {
-      view.sandboxUnlocked.value = true;
-    });
-    fireEvent.click(button(/^Sandbox$/));
-    expect(view.startSandbox).toHaveBeenCalledOnce();
-  });
-  it('keeps extra modes separate from the shop and shows daily goals in flight', () => {
+  it('keeps sandbox separate from the shop and labels practice flights', () => {
     const { view, ui, actions } = setup('garage');
     act(() => {
-      view.mode.value = 'daily';
+      view.mode.value = 'sandbox';
       view.runPractice.value = true;
     });
     expect(screen.queryByRole('button', { name: /Upgrade Fuel/ })).toBeNull();
@@ -234,7 +220,7 @@ describe('Distance Run', () => {
     act(() => {
       ui.screen.value = 'flight';
     });
-    expect(screen.getByText(/Reach 750 m/)).toBeTruthy();
+    expect(screen.getByText('Sandbox')).toBeTruthy();
     act(() => {
       ui.screen.value = 'crashed';
       view.mode.value = 'sandbox';
@@ -242,9 +228,9 @@ describe('Distance Run', () => {
     expect(screen.getAllByText('122mm')).toHaveLength(1);
     fireEvent.change(screen.getByLabelText('Sandbox rocket'), { target: { value: '1' } });
     expect(view.setPracticeVehicle).toHaveBeenCalledWith(1);
-    fireEvent.click(button(/^Clear island$/));
+    fireEvent.click(button(/^Reset damage$/));
     expect(view.startSandbox).not.toHaveBeenCalled();
-    fireEvent.click(button(/^Confirm clear$/));
+    fireEvent.click(button(/^Confirm reset$/));
     expect(view.startSandbox).toHaveBeenCalledOnce();
     fireEvent.click(button(/^Career$/));
     expect(view.exitMode).toHaveBeenCalledOnce();
@@ -286,16 +272,6 @@ describe('Distance Run', () => {
     fireEvent.click(purchase);
     expect(view.buyVehicle).toHaveBeenCalledOnce();
     expect(view.previewUpgrade).toHaveBeenCalledWith('vehicle');
-  });
-  it('explains launcher loss and recovery', () => {
-    const { ui } = setup('flight');
-    act(() => {
-      ui.crashCause.value = 'platform';
-      ui.screen.value = 'crashed';
-    });
-    expect(screen.getByRole('heading', { name: 'Launcher destroyed' })).toBeTruthy();
-    expect(screen.getByText(/repairs/i)).toBeTruthy();
-    expect(button(/^Retry$/)).toBeTruthy();
   });
   it('offers another flight after defeating the final boss', () => {
     const { view, actions } = setup('crashed');
@@ -431,7 +407,7 @@ describe('Distance Run', () => {
     expect(screen.getByRole('region', { name: 'Radius preview' }).textContent).toContain('1.5 m blast');
     expect(button(/^Buy vehicle/).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Watch replay' })).toBeNull();
-    fireEvent.click(button(/^Daily/));
+    fireEvent.click(button(/^Targets/));
     workshop();
     expect(button(/^Retry$/)).toBeTruthy();
     act(() => {

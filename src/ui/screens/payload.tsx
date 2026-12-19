@@ -1,5 +1,5 @@
 import { NUCLEAR_PRICE } from '@/config/career';
-import { canEquip, finaleReady } from '@/config/finale';
+import { canEquip } from '@/config/finale';
 import type { CareerView } from '@/ui/app-shell/types';
 import { Button, Toggle, cx } from '@/ui/components';
 import { cash } from '@/ui/hud/format';
@@ -59,11 +59,9 @@ export function Payload({ view }: { view: CareerView }) {
               ? 'Requires Sarmat · Warhead 40'
               : !view.nuclear?.value
                 ? 'Equip for 3× blast radius'
-                : !finaleReady(profile)
-                  ? '3× radius · Finale requires Fuel and Propulsion 40'
-                  : final
-                    ? '3× radius · Hit the amber zone outside the shield'
-                    : 'Equipped · 3× blast radius'
+                : final
+                  ? '3× radius · Hit the amber zone outside the shield'
+                  : 'Equipped · 3× blast radius'
           }
         />
       )}

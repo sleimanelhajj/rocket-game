@@ -1,5 +1,5 @@
 import { regionFor, missionInstruction } from '@/config/campaign-regions';
-import { nextCost, nextVehicle, upgradeProgress, type Track } from '@/config/career';
+import { nextCost, nextVehicle, upgradeProgress } from '@/config/career';
 import type { CareerView } from '../app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { formatDistance } from '../hud/format';
@@ -22,18 +22,28 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
   const won = (view.hit.value?.id ?? 0) > 0 && outcome !== 'protect' && outcome !== 'direct';
   const profile = view.career.value;
   const region = target ? regionFor(target.id) : 'Region 5 / 5 · Fortress coast';
-  const objective = target?.name ?? 'Island campaign complete';
+  const objective =
+    target?.name ?? (view.waitingForSarmat?.value ? 'Unlock Sarmat' : 'Island campaign complete');
   const rule = target ? missionInstruction(target.id, view.protecting?.value ?? true) : '';
-  const result = (message: string, recommend: Track | null = null) => ({
+  const result = (message: string) => ({
     region,
     objective,
     won,
     message,
-    recommend,
   });
   if (view.practice.value) return result(rule || 'Practice · Career progress is safe');
-  if (!target) return result('All sites cleared · Fly again with your fleet');
-  if ((view.hit.value?.id ?? 0) < 0) return result('Launcher defended · Resume the mission');
+  if (!target)
+    return result(
+      view.waitingForSarmat?.value
+        ? 'Max every track and buy Sarmat to continue'
+        : 'All sites cleared · Fly again with your fleet',
+    );
+  if (target.id === 43)
+    return result(
+      view.baseIntegrity?.value === 50
+        ? 'One more hit to destroy the base'
+        : 'Two hits or one with Warhead 40',
+    );
   if (outcome === 'protect')
     return result(
       view.protecting?.value === false
@@ -41,12 +51,11 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
         : 'Blue building lost · Keep the next one standing',
     );
   if (outcome === 'direct') return result('Splash damage only · Hit the marked building directly');
-  if (outcome === 'platform') return result('Launcher lost · Check the incoming marker');
   if (outcome === 'shield' || view.intercepted?.value)
     return result('Intercepted · Follow the amber zone marker');
   if (outcome === 'shockwave')
     return nextCost(profile, 'structure') !== null
-      ? result('Mach 1 · Upgrade Structure for protection', 'structure')
+      ? result('Mach 1 · Upgrade Structure for protection')
       : result('Mach 1 · Unlock a shield-capable vehicle');
   if (outcome === 'outOfBounds') return result('Outside the island · Follow the target marker');
   if (outcome === 'water') return result('Water landing · Stay over the island');
@@ -77,16 +86,5 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
       : outcome
         ? 'Off course'
         : 'Build range';
-  const options: Track[] =
-    !won && outcome && gap <= 0
-      ? ['controls', 'radius']
-      : profile.levels.fuel <= profile.levels.propulsion
-        ? ['fuel', 'propulsion']
-        : ['propulsion', 'fuel'];
-  const available = options.filter((t) => nextCost(profile, t) !== null);
-  const pick = available.find((t) => nextCost(profile, t)! <= profile.cash) ?? available[0] ?? progress.next;
-  if (!pick) return result(rule || label + ' · Follow the target marker');
-  const cost = nextCost(profile, pick)!;
-  const name = pick[0]!.toUpperCase() + pick.slice(1);
-  return result(label + ' · ' + (cost > profile.cash ? 'Save for ' : 'Try ') + name + ' $' + cost, pick);
+  return result(label);
 }

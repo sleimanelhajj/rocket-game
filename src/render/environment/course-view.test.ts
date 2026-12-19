@@ -162,7 +162,27 @@ it('assembles a fortified Headquarters and leaves the original yard intact', asy
   view.dispose();
   expect(release).toHaveBeenCalledOnce();
 });
-it.each(buildings)(
+it('assembles the army base and keeps one wing intact on the first impact', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const site = targets.find((t) => t.id === 43)!;
+  view.update(true, site, 1, null, [28, 42]);
+  await Promise.resolve();
+  const props: Mesh[] = [];
+  scene.traverse((o) => {
+    if (o instanceof Mesh && o.name === 'course-prop-43') props.push(o);
+  });
+  expect(props.length).toBeGreaterThanOrEqual(8);
+  const original = props.map((p) => p.geometry);
+  view.update(true, site, 1, site, [28, 42], 0.3, 40, 1.2);
+  const changed = props.filter((p, i) => p.geometry !== original[i]);
+  expect(changed.length).toBeGreaterThan(0);
+  expect(changed.length).toBeLessThan(props.length);
+  view.dispose();
+});
+it.each(buildings.filter((t) => t.id !== 43))(
   'scatters the original $model, settles once and preserves adjacent scenery',
   async (site) => {
     const gltf = await asset();
@@ -260,7 +280,7 @@ it('keeps cleared props and missing models hidden without removing either road',
     view.update(true, site, 0, null, [site.id]);
     expect(mesh(scene, 'course-prop-' + site.id).visible).toBe(false);
     if (site.road) expect(mesh(scene, 'course-road-' + site.id).visible).toBe(true);
-    view.update(true, site, 0, null, []);
+    view.update(true, site, 0, null, [28]);
     expect(mesh(scene, 'course-prop-' + site.id).visible).toBe(true);
   }
   view.dispose();
@@ -495,16 +515,16 @@ it('retains fractured vehicles during the impact and hides collected ones on ret
     const prop = mesh(scene, 'course-prop-' + site.id);
     const intact = prop.geometry;
     const delay = courseBurstFor(site.model).delay;
-    view.update(true, site, 0, site, [site.id], delay + 0.04);
+    view.update(true, site, 0, site, [28, site.id], delay + 0.04);
     expect(prop.visible).toBe(true);
-    view.update(true, site, 0, site, [site.id], 0);
+    view.update(true, site, 0, site, [28, site.id], 0);
     expect(prop.visible).toBe(true);
-    view.update(true, site, 0, site, [site.id], 0.02);
+    view.update(true, site, 0, site, [28, site.id], 0.02);
     expect(prop.visible).toBe(true);
     expect(prop.geometry).not.toBe(intact);
-    view.update(true, site, 0, null, [site.id], 0);
+    view.update(true, site, 0, null, [28, site.id], 0);
     expect(prop.visible).toBe(false);
-    view.update(true, site, 0, null, [], 0);
+    view.update(true, site, 0, null, [28], 0);
     expect(prop.visible).toBe(true);
     expect(prop.geometry).toBe(intact);
   }
@@ -574,5 +594,23 @@ it('shows temporary damage at a second objective without clearing it, including 
   view.update(true, other, 0, null);
   expect(truck.geometry).toBe(intact);
   expect(truck.visible).toBe(true);
+  view.dispose();
+});
+
+it('only sends out the five-tank column once Stonecross falls', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const view = createCourseView(scene, targets);
+  const column = targets.find((t) => t.id === 42)!;
+  view.update(true, column, 0, null, []);
+  await Promise.resolve();
+  const visible = () => scene.getObjectsByProperty('name', 'course-prop-42').filter((t) => t.visible);
+  expect(visible()).toHaveLength(0);
+  view.update(true, column, 2, null, [28]);
+  expect(visible()).toHaveLength(5);
+  expect(new Set(visible().map((p) => p.position.z)).size).toBe(5);
+  view.update(true, column, 5, null, [28, 42]);
+  expect(visible()).toHaveLength(0);
   view.dispose();
 });

@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { parseHeightmapAsset, parseTerrainMasks, createWorldFromHeightmap, type HeightmapMeta } from '@/sim';
 import { createDistanceWorld } from '@/sim/world';
+import { distanceRelief } from '@/sim/world/distance-relief';
+import { sampleHeight } from '@/sim/world/heightfield';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { ArcRun } from '@/sim/arc-run';
@@ -11,9 +13,16 @@ import { computeLauncherPose } from '@/game/session';
 const dir = 'public/assets/terrain/';
 const meta = JSON.parse(readFileSync(dir + 'island-01.json', 'utf8')) as HeightmapMeta;
 const bytes = readFileSync(dir + 'island-01.u16');
-const hf = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+const hf = parseHeightmapAsset(
+  meta,
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+);
 const mb = readFileSync(dir + meta.masks!.file);
-const masks = parseTerrainMasks(meta.masks!, hf.verticesPerSide, mb.buffer.slice(mb.byteOffset, mb.byteOffset + mb.byteLength));
+const masks = parseTerrainMasks(
+  meta.masks!,
+  hf.verticesPerSide,
+  mb.buffer.slice(mb.byteOffset, mb.byteOffset + mb.byteLength),
+);
 const world = createWorldFromHeightmap(meta, hf, masks);
 
 describe('island-01 asset', () => {
@@ -41,13 +50,25 @@ describe('island-01 asset', () => {
 
   it('is an island: sea all around the map edge, land and mountains inside', () => {
     const e = world.halfExtent - 1;
-    for (const [x, z] of [[-e, -e], [e, -e], [-e, e], [e, e], [0, e], [0, -e]] as const) {
+    for (const [x, z] of [
+      [-e, -e],
+      [e, -e],
+      [-e, e],
+      [e, e],
+      [0, e],
+      [0, -e],
+    ] as const) {
       expect(world.groundHeightAt(x, z)).toBeLessThan(world.seaLevel);
     }
     expect(hf.heights.reduce((m, h) => Math.max(m, h), -Infinity)).toBeGreaterThan(550);
     // ≥ 1 km open sea at the edges
     for (let t = -4900; t <= 4900; t += 700) {
-      for (const [x, z] of [[t, -4100], [t, 4100], [-4100, t], [4100, t]] as const) {
+      for (const [x, z] of [
+        [t, -4100],
+        [t, 4100],
+        [-4100, t],
+        [4100, t],
+      ] as const) {
         expect(world.groundHeightAt(x, z)).toBeLessThan(world.seaLevel);
       }
     }
@@ -73,9 +94,14 @@ describe('island-01 asset', () => {
   });
 
   describe('erosion (terrain-erosion.md §9)', () => {
-    const baseMeta = JSON.parse(readFileSync('assets-src/terrain/island-01.base.json', 'utf8')) as HeightmapMeta;
+    const baseMeta = JSON.parse(
+      readFileSync('assets-src/terrain/island-01.base.json', 'utf8'),
+    ) as HeightmapMeta;
     const baseBytes = readFileSync('assets-src/terrain/island-01.base.u16');
-    const base = parseHeightmapAsset(baseMeta, baseBytes.buffer.slice(baseBytes.byteOffset, baseBytes.byteOffset + baseBytes.byteLength));
+    const base = parseHeightmapAsset(
+      baseMeta,
+      baseBytes.buffer.slice(baseBytes.byteOffset, baseBytes.byteOffset + baseBytes.byteLength),
+    );
 
     it('ships flow + deposit masks declared in the metadata', () => {
       expect(meta.masks?.format).toBe('u8x2');
@@ -117,9 +143,16 @@ describe('Distance Run relief on Island 01', () => {
     expect([x, z]).toEqual([0, 10400]);
     expect(course.heightfield.cellSizeM).toBe(40);
     expect(course.heightfield.heights.length).toBe(hf.heights.length);
-    for (const [dx, ahead] of [[-160,800], [-600,3360], [-1320,4600], [2440,4480]] as const) {
+    // Check the original hills before the settlement margins blend into them.
+    const relief = { ...course.heightfield, heights: distanceRelief(world, 4) };
+    for (const [dx, ahead] of [
+      [-160, 800],
+      [-600, 3360],
+      [-1320, 4600],
+      [2440, 4480],
+    ] as const) {
       const old = world.groundHeightAt(world.launchPad.x + dx, world.launchPad.z - ahead);
-      expect(course.groundHeightAt(x + dx, z - ahead),String(dx)).toBeCloseTo(old, 1);
+      expect(sampleHeight(relief, x + dx, z - ahead), String(dx)).toBeCloseTo(old, 1);
     }
     expect(course.groundHeightAt(x - 2300, z - 4100)).toBeGreaterThan(300);
     // The Westburn plaza now covers part of the ridge. Check the remaining skyline.
@@ -129,35 +162,48 @@ describe('Distance Run relief on Island 01', () => {
         if (Math.hypot(dx, ahead) <= 5000) peak = Math.max(peak, course.groundHeightAt(x + dx, z - ahead));
     expect(peak).toBeGreaterThan(600);
     for (let i = 0; i < 32; i++) {
-      expect(course.groundHeightAt(x + flatRadiusM * Math.cos(i), z + flatRadiusM * Math.sin(i))).toBeCloseTo(heightM, 2);
+      expect(course.groundHeightAt(x + flatRadiusM * Math.cos(i), z + flatRadiusM * Math.sin(i))).toBeCloseTo(
+        heightM,
+        2,
+      );
     }
   });
 
   it('fits the playable coast within 15 km, keeps base data intact and rebuilds identical relief', () => {
     const next = createDistanceWorld(world);
-    const original = parseHeightmapAsset(meta, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    const original = parseHeightmapAsset(
+      meta,
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    );
     const derived = course.heightfield.heights;
     expect(course.masks).toBe(world.masks);
     expect(derived).not.toBe(hf.heights);
-    expect(hf.heights.every((h,k) => h === original.heights[k])).toBe(true);
-    expect(derived.every((h,k) => Number.isFinite(h) && next.heightfield.heights[k] === h)).toBe(true);
+    expect(hf.heights.every((h, k) => h === original.heights[k])).toBe(true);
+    expect(derived.every((h, k) => Number.isFinite(h) && next.heightfield.heights[k] === h)).toBe(true);
     const n = hf.verticesPerSide;
-    let north=Infinity,south=-Infinity,east=-Infinity,west=Infinity;
-for(let k=0;k<derived.length;k++){
- if(derived[k]!<=course.seaLevel)continue;
- const xx=(k%n)*40-20000,zz=Math.floor(k/n)*40-20000;
- north=Math.min(north,zz);south=Math.max(south,zz);west=Math.min(west,xx);east=Math.max(east,xx)
-}
-expect(south-north).toBeLessThanOrEqual(15000)
-expect(south-north).toBeGreaterThan(14000)
-expect(east-west).toBeLessThan(12500)
-expect(east-west).toBeGreaterThan(9500)
-for(const zz of [-4000,12000])expect(course.groundHeightAt(0,zz)).toBeLessThan(-15);
+    let north = Infinity,
+      south = -Infinity,
+      east = -Infinity,
+      west = Infinity;
+    for (let k = 0; k < derived.length; k++) {
+      if (derived[k]! <= course.seaLevel) continue;
+      const xx = (k % n) * 40 - 20000,
+        zz = Math.floor(k / n) * 40 - 20000;
+      north = Math.min(north, zz);
+      south = Math.max(south, zz);
+      west = Math.min(west, xx);
+      east = Math.max(east, xx);
+    }
+    expect(south - north).toBeLessThanOrEqual(15000);
+    expect(south - north).toBeGreaterThan(14000);
+    expect(east - west).toBeLessThan(12500);
+    expect(east - west).toBeGreaterThan(9500);
+    for (const zz of [-4000, 12000]) expect(course.groundHeightAt(0, zz)).toBeLessThan(-15);
   });
 
   it('keeps hills across the long course beyond the original launch valley', () => {
     const relief = (start: number) => {
-      const samples = Array.from({length: 21}, (_, i) => course.groundHeightAt(0, z - start - i * 200));
+      const samples = Array.from({ length: 21 }, (_, i) => course.groundHeightAt(0, z - start - i * 200));
       return Math.max(...samples) - Math.min(...samples);
     };
     for (const start of [4000, 6000, 8000, 10000, 12000]) {
@@ -168,7 +214,7 @@ for(const zz of [-4000,12000])expect(course.groundHeightAt(0,zz)).toBeLessThan(-
 
 function runOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.levels>, objective?: number) {
   const racer = new ArcRun(
-    objective ? { ...course, targets: course.targets!.filter(t => t.id === objective) } : course,
+    objective ? { ...course, targets: course.targets!.filter((t) => t.id === objective) } : course,
     course.launchPad,
     { ...DEFAULT_CAREER.levels, ...levels },
     angle,
@@ -187,7 +233,11 @@ function distanceOnIsland(angle: number, levels: Partial<typeof DEFAULT_CAREER.l
 function referenceCareer(angle: number) {
   const opening = runOnIsland(27, {}, 41);
   expect(opening.hit?.id).toBe(41);
-  const player = { ...DEFAULT_CAREER, cash: opening.hit!.reward + payout(opening.distance, DEFAULT_CAREER), levels: { ...DEFAULT_CAREER.levels } };
+  const player = {
+    ...DEFAULT_CAREER,
+    cash: opening.hit!.reward + payout(opening.distance, DEFAULT_CAREER),
+    levels: { ...DEFAULT_CAREER.levels },
+  };
   const hits = [];
   for (let i = 0; i < 3; i++) {
     for (;;) {
@@ -205,18 +255,20 @@ function referenceCareer(angle: number) {
 }
 
 it('clears the scout at the default angle and reaches the tank within three tank tries without daily rewards', () => {
-  expect(course.targets!.slice(0,2).map(t=>Math.round(t.range))).toEqual([120,250]);
+  expect(course.targets!.slice(0, 2).map((t) => Math.round(t.range))).toEqual([120, 250]);
   const runs = [44, 45, 46, 50, 53, 54, 55].map(referenceCareer);
-  expect(runs.some(hits => hits.slice(0, 3).includes(1))).toBe(true);
-  expect(runs.some(hits => hits[0] === null)).toBe(true);
+  expect(runs.some((hits) => hits.slice(0, 3).includes(1))).toBe(true);
+  expect(runs.some((hits) => hits[0] === null)).toBe(true);
 });
 
 it('offers the starter and upgraded distance bands on the actual island', () => {
   const starter = distanceOnIsland(20, {});
   expect(starter).toBeGreaterThan(60);
   expect(starter).toBeLessThan(160);
-  expect(distanceOnIsland(20, {fuel:1})).toBeGreaterThan(starter);
-  expect(distanceOnIsland(20, {fuel:40,propulsion:40,controls:40,structure:2})).toBeGreaterThan(20000);
+  expect(distanceOnIsland(20, { fuel: 1 })).toBeGreaterThan(starter);
+  expect(distanceOnIsland(20, { fuel: 40, propulsion: 40, controls: 40, structure: 2 })).toBeGreaterThan(
+    20000,
+  );
 });
 
 it('keeps the initial climb after unlocking glide on the uphill course', () => {
@@ -228,7 +280,13 @@ it('finishes even the longest held-input wing climbs on the island without cutti
   const levels = { ...DEFAULT_CAREER.levels, controls: 40, propulsion: 40, fuel: 40, structure: 2 };
   const held = { ...NEUTRAL_CONTROLS, launch: true, pitch: 1 };
   for (const angle of [0, 20, 45, 85]) {
-    const run = new ArcRun(course, course.launchPad, levels, angle, computeLauncherPose(course.launchPad, LAUNCHER_CONFIG));
+    const run = new ArcRun(
+      course,
+      course.launchPad,
+      levels,
+      angle,
+      computeLauncherPose(course.launchPad, LAUNCHER_CONFIG),
+    );
     for (let frame = 0; frame < 60 * 210 && run.phase !== 'crashed'; frame++) run.step(held, 1 / 60);
     expect(run.phase, 'start ' + angle).toBe('crashed');
     expect(run.hud().altitudeM).toBe(0);

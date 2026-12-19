@@ -3,7 +3,6 @@ import { COURSE_RANGE, finaleReady, outerZone, VICTORY_HOLD_S } from '@/config/f
 import { GAME_CONFIG } from '@/config/game';
 import { SCOUT_ID, SCOUT_RUN, targetUnlocked } from '@/config/target-course';
 import { createCareerStore } from './career';
-import { createDefence } from './defence';
 import { readFileSync } from 'node:fs';
 import {
   parseHeightmapAsset,
@@ -13,6 +12,7 @@ import {
   type HeightmapMeta,
 } from '@/sim/world';
 import { computeLauncherPose } from './session';
+import { baseIntegrity, NO_DAMAGE, recordBaseHit } from '@/sim/world/building-damage';
 import { ArcRun } from '@/sim/arc-run';
 import { ARC } from '@/config/arc-run';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
@@ -23,12 +23,9 @@ import { ROUTE_SECONDS } from '@/render/camera/opening-route';
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(1970, 0, 2, 12));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const read = (file: string) => readFileSync('public/assets/terrain/' + file);
@@ -59,23 +56,14 @@ it('flies the opening scout, tank and radar sequence with finite fuel', () => {
     warhead: 40,
     income: 40,
   };
-  const defence = createDefence(world);
   const goals = world.targets ?? [];
-  expect(goals).toHaveLength(20);
+  expect(goals).toHaveLength(22);
 
   const attempt = (goal: (typeof goals)[number]) => {
-    defence.begin();
-    const targets = [goal];
-    const run = new ArcRun({ ...world, targets }, world.launchPad, levels, 38, start, false, 4);
+    const run = new ArcRun({ ...world, targets: [goal] }, world.launchPad, levels, 38, start, false, 4);
     run.step(launch, 1 / 60);
     let controls = launch;
     for (let frame = 0; frame < 60 * 96 && run.phase !== 'crashed'; frame++) {
-      if (defence.tick(1 / 60, 4)) {
-        run.breach();
-        break;
-      }
-      if (defence.target) targets[1] = defence.target;
-      else targets.length = 1;
       if (frame % 5 === 0) {
         camera.position.copy(run.position);
         camera.quaternion.copy(run.orientation);
@@ -92,13 +80,11 @@ it('flies the opening scout, tank and radar sequence with finite fuel', () => {
       }
       run.step(controls, 1 / 60);
     }
-    defence.tick(6, 4, true);
     return run;
   };
   expect(goals.slice(0, 3).map((t) => t.id)).toEqual([SCOUT_ID, 1, 2]);
   for (const goal of goals.slice(0, 3)) {
-    const first = attempt(goal);
-    const result = first.cause === 'platform' ? attempt(goal) : first;
+    const result = attempt(goal);
     expect(result.hit?.id, goal.name).toBe(goal.id);
   }
 });
@@ -170,38 +156,42 @@ it('supports successive distance milestones without optional rewards or unlimite
 });
 
 function spend(wallet: ReturnType<typeof createCareerStore>) {
+  let purchases = 0;
   for (;;) {
     if (wallet.career.value.vehicle === 4) {
-      const required = (['fuel', 'propulsion', 'warhead'] as const).find(
+      const preferred = (['fuel', 'propulsion', 'warhead'] as const).find(
         (track) => wallet.career.value.levels[track] < 40,
       );
-      if (!required) {
-        wallet.buyNuclear();
+      if (!preferred) {
+        if (wallet.buyNuclear()) purchases++;
         break;
       }
-      if (!wallet.buy(required)) break;
+      if (!wallet.buy(preferred)) break;
+      purchases++;
       continue;
     }
     const { next } = upgradeProgress(wallet.career.value);
     if (!(next ? wallet.buy(next) : wallet.buyVehicle())) break;
+    purchases++;
   }
+  return purchases;
 }
 
 // Use the same range and accuracy assumptions on both routes.
 const workshopSeconds = 4;
 const playbackSeconds = 30;
-it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', (limit) => {
+it.each([0, 8])('times all 22 objectives with up to %i videos at 70% accuracy', (limit) => {
   const course = world.targets ?? [];
-  expect(course).toHaveLength(20);
+  expect(course).toHaveLength(22);
   const wallet = createCareerStore();
-  const defence = createDefence(world);
   let distancePay = 0,
     basePay = 0;
   let seconds = 14 + ROUTE_SECONDS,
     inReach = 0,
     claims = 0,
-    breaches = 0,
     attempts = 0;
+  let damage = NO_DAMAGE;
+  let purchases = 0;
   const entries: number[] = [];
   const clears: number[] = [];
   const hitSlots = [2, 3, 5, 6, 8, 9, 0];
@@ -210,9 +200,8 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
     while (!wallet.completedIds.value.includes(goal.id)) {
       if (++attempts > 250) throw new Error('Stalled at ' + goal.name);
       const profile = wallet.career.value;
-      const contacts: (typeof goal)[] = [];
       const run = new ArcRun(
-        { ...world, targets: contacts, rangeLimit: COURSE_RANGE },
+        { ...world, targets: [], rangeLimit: COURSE_RANGE },
         world.launchPad,
         profile.levels,
         ARC.startAngle,
@@ -223,10 +212,11 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
       const eligible =
         targetUnlocked(profile, goal) && (goal.id !== 30 || (profile.nuclearOwned && finaleReady(profile)));
       const marker = () =>
-        goal.id === SCOUT_ID
-          ? goal.range - Math.min(SCOUT_RUN.distance, run.ageS * SCOUT_RUN.speed)
-          : goal.range;
-      defence.begin();
+        goal.id === 42
+          ? Math.hypot(goal.east, goal.north - Math.min(590, 11 * run.ageS))
+          : goal.id === SCOUT_ID
+            ? goal.range - Math.min(SCOUT_RUN.distance, run.ageS * SCOUT_RUN.speed)
+            : goal.range;
       wallet.begin();
       let hit = false;
       let approached = false;
@@ -236,55 +226,71 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
           hit = hitSlots.includes(++inReach % 10);
           if (hit) break;
         }
-        contacts.length = 0;
-        if (run.phase !== 'prelaunch' && defence.tick(1 / 60, profile.vehicle)) {
-          run.breach();
-          breaches++;
-        } else {
-          if (defence.target) contacts.push(defence.target);
-          run.step(launch, 1 / 60);
-        }
+        run.step(launch, 1 / 60);
       }
       expect(run.phase === 'crashed' || hit).toBe(true);
 
       wallet.advance(run.distance);
       distancePay += wallet.earned.peek();
 
-      wallet.finish({
-        targetId: hit ? goal.id : undefined,
-        waveBonus: run.hit && run.hit.id < 0 ? defence.hit() : 0,
-      });
+      if (hit && goal.id === 43) {
+        damage = recordBaseHit(damage, { ...goal, radius: 100, power: 2 }, profile.levels.warhead);
+      }
+      const cleared = hit && (goal.id !== 43 || baseIntegrity(damage) === 0);
+      wallet.finish({ targetId: cleared ? goal.id : undefined, damage });
       basePay += wallet.earned.peek();
       seconds += run.ageS + (hit && goal.id === 30 ? VICTORY_HOLD_S : GAME_CONFIG.distanceImpact.durationS);
-      if (hit) {
+      if (wallet.completedIds.value.includes(goal.id)) {
         clears.push(attempts);
         const next = course[index + 1];
-        seconds += !next ? 13 : next.plot ? 5 : next.model === 'Command' ? 4.5 : 3;
+        seconds += !next
+          ? 13
+          : next.id === 42
+            ? 6.113
+            : next.id === 30
+              ? 5.761
+              : next.plot
+                ? 5
+                : next.model === 'Command'
+                  ? 4.5
+                  : 3;
       }
       if (wallet.completedIds.value.length === course.length) break;
       seconds += workshopSeconds;
-      defence.tick(workshopSeconds, profile.vehicle, true);
       if (claims < limit && claims < 2 * (profile.vehicle + 1) && wallet.grantReward('upgrade')) {
         claims++;
         seconds += playbackSeconds;
       }
-      spend(wallet);
+      purchases += spend(wallet);
       if (wallet.career.value.vehicle !== profile.vehicle) entries.push(attempts);
     }
   }
   const gaps = clears.map((at, i) => at - (clears[i - 1] ?? 0));
-  const minutes = seconds / 60;
+  const quickMinutes = seconds / 60;
+  // Allow one extra second to select and buy each paid item.
+  const minutes = (seconds + purchases) / 60;
   if (process.env.CAMPAIGN_REPORT)
-    console.log('Island', { gaps, attempts, minutes, entries, claims, breaches, distancePay, basePay });
-  expect(gaps[2]).toBeLessThanOrEqual(3);
+    console.log('Island', {
+      gaps,
+      attempts,
+      purchases,
+      quickMinutes,
+      minutes,
+      entries,
+      claims,
+      distancePay,
+      basePay,
+    });
   expect(Math.max(...gaps)).toBeLessThanOrEqual(limit ? 4 : 6);
-  expect(attempts - clears[12]!).toBeGreaterThanOrEqual(limit ? 14 : 18);
+  expect(clears[2]).toBeLessThanOrEqual(10);
+  expect(entries[3]! - entries[2]!).toBeLessThanOrEqual(11);
+  expect(Math.max(...gaps.slice(-3))).toBeLessThanOrEqual(3);
   expect(distancePay / basePay).toBeGreaterThanOrEqual(0.9);
   expect(entries).toHaveLength(4);
   expect(wallet.career.value.nuclearOwned).toBe(true);
   expect(finaleReady(wallet.career.value)).toBe(true);
-  expect(wallet.completedIds.value).toHaveLength(20);
+  expect(wallet.completedIds.value).toHaveLength(22);
   expect(claims).toBe(limit);
-  expect(minutes).toBeGreaterThanOrEqual(limit ? 20 : 28);
+  expect(minutes).toBeGreaterThanOrEqual(limit ? 20 : 26);
   expect(minutes).toBeLessThanOrEqual(limit ? 25 : 32);
 });

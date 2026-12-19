@@ -6,9 +6,9 @@ Owner files — `src/render/environment/fortress{,.test}.ts`, `src/ui/screens/pa
 
 ## Campaign
 
-The 20th mission is Marshal Voss’s fortress. The striped amber zone is 10.5 km from the pad. The blue sphere surrounds a command district at 12 km. Crossing the shell triggers a visible 0.72-second scripted interception ending in an aerial burst, without ground damage. Entering the shell never wins.
+The 22nd mission is Marshal Voss’s fortress. The striped amber zone is 10.5 km from the pad. The blue sphere surrounds a command district at 12 km. Crossing the shell triggers a visible 0.72-second scripted interception ending in an aerial burst, without ground damage. Entering the shell never wins.
 
-Offer Nuclear as soon as Sarmat is purchased. Require Warhead 40 and a one-time $5,000 payment. Keep it equipped across retries and after victory. Victory requires Fuel and Propulsion 40, the equipped upgrade and a ground hit in the marked area while mission 20 is active. It is a scripted event. See [Island offensive](island-offensive.md) for preview, reset, and free play.
+Offer Nuclear as soon as Sarmat is purchased. Require Warhead 40 and a one-time $5,000 payment. Keep it equipped across retries and after victory. Victory requires the equipped upgrade and a ground hit in the marked area while mission 22 is active. It is a scripted event. See [Island offensive](island-offensive.md) for preview, reset, and free play.
 
 ## Presentation
 
@@ -29,6 +29,8 @@ End campaign and practice flights at a horizontal range of 12 km from the pad. C
 The Blender source builds the observation gallery and commander. With the local renderer dependencies available, run `node assets-src/broadcast/render.mjs <work> finale` and `python scripts/finale.py <work>` with FFMPEG pointing at the encoder. The renderer exports 312 frames at 24 fps. Only the 1280×720 VP9/Opus movie ships to players. Regenerate the other briefings with the mission sound script after rendering the silent shots.
 
 ## Changelog
+
+- Made Warhead 40 the sole level requirement for purchase and use on Sarmat.
 
 - Rebuilt the base, added the encounter, permanent purchase, isolated mission shortcut and extended movie. Verified playback through victory in Chrome.
 

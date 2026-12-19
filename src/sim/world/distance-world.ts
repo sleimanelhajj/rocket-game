@@ -1,6 +1,7 @@
 /** Horizontal island scale for Distance Run. Spec: island-environment.md §2.3. */
 import { lerp } from '@/core/math';
 import { smoothstep, sampleHeight, type Heightfield } from './heightfield';
+import { settleTerrain } from './settled-terrain';
 import { distanceRelief } from './distance-relief';
 import type { IslandWorld } from './island-world';
 import { prepareTargets } from './target-course';
@@ -83,11 +84,15 @@ export function createDistanceWorld(
   };
   const prepared = { ...course, targets: prepareTargets(course) };
   const cities = connectCities(prepared, citySites(prepared));
+  const contactVertices = settleTerrain(prepared, cities);
   const routes = cities.flatMap((city) => city.links);
   return {
     ...prepared,
+    heightfield: { ...heightfield, contactVertices },
     cities,
     roadClearance: (x: number, z: number) =>
-      routes.some((r) => nearRoad(r, x, z)) || !!world.roadClearance?.(x, z),
+      (Math.abs(x) <= 204 && Math.abs(z - course.launchPad.z + 812) <= 160) ||
+      routes.some((r) => nearRoad(r, x, z)) ||
+      !!world.roadClearance?.(x, z),
   };
 }

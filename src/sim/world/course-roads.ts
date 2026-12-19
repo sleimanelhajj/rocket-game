@@ -17,9 +17,9 @@ const tileKey = (ix: number, iz: number) => ix * 65536 + iz;
 // parallel, narrowing to the two halves of the driveway at the apron edge.
 const APPROACHES = {
   valley: [
-    [-785, 960],
-    [-525, 820],
-    [-225, 740],
+    [-690, 668],
+    [-525, 638],
+    [-225, 614],
     [-60, 540],
     [-8, 360],
     [-8, 216],
@@ -197,6 +197,8 @@ function gradeRoads(world: IslandWorld, paths: Map<CourseTarget, Point[]>, base:
           const dx = xi * cell - half - p.x,
             dz = zi * cell - half - p.z;
           const gap = Math.hypot(dx, dz);
+          // Keep the building meadow level beyond the shoulder of the valley road.
+          if (Math.abs(xi * cell - half) <= 200 && zi * cell - half >= 9440) continue;
           if (gap >= reach || gap >= (profile.get(k)?.gap ?? Infinity)) continue;
           const along = (dx * vx + dz * vz) / speed;
           const index = i + along / STEP;

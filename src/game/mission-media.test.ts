@@ -1,3 +1,5 @@
+import { TARGETS } from '@/config/target-course';
+import { missionFilms } from '@/config/mission-media';
 import { readFileSync, readdirSync } from 'node:fs';
 it('ships a landscape loading cover and loads it from the initial page', () => {
   expect(readFileSync('index.html', 'utf8')).toContain('loading.jpg');
@@ -13,4 +15,12 @@ it('scores every mission film and delivers a thirteen second finale', () => {
     }
   }
   expect(readFileSync('assets-src/broadcast/sequence.js', 'utf8')).toContain('12 KM');
+});
+
+it('delivers exactly the active mission briefings and ending', () => {
+  const used = new Set(TARGETS.slice(1).map((t) => t.briefing ?? (t.plot ? 'host' + t.id : t.model)));
+  used.add('end');
+  expect(new Set(missionFilms)).toEqual(used);
+  for (const name of used)
+    expect(readFileSync('public/assets/intel/' + name + '.webm').length).toBeGreaterThan(1000);
 });

@@ -72,6 +72,8 @@ sky, lighting, sea and fog use the same assets and settings in both modes.
 
 ### 2.3 Distance Run extent
 
+On authored Island 01, shape two offset mountain passes through the middle stretch. Give low flights room to steer between rocky shoulders and high flights room to climb over them. Use the same triangle grid for rendering and contact. Blend the terrain around urban and rural foundations and link roads without changing their elevations. See `src/sim/world/settled-terrain.ts` and the city site tests.
+
 For [the course](target-course.md), soften the slopes under the open roads on
 the derived grid only. Keep the base and its entrance level at their existing
 elevation. Preserve the other sites, shoreline, original hills outside the
@@ -274,6 +276,8 @@ Both relief builds produced the same height array checksum.
 Move the terrain benchmarks with the pad and reserve the inner 900 m of the fortress plateau for models. Feather back into Island 01 by 1,020 m. Shape a separate Distance Run shoreline of at most 15 km north to south and about 11 km across. Reserve ocean past either end of the course. Update the depth texture when the world changes. Keep the menu island intact. Test terrain detail at the reduced grid spacing.
 
 ## Changelog
+
+- 2026-12-19 — Added passes 5,040 m and 8,480 m ahead, centred 300 m east and 285 m west. Checked a 150 m corridor below 460 m elevation over 720 m in each pass. Verified the original skyline before landscaping, the final course peaks and apron, settlement edges and terrain contact. See [terrain detail](terrain-lod.md).
 
 - 2026-12-18 — Verified the smaller physical shoreline, remote plots, airport ground and updated water depth on world switches.
 

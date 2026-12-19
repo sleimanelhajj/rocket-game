@@ -37,10 +37,10 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | Spec | Status | Stage | Built by |
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
-| [Highlands campaign, defence and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,defence,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
+| [Highlands campaign and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
 | [Campaign playability](specs/campaign-playability.md) | implemented | 1 | `src/config/campaign-regions.ts`, `src/game/{arc-session,player-input}.ts`, `src/ui/screens/{flight-guidance.ts,impact-comparison.tsx}` |
 | [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
-| [Destruction sandbox and daily flights](specs/play-modes.md) | implemented | 1 | `src/config/scenarios.ts`, `src/game/{arc-session,scenarios}.ts`, `src/ui/screens/play-modes.tsx` |
+| [Sandbox and city editor](specs/play-modes.md) | implemented | 1 | `src/config/{scenarios,sandbox-layout}.ts`, `src/game/arc-session.ts`, `src/ui/screens/play-modes.tsx` |
 | [Portable build, quality selection and streaming](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
 | [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/game/{portal,career}.ts` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
@@ -70,10 +70,13 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Terrain refresh and launch preparation](specs/loading-stalls.md) | implemented | 1 | `src/render/environment/terrain-surface.ts`, `src/render/effects/warm-scene.ts` |
 | [Opening film with synchronized radar hit and extended dialogue](specs/opening-film.md) | implemented | 1 | `assets-src/broadcast/`, `src/game/intro.ts`, `scripts/intro.py` |
 | [Marshal Voss narration, vocal tremor and soundtrack](specs/broadcast-audio.md) | implemented | 1 | `assets-src/audio/{narrator,broadcast}.py` |
-| [20 objectives from the scout to the 12 km fortress](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
+| [22 objectives from the scout to the 12 km fortress](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx` |
-| [Daily challenges, reset protection and post-course rotation](specs/daily-challenges.md) | implemented | 1 | `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/ui/screens/daily-challenges.tsx` |
+| [Final three missions](specs/endgame.md) | implemented | 1 | `src/game/{arc-session,app,endgame-session.test}.ts`, `src/sim/world/building-damage.ts` |
+| [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/boss_radio.py`, `src/game/intro.ts` |
+| [Sandbox terrain and rendering](specs/sandbox-site.md) | implemented | 1 | `src/sim/world/sandbox-site.ts`, `src/render/environment/sandbox-view.ts` |
+| [CrazyGames Basic review](specs/release-review.md) | packaged locally, review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
 | [PBR authoring](specs/hero-materials.md) | archived | 1 | `assets-src/textures/distance-hero/` |
 | [Startup delivery](specs/startup-delivery.md) | implemented | 1 | `src/game/startup-downloads.ts`, `scripts/build-startup.mjs` |
@@ -81,7 +84,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
 | [Flight sound, rising loudness across 15 fleet blasts, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run Mach crossing and sustained speed streaks](specs/speed-effects.md) | implemented | 1 | `src/render/effects/{speed-effects,speed-wake}.ts` |
-| [Release-specific campaign career (8–40 impact levels, distance income and $1,675 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
+| [Release-specific campaign career (8–40 impact levels, distance income and $2,110 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
 | [Controls (Mouse or WASD steering, wheel roll and touch steering)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and scaled impact shake)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |

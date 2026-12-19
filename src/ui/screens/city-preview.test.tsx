@@ -6,10 +6,10 @@ import { CIVIC_CENTRES } from '@/config/city-sites';
 import { TargetList } from './target-list';
 import { MainMenu } from './main-menu';
 afterEach(cleanup);
-it('only offers Distance Run and Settings even with a legacy intro callback', () => {
+it('shows a locked sandbox alongside Distance Run and Settings', () => {
   const actions = { onIntro: vi.fn(), onDistance: vi.fn(), onSettings: vi.fn() };
   render(<MainMenu {...actions} />);
-  expect(screen.getAllByRole('button')).toHaveLength(2);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: /Sandbox/ }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Distance Run' }));
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(actions.onDistance).toHaveBeenCalledOnce();
@@ -36,7 +36,7 @@ it('previews even after completion, toggles off and restores the view on exit', 
   expect(previewCity).toHaveBeenLastCalledWith(null);
 });
 
-it('shows the ground objective above the workshop with a separate visitor countdown and moving truck label', async () => {
+it('shows the ground objective above the workshop with moving truck label', async () => {
   const { MissionBrief } = await import('./target-list');
   const { TARGETS } = await import('@/config/target-course');
   const target = TARGETS.find((t) => t.road)!;
@@ -44,13 +44,12 @@ it('shows the ground objective above the workshop with a separate visitor countd
     selected: signal(0),
     practice: signal(false),
     career: signal({ vehicle: 0 }),
-    incoming: signal({ name: 'F-16 fighter', seconds: 25, hull: 90, reward: 150 }),
     targets: [{ ...target, range: 2000 }],
   } as unknown as CareerView;
   const ui = render(<MissionBrief view={view} units="metric" />);
   expect(ui.container.textContent).toContain(`04 / ${TARGETS.length}`);
   expect(ui.container.textContent).toContain(target.name);
-  expect(ui.container.textContent).toContain('F-16 fighter · 25 s');
+  expect(ui.container.textContent).not.toContain('F-16 fighter');
   ui.unmount();
   render(<TargetList view={view} units="metric" />);
   expect(screen.getByText(/Moving/)).toBeTruthy();

@@ -2,7 +2,7 @@
 
 ## Campaign release register
 
-The Vite production inventory includes seven packed GLBs. Project-authored scenery uses scanned materials from [Poly Haven under CC0 1.0](https://polyhaven.com/license). The linked ledgers identify artists and source pages. The earlier inventory below includes retired assets retained locally.
+The Vite production inventory includes eight packed GLBs. Project-authored scenery uses scanned materials from [Poly Haven under CC0 1.0](https://polyhaven.com/license). The linked ledgers identify artists and source pages. The earlier inventory below includes retired assets retained locally.
 
 | Delivered media | Provenance and modifications | Source record |
 |---|---|---|
@@ -16,18 +16,21 @@ The Vite production inventory includes seven packed GLBs. Project-authored scene
 | Three apron maps | Project weathering and markings, Dirty Concrete by Rob Tuytel, Poly Haven CC0 | [Source](https://polyhaven.com/a/dirty_concrete), [builder](../scripts/build-apron.mjs) |
 | plumes.webp, particle effects and procedural materials | Original baked impact frames and shaders | [Baker](../assets-src/textures/impact/bake.mjs), [effects](../src/render/effects) |
 | Flight and weather cues | Original synthesized Web Audio | [Sound synthesis](../src/game/run-audio-buffers.ts) |
+| scout.glb.pack | Project Blender character and animation | [Scout builder](../assets-src/blender/build_scout.py) |
+| audio/column-order.mp3 and audio/base-fallen.mp3 | Original fictional Voss speech rendered with the existing Kokoro bm_george voice and score | [Generator](../assets-src/audio/boss_radio.py), [radio calls](../docs/specs/boss-radio.md) |
+| intel/end.webm | Project fortress, Voss gallery and scored finale | [Scene](../assets-src/broadcast/finale.js), [encoder](../scripts/finale.py) |
 | intel/*.webm | Original fictional characters shown as generated surveillance stills on a 3D screen and original game models. | [Film source](../assets-src/broadcast/intel.js) |
 | intro.webm | Original generated portrait of fictional Marshal Voss on a Blender display, campaign models, original music and Kokoro bm_george synthetic speech. Arial and Segoe UI rendered into frames. See [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). No voice model is distributed. | [Scene](../assets-src/broadcast/sequence.js), [audio](../docs/specs/broadcast-audio.md), [encoder](../scripts/intro.py), [Microsoft font FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) |
-| highland-horizon.jpg | Original 1280 × 720 frame of Sarmat over the valley in the morning profile view. Recorded from the local production canvas in Chrome using an isolated unlocked test save. | [Loading still](../src/game/highland-horizon.jpg) |
+| loading.jpg | Project launch frame, matching the landscape cover | [Loading still](../src/game/loading.jpg) |
 
 ### Loading frame provenance
 
-The source is the project's silent landscape submission preview, `preview-landscape.mp4`, SHA-256 `7caedc3324e99f4346e563105596c43e954602435c06074093a302eb81dcae32`. Frame 204, counting from zero, occurs at 6.80 seconds. FFmpeg extracted that frame with Lanczos scaling and JPEG quality 3. The resulting 78,225-byte file has SHA-256 `ba785b6796bed4f7050469e181f3f92346d1ae81e2e437c2d599429d7633816d`.
+The earlier highland-horizon.jpg source is the project's silent landscape submission preview, `preview-landscape.mp4`, SHA-256 `7caedc3324e99f4346e563105596c43e954602435c06074093a302eb81dcae32`. Frame 204, counting from zero, occurs at 6.80 seconds. FFmpeg extracted that frame with Lanczos scaling and JPEG quality 3. The resulting 78,225-byte file has SHA-256 `ba785b6796bed4f7050469e181f3f92346d1ae81e2e437c2d599429d7633816d`.
 
 ### Distribution checks
 
-- The local city build contains 52 files totalling 24,062,083 bytes including the 18-second introduction and NOTICE.txt. Remeasure the submitted revision.
-- NOTICE.txt includes software notices for Three.js, meshoptimizer, fflate, Preact, Signals, Signals Core and idb-keyval. The optional [CrazyGames SDK](../docs/specs/portal.md) loads remotely only for opted-in builds.
+- The 22-mission Basic candidate contains 75 files totalling 44,134,041 bytes including the 14-second opening, 16 mission videos, both Voss calls and NOTICE.txt.
+- NOTICE.txt includes software notices for Three.js, meshoptimizer, Rapier, fflate, Preact, Signals, Signals Core and idb-keyval. The optional [CrazyGames SDK](../docs/specs/portal.md) loads remotely only for opted-in builds.
 - Production excludes Blender sources, uncompressed model copies, WX-17 upgrades, art-direction boards and external reference material.
 - This register documents reviewed sources. Trademark clearance and authoring environment terms remain outside the inventory. The [FFmpeg mirror](https://github.com/FFmpeg/FFmpeg) was checked for tool provenance. [Cinetic](https://github.com/Leonxlnx/cinetic) was reviewed as a reference only. No Cinetic code or recordings were imported. The local FFmpeg executable resides under an ANSYS Student installation. No ANSYS software ships in the build.
 

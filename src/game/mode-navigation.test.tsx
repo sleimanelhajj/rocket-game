@@ -44,7 +44,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('sets the launch angle, launches, steers, keeps full power and restarts by mouse', ({ onTestFinished }) => {
+it('sets the launch angle, launches, steers, keeps full power and restarts by mouse', ({
+  onTestFinished,
+}) => {
   const { session, ui, hud } = setup();
   const canvas = document.createElement('canvas');
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 960, 540);
@@ -162,10 +164,14 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   expect(session.run.phase).toBe('prelaunch');
 });
 
-it('offers only the workshop and settings from the main menu', ({ onTestFinished }) => {
+it('offers the workshop, locked sandbox and settings from the main menu', ({ onTestFinished }) => {
   const { ui, session, pointerDown } = setup();
   onTestFinished(session.dispose);
-  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Distance Run', 'Settings']);
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'Distance Run',
+    'SandboxWin career to unlock',
+    'Settings',
+  ]);
   click('Distance Run');
   expect(ui.screen.value).toBe('garage');
   click('Play');
@@ -316,4 +322,18 @@ it('allows exact independent test levels without buying or overwriting any upgra
   expect(screen.queryByRole('slider')).toBeNull();
   expect(session.run.levels).toEqual(levels);
   expect(localStorage.getItem(key)).toBe(saved);
+});
+
+it.for(['basic', 'full'])('hides development shortcuts in %s portal builds', (mode, { onTestFinished }) => {
+  vi.stubEnv('VITE_CRAZYGAMES', mode);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  const { session } = setup();
+  onTestFinished(() => session.dispose());
+  click('Distance Run');
+  expect(screen.queryByText('Test upgrades & rockets')).toBeNull();
+  expect(session.view.skipTo).toBeUndefined();
+  expect(session.view.setTestUpgrades(true)).toBe(false);
+  expect(session.view.setUnlimitedFuel(true)).toBe(false);
 });

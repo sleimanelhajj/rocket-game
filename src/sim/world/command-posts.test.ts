@@ -35,10 +35,12 @@ it('opens with a village tower between the barracks and distant relay and ties c
     'Command',
     'Radar',
   ]);
-  expect(TARGETS.slice(7).every((t) => !['Truck', 'Scout', 'Radar', 'Tank'].includes(t.model))).toBe(true);
+  expect(TARGETS.slice(7, -3).every((t) => !['Truck', 'Scout', 'Radar', 'Tank'].includes(t.model))).toBe(
+    true,
+  );
   expect(TARGETS.filter((t) => t.plot).every((t) => t.plot?.includes('launch site'))).toBe(true);
-  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(1675);
-  expect(TARGETS.filter((t) => t.model === 'Barracks')).toHaveLength(1);
+  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(2110);
+  expect(TARGETS.filter((t) => t.model === 'Barracks')).toHaveLength(2);
   expect(TARGETS.some((t) => t.id === 29)).toBe(false);
   expect(readFileSync('public/assets/intel/Command.webm').readUInt32BE(0)).toBe(0x1a45dfa3);
 });

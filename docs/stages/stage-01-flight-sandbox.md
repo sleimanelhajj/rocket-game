@@ -2,30 +2,38 @@
 
 Status implemented locally, portal and player trials pending.
 
-Distance Run is the playable campaign. Practice uses reversible settings in its workshop. The file name is historical.
+Distance Run is the playable campaign. Standalone practice uses reversible settings. Winning unlocks the Sandbox city editor on the home screen. The file name is historical.
 
 | Area | Current spec | Owner files |
 |---|---|---|
-| First flight, film, fleet and defence | [Campaign](../specs/campaign-flight.md) | src/game/{app,intro,defence,arc-session}.ts, src/render/missile/fleet.ts, assets-src/blender/build_campaign.py |
+| First flight, film and fleet | [Campaign](../specs/campaign-flight.md) | src/game/{app,intro,arc-session}.ts, src/render/missile/fleet.ts, assets-src/blender/build_campaign.py |
 | Desktop steering selection | [Controls](../specs/controls.md), [settings](../specs/settings.md) | src/game/player-input.ts, src/game/settings/, src/ui/screens/ |
 | Arcade steering and camera | [Run](../specs/arc-run.md), [camera](../specs/camera.md) | src/sim/arc-run.ts, src/game/player-input.ts, src/render/camera/ |
 | Opening and narration | [Film](../specs/opening-film.md), [audio](../specs/broadcast-audio.md) | assets-src/broadcast/, assets-src/audio/, src/game/intro.ts |
 | Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
-| 20 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| 22 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
 | Regions, flight guidance and impact comparison | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/{flight-guidance.ts,impact-comparison.tsx} |
 | Persistent terrain deformation | [Impact craters](../specs/impact-craters.md) | src/sim/world/craters.ts, src/render/environment/{crater-geometry,terrain-lod-mesh}.ts, src/game/arc-session.ts |
-| Daily flights and destruction sandbox | [Play modes](../specs/play-modes.md) | src/config/scenarios.ts, src/game/{arc-session,scenarios}.ts, src/ui/screens/play-modes.tsx |
+| City builder and destruction sandbox | [Play modes](../specs/play-modes.md) | src/config/sandbox-layout.ts, src/game/arc-session.ts, src/render/environment/sandbox-view.ts, src/ui/screens/play-modes.tsx |
 | Mission previews and finale | [Island offensive](../specs/island-offensive.md) | src/game/arc-session.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
 | Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
 | Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
 | Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
+| Final missions and voice | [Endgame](../specs/endgame.md), [Voss](../specs/boss-radio.md) | src/game/{app,intro,endgame-session.test}.ts, assets-src/audio/boss_radio.py |
+| Submission | [Basic review](../specs/release-review.md) | scripts/runtime-delivery.ts, src/config/mission-media.ts |
 
 ## Verification
 
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 22 missions and Basic candidate
+
+Corrected hull range and descent pose. Terrain grades now blend into surrounding slopes. Two passes, the revised valley road and a clear building meadow share the terrain and collision grid. Sejjil and Sarmat prices fell, all affordable choices turn yellow, Northgate no longer requires protection, and daily and attacking units retired. Mission 19 leads to the convoy, Iron Gate and the final fortress on Sarmat. Two new Voss calls play over briefings. Nuclear equipment requires Warhead 40 and $5,000. Career victory unlocks the saved 63-lot editor. Standalone preview tools are excluded from portal builds.
+
+The [pacing model](../specs/campaign-pacing.md) estimates 27.62 minutes without videos and 24.54 with eight. All 1,226 tests, type checks, lint and both builds passed. Browser checks covered the opening, pad, impact workshop, an upgrade, nuclear purchase and reload, pause, building placement and a free flight. See the review sheet for limits on those checks.
 
 ### 2026-12-19 — Compact workshop and extra flights
 

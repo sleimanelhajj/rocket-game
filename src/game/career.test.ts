@@ -39,7 +39,6 @@ function run(store: ReturnType<typeof createCareerStore>, metres: number) {
 
 describe('career completion bonuses', () => {
   afterEach(() => vi.useRealTimers());
-  // Day 1 of the rotation has 200 m total, a 100 m flight and a target.
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1970, 0, 2, 12));
@@ -51,51 +50,40 @@ describe('career completion bonuses', () => {
     store.advance(200);
     store.finish({ targetId: 1 });
     store.finish({ targetId: 1 });
-    expect(store.earned.value).toBe(49);
+    expect(store.earned.value).toBe(35);
     expect(store.targetBonus.value).toBe(15);
-    expect(store.dailyBonus.value).toBe(14);
-    expect(store.career.value.cash).toBe(49);
+    expect(store.career.value.cash).toBe(35);
     expect(storage.setItem).toHaveBeenCalledOnce();
     const next = createCareerStore();
     next.begin();
     next.advance(100);
     next.finish({ targetId: 1 });
-    expect(next.dailyBonus.value).toBe(0);
     expect(next.targetBonus.value).toBe(0);
-    expect(next.career.value.cash).toBe(59);
+    expect(next.career.value.cash).toBe(45);
     expect(next.completedIds.value).toEqual([1]);
     next.begin();
-    expect([next.earned.value, next.targetBonus.value, next.dailyBonus.value]).toEqual([0, 0, 0]);
+    expect([next.earned.value, next.targetBonus.value]).toEqual([0, 0]);
   });
 
-  it('clears targets on reset and restores them on undo while keeping paid daily goals', () => {
+  it('clears targets on reset and restores them on undo', () => {
     const store = createCareerStore();
     store.begin();
     store.advance(250);
     store.finish({ targetId: 1 });
-    const completed = store.daily.value;
     expect(store.resetProgress()).toBe(true);
-    expect(store.dailyBonus.value).toBe(0);
     expect(store.targetBonus.value).toBe(0);
     vi.setSystemTime(new Date(1970, 0, 1));
     const restored = createCareerStore();
     expect(restored.completedIds.value).toEqual([]);
     expect(restored.undoReset()).toBe(true);
     expect(restored.completedIds.value).toEqual([1]);
-    expect(restored.daily.value).toEqual(completed);
     restored.begin();
     restored.advance(250);
     restored.finish({});
-    expect(restored.dailyBonus.value).toBe(0);
-    vi.setSystemTime(new Date(1970, 0, 2));
-    restored.refreshDaily();
-    expect(restored.daily.value).toEqual(completed);
-    vi.setSystemTime(new Date(1970, 0, 3));
-    restored.refreshDaily();
-    expect(restored.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
+    expect(restored.earned.value).toBe(25);
   });
 
-  it('pays the tank once in the new career without repeating daily rewards or retaining undo', () => {
+  it('pays the tank once in the new career without retaining undo', () => {
     const store = createCareerStore();
     store.begin();
     store.advance(250);
@@ -108,7 +96,6 @@ describe('career completion bonuses', () => {
     fresh.finish({ targetId: 1 });
     expect(fresh.undoReset()).toBe(false);
     expect(fresh.targetBonus.value).toBe(15);
-    expect(fresh.dailyBonus.value).toBe(0);
     fresh.begin();
     fresh.finish({ targetId: 1 });
     expect(fresh.targetBonus.value).toBe(0);
@@ -139,35 +126,6 @@ describe('career completion bonuses', () => {
     expect(store.completedIds.value).toEqual([1, 2]);
   });
 
-  it('keeps abandoned flights out of daily totals and assigns cross-midnight runs at completion', () => {
-    const store = createCareerStore();
-    run(store, 500);
-    expect(store.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
-    store.begin();
-    store.advance(100);
-    vi.setSystemTime(new Date(1970, 0, 3));
-    store.finish({});
-    expect(store.daily.value.day).toBe(2);
-    expect(store.daily.value.goals.map((g) => g.progress)).toEqual([1, 1, 100]);
-    expect(store.dailyBonus.value).toBe(4);
-    expect(store.career.value.cash).toBe(64);
-  });
-
-  it('retains the latest date after buying before the first flight of a new day', () => {
-    const first = createCareerStore();
-    first.begin();
-    first.advance(250);
-    first.finish({ targetId: 1 });
-    expect(first.dailyBonus.value).toBe(14);
-    vi.setSystemTime(new Date(1970, 0, 3));
-    const morning = createCareerStore();
-    expect(morning.buy('fuel')).toBe(true);
-    vi.setSystemTime(new Date(1970, 0, 2));
-    const rolledBack = createCareerStore();
-    expect(rolledBack.daily.value.day).toBe(2);
-    expect(rolledBack.daily.value.goals.every((g) => g.progress === 0)).toBe(true);
-  });
-
   it('accepts only distinct known course IDs in an existing v2 career', () => {
     values.set(key, JSON.stringify({ version: 2, cash: 130, completedIds: [2, 1, 2, -4, '3', 0, 11] }));
     const store = createCareerStore();
@@ -183,7 +141,7 @@ describe('career completion bonuses', () => {
     expect(store.completedIds.value).not.toContain(29);
     expect(store.career.value.cash).toBe(42);
     const open = TARGETS.filter((t) => !clearedCourseIds(store.completedIds.value).includes(t.id));
-    expect(open.map((t) => t.id)).toEqual([37, 38, 39, 40]);
+    expect(open.map((t) => t.id)).toEqual([37, 38, 39, 40, 42, 43]);
     for (const t of open) {
       store.begin();
       store.finish({ targetId: t.id });
@@ -197,7 +155,7 @@ describe('career completion bonuses', () => {
     );
   });
 
-  it('keeps the last hit paid and future daily boards achievable after clearing the course', () => {
+  it('keeps the last hit paid after clearing the course', () => {
     values.set(
       key,
       JSON.stringify({
@@ -214,25 +172,8 @@ describe('career completion bonuses', () => {
       store.finish({ targetId: id });
       total += store.targetBonus.value;
     }
-    expect(total).toBe(1675);
-    expect(store.career.value.cash).toBe(total + 6000);
-    expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'target', progress: 1 });
-    vi.setSystemTime(new Date(1970, 0, 4));
-    store.refreshDaily();
-    expect(store.daily.value.goals[2]).toMatchObject({ kind: 'flights', goal: 3, reward: 6000 });
-    store.begin();
-    store.advance(1);
-    store.finish({});
-    expect(createCareerStore().daily.value.goals[2]).toMatchObject({ kind: 'flights', progress: 1 });
-    expect(store.resetProgress()).toBe(true);
-    const reset = createCareerStore();
-    expect(reset.daily.value).toEqual(store.daily.value);
-    vi.setSystemTime(new Date(1970, 0, 7));
-    reset.refreshDaily();
-    expect(reset.daily.value.goals[2]?.kind).toBe('target');
-    expect(reset.undoReset()).toBe(true);
-    expect(reset.daily.value.goals[2]?.kind).toBe('flights');
-    expect(createCareerStore().daily.value).toEqual(reset.daily.value);
+    expect(total).toBe(TARGETS.reduce((sum, t) => sum + t.reward, 0));
+    expect(store.career.value.cash).toBe(total);
   });
 
   it('ignores unsafe awards without discarding legitimate earnings', () => {
@@ -243,7 +184,6 @@ describe('career completion bonuses', () => {
       store.finish({ targetId });
       expect(store.earned.value).toBe(2);
       expect(store.targetBonus.value).toBe(0);
-      expect(store.dailyBonus.value).toBe(0);
     }
   });
 });
@@ -309,7 +249,7 @@ describe('career', () => {
     const s = createCareerStore();
     expect(s.buy('income')).toBe(false);
     expect(rate(s.career.value)).toBe(0.1);
-    run(s, 1_351_340);
+    run(s, 787_840);
     for (const track of TRACKS) {
       const count = track === 'structure' ? 2 : 40;
       expect(PRICES[track]).toHaveLength(count);
@@ -319,12 +259,12 @@ describe('career', () => {
           track === 'structure'
             ? [600, 3000][index]!
             : track === 'warhead' || track === 'radius'
-              ? [15, 45, 100, 1700, 1700][tier]!
+              ? [15, 45, 100, 800, 1000][tier]!
               : tier === 0
                 ? { fuel: 10, propulsion: 11, controls: 14, income: 12 }[track]
                 : Math.round(
                     { fuel: 10, propulsion: 15, controls: 20, income: 25 }[track] *
-                      [3, 6, 22, 80][tier - 1]! *
+                      [3, 6, 16, 40][tier - 1]! *
                       1.05 ** (index % 8),
                   );
         const before = s.career.value.cash;

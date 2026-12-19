@@ -2,42 +2,26 @@
   width: 100%;
   margin-bottom: 10px;
 }
-.daily-loaner,
-.mode-sheet header {
-  background: linear-gradient(115deg, #1a414f, #0c202c);
-  border-left: 3px solid #5ce4d3;
-  padding: clamp(10px, 1.6vw, 22px);
-  border-radius: 8px;
-}
-.daily-loaner {
+.mode-sheet header,
+.mode-clear,
+.city-range {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 16px;
 }
-.daily-loaner > div,
-.mode-tools,
-.mode-score {
-  display: grid;
-  gap: 10px;
+.mode-sheet header {
+  background: linear-gradient(115deg, #1a414f, #0c202c);
+  border-left: 3px solid #5ce4d3;
+  padding: 10px 14px;
+  border-radius: 8px;
 }
-.daily-loaner small,
-.mode-sheet small {
-  font-size: 12px;
-  font-weight: 800;
+.mode-sheet small,
+.city-range {
+  font: 800 12px var(--font-mono);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: #88e5df;
-}
-.daily-loaner strong,
-.mode-score strong {
-  color: #f6fbff;
-  font-variant-numeric: tabular-nums;
-}
-.mode-sheet h1 {
-  font: 800 clamp(21px, 3vw, 34px)/1.1 var(--font-ui);
-  margin: 5px 0 0;
 }
 .play-mode .mode-sheet {
   height: auto;
@@ -54,21 +38,9 @@
 .play-mode .garage__content > * {
   flex-shrink: 0;
 }
-.mode-score {
-  padding: 8px 0;
-}
-.mode-score strong {
-  font-size: clamp(17px, 2.2vw, 24px);
-}
-.mode-score progress {
-  width: 100%;
-  accent-color: #66ebcb;
-}
-.mode-score div,
-.mode-clear {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
+.mode-tools {
+  display: grid;
+  gap: 10px;
 }
 .mode-tools select {
   font: inherit;
@@ -80,21 +52,118 @@
 }
 @media (orientation: portrait) and (max-width: 760px) {
   .play-mode .mode-sheet {
-    max-height: 56dvh;
+    max-height: 64dvh;
     width: 100%;
   }
 }
-@media (max-height: 500px) {
-  .mode-sheet header {
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+.garage.city-overlay {
+  justify-content: center;
+  background: #03101bba;
+  padding: max(6px, var(--safe-top)) max(6px, var(--safe-right)) max(6px, var(--safe-bottom))
+    max(6px, var(--safe-left));
+}
+.city-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(258px, 32vw, 320px);
+  width: min(100%, 940px);
+  max-height: 100%;
+  overflow: auto;
+  background: linear-gradient(140deg, #183846, #071520 75%);
+  border: 1px solid #416172;
+  border-radius: 14px;
+  padding: clamp(10px, 2vw, 24px);
+  gap: clamp(12px, 3vw, 36px);
+}
+.city-map {
+  align-self: center;
+  width: min(100%, 100dvh);
+  justify-self: center;
+}
+.city-range {
+  padding: 7px 0;
+}
+.city-lots,
+.city-palette {
+  display: grid;
+  gap: 3px;
+}
+.city-editor button:not(.ui-btn) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  background: #203e4d;
+  color: #d7f4ff;
+  border: 1px solid #386278;
+  border-radius: 5px;
+  cursor: pointer;
+  font: 600 12px var(--font-ui);
+  padding: 0;
+  min-width: 0;
+  touch-action: manipulation;
+}
+.city-lots button {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.city-editor svg {
+  width: 24px;
+  max-width: 78%;
+}
+.city-editor [data-model] svg {
+  color: #7ae4dc;
+}
+.city-editor :is([data-model='Tank'], [data-model='Radar'], [data-model='Barracks']) svg {
+  color: #ffcb72;
+}
+.city-editor button[aria-pressed='true'],
+.city-editor button:not(.ui-btn):hover {
+  background: #31596b;
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.city-editor .city-lots button[data-model] {
+  background: #0c2430;
+}
+.city-tools {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.city-tools strong {
+  font-size: 22px;
+}
+.city-palette {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.city-palette button {
+  min-height: 60px;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .city-editor {
+    grid-template-columns: 1fr;
+    max-width: 480px;
   }
-  .mode-sheet h1 {
-    margin: 0;
+  .city-map {
+    width: min(100%, 54dvh);
   }
-  .mode-tools {
-    gap: 6px;
+}
+@media (max-height: 700px) {
+  .city-tools {
+    gap: 5px;
+  }
+  .city-tools strong {
+    font-size: 16px;
+  }
+  .city-palette button {
+    min-height: 44px;
+  }
+  .city-palette svg {
+    width: 17px;
+  }
+  .city-tools .ui-btn {
+    min-height: 36px;
   }
 }

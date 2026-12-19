@@ -1,31 +1,91 @@
 .island-menu.ui-screen {
-  background:linear-gradient(90deg,#050f17f7 0%,#091622df 23%,#09172277 47%,transparent 80%),
-    linear-gradient(0deg,#08141ba8,transparent 46%);
-  padding-left:clamp(24px,7vw,145px);
+  background:
+    linear-gradient(90deg, #050f17f7 0%, #091622df 23%, #09172277 47%, transparent 80%),
+    linear-gradient(0deg, #08141ba8, transparent 46%);
+  padding-left: clamp(24px, 7vw, 145px);
 }
-.island-menu .ui-screen__content {align-items:flex-start}
-.island-menu .ui-screen__content>div {width:min(38vw,430px);align-items:flex-start}
-.island-menu .screen-title {text-align:left}
-.island-menu .screen-title__kicker {font-size:clamp(10px,1vw,13px);letter-spacing:.18em;color:#ffcc63;font-weight:800;margin-bottom:16px}
-.island-menu .screen-title__name {font:italic 1000 clamp(40px,min(6.5vw,9.6vh),95px)/.92 var(--font-ui);letter-spacing:-.052em;text-shadow:0 3px 14px #07121e66}
-.island-menu h1 span{display:block;color:var(--color-accent)}
-.island-menu .screen-actions{width:100%;max-width:min(335px,100%)}
-.island-menu .screen-actions .ui-btn {min-height:48px;justify-content:flex-start;padding-left:24px}
-.island-menu .ui-segmented {width:100%;margin-bottom:var(--space-2)}
-.island-menu .ui-segmented .ui-label {color:var(--color-text);font-weight:700}
-@media(orientation:portrait){
-.island-menu.ui-screen{background:linear-gradient(0deg,#06101afe,#06111ad0 34%,transparent 59%,#0c203ba1);padding:6vw}
-.island-menu .ui-screen__content{margin:0 auto}
-.island-menu .ui-screen__content>div{width:100%;min-height:calc(100dvh - 12vw);justify-content:space-between}
-.island-menu .screen-title__name{font-size:min(12vw,7vh)}
-.island-menu .screen-actions{max-width:100%}
+.island-menu .ui-screen__content {
+  align-items: flex-start;
 }
-@media(max-height:515px) and (orientation:landscape){
-.island-menu.ui-screen{padding-block:8px}
-.island-menu .ui-screen__content>div{gap:12px;width:43vw}
-.island-menu .screen-title__name{font-size:9vh}
-.island-menu .screen-actions button{min-height:38px;height:10vh;padding-block:5px}
-.island-menu .screen-title__kicker{display:none}
+.island-menu .ui-screen__content > div {
+  width: min(38vw, 430px);
+  align-items: flex-start;
+}
+.island-menu .screen-title {
+  text-align: left;
+}
+.island-menu .screen-title__kicker {
+  font-size: clamp(10px, 1vw, 13px);
+  letter-spacing: 0.18em;
+  color: #ffcc63;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+.island-menu .screen-title__name {
+  font: italic 1000 clamp(40px, min(6.5vw, 9.6vh), 95px)/0.92 var(--font-ui);
+  letter-spacing: -0.052em;
+  text-shadow: 0 3px 14px #07121e66;
+}
+.island-menu h1 span {
+  display: block;
+  color: var(--color-accent);
+}
+.island-menu .screen-actions {
+  width: 100%;
+  max-width: min(335px, 100%);
+}
+.island-menu .screen-actions .ui-btn {
+  min-height: 48px;
+  justify-content: flex-start;
+  padding-left: 24px;
+}
+.island-menu .ui-segmented {
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+.island-menu .ui-segmented .ui-label {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@media (orientation: portrait) {
+  .island-menu.ui-screen {
+    background: linear-gradient(0deg, #06101afe, #06111ad0 34%, transparent 59%, #0c203ba1);
+    padding: 6vw;
+  }
+  .island-menu .ui-screen__content {
+    margin: 0 auto;
+  }
+  .island-menu .ui-screen__content > div {
+    width: 100%;
+    min-height: calc(100dvh - 12vw);
+    justify-content: space-between;
+  }
+  .island-menu .screen-title__name {
+    font-size: min(12vw, 7vh);
+  }
+  .island-menu .screen-actions {
+    max-width: 100%;
+  }
+}
+@media (max-height: 515px) and (orientation: landscape) {
+  .island-menu.ui-screen {
+    padding-block: 8px;
+  }
+  .island-menu .ui-screen__content > div {
+    gap: 12px;
+    width: 43vw;
+  }
+  .island-menu .screen-title__name {
+    font-size: 9vh;
+  }
+  .island-menu .screen-actions button {
+    min-height: 38px;
+    height: 10vh;
+    padding-block: 5px;
+  }
+  .island-menu .screen-title__kicker {
+    display: none;
+  }
 }
 /* Spec: docs/specs/screens.md — shared screen composition styles */
 .screen-title {
@@ -179,5 +239,19 @@
   .bindings thead th {
     letter-spacing: normal;
     text-transform: none;
+  }
+}
+
+.island-menu .sandbox-lock {
+  margin-inline-start: 10px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+@media (orientation: landscape) and (max-height: 515px) {
+  .island-menu .screen-actions .ui-btn {
+    min-height: 36px;
+    padding-inline: 8px;
   }
 }

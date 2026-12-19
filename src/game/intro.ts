@@ -63,7 +63,10 @@ export function briefing(
   film.style.cssText = 'width:100%;height:100%;object-fit:contain;position:absolute';
   film.playsInline = true;
   film.preload = 'auto';
-  film.volume = volume;
+  const call = next?.id === 42 ? 'column-order' : next?.id === 30 ? 'base-fallen' : undefined;
+  const voice = call ? new Audio(assetUrl('/assets/audio/' + call + '.mp3')) : null;
+  if (voice) voice.volume = volume;
+  film.volume = voice ? volume * 0.18 : volume;
   const skip = document.createElement('button');
   const sound = document.createElement('button');
   skip.textContent = mission ? 'Continue  ›' : 'Skip intro  ›';
@@ -71,6 +74,7 @@ export function briefing(
   let silent = false;
   const off = effect(() => {
     film.muted = mute.value || silent || !volume;
+    if (voice) voice.muted = film.muted;
     sound.hidden = mute.value || !volume;
   });
   for (const b of [skip, sound])
@@ -97,6 +101,7 @@ export function briefing(
       clearTimeout(timeout);
       off();
       film.ontimeupdate = film.onplaying = null;
+      voice?.pause();
       film.pause();
       film.removeAttribute('src');
       panel.remove();
@@ -127,9 +132,29 @@ export function briefing(
     sound.onclick = () => {
       silent = !silent;
       film.muted = mute.peek() || silent || !volume;
+      if (voice) voice.muted = film.muted;
       sound.textContent = silent ? 'Sound off' : 'Sound on';
     };
-    film.onended = () => finish();
+    if (voice) {
+      film.addEventListener(
+        'playing',
+        () => {
+          if (!closed)
+            void voice.play().catch(() => {
+              if (film.ended) finish();
+            });
+        },
+        { once: true },
+      );
+      voice.onended = () => {
+        if (film.ended) finish();
+      };
+    }
+    film.onended = () => {
+      if (!voice || voice.paused || voice.ended) return finish();
+      clearTimeout(timeout);
+      timeout = setTimeout(() => finish(), 7000);
+    };
     film.onerror = () => finish(false);
     const clip = next?.briefing ?? (next?.plot ? 'host' + next.id : (next?.model ?? 'end'));
     film.src = assetUrl(mission ? '/assets/intel/' + clip + '.webm' : '/assets/intro.webm');

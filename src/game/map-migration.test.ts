@@ -72,7 +72,7 @@ it('migrates reset backups and marks subsequent saves without changing wallet ve
   });
   const store = createCareerStore();
   expect(store.undoReset()).toBe(true);
-  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 4, cash: 321 });
+  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 5, cash: 321 });
   expect(store.resetProgress()).toBe(true);
   const reloaded = createCareerStore();
   expect(reloaded.undoReset()).toBe(true);
@@ -89,8 +89,8 @@ it('keeps permanent IDs while translating contacts on standalone targets', () =>
     ],
     treeStrikes: [barracks],
   });
-  expect(data.damage.get('target:4')).toEqual({ ...barracks, x: 728, z: 8251 });
-  expect(data.treeStrikes[0]).toMatchObject({ x: 728, z: 8251 });
+  expect(data.damage.get('target:4')).toEqual({ ...barracks, x: 483, z: 8621 });
+  expect(data.treeStrikes[0]).toMatchObject({ x: 483, z: 8621 });
   expect(data.damage.get('target:17')).toEqual(hit);
 });
 it('does not move scars to a different model on the same village plot', () => {
@@ -125,4 +125,21 @@ it('translates revision 3 scars while dropping retired objectives', () => {
   expect(campaign.damage.get(moved)).toEqual({ ...translated, full: false });
   expect(campaign.completedIds).toEqual([41, 1, 18]);
   expect(campaign.treeStrikes).toEqual([translated]);
+});
+
+it('moves only the relocated barracks in revision 4 saves', () => {
+  const yard = { ...hit, x: 728, z: 8251 };
+  const updated = readCampaign({
+    ...old,
+    mapRevision: 4,
+    damage: [
+      ['target:4', yard],
+      [lot, hit],
+    ],
+    treeStrikes: [yard, strike],
+  });
+  expect(updated.damage.get('target:4')).toMatchObject({ x: 483, z: 8621 });
+  expect(updated.damage.get(lot)).toEqual(hit);
+  expect(updated.treeStrikes[0]).toMatchObject({ x: 483, z: 8621 });
+  expect(updated.treeStrikes[1]).toEqual(strike);
 });

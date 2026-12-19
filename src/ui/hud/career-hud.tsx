@@ -1,6 +1,5 @@
 /** Spec: hud.md §8. Isolate per-frame updates from the garage and flight readouts. */
 import { angleHint } from '@/ui/screens/flight-guidance';
-import { goalLabel } from '@/ui/screens/play-modes';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { HudView } from './types';
 import type { Settings, UnitSystem } from '@/config/settings-defaults';
@@ -15,13 +14,7 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
         {formatDistance(view.distance.value, units)}
       </span>
       {view.runPractice.value ? (
-        <strong class="hud__practice">
-          {view.mode?.value === 'sandbox'
-            ? 'Sandbox'
-            : view.mode?.value === 'daily' && view.scenario?.value
-              ? goalLabel(view.scenario.value, units)
-              : 'Practice'}
-        </strong>
+        <strong class="hud__practice">{view.mode?.value === 'sandbox' ? 'Sandbox' : 'Practice'}</strong>
       ) : (
         <strong>
           <small>Earned</small>+{cash(view.earned.value)}

@@ -10,7 +10,6 @@ import { warmPad } from '@/render/effects/warm-scene';
 import { eventMotion } from '@/render/camera/event-motion';
 import { apron } from '@/render/missile/apron';
 import { flightView } from '@/render/camera/flight-views';
-import { createRaidView } from '@/render/environment/raid-view';
 import { connectPortal } from './portal';
 import { needsBriefing, briefing, waitForPad, canShowGame, missionVolume, victoryWash } from './intro';
 import { showRoute } from './opening-route';
@@ -38,6 +37,7 @@ import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { getGraphicsSettings, sameGraphics, suggestQualityTier } from '@/config/graphics';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
 import { GAME_CONFIG } from '@/config/game';
+import { createSandboxView } from '@/render/environment/sandbox-view';
 import { createCityView, districtFrame } from '@/render/environment/city-view';
 import { setTreeStrikes } from '@/render/environment/tree-strikes';
 import { craterGround } from '@/sim/world/craters';
@@ -143,7 +143,12 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
     models,
     worlds,
-  ]).finally(downloads.finish);
+  ])
+    .catch((error: unknown) => {
+      portal.dispose();
+      throw error;
+    })
+    .finally(downloads.finish);
   const surfaces = new AbortController();
   if (streamed && benchmark) await loadOuterSurfaces(world, surfaces.signal);
   // Download in parallel, but don't dispose the startup material while WebGL
@@ -269,8 +274,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   setSite(course);
   const presentation = createFlightPresentation(() => reduce.matches);
   const distance = createArcSession(course, ui, hud.publish, presentation, portal.rewarded);
-  const raid = createRaidView(ctx.scene, vehicleModels?.missile);
   const districts = citySites(course);
+  const sandbox = createSandboxView(ctx.scene, course);
+  const columnDeployed = (ids: readonly number[]) =>
+    distance.view.runPractice.peek() || distance.view.practice.peek() || ids.includes(28);
+  const sandboxActive = () => distance.view.mode?.peek() === 'sandbox';
   const cities = createCityView(ctx.scene, districts, undefined, course.targets);
   const scenery = createCivilianScenery(ctx.scene, course);
   const citadel = createFortress(
@@ -399,7 +407,9 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   async function afterImpact() {
     const hit = distance.view.hit.peek();
     const victory = distance.showEnding;
-    const next = victory ? null : distance.view.targets[0];
+    const next = victory
+      ? null
+      : (distance.view.targets[0] ?? (hit?.id === 28 ? course.targets?.find((t) => t.id === 42) : undefined));
     if (victory || (hit && hit.id > 0 && next)) {
       watching = true;
       uiLayer.inert = true;
@@ -430,6 +440,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     )
       ui.pause();
   };
+  const visibility = () => {
+    if (document.hidden) pauseOnBlur();
+  };
+  document.addEventListener('visibilitychange', visibility);
   window.addEventListener('blur', pauseOnBlur);
   // --- reactions
   const disposers = [
@@ -440,7 +454,9 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     }),
     effect(() => {
       const screen = ui.screen.value;
-      portal.gameplay(ready.value && screen === 'flight' && !presentation.replaying.value);
+      const playable = ready.value && screen === 'flight' && !presentation.replaying.value;
+      portal.gameplay(playable);
+      if (playable) releaseAssetDetails();
       if (
         screen === 'crashed' &&
         previousScreen === 'flight' &&
@@ -456,6 +472,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const rotation = rig.camera.quaternion.clone();
       const fov = rig.camera.fov;
       cities.reset();
+      sandbox.reset();
       fx.reset();
       fx.root.visible = false;
       missileView.debris.visible = false;
@@ -472,6 +489,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       if (ui.screen.value === 'menu') presentation.reset();
       if (ui.screen.value === 'crashed' || ui.screen.value === 'garage') {
         cities.reset();
+        sandbox.reset();
         fx.reset();
       }
     }),
@@ -487,6 +505,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       waves.reset();
       fx.reset();
       cities.reset();
+      sandbox.reset();
       missileView.reset();
       rig.setMode('launch', true);
     }),
@@ -546,10 +565,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     env.update(at, eye);
     launcherView.object.visible = false;
     missileView.object.visible = false;
-    raid.update(undefined, 0);
     cities.update(true, at, run.ageS, 0, completed, damage);
+    sandbox.update(sandboxActive(), at, run.ageS, null, completed, 0, 0, 1, damage, distance.layout.peek());
     scenery.update(true, at, run.ageS, damage);
-    courseView.update(true, at, run.ageS, null, completed, 0, 0, 1, damage);
+    courseView.update(true, at, run.ageS, null, completed, 0, 0, 1, damage, columnDeployed(completed));
     citadel.update(at, true, completed.includes(30), 0, courseView.library, cities.library);
     presenter.render();
   }
@@ -614,10 +633,32 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     env.updateSky(prefs.time, prefs.weather, 0);
     launcherView.object.visible = dressing.update(rig.camera, graphics.tier);
     env.update(position, rig.camera);
-    raid.update(undefined, 0);
     cities.update(true, position, sample.t, 0, clearedAtLaunch, damageAtLaunch);
+    sandbox.update(
+      sandboxActive(),
+      position,
+      sample.t,
+      null,
+      clearedAtLaunch,
+      0,
+      0,
+      1,
+      damageAtLaunch,
+      distance.layout.peek(),
+    );
     scenery.update(true, position, sample.t, damageAtLaunch);
-    courseView.update(true, position, sample.t, null, clearedAtLaunch, 0, 0, 1, damageAtLaunch);
+    courseView.update(
+      true,
+      position,
+      sample.t,
+      null,
+      clearedAtLaunch,
+      0,
+      0,
+      1,
+      damageAtLaunch,
+      columnDeployed(clearedAtLaunch),
+    );
     presenter.render();
   }
   document.addEventListener('visibilitychange', hudPublisher.resetFrameRate);
@@ -681,22 +722,19 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
           }
         }
         if (run.cause !== 'outOfBounds')
-          cue.start(
-            'impact',
-            run.cause === 'platform' ? distance.start.position : run.position,
-            run.cause === 'ground' ? run.levels : undefined,
-          );
-        if (run.cause === 'ground')
-          cities.impact(run.position, impactStyle(run.levels, run.nuclear).reach, run.ageS);
-        if (run.cause === 'platform') fx.crashed('ground', distance.start.position);
-        else
-          fx.crashed(
-            run.cause === 'shield' ? 'intercept' : run.cause,
-            run.position,
-            run.wonFinale ? null : run.hit,
-            run.levels,
-            run.nuclear,
-          );
+          cue.start('impact', run.position, run.cause === 'ground' ? run.levels : undefined);
+        if (run.cause === 'ground') {
+          const reach = impactStyle(run.levels, run.nuclear).reach;
+          cities.impact(run.position, reach, run.ageS);
+          sandbox.impact(run.position, reach, run.ageS);
+        }
+        fx.crashed(
+          run.cause === 'shield' ? 'intercept' : run.cause,
+          run.position,
+          run.wonFinale ? null : run.hit,
+          run.levels,
+          run.nuclear,
+        );
         if (fx.buildingDamaged) audio.collapse();
         portal.gameplay(false);
       }
@@ -739,8 +777,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const city = offset ? distance.cityPreview.peek() : null;
       const playingRun = active && !offset ? run : undefined;
       const frame = playingRun?.snapshot(fxDt === 0 ? undefined : alpha);
-      const breached = playingRun?.phase === 'crashed' && playingRun.cause === 'platform';
-      const pose = breached ? garagePose : (frame ?? garagePose);
+      const pose = frame ?? garagePose;
       const position = padArt.update(pose.position, playingRun?.angle, frame?.ageS ?? 0);
       const snap = position === pose.position ? pose : { ...pose, position };
       const vehicle = playingRun ? run.vehicle : distance.view.career.peek().vehicle;
@@ -775,8 +812,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       });
       missileView.exhaust(nozzle, exhaustDir);
       if (playingRun && frame) {
-        if (breached) camera.platformImpact(distance.start.position);
-        else if (playingRun.phase === 'crashed') {
+        if (playingRun.phase === 'crashed') {
           camera.impact(playingRun.position, framingSize, blastAge);
           blastAge += fxDt;
         } else camera.update(distance.start, snap, frame.ageS, fxDt);
@@ -821,7 +857,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         rig.camera.setViewOffset(w, 1, w * offset[0], shiftY, w, 1);
       } else if (rig.camera.view?.enabled) rig.camera.clearViewOffset();
       const route = opening?.move(rig.camera, rig.camera, opening.reduced ? 0 : opening.clock);
-      launcherView.object.visible = dressing.update(rig.camera, graphics.tier) && !offset && !breached;
+      launcherView.object.visible = dressing.update(rig.camera, graphics.tier) && !offset;
       if (ui.screen.peek() === 'flight') audio.scene(rig.camera, snap.position, snap.velocity.length());
       const screen = ui.screen.peek();
       const moving = screen === 'flight' || screen === 'garage' || screen === 'menu';
@@ -848,15 +884,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const focus = route?.focus ?? (city ? { x: city.x, y: city.objects[0]!.y, z: city.z } : snap.position);
       env.update(focus, rig.camera);
       const seconds = frame?.ageS ?? 0;
-      if (offset) distance.tickWorkshop(frameS);
-      raid.update(
-        (playingRun && !crashed) || offset ? distance.attacker : undefined,
-        effectsTimeS,
-        courseView.tankTemplate,
-        distance.volley,
-        distance.start.position,
-      );
-
       const visibleDamage = crashed ? damageAtLaunch : distance.damage.peek();
       cities.update(
         active,
@@ -876,16 +903,32 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         cities.library,
       );
       scenery.update(active, focus, seconds, visibleDamage);
+      const impact = crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear) : undefined;
+      const hit = active ? distance.impactHit : null;
+      const completed = distance.completedIds.peek();
       courseView.update(
         active,
         focus,
         seconds,
-        active ? distance.impactHit : null,
-        distance.completedIds.peek(),
+        hit,
+        completed,
         fxDt,
-        crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear).reach : 0,
-        crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear).power : 1,
+        impact?.reach ?? 0,
+        impact?.power ?? 1,
         visibleDamage,
+        columnDeployed(completed),
+      );
+      sandbox.update(
+        active && sandboxActive(),
+        focus,
+        seconds,
+        hit,
+        completed,
+        fxDt,
+        impact?.reach ?? 0,
+        impact?.power ?? 1,
+        visibleDamage,
+        distance.layout.peek(),
       );
       waves.update(
         playingRun ? snap : undefined,
@@ -895,14 +938,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         playingRun?.crossedMach,
       );
       if (playingRun && !crashed && ui.screen.value === 'flight') {
-        const attacker = distance.attacker;
-        distance.incomingMarker.value = attacker
-          ? projectMarker(rig.camera, attacker, seconds, snap.position)
-          : null;
         const targets = distance.view.targets;
-        const target =
-          (distance.view.trackingIncoming?.peek() && distance.attacker) ||
-          targets[distance.view.selected.peek()];
+        const target = targets[distance.view.selected.peek()];
         if (target) distance.marker.value = projectMarker(rig.camera, target, seconds, snap.position);
         const landmark = distance.landmark.peek();
         distance.landmarkMarker.value = landmark
@@ -940,7 +977,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   });
   function refine() {
     if (surfaces.signal.aborted) return;
-    releaseAssetDetails();
+    releaseAssetDetails(!distance.view.reviewTools && ui.screen.peek() !== 'flight');
   }
 
   await waitForPad(undefined);
@@ -956,6 +993,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       wash?.remove();
       setStreamingFlight(false);
       cancelAnimationFrame(upgrade);
+      document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('blur', pauseOnBlur);
       document.removeEventListener('visibilitychange', hudPublisher.resetFrameRate);
       disposers.forEach((d) => d());
@@ -966,8 +1004,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       citadel.dispose();
       shieldView.dispose();
       courseView.dispose();
-      raid.dispose();
       cities.dispose();
+      sandbox.dispose();
       scenery.dispose();
       disposeScene();
     },

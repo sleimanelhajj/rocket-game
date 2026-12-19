@@ -1,3 +1,4 @@
+import type { SandboxPiece } from '@/config/sandbox-layout';
 /**
  * Contracts the UI reads/calls. ui/ must not import game/, so game/stores implement these structurally.
  * Spec: docs/specs/screens.md
@@ -5,8 +6,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
 import type { Career, Track } from '@/config/career';
-import type { PlayMode, Scenario } from '@/config/scenarios';
-import type { DailyBoard } from '@/config/daily-challenges';
+import type { PlayMode } from '@/config/scenarios';
 import type { CourseTarget, TargetMarker } from '@/config/target-course';
 import type { FlightReport } from '@/core/flight-history';
 import type { FlightOptionsState, CameraChoice } from '@/config/flight-options';
@@ -35,7 +35,6 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   selectTarget(index: number): void;
   readonly marker: ReadonlySignal<TargetMarker | null>;
   readonly hit: ReadonlySignal<CourseTarget | null>;
-  readonly incomingMarker?: ReadonlySignal<TargetMarker | null>;
   readonly previewMission?: ReadonlySignal<number | null>;
   readonly outcome?: ReadonlySignal<string | null>;
   readonly landmarkMarker?: ReadonlySignal<TargetMarker | null>;
@@ -43,35 +42,24 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   readonly canCompare?: ReadonlySignal<boolean>;
   readonly mode?: ReadonlySignal<PlayMode>;
   readonly sandboxUnlocked?: ReadonlySignal<boolean>;
-  readonly scenario?: ReadonlySignal<Scenario>;
-  readonly scenarioScoreM?: ReadonlySignal<number>;
+  readonly layout?: ReadonlySignal<readonly SandboxPiece[]>;
+  setLayout?(pieces: readonly SandboxPiece[]): boolean;
   startSandbox?(): boolean;
-  startScenario?(): boolean;
   exitMode?(): boolean;
   readonly interception?: ReadonlySignal<boolean>;
+  readonly reviewTools?: boolean;
   skipTo?(id: number): boolean;
   exitPreview?(): boolean;
   buyNuclear?(): boolean;
-  readonly incoming?: ReadonlySignal<{
-    name: string;
-    seconds: number;
-    hull: number;
-    reward: number;
-    firing?: boolean;
-  } | null>;
-  readonly trackingIncoming?: ReadonlySignal<boolean>;
-  trackIncoming?(): void;
+  readonly baseIntegrity?: ReadonlySignal<number>;
+  readonly waitingForSarmat?: ReadonlySignal<boolean>;
   readonly distanceDelta?: ReadonlySignal<number | null>;
-  readonly waveBonus?: ReadonlySignal<number>;
   readonly rewardBonus?: ReadonlySignal<number>;
   readonly rewardAvailable?: ReadonlySignal<boolean>;
-  requestReward?(kind: 'distance' | 'daily' | 'upgrade', track?: Track): Promise<boolean>;
+  requestReward?(kind: 'distance' | 'upgrade', track?: Track): Promise<boolean>;
   buyVehicle(): boolean;
   previewUpgrade?(track: Track | 'vehicle' | null): void;
   readonly targetBonus: ReadonlySignal<number>;
-  readonly dailyBonus: ReadonlySignal<number>;
-  readonly daily: ReadonlySignal<DailyBoard>;
-  refreshDaily(): void;
   readonly report: ReadonlySignal<FlightReport | null>;
   openGarage(): void;
   /** Effective equipment for the next run. The wallet always retains the owned levels. */

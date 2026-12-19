@@ -1,47 +1,42 @@
-# Destruction sandbox and daily scenarios
+# Creative sandbox
 
 | Field | Value |
 |---|---|
 | Status | implemented |
-| Owner files | `src/config/scenarios.ts`, `src/game/{arc-session,scenarios,play-modes.test}.ts`, `src/ui/app-shell/{app-shell.tsx,types.ts}`, `src/ui/screens/{garage,play-modes,daily-challenges}.tsx`, `src/ui/screens/play-modes.css`, `src/ui/hud/career-hud.tsx` |
+| Owner files | `src/config/sandbox-layout.ts`, `src/game/{arc-session,play-modes.test}.ts`, `src/ui/app-shell/{app-shell.tsx,types.ts,app-shell.test.tsx}`, `src/ui/screens/{garage,main-menu,play-modes,play-modes.test,city-preview.test}.tsx`, `src/ui/screens/{screens,play-modes}.css`, `src/ui/hud/career-hud.tsx` |
 | Stage | 1 |
 | Depends on | [Arc run](arc-run.md), [Career](career.md) |
 
 ## 1. Purpose
-Let players explore destruction after victory and try a different loaner each day.
+Build a free city and fly against it after career victory.
 
 ## 2. Behaviour
-1. Require career credit for headquarters (30) for sandbox. Allow every vehicle with maximum upgrades, optional unlimited fuel and the usual nuclear compatibility. Preserve damage and craters across retries and vehicle changes. Restarting sandbox clears them.
-2. Offer a UTC scenario to all players. Lock the loaner at its own upgrade caps. Score whole metres on flight finish, using furthest range, peak height above ground, or closest ground impact to the requested range. Water misses the landing band. Retry on a clean map.
-3. Keep a local best per UTC day, independent of career. Keep the same challenge through flight and results. Refresh on next attempt or garage entry. Survive blocked storage in memory.
-4. Both modes use practice isolation. Suppress campaign goals, shield and defence. Award no money or career daily progress. Return to the career garage with owned equipment and saved scenery.
+1. Show Sandbox on the home menu. Disable it until career victory and explain how to unlock it.
+2. Offer all rockets with maximum upgrades, optional unlimited fuel and compatible nuclear payloads. Remove daily flights. Disable attackers, defence, rewards and campaign goals.
+3. Select a model and tap a lot to place or replace it. Support erasing, clearing the grid and undoing edits. Save the layout locally outside career. Ignore corrupt or inaccessible storage.
+4. Keep damage across retries and rocket changes. Restart sandbox to restore the island while retaining placements. Restore owned equipment and career scenery on exit.
 
 ## 3. Parameters
-| UTC epoch day mod 5 | Loaner | Objective |
-|---|---|---|
-| 0 | 122mm | Reach 750 m |
-| 1 | Tomahawk | Climb 600 m |
-| 2 | Khorramshahr | Impact at 4,500 ± 350 m |
-| 3 | Sejjil | Reach 7,000 m |
-| 4 | Sarmat | Climb 3,000 m |
+Nine columns, seven rows, 44 m spacing. The centre column aligns with the launcher, with rows 944 to 680 m north of it. Lot IDs start at 1000 in reading order.
 
 ## 4. Interfaces
-CareerView exposes mode, sandboxUnlocked, scenario and scenarioScoreM. startSandbox, startScenario and exitMode operate in garage and results.
+CareerView exposes mode, sandboxUnlocked, layout, setLayout, startSandbox and exitMode. The layout module stores validated model and lot pairs and derives world coordinates.
 
 ## 5. Rendering / Assets
-Reuse existing scenery and vehicles. Show the selected sandbox rocket only once. Show the best daily result once when the latest flight equals it. Keep the daily goal visible in the HUD with the correct units. Refresh the open workshop at UTC midnight for the daily flight and at local midnight for the career board. Keep completed results until the next launch.
+Reuse city buildings, tanks, radar and barracks. Match the editor to the flight direction with the launcher below the grid. Keep flight and return controls accessible.
 
 ## 6. Out of scope
-Online leaderboards and persistent sandbox saves.
+Online sharing and persistent sandbox damage.
 
 ## 7. Acceptance criteria
-- [x] Gate sandbox on career victory. Preserve scars until restart. Restore career on exit.
-- [x] Rotate loaners at UTC midnight, persist the best eligible result and leave the wallet untouched.
+- [x] Gate sandbox on career victory and isolate career progress.
+- [x] Edit, clear, undo and reload a city. Launch against the placed objects.
 
 ## 8. Open questions
 None.
 
 ## Changelog
+- 2026-12-22 — Replaced daily scenarios with a home menu sandbox and locally saved city editor.
 - 2026-12-19 — Added the daily card, sandbox controls, mode HUD and matched site views. Verified mode selection, flight, reset and career return in isolated Chrome profiles.
 - 2026-12-19 — created.
 - 2026-12-19 — implemented sandbox, UTC rotation and separate local records. Island tests clear the first two scenarios at 45° and the remaining three at 27° with neutral steering.

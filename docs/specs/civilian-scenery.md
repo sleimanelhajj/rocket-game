@@ -93,9 +93,11 @@ Check authored placement against the real Distance terrain and routes, five-metr
 
 ## 12 km course
 
-Keep all 336 rural structures across the relocated plots. Level each plot on the derived terrain and place the West village tower on a rise so its roof clears the ridge from the launch pad. Leave the shield and final approach free of civilian buildings.
+Keep all 336 rural structures across the relocated plots. Blend the ground outside each foundation into the hillside and preserve the native grid along approaches. See [city grading](city-sites.md) and [terrain detail](terrain-lod.md). Level each plot on the derived terrain and place the West village tower on a rise so its roof clears the ridge from the launch pad. Leave the shield and final approach free of civilian buildings.
 
 ## Changelog
+
+- 2026-12-19 — Verified the terrain blend on all rural plots, road contact and the opening tower view. Owners include `src/sim/world/{settled-terrain,city-sites.test}.ts`.
 
 - 2026-12-18 — Keep all 336 rural structures across the relocated plots.
 

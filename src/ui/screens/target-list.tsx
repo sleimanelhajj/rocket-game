@@ -9,7 +9,6 @@ export function MissionBrief({ view, units }: { view: CareerView; units: UnitSys
   const target = view.targets[view.selected.value];
   if (!target || view.practice.value) return null;
   const index = TARGETS.findIndex((t) => t.id === target.id) + 1;
-  const visitor = view.incoming?.value;
   return (
     <div class="mission-brief" aria-label="Ground objective">
       <span>
@@ -22,11 +21,7 @@ export function MissionBrief({ view, units }: { view: CareerView; units: UnitSys
       <span>
         {formatDistance(Math.round(target.range), units)} · {cash(target.reward)}
       </span>
-      {visitor && visitor.seconds > 0 && (
-        <small>
-          {visitor.name} · {visitor.seconds} s
-        </small>
-      )}
+      {target.id === 43 && view.baseIntegrity && <small>Base health {view.baseIntegrity.value}%</small>}
     </div>
   );
 }
@@ -50,7 +45,9 @@ export function TargetList({
           {view.practice.value && ' Practice pays no cash.'}
         </p>
       ) : (
-        <p role="status">All targets cleared</p>
+        <p role="status">
+          {view.waitingForSarmat?.value ? 'Unlock Sarmat to continue' : 'All targets cleared'}
+        </p>
       )}
       {view.skipTo && (
         <div class="garage__skip">
@@ -84,7 +81,7 @@ export function TargetList({
           <small>Try any mission with a loaner Sarmat. Your career stays unchanged.</small>
         </div>
       )}
-      {!!view.cityNames?.length && (
+      {view.reviewTools !== false && !!view.cityNames?.length && (
         <div class="city-preview">
           <p>{district === null ? 'Explore the cities' : 'Preview only · Select again to return'}</p>
           {view.cityNames.map((name, i) => (
@@ -116,7 +113,7 @@ export function TargetList({
             {t.plot && <small>{t.plot}</small>}
             <small>
               {!view.practice.value && !targetUnlocked(view.career.value, t) && 'Requires Sarmat · '}
-              {t.model === 'Truck' || t.model === 'Scout' ? 'Moving · ' : ''}
+              {t.id === 42 || t.model === 'Truck' || t.model === 'Scout' ? 'Moving · ' : ''}
               {formatDistance(Math.round(t.range), units)} ·{' '}
               {t.east === 0 ? 'North' : t.east < 0 ? 'West' : 'East'}
             </small>

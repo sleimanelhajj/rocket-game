@@ -33,9 +33,7 @@ import { cash, formatDistance, formatSpeed, lossLabel } from '@/ui/hud/format';
 import { Payload } from './payload';
 import { COURSE_RANGE } from '@/config/finale';
 import { MissionBrief, TargetList } from './target-list';
-import { DailyChallenges, watchDate } from './daily-challenges';
 import { workshopGuidance } from './flight-guidance';
-import { DailyFlight } from './play-modes';
 import './garage.css';
 
 const TRACK_NAMES = {
@@ -210,12 +208,11 @@ interface UpgradeProps {
   track: Track;
   view: CareerView;
   buy(t: Track): void;
-  recommended: boolean;
   expanded: boolean;
   preview(): void;
 }
 
-function Upgrade({ track, view, buy, expanded, preview, recommended }: UpgradeProps) {
+function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
   const editing = view.testUpgrades.value && !view.previewMission?.value;
@@ -237,14 +234,7 @@ function Upgrade({ track, view, buy, expanded, preview, recommended }: UpgradePr
         </svg>
       )}
       <span class="garage__track" id={`workshop-${track}`}>
-        <strong>
-          {name}
-          {recommended && (
-            <span role="img" aria-label="Recommended" class="garage__pick">
-              ★
-            </span>
-          )}
-        </strong>
+        <strong>{name}</strong>
         <span
           class={cap ? 'garage__level' : 'ui-visually-hidden'}
           role="img"
@@ -277,7 +267,6 @@ function Upgrade({ track, view, buy, expanded, preview, recommended }: UpgradePr
       class={cx(
         'garage__upgrade',
         editing && 'garage__upgrade--edit',
-        recommended && 'garage__upgrade--pick',
         !practice && cost !== null && profile.cash >= cost && 'garage__upgrade--ready',
       )}
     >
@@ -287,7 +276,6 @@ function Upgrade({ track, view, buy, expanded, preview, recommended }: UpgradePr
         <button
           type="button"
           class="garage__description"
-          title={recommended ? 'Recommended upgrade' : undefined}
           aria-label={`Preview ${name}`}
           aria-describedby={`workshop-${track}`}
           aria-expanded={expanded}
@@ -316,14 +304,13 @@ function Upgrade({ track, view, buy, expanded, preview, recommended }: UpgradePr
 function RewardOffers({ view, selected }: { view: CareerView; selected: Track | null }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const daily = view.dailyBonus.value;
-  const distance = view.earned.value - daily - view.targetBonus.value - (view.waveBonus?.value ?? 0);
+  const distance = view.earned.value - view.targetBonus.value;
   const upgrade =
     selected && nextCost(view.career.value, selected) !== null
       ? selected
       : upgradeProgress(view.career.value).next;
-  if (!upgrade && !daily && !distance) return null;
-  async function claim(kind: 'distance' | 'daily' | 'upgrade', track?: Track) {
+  if (!upgrade && !distance) return null;
+  async function claim(kind: 'distance' | 'upgrade', track?: Track) {
     if (busy) return;
     setBusy(true);
     try {
@@ -344,11 +331,6 @@ function RewardOffers({ view, selected }: { view: CareerView; selected: Track | 
           2.5× distance pay
         </Button>
       )}
-      {daily > 0 && (
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => claim('daily')}>
-          2× daily bonus
-        </Button>
-      )}
       {upgrade && (
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => claim('upgrade', upgrade)}>
           +1 per open track · 2× distance pay
@@ -360,12 +342,7 @@ function RewardOffers({ view, selected }: { view: CareerView; selected: Track | 
   );
 }
 
-function UpgradeList({
-  view,
-  buy,
-  offer,
-  recommend,
-}: Pick<UpgradeProps, 'view' | 'buy'> & { offer: boolean; recommend: Track | null }) {
+function UpgradeList({ view, buy, offer }: Pick<UpgradeProps, 'view' | 'buy'> & { offer: boolean }) {
   const [selected, select] = useState<Track | null>(null);
   return (
     <>
@@ -379,7 +356,6 @@ function UpgradeList({
               track={track}
               view={view}
               buy={buy}
-              recommended={recommend === track}
               expanded={selected === track}
               preview={() => {
                 const choice = selected === track ? null : track;
@@ -401,7 +377,6 @@ interface GarageProps {
   results: boolean;
   overloaded: boolean;
   impact?: import('preact').ComponentChildren;
-  platform?: boolean;
   shockwave?: boolean;
 }
 
@@ -417,8 +392,7 @@ function RunSummary({
   units,
   overloaded,
   shockwave,
-  platform,
-}: Pick<GarageProps, 'view' | 'units' | 'overloaded' | 'shockwave' | 'platform'>) {
+}: Pick<GarageProps, 'view' | 'units' | 'overloaded' | 'shockwave'>) {
   const { won } = workshopGuidance(view, units);
   const hit = view.hit.value;
   const delta = view.distanceDelta?.value;
@@ -435,24 +409,20 @@ function RunSummary({
     ? 'Intercepted by the shield'
     : victory(view)
       ? 'Victory · Marshal Voss defeated'
-      : platform
-        ? 'Launcher destroyed'
-        : shockwave
-          ? 'Mach 1 shockwave'
-          : overloaded
-            ? 'Structure limit'
-            : view.distance.value >= COURSE_RANGE
-              ? 'Map boundary reached'
-              : 'Flight complete';
+      : shockwave
+        ? 'Mach 1 shockwave'
+        : overloaded
+          ? 'Structure limit'
+          : view.distance.value >= COURSE_RANGE
+            ? 'Map boundary reached'
+            : 'Flight complete';
   const detail = view.intercepted?.value
     ? 'The base is sealed. Follow the amber marker.'
-    : platform
-      ? 'Retry repairs the launcher'
-      : shockwave
-        ? 'Structure · Mach 1 shield required'
-        : overloaded
-          ? loss
-          : null;
+    : shockwave
+      ? 'Structure · Mach 1 shield required'
+      : overloaded
+        ? loss
+        : null;
   // Keep held launch keys off the buttons, and announce the result before the shop.
   useLayoutEffect(() => summary.current?.focus({ preventScroll: true }), []);
   return (
@@ -477,7 +447,7 @@ function RunSummary({
           <div class="garage__outcome">
             {!victory(view) && (
               <span id="run-status" class="garage__status">
-                {won ? 'Mission clear' : hit && hit.id < 0 ? 'Threat stopped' : 'Target missed'}
+                {won ? 'Mission clear' : view.outcome?.value === 'base' ? 'Base damaged' : 'Target missed'}
               </span>
             )}
             <h2 id="run-outcome" class={heading === 'Flight complete' ? 'ui-visually-hidden' : undefined}>
@@ -530,18 +500,14 @@ function RunSummary({
 function FlightRewards({ view }: { view: CareerView }) {
   const hit = view.hit.value;
   const target = view.targetBonus.value;
-  const daily = view.dailyBonus.value;
-  const wave = view.waveBonus?.value ?? 0;
   const bonus = view.rewardBonus?.value ?? 0;
-  if (view.runPractice.value || (!hit && !daily && !wave && !bonus)) return null;
+  if (view.runPractice.value || (!hit && !bonus)) return null;
   return (
     <div class="garage__rewards">
       <div>
-        <span>Distance {cash(view.earned.value - daily - target - wave - bonus)}</span>
+        <span>Distance {cash(view.earned.value - target - bonus)}</span>
         {target > 0 && <span>Target +{cash(target)}</span>}
-        {wave > 0 && <span>Defence +{cash(wave)}</span>}
         {bonus > 0 && <span>Video +{cash(bonus)}</span>}
-        {daily > 0 && <span>Daily +{cash(daily)}</span>}
       </div>
     </div>
   );
@@ -610,8 +576,7 @@ function ConfirmReset({ close, reset }: { close(): void; reset(): void }) {
         <h2 id="reset-title">Reset cash, upgrades and targets?</h2>
         <p>
           Start again with the 122mm rocket against the advance scout. All buildings and trees will be
-          restored. You’ll keep your best distance, daily progress and settings. You can undo this until your
-          next career run.
+          restored. You’ll keep your best distance and settings. You can undo this until your next career run.
         </p>
       </div>
       <div class="garage__actions" ref={cancel}>
@@ -653,16 +618,7 @@ function RocketProgress({ profile, name }: { profile: Career; name: string }) {
   );
 }
 
-export function Garage({
-  view,
-  actions,
-  units,
-  results,
-  overloaded,
-  shockwave,
-  platform,
-  impact,
-}: GarageProps) {
+export function Garage({ view, actions, units, results, overloaded, shockwave, impact }: GarageProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
   const guidance = workshopGuidance(view, units);
@@ -674,8 +630,6 @@ export function Garage({
   const available = TRACKS.filter((t) => trackCap(profile, t) > 0);
   const full = available.filter((t) => profile.levels[t] >= trackCap(profile, t)).length;
   useEffect(() => () => view.previewUpgrade?.(null), [view, page, practice]);
-  useEffect(() => watchDate(view.refreshDaily), [view.refreshDaily]);
-  const completed = view.daily.value.goals.filter((goal) => goal.progress >= goal.goal).length;
   const maxed = full + '/' + available.length + ' tracks maxed';
   const fleetReady = !!next && !practice && full === available.length;
   const canReset = view.canReset.value;
@@ -695,15 +649,7 @@ export function Garage({
       }}
     >
       <div class="garage__stage">
-        {results && (
-          <RunSummary
-            view={view}
-            units={units}
-            overloaded={overloaded}
-            platform={platform}
-            shockwave={shockwave}
-          />
-        )}
+        {results && <RunSummary view={view} units={units} overloaded={overloaded} shockwave={shockwave} />}
         {impact}
         {!results && (
           <h1 class="garage__brand" aria-label="Distance Run">
@@ -741,23 +687,7 @@ export function Garage({
               </div>
             )}
 
-            <div class="garage__tip">
-              {guidance.recommend && guidance.recommend !== 'structure' ? (
-                <>
-                  {guidance.message.split(' · ').map((part, index) => (
-                    <span
-                      key={index}
-                      class={index || !results || guidance.won ? 'ui-visually-hidden' : undefined}
-                    >
-                      {index ? ' · ' : ''}
-                      {part}
-                    </span>
-                  ))}
-                </>
-              ) : (
-                guidance.message
-              )}
-            </div>
+            <div class="garage__tip">{guidance.message}</div>
             {!practice && next && <RocketProgress profile={profile} name={next.name} />}
             <div class={cx('garage__vehicle', fleetReady && 'garage__vehicle--ready')}>
               <div>
@@ -832,15 +762,10 @@ export function Garage({
         ) : (
           <>
             <nav class="garage__pages" aria-label="Distance Run sections">
-              {['Garage', 'Targets', 'Daily'].map((name) => (
+              {['Garage', 'Targets'].map((name) => (
                 <button type="button" key={name} aria-pressed={page === name} onClick={() => setPage(name)}>
                   {results && name === 'Garage' ? 'Workshop' : name}
                   {name === 'Targets' && <small>{view.targets.length}</small>}
-                  {name === 'Daily' && view.daily.value.goals.length > 0 && (
-                    <small>
-                      {completed}/{view.daily.value.goals.length}
-                    </small>
-                  )}
                 </button>
               ))}
             </nav>
@@ -866,7 +791,7 @@ export function Garage({
                   <nav class="garage__categories" aria-label="Upgrade categories">
                     {[
                       ...CATEGORIES.map((c) => c.name),
-                      ...(view.previewMission?.value ? [] : ['Practice']),
+                      ...(view.previewMission?.value || view.reviewTools === false ? [] : ['Practice']),
                     ].map((category) => (
                       <button
                         type="button"
@@ -886,12 +811,7 @@ export function Garage({
               </>
             )}
             <div class="garage__content" key={page}>
-              {page === 'Daily' ? (
-                <>
-                  <DailyFlight view={view} units={units} />
-                  <DailyChallenges board={view.daily.value} units={units} practice={practice} />
-                </>
-              ) : page === 'Targets' ? (
+              {page === 'Targets' ? (
                 <TargetList view={view} units={units} onPreview={() => setPage('Garage')} />
               ) : (
                 <>
@@ -903,7 +823,6 @@ export function Garage({
                   )}
                   <UpgradeGoal view={view} results={results} />
                   <UpgradeList
-                    recommend={practice ? null : guidance.recommend}
                     offer={
                       results &&
                       !practice &&
@@ -915,7 +834,9 @@ export function Garage({
                     view={view}
                     buy={buy}
                   />
-                  {!view.previewMission?.value && <PracticeOptions view={view} />}
+                  {view.reviewTools !== false && !view.previewMission?.value && (
+                    <PracticeOptions view={view} />
+                  )}
                   {!practice && (canReset || canUndo) && (
                     <div class="garage__header">
                       <h2>Career</h2>

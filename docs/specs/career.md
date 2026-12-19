@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Game composition](game-composition.md), [HUD](hud.md), [Screens](screens.md) |
-| Owner files | `vite.config.ts`, `src/game/release-key.ts`, `src/game/release-key.test.ts`, `src/config/career.ts`, `src/config/target-course.ts`, `src/game/distance-goals.test.tsx`, `src/config/progression.ts`, `src/config/daily-challenges.ts`, `src/game/daily-challenges.ts`, `src/game/daily-challenges.test.ts`, `src/game/career.ts`, `src/game/campaign-save.ts`, `src/game/campaign.test.ts`, `src/game/campaign-pacing.test.ts`, `src/game/career.test.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/ui/app-shell/types.ts`, `src/ui/course-view.fixture.ts`, `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/mode-navigation.test.tsx` |
+| Owner files | `vite.config.ts`, `src/game/release-key.ts`, `src/game/release-key.test.ts`, `src/config/career.ts`, `src/config/target-course.ts`, `src/game/distance-goals.test.tsx`, `src/config/progression.ts`, `src/game/career.ts`, `src/game/campaign-save.ts`, `src/game/campaign.test.ts`, `src/game/campaign-pacing.test.ts`, `src/game/career.test.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/ui/app-shell/types.ts`, `src/ui/course-view.fixture.ts`, `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/mode-navigation.test.tsx` |
 
 ## 1. Purpose
 Award game currency for exploring farther from the starting point. Let players spend the balance on upgrades between runs and keep progress in this browser.
@@ -21,8 +21,8 @@ Award game currency for exploring farther from the starting point. Let players s
 4. Allow purchases only outside runs and with enough cash. Use the vehicle caps below.
    Deduct the price and apply one level atomically. Only allow the next vehicle purchase
    after every current cap is met. Keep all levels permanently and immediately save.
-5. Use `missile-launcher:career:v1` in development and tests. Production builds append the deployed commit SHA to that key. Use a fresh ID once per build if no commit metadata is available. Read only the current release, including best, daily history, damage, clears, purchases and reset backups. Preserve settings and same-release progress across reloads. Write version 4 on the next normal save.
-   Store cash, best, vehicle index, levels, optional daily board, validated completedIds
+5. Use `missile-launcher:career:v1` in development and tests. [Portal](portal.md) builds append a stable `:crazygames` suffix. Standalone production builds append the deployed commit SHA to that key. Use a fresh ID once per build if no commit metadata is available. Read only the current release, including best, damage, clears, purchases and reset backups. Preserve settings and same-release progress across reloads. Write version 4 on the next normal save.
+   Store cash, best, vehicle index, levels, validated completedIds
    and optional beforeReset. Use nonnegative safe integers within each field's global cap,
    defaulting to zero for missing or invalid values. Corrupt JSON starts fresh. Preserve
    memory-only play and report unavailable storage. Apply the old conversion table only
@@ -32,7 +32,7 @@ Award game currency for exploring farther from the starting point. Let players s
    Multiply each valid v3 impact level (0–5) by eight exactly once. Apply the same migration to undo records.
    Record optional [building damage](building-damage.md) with each v4 wallet and its undo snapshot.
 6. On explicit garage or results confirmation, reset vehicle, cash, upgrades, tree strikes, building damage and all completed targets together.
-   Keep the best distance, daily progress, and preferences. Clear the last run counters,
+   Keep the best distance and preferences. Clear the last run counters,
    reopen the course at the scout and refresh the preview. Treat saved target clears alone as
    progress. Save the previous vehicle, balance, levels, map damage and validated target IDs in `beforeReset` so
    undo restores the complete map and balance even after a reload. Older backups without target IDs
@@ -42,7 +42,7 @@ Award game currency for exploring farther from the starting point. Let players s
 
 ### 2.1 Optional practice runs
 
-Two independent switches in the Distance Run garage and results control the next run.
+In standalone builds only, two independent switches in the Distance Run garage and results control the next run.
 **Test upgrades & rockets** starts with a temporary copy of the owned rocket and purchased levels. Select any of the five rockets, including locked ones, without changing test levels. Players can raise
 or lower each track independently from zero through its cap, including levels below their
 own purchases. Use the price table length for each track. Edits in the garage update the
@@ -64,11 +64,7 @@ launch records earnings as usual.
 
 ### 2.2 Completion bonuses
 
-Use `finish({ targetId, waveBonus })` on a completed career attempt. Both fields
-are optional. Use the [course](target-course.md) for first-clear awards. Ignore duplicate,
-invalid or unknown IDs and invalid wave amounts. Only distance scales with Income.
-Combine distance, target, wave and [daily](daily-challenges.md) pay once. Save together.
-A plain `finish()` banks only distance. Reset never reopens paid daily goals.
+Use `finish({ targetId })` for an optional first-clear bonus on top of distance earnings. Ignore duplicate, unknown or locked IDs. Combine both amounts once and save the damage, contact history and wallet together. Plain `finish()` banks only distance. No daily or raid awards. Map revision 5 translates the earlier barracks and nearby strikes on load for both the main and reset saves.
 Completion after one or more purchases reports the signed whole-metre difference
 from the previous completed paid attempt this session. Never compare against practice.
 Clear run-specific signals on next launch or reset.
@@ -76,7 +72,7 @@ Clear run-specific signals on next launch or reset.
 ### 2.3 Optional reward
 
 Allow one grant after a completed career flight. On confirmed success only, pay 2.5 times the
-distance component (round down the bonus), double the daily component when positive, or permanently raise every available track by one level without spending cash.
+distance component (round down the bonus), or permanently raise every available track by one level without spending cash.
 Include one additional copy of that flight's distance pay with an upgrade grant.
 Keep imported levels above the current caps. Hide the upgrade reward if all tracks are at cap. Never bypass a vehicle cap. Add cash grants to
 `earned` and report separately as `rewardBonus`. A rejected grant changes nothing.
@@ -105,16 +101,16 @@ Set prices per vehicle so even flights that miss their target fund upgrades. Dis
 | 4 | Sarmat | $6,500 | 40 | 2 | 40 |
 
 Each vehicle adds eight levels to both impact tracks. Split each track's tier budget
-($120, $360, $800, $13,600, $13,600) evenly into whole dollars, adding one dollar to
+($120, $360, $800, $6,400, $8,000) evenly into whole dollars, adding one dollar to
 the last purchases for any remainder. Warhead adds 0.025× per level from 1× to 2×.
 Except for the [scout](scout.md), Radius starts at direct contact only and interpolates linearly between 0, 12, 30,
 65, 125 and 240 game metres at levels 0, 8, 16, 24, 32 and 40.
 
 Keep Fuel, Propulsion, Controls and Income at their listed first prices for all eight starter levels.
-For later tiers use bases of $10, $15, $20 and $25 respectively, multiplied by 3, 6, 22 and 80 in successive bands of eight levels. Within each later band, multiply by 1.05 for each level
+For later tiers use bases of $10, $15, $20 and $25 respectively, multiplied by 3, 6, 16 and 40 in successive bands of eight levels. Within each later band, multiply by 1.05 for each level
 already owned in that band. Round once to the nearest dollar. The two Structure purchases are
 the Mach 1 shield at $600, then a 7 G to 9 G limit increase at $3,000. Only the second
-raises the arcade limit. The 242 levels cost $135,134 combined, plus $10,100 for four vehicles. The optional $5,000 Nuclear upgrade is permanent in this career. It requires Warhead 40 on Sarmat and triples the equipped radius. See [Last Stand](last-stand.md) for the victory requirements.
+raises the arcade limit. The 242 levels cost $78,784 combined, plus $10,100 for four vehicles. The optional $5,000 Nuclear upgrade is permanent in this career. It requires Warhead 40 on Sarmat and triples the equipped radius. See [Last Stand](last-stand.md) for the victory requirements.
 
 Each whole metre pays 10 cents plus 1 cent per Income level, up to 50 cents. Round down
 once on the running total for this attempt. Compute in integer cents before conversion to
@@ -130,8 +126,8 @@ and zero for every count. This calculation never spends cash or changes the prof
 
 ### Pacing scenario
 
-See [Island campaign timing](campaign-pacing.md) for the full 20-objective simulation,
-including playback, shop time, defence interruptions and accuracy assumptions.
+See [Island campaign timing](campaign-pacing.md) for the full 22-objective simulation,
+including playback, shop time, the two Voss calls and accuracy assumptions.
 
 ## 4. Interfaces
 The session exposes `testUpgrades`, `setTestUpgrades(enabled)`, `setPracticeVehicle(index)` and
@@ -142,10 +138,10 @@ Keep each run's levels immutable and reuse the current selection across retries.
 
 The garage uses `canReset`, `resetProgress()`, `canUndoReset` and `undoReset()` through the active session.
 `createCareerStore()` returns read-only signals for `career`, `distance`, `earned`, `persistent`,
-`targetBonus`, `dailyBonus` and `daily`. Use `begin()`, `advance(metres)`, `finish()`,
-`finish({ targetId })`, `refreshDaily()` and `buy(track)` for changes. A purchase returns a success flag.
+`targetBonus` and `completedIds`. Use `begin()`, `advance(metres)`, `finish()`,
+`finish({ targetId })`, and `buy(track)` for changes. A purchase returns a success flag.
 `buyVehicle()` spends the next entry price. `grantReward(kind, track?)` returns success.
-The wallet exposes `rewardAvailable`, `rewardBonus`, `waveBonus` and `distanceDelta`.
+The wallet exposes `rewardAvailable`, `rewardBonus`, `distanceDelta`.
 `nextCost(career, track)` returns null at or beyond the current cap. `rate(career)` returns the current per-metre income.
 `payout(metres, career)` returns whole dollars for the run. `structureLimit(level)` returns
 the game limit for that level and uses the default for an invalid level. `hasMachShield(level)`
@@ -160,11 +156,11 @@ to the optional portal save adapter. Local play survives unavailable portal serv
 
 ## 7. Acceptance criteria
 - [x] Start fresh on a new release and preserve the active save on reload.
-- [x] Verify all 30 first-clear bonuses separately from daily, wave and distance earnings.
+- [x] Verify all 22 first-clear bonuses separately from distance earnings.
 - [x] Exercise each vehicle gate and reset/undo with permanent upgrades.
 - [x] Reject invalid claims, double claims, over-cap grants and claims during a flight.
 - [x] Set each track independently in either direction, reject invalid edits, preserve the completed flight and restore purchased levels.
-- [x] Combine distance, target and daily rewards once per completed career flight.
+- [x] Combine distance and first-clear rewards once per completed career flight.
 - [x] Verify each practice option separately and combined, including the preview, reset backup, storage isolation, restart, results, exit and return to paid flight.
 - [x] Reset and undo survive reload, respect the garage boundary and retain best distance.
 - [x] Check both pacing scenarios, all prices and the combined total.
@@ -178,6 +174,10 @@ to the optional portal save adapter. Local play survives unavailable portal serv
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- Repriced Sejjil and Sarmat, removed daily and wave pay and kept Warhead 40 independent of other tracks.
+
+- 2026-12-18 — Kept portal progress across Basic and Full uploads using the shared portal namespace.
 
 - Reduced starter prices and moved more spending to the last two vehicles. The full garage costs $145,234 before the separate $5,000 finale purchase.
 

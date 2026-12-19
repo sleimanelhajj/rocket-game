@@ -90,3 +90,21 @@ it('holds heavy scenery through flight without delaying active targets', async (
   await trees;
   expect(started).toEqual(['target', 'trees']);
 });
+
+it('reserves the first-play budget for models ahead of optional terrain strata', async () => {
+  const frames: (() => void)[] = [];
+  const queue = detailQueue((cb) => frames.push(cb));
+  const seen: string[] = [];
+  queue.release(true);
+  const textures = queue.request(3, false, true).then(() => seen.push('strata'));
+  const buildings = queue.request(4).then(() => seen.push('buildings'));
+  frames.shift()!();
+  await Promise.resolve();
+  expect(seen).toEqual(['buildings']);
+  await buildings;
+  expect(frames.length).toBe(0);
+  queue.release();
+  frames.shift()!();
+  await textures;
+  expect(seen).toEqual(['buildings', 'strata']);
+});

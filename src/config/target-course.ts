@@ -123,11 +123,11 @@ export function clearedCourseIds(ids: readonly number[]) {
 
 // Course order is independent of the permanent save IDs.
 export const TARGETS: readonly TargetSpec[] = [
-  site(SCOUT_ID, 'Advance scout', 'Scout', 0, 120, 10),
+  site(SCOUT_ID, 'Advance scout', 'Scout', 0, 120, 20),
   site(1, 'Tank', 'Tank', -2, 250, 15),
   site(2, 'Radar', 'Radar', 80, 570, 20),
-  site(3, 'Valley army truck', 'Truck', -280, 1120, 25, 'valley'),
-  site(4, 'Base barracks', 'Barracks', 725, 2150, 30),
+  site(3, 'Valley army truck', 'Truck', -280, 1030, 25, 'valley'),
+  site(4, 'Base barracks', 'Barracks', 480, 1780, 30),
   {
     ...commandPost(11, 'Lt. Rusk · West village', 0, 45),
     briefing: 'host36',
@@ -158,11 +158,13 @@ export const TARGETS: readonly TargetSpec[] = [
     plot: 'Veyr has ordered a final assault on our launch site.',
   },
   district(28, 'Stonecross headquarters', 106, -184, 28, 'Pinnacle', 180, 'CityHQ'),
+  site(42, 'Voss’s tank column', 'Tank', 650, 10455, 200),
+  { ...site(43, 'Iron Gate army base', 'Barracks', 650, 10820, 225), size: [260, 20, 210] },
   site(30, 'Marshal Voss’s base', 'Headquarters', 0, COURSE_RANGE, 250),
 ];
 
 export function targetUnlocked(profile: Career, target: Pick<TargetSpec, 'id'>) {
-  return target.id !== 30 || profile.vehicle === VEHICLES.length - 1;
+  return ![42, 43, 30].includes(target.id) || profile.vehicle === VEHICLES.length - 1;
 }
 
 export interface TargetMarker {

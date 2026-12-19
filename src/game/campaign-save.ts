@@ -25,7 +25,7 @@ import { releaseKey } from './release-key';
 
 export const STORAGE_KEY = releaseKey('missile-launcher:career:v1');
 export const VERSION = 4;
-export const MAP_REVISION = 4;
+export const MAP_REVISION = 5;
 
 export function supportsVehicles(version: unknown) {
   return version === 3 || version === VERSION;
@@ -228,6 +228,24 @@ function translate<T extends TreeStrike>(hit: T, shift: Shift) {
 function readScars(data: Record<string, unknown>, revision: unknown) {
   const damage = readDamage(data.damage);
   const treeStrikes = readStrikes(data.treeStrikes);
+  if (revision === 4) {
+    const yard = TARGETS.find((t) => t.id === 4)!;
+    const shift = {
+      x: 725,
+      z: 8250,
+      dx: yard.east - 725,
+      dz: COURSE_PAD_Z - yard.north - 8250,
+      width: yard.size[0] / 2,
+      depth: yard.size[2] / 2,
+    };
+    const moved = new Map(damage);
+    const old = moved.get('target:4');
+    if (old) moved.set('target:4', translate(old, shift));
+    return {
+      damage: moved,
+      treeStrikes: treeStrikes.map((hit) => (reaches(hit, shift) ? translate(hit, shift) : hit)),
+    };
+  }
   if (
     (revision !== undefined && revision !== 1 && revision !== 2 && revision !== 3) ||
     (!damage.size && !treeStrikes.length)
@@ -348,5 +366,5 @@ export function readCampaign(value: unknown) {
       };
     }
   }
-  return { career, completedIds, damage, treeStrikes, backup, daily: data.daily };
+  return { career, completedIds, damage, treeStrikes, backup };
 }

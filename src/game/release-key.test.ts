@@ -29,30 +29,35 @@ it('isolates the entire wallet and undo history while keeping progress on reload
   const second = await load('b');
   expect(second.career.value).toEqual(DEFAULT_CAREER);
   expect(second.canUndoReset.value).toBe(false);
-  expect(second.daily.value).not.toEqual(first.daily.value);
   second.begin();
   second.advance(50);
   second.finish();
   expect((await load('b')).career.value.best).toBe(50);
 });
 
-it('syncs only the active release and scopes both mirror metadata keys', async () => {
-  await load('b');
+it('shares progress across Basic and Full upgrades and scopes both mirror metadata keys', async () => {
+  vi.stubEnv('VITE_CRAZYGAMES', 'basic');
+  const first = await load('a');
+  first.begin();
+  first.advance(125);
+  first.finish();
+  expect((await load('b')).career.value.best).toBe(125);
   vi.stubEnv('VITE_CRAZYGAMES', 'full');
+  expect((await load('c')).career.value.best).toBe(125);
   const raw = JSON.stringify({ version: 4, vehicle: 0, levels: {}, cash: 25, best: 250 });
   const other = raw.replace('"cash":25', '"cash":50');
-  localStorage.setItem(key + ':b', other);
+  localStorage.setItem(key + ':crazygames', other);
   localStorage.setItem(key + ':a:saved-at', '9999999');
   const data = { getItem: vi.fn(() => raw), setItem: vi.fn() };
   vi.stubGlobal('CrazyGames', { SDK: { init() {}, environment: 'local', game: {}, data } });
   const { connectPortal, savePortalCareer } = await import('./portal');
   const portal = await connectPortal();
-  expect(data.getItem).toHaveBeenCalledWith(key + ':b');
-  expect(localStorage.getItem(key + ':b')).toBe(raw);
-  expect(localStorage.getItem(key + ':b:before-cloud')).toBe(other);
+  expect(data.getItem).toHaveBeenCalledWith(key + ':crazygames');
+  expect(localStorage.getItem(key + ':crazygames')).toBe(raw);
+  expect(localStorage.getItem(key + ':crazygames:before-cloud')).toBe(other);
   savePortalCareer(raw);
-  expect(data.setItem).toHaveBeenCalledWith(key + ':b', expect.any(String));
-  expect(localStorage.getItem(key + ':b:saved-at')).toBeTruthy();
+  expect(data.setItem).toHaveBeenCalledWith(key + ':crazygames', expect.any(String));
+  expect(localStorage.getItem(key + ':crazygames:saved-at')).toBeTruthy();
   portal.dispose();
 });
 

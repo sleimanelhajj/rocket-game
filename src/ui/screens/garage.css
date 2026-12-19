@@ -667,10 +667,6 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   padding-inline: 8px;
   letter-spacing: 0;
 }
-.garage__upgrade--pick .garage__symbol {
-  color: var(--color-accent);
-  background: #ffb00017;
-}
 .garage__upgrade--ready .garage__price:not(:focus-visible) {
   box-shadow: inset 0 1px 0 #fff2;
 }
@@ -992,17 +988,6 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--color-accent);
   background: #ffffff09;
 }
-.garage__upgrade--pick {
-  background: linear-gradient(90deg, #ffba3414, transparent 90%);
-}
-.garage__upgrade--pick .garage__symbol {
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-.garage__pick {
-  color: var(--color-accent);
-  font-size: 12px;
-  margin-left: 6px;
-}
 @media (max-height: 400px) and (orientation: landscape) {
   .garage__result > div {
     display: flex;
@@ -1020,11 +1005,6 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--color-text);
 }
 .garage__upgrade--ready .garage__price {
-  background: #233845;
-  color: #ffcf76;
-}
-.garage__upgrade--ready.garage__upgrade--pick .garage__price,
-.garage__upgrade--ready .garage__price:hover {
   background: #ffbd42;
   color: #111d22;
 }

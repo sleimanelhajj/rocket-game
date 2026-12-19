@@ -128,3 +128,30 @@ it('preserves progress on malformed cloud data or disabled SDK', async () => {
   api.environment = 'disabled';
   expect((await connectPortal()).rewarded).toBeUndefined();
 });
+
+it('reports only visible play and preserves platform mute across tab changes', async () => {
+  const api = sdk('basic');
+  api.environment = 'crazygames';
+  api.game.settings.muteAudio = false;
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const p = await connectPortal();
+  p.loadingDone();
+  p.gameplay(true);
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(p.muted.value).toBe(true);
+  expect(api.game.gameplayStop).toHaveBeenCalledOnce();
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(api.game.gameplayStart).toHaveBeenCalledTimes(2);
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  p.gameplay(false);
+  api.game.addSettingsChangeListener.mock.calls[0]![0]({ muteAudio: true });
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(p.muted.value).toBe(true);
+  expect(api.game.gameplayStart).toHaveBeenCalledTimes(2);
+  p.dispose();
+  hidden.mockRestore();
+});

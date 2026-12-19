@@ -17,7 +17,7 @@ import { plantTrees } from './tree-strikes';
 
 export function addCityGardens(scene: Scene, parent: Group, site: CitySite): () => void {
   const centre = TARGETS.find((t) => hasCity(t.id) && t.name.startsWith(site.name + ' '));
-  if (!site.objects.length) return () => {};
+  if (!site.objects.length || site.blocks?.length === 0) return () => {};
   const ground = site.objects[0]!.y;
   const objectives = centre
     ? TARGETS.filter((t) => Math.hypot(t.east - centre.east, t.north - centre.north) < 100)

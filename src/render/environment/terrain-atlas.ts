@@ -1,4 +1,4 @@
-import { assetDetailsReady, assetUrl } from '@/core/runtime-assets';
+import { assetDetailsReady, assetUrl, terrainDetailReady } from '@/core/runtime-assets';
 
 /** Each data channel is stored in a separate opaque monochrome WebP panel.
  * This avoids losing normals and heights to chroma subsampling and alpha
@@ -11,12 +11,12 @@ export async function imagePanels(
   scale = 1,
 ) {
   const detail = !url.endsWith('starter.webp');
-  if (detail) await assetDetailsReady(url.includes('cirques') ? 1 : 3);
+  if (detail) await (url.includes('cirques') ? assetDetailsReady(1) : terrainDetailReady());
   const response = await fetch(assetUrl(url), { signal, priority: detail ? 'low' : 'auto' });
   if (!response.ok) throw Error('Missing terrain scan: ' + url);
   const blob = await response.blob();
   // Several downloads can finish together. Budget canvas readbacks separately.
-  if (detail) await assetDetailsReady(1,true);
+  if (detail) await assetDetailsReady(1, true);
   signal?.throwIfAborted();
   const image = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
   try {

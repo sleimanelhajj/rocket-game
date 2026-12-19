@@ -6,7 +6,7 @@ import { SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
 import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
 import { smoothstep } from './heightfield';
-import { attachTruckRoutes, nearRoad, truckPose } from './course-roads';
+import { attachTruckRoutes, buildRoute, nearRoad, truckPose } from './course-roads';
 
 interface Point {
   x: number;
@@ -15,13 +15,23 @@ interface Point {
 }
 
 type Pose = Point & { yaw: number; pitch: number };
-const moving = (t: CourseTarget) => t.model === 'Truck' || t.model === 'Scout';
+const moving = (t: CourseTarget) => t.id === 42 || t.model === 'Truck' || t.model === 'Scout';
+
+/** The HUD tracks the lead tank. Rendering and collisions share the same offsets. */
+export function coursePieces(sites: readonly CourseTarget[]): CourseTarget[] {
+  return sites.flatMap((t) =>
+    t.id === 42
+      ? Array.from({ length: 5 }, (_, i) => (i ? { ...t, z: t.z - i * 32, route: undefined } : t))
+      : [t],
+  );
+}
 
 export function targetPose(t: CourseTarget & Partial<Pose>, seconds: number): Pose {
   const { x, y, z, yaw, pitch } = t;
   if (yaw !== undefined && pitch !== undefined) return { x, y, z, yaw, pitch };
   const time = Math.max(0, seconds);
   if (t.model === 'Truck') return truckPose(t, time);
+  if (t.id === 42) return { x, y, z: z + Math.min(590, time * 11), yaw: 0, pitch: 0 };
   const advance = t.model === 'Scout' ? Math.min(SCOUT_RUN.distance, SCOUT_RUN.speed * time) : 0;
   return { x, y, z: z + advance, yaw: 0, pitch: 0 };
 }
@@ -31,7 +41,9 @@ function atPose(site: CourseTarget, pose: Pose): CourseTarget {
   return moving(site) ? { ...site, route: undefined, ...pose } : site;
 }
 
-function footprint(t: CourseTarget) {
+export function footprint(t: CourseTarget) {
+  if (t.id === 43) return [145, 120] as const;
+  if (t.id === 42) return [14, 620] as const;
   if (t.city) return CITY_FOOTPRINT;
   if (t.model === 'Hangar') return [300, 155] as const;
   if (t.model === 'Barracks' || t.model === 'Headquarters') return [55, 45] as const;
@@ -111,7 +123,7 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
       !inPlaza
     ) {
       if (site.model === 'Headquarters') gradeFortress(world, site);
-      else grade(world, site, footprint(site));
+      else if (site.id !== 42) grade(world, site, footprint(site));
     }
     list.push(site);
   }
@@ -124,6 +136,23 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
         CITY_FOOTPRINT,
       );
     }
+  // Match the adjacent radar pad at the shared edge of the terrain grid.
+  // A level meadow for the creative grid. The valley road is graded separately.
+  if (world.source === 'authored') {
+    const z = world.launchPad.z - 812;
+    grade(world, { x: 0, y: list.find((t) => t.id === 2)?.y ?? world.groundHeightAt(0, z), z }, [200, 156]);
+  }
+  const convoy = list.find((t) => t.id === 42);
+  const compound = list.find((t) => t.id === 43);
+  if (convoy && compound) {
+    const path = Array.from({ length: 101 }, (_, i) => ({
+      x: convoy.x,
+      z: compound.z + 10 * i,
+      halfWidth: 7,
+    }));
+    grade(world, { x: compound.x, y: compound.y, z: compound.z + 500 }, [18, 500]);
+    list[list.indexOf(convoy)] = { ...convoy, y: compound.y, route: buildRoute(path, world.groundHeightAt) };
+  }
   // Roads and city grading can move foundations after the objectives are placed.
   return attachTruckRoutes(list, world.groundHeightAt, world).map((t) =>
     t.model === 'Command' || t.model === 'Safehouse' ? { ...t, y: world.groundHeightAt(t.x, t.z) } : t,

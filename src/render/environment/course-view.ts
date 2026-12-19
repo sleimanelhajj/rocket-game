@@ -13,10 +13,10 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadScout } from './scout';
 import { loadModel } from './packed-model';
-import { SCOUT_RUN, type CourseTarget } from '@/config/target-course';
+import { TARGETS, SCOUT_RUN, type CourseTarget } from '@/config/target-course';
 import type { DamageMap } from '@/sim/world/building-damage';
 import { nearRoad } from '@/sim/world/course-roads';
-import { targetPose } from '@/sim/world/target-course';
+import { coursePieces, targetPose } from '@/sim/world/target-course';
 import { courseBurstFor } from '@/config/effects';
 import { prepareBreakup, type BuildingBreakup } from './building-breakup';
 import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
@@ -77,6 +77,26 @@ function headquarters(models: Group) {
   models.add(model);
 }
 
+// Existing Blender yards and vehicles arranged around the convoy road.
+// The nearer half falls on the first hit, the other half stays operational.
+function compound(t: CourseTarget): CourseTarget[] {
+  if (t.id !== 43) return [t];
+  const parts: CourseTarget[] = [];
+  function add(model: string, dx: number, dz: number) {
+    const size = TARGETS.find((s) => s.model === model)!.size;
+    parts.push({ ...t, model, x: t.x + dx, z: t.z + dz, size });
+  }
+  add('Barracks', 0, 0);
+  for (const side of [-1, 1]) {
+    add('Barracks', side * 92, 54);
+    add('Barracks', side * 92, -45);
+    add('Radar', side * 38, -72);
+    add('DefenceSystem', side * 24, 74);
+    for (let i = 0; i < 3; i++) add('Tank', side * 11, 48 + 21 * i);
+  }
+  return parts;
+}
+
 interface Site {
   target: CourseTarget;
   road?: Mesh;
@@ -97,6 +117,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   let disposed = false;
   let scout: Awaited<ReturnType<typeof loadScout>> | undefined;
 
+  const compoundCentre = targets.find((t) => t.id === 43);
   async function addScout() {
     try {
       const actor = await loadScout();
@@ -166,7 +187,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
     const sign = groundSign();
     resources.add(sign);
     resources.add(surface);
-    for (const target of targets) {
+    for (const target of coursePieces(targets).flatMap(compound)) {
       if (target.model === 'Safehouse' || target.model === 'Command') continue;
       if (target.model === 'Scout') void addScout();
       const radius = target.model === 'Hangar' ? 320 : 0;
@@ -214,6 +235,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       damageRadius = 0,
       power = 1,
       damage?: DamageMap,
+      deployColumn = completedIds.includes(28),
     ) {
       if (disposed) return;
       root.visible = active;
@@ -234,15 +256,26 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       else age = 0;
       for (const site of sites) {
         const { target: t, prop, road, visibleRangeSq, building } = site;
+        if (t.id === 42 && !deployColumn) {
+          prop.visible = false;
+          if (road) road.visible = nearRoad(t.route!, focus.x, focus.z, VISIBILITY_M + 8);
+          continue;
+        }
         const moving =
-          t.model === 'Truck' || t.model === 'Scout'
-            ? targetPose(hit?.id === t.id ? hit : t, seconds)
-            : undefined;
+          t.id === 42
+            ? targetPose(t, seconds)
+            : t.model === 'Truck' || t.model === 'Scout'
+              ? targetPose(hit?.id === t.id ? hit : t, seconds)
+              : undefined;
         const pose = moving ?? t;
         const visible =
           (focus.x - pose.x) ** 2 + (focus.y - pose.y) ** 2 + (focus.z - pose.z) ** 2 <= visibleRangeSq;
         if (road && t.route) road.visible = nearRoad(t.route, focus.x, focus.z, VISIBILITY_M + 8);
-        const struck = hit?.id === t.id;
+        const base = t.id === 43;
+        const scar = base ? damage?.get('target:43') : undefined;
+        const centre = base ? compoundCentre : undefined;
+        const nearWing = !centre || t.z >= centre.z === (scar?.z ?? focus.z) >= centre.z;
+        const struck = hit?.id === t.id && (!base || nearWing || !!scar || power >= 2);
         const collected = completedIds.includes(t.id);
         if (t.model === 'Scout') {
           // The wallet credits the clear before the impact animation begins.
@@ -270,12 +303,22 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
           Math.max(0, pose.y - focus.y, focus.y - pose.y - t.size[1]),
           Math.max(0, Math.abs(focus.z - pose.z) - t.size[2] / 2),
         );
-        const adjacent = visible && !struck && !collected && distance < damageRadius;
+        const adjacent = !base && visible && !struck && !collected && distance < damageRadius;
         const style = courseBurstFor(t.model);
         const structure = !!style.masonry;
-        const saved = structure ? damage?.get('target:' + t.id) : undefined;
+        const saved = base
+          ? nearWing || scar?.full
+            ? scar
+            : undefined
+          : structure
+            ? damage?.get('target:' + t.id)
+            : undefined;
         const cleared = struck || collected || adjacent || !!saved;
-        const repeat = saved && !saved.full && (struck || adjacent);
+        if (base && saved && !structure) {
+          prop.visible = false;
+          continue;
+        }
+        const repeat = !base && saved && !saved.full && (struck || adjacent);
         if (!repeat && site.repeat) {
           site.repeat.dispose();
           site.repeat = undefined;
@@ -306,7 +349,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
               saved.power,
               saved.radius,
               saved.y - t.y,
-              saved.full,
+              base || saved.full,
             );
             prop.geometry = breakup.geometry;
             if (!repeat) continue;
@@ -322,12 +365,13 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
           prop.geometry = breakup.geometry;
           breakup.update(
             struck || adjacent ? Math.max(0, age - (structure ? 0 : style.delay)) : Infinity,
-            moving ? 0 : struck ? contactX : adjacent ? focus.x - pose.x : 0,
-            moving ? 0 : struck ? contactZ : adjacent ? focus.z - pose.z : 0,
+            base ? focus.x - t.x : moving ? 0 : struck ? contactX : adjacent ? focus.x - pose.x : 0,
+            base ? focus.z - t.z : moving ? 0 : struck ? contactZ : adjacent ? focus.z - pose.z : 0,
             power,
             damageRadius || 10,
             cleared && !struck && !adjacent ? 0 : focus.y - pose.y,
-            !structure ||
+            base ||
+              !structure ||
               (!!repeat && distance < damageRadius * 0.12) ||
               (!adjacent && (!struck || !damageRadius || distance < damageRadius * 0.36)) ||
               (distance < damageRadius * 0.36 &&

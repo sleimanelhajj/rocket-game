@@ -508,8 +508,7 @@ it('credits only a completed reward from the same results screen and blocks repe
   expect(session.view.career.value).toEqual(prior);
   finish();
   const balance = session.view.career.value.cash;
-  const distancePay =
-    session.view.earned.value - session.view.dailyBonus.value - session.view.targetBonus.value;
+  const distancePay = session.view.earned.value - session.view.targetBonus.value;
   const denied = request('upgrade', 'radius');
   complete(false);
   expect(await denied).toBe(false);

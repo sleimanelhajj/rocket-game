@@ -7,7 +7,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [hud](hud.md), [settings](settings.md) |
-| Owner files | `src/ui/hud/{career-hud,hud,target-marker}.tsx`, `src/ui/hud/{hud,target-marker}.css`, `src/ui/hud/target-marker.test.tsx`, `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,daily-challenges}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/hud/hud.test.tsx`, `src/ui/hud/flight-options.tsx` |
+| Owner files | `src/ui/hud/{career-hud,hud,target-marker}.tsx`, `src/ui/hud/{hud,target-marker}.css`, `src/ui/hud/target-marker.test.tsx`, `src/ui/screens/` (including `main-menu.tsx`, `garage.tsx` and `garage.css` for the workshop and results, `binding-table.tsx`, `controls-settings.tsx`, `settings-screen.tsx`, `graphics-settings.tsx`, `pause-menu.tsx`, `screens.css`, `controls-settings.test.tsx`, `screens.test.tsx`), `src/ui/hud/format.ts` (shared loss label), `src/ui/app-shell/**` including `types.ts` (career, replay and practice controls), `app-shell.tsx` and `app-shell.test.tsx`, `src/game/stores/ui-state.ts`, `src/game/stores/ui-state.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/career.ts` (upgrade prices and limits), `src/config/progression.ts` (upgrade benefits), `src/ui/screens/{target-list,play-modes}.{tsx,css}`, `src/game/distance-goals.test.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/hud/hud.test.tsx`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
 [Flight options and replay](flight-presentation.md) are available in Distance Run. Replay keeps the game in `crashed` and temporarily hides the result and live HUD.
@@ -37,7 +37,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 3. The game reacts to `runId` changes (start/reset a run) and to `screen` (`flight` = sim running; anything else = sim paused).
 4. **AppShell** renders the HUD whenever screen ∈ {flight, paused} (and settings opened from pause),
    plus the screen overlay for non-flight screens. Distance Run results replace the HUD (§9). It imports theme CSS once.
-5. **MainMenu** displays Tactical Missile Launcher as the heading, `DISTANCE RUN` (primary, lg, autofocus) and `SETTINGS` (secondary).
+5. **MainMenu** displays Tactical Missile Launcher as the heading, `DISTANCE RUN` (primary, lg, autofocus) and `SETTINGS` (secondary). Show Sandbox from the first menu and unlock the builder on career victory.
 6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
    Esc / close → resume.
 7. **Garage** shows results after impact, with Retry, Workshop, Main menu and replay when recorded.
@@ -97,10 +97,10 @@ Keep the rocket visible between two compact readouts. Lead with the hit or miss,
 
 Pin an upgrade count and meter beside the next rocket. Count each level above the previous rocket’s cap up to the current cap for each track. The first purchase shows 1/48 upgrades even with 0/6 tracks maxed. Structure adds one step on Khorramshahr and none on Sejjil. Hide the meter in practice and on the final rocket. Keep the price visible and expose the full track requirement to assistive technology.
 
-Stage 20B owners include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/distance-goals.test.tsx`, `src/ui/screens/flight-guidance.ts` and `src/ui/screens/impact-comparison.tsx`. Pin campaign guidance, current and next rocket, maxed track requirement and full price outside the scrolling shop. Leave the animated model visible between the report and the campaign brief. Stack the shop beneath the preview on phones. Provide direct navigation to Flight, Impact, Income and practice. Highlight affordable rows, mark the recommended upgrade with a star and offer an impact comparison when a site was recorded. Keep the mission selector and finale shortcut on Targets.
+Stage 20B owners include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/distance-goals.test.tsx`, `src/ui/screens/flight-guidance.ts` and `src/ui/screens/impact-comparison.tsx`. Pin campaign guidance, current and next rocket, maxed track requirement and full price outside the scrolling shop. Leave the animated model visible between the report and the campaign brief. Stack the shop beneath the preview on phones. Provide direct navigation to Flight, Impact, Income and practice. Give every affordable choice a yellow price button and offer an impact comparison when a site was recorded. Limit practice and mission preview to standalone builds.
 
-Highlight the next vehicle once the current tracks are full. Show locked, available and equipped states for the Sarmat purchase. Preview any mission from Targets, including a direct jump to the finale. Use a loaner, hide level editing during the preview and offer Return to career. See [Island offensive](island-offensive.md).
-Keep the Garage, Targets and Daily navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
+Highlight the next vehicle once the current tracks are full. Show locked, available and equipped states for the Sarmat purchase. In standalone builds preview any mission from Targets, including a direct jump to the finale. Use a loaner, hide level editing during the preview and offer Return to career. See [Island offensive](island-offensive.md).
+Keep the Garage and Targets navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
 strip, a row per upgrade with its level, expandable benefit and price, then the practice
 controls. Keep Play or Retry accessible while scrolling the workshop.
 
@@ -122,7 +122,7 @@ confirmation names all three, explains that the next career starts at the advanc
 Cancel (initial focus, also Escape) and Reset. Cancelling keeps the current selection.
 After confirmation refresh the target count and selection immediately.
 Remove play and purchase actions during confirmation. After reset, offer Undo reset in the
-same place until the next career Play. A confirmed results reset opens the 122mm garage and clears the old report. Keep settings, best distance and daily progress. Restore trees and buildings.
+same place until the next career Play. A confirmed results reset opens the 122mm garage and clears the old report. Keep settings, best distance and the sandbox layout. Restore trees and buildings.
 Open the workshop from Distance Run. Keep it available from the result screen. The translucent upgrade panel sits beside the 3D view,
 leaving 56% of the width clear on desktop. At widths ≤940 px or heights ≤620 px use compact spacing.
 In portrait at widths ≤760 CSS px, use a scrollable bottom sheet up to 62% of the viewport height for the garage and 78% for results. Keep the main action within reach while scrolling.
@@ -172,7 +172,7 @@ keeps purchases and releases flight controls.
 
 Show **Threat stopped** for a hit with a negative ID. Keep Retry available and reserve **Mission clear** for successful campaign hits with positive IDs.
 Show the results only when the game transitions to `crashed` after the end animation.
-Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, double daily bonus or up to four permanent levels on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
+Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, or one permanent level on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
 On the pad, guide launch angle. Start with automatic full power. After launch, introduce steering for the active input. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
 Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
 “Structure limit” on overload, otherwise “Flight complete”. Distinguish misses from wins with Retry or Next launch respectively. Pin the report independently of the shop. Label the career values “Distance” and “Earned (USD)”.
@@ -197,6 +197,8 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the direct workshop, optional replay and return to results.
 
 ## Changelog
+
+- Added the home builder lock, Sarmat gate and compound health. Removed Daily and approaching attackers. All affordable upgrades share the same yellow button.
 
 - Compact workshop — Combined the balance and shortcuts. Made flight details and earnings sources expandable. Verified the result disclosure and purchase progress in the distance goals suite.
 
@@ -273,13 +275,13 @@ The [fleet](campaign-flight.md) has fixed exterior equipment. Describe controls 
 
 ## District preview and opening (implemented)
 
-Owner files: `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/game/app.ts` and [city view](city-view.md). The first title screen offers a Steering switch (Mouse or WASD) above Play on desktop. Keep Play alone on touch. Repeat the switch in Controls and update the pause guide, flight hint and mouse centre ring for the selected scheme. Play starts the opening automatically and goes directly to the pad. Later menus offer Distance Run and Settings. There is no separate replay action. The workshop target list offers a toggle for each district and restores the previous view on exit.
+Owner files: `src/ui/screens/main-menu.tsx`, `src/ui/app-shell/app-shell.tsx`, `src/game/app.ts` and [city view](city-view.md). The first title screen offers a Steering switch (Mouse or WASD) above Play on desktop. Hide the steering switch on touch. Repeat the switch in Controls and update the pause guide, flight hint and mouse centre ring for the selected scheme. Play starts the opening automatically and goes directly to the pad. Later menus offer Distance Run, Sandbox and Settings. There is no separate replay action. The standalone workshop target list offers a toggle for each district and restores the previous view on exit.
 
 In portrait reserve space beneath the title. Use the campaign launcher position for menu and workshop, preserving the same island through transitions. The root view offset is 0.30 frame heights for the workshop vehicle, 0.24 for districts.
 
 ## Campaign priority
 
-Owner files: `src/ui/screens/{garage,target-list}.tsx`, `target-list.css`. Show the active ground objective, course position, distance and payout above the workshop stats. Show an unobtrusive live countdown only during an actual visit. Label the four trucks and the advance scout as moving. A campaign save keeps its ground objective on screen while a visitor approaches.
+Owner files: `src/ui/screens/{garage,target-list}.tsx`, `target-list.css`. Show the active ground objective, course position, distance and payout above the workshop stats. Label the scout, valley truck and tank column as moving. Show remaining base health in the workshop and HUD.
 
 - 2026-12-18 — Verified Play, Skip, manual replay, active ground objective, parked truck labels, optional incoming countdown and district previews. The [opening film](opening-film.md) gets a fresh first Play after the version change.
 

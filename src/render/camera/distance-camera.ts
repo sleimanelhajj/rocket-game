@@ -111,14 +111,6 @@ export class DistanceCamera {
     this.stabilizeRoll();
   }
 
-  platformImpact(pad: Vector3): void {
-    this.follow = 0;
-    this.camera.position.copy(pad);
-    this.camera.position.y += 8;
-    this.camera.position.z += 22;
-    this.camera.up.copy(UP);
-    this.camera.lookAt(pad);
-  }
   private readonly blastStart = new Vector3();
   private readonly blastEye = new Vector3();
   private readonly blastAim = new Vector3();

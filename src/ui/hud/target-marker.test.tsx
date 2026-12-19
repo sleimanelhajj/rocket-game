@@ -37,41 +37,27 @@ it('shows live range and wraps manual selection without passing input to the gam
   expect(screen.getByText(/Advance scout/)).toBeTruthy();
 });
 
-it('toggles the incoming threat and restores the current site when it leaves', () => {
-  const incoming = signal<{ name: string; seconds: number; hull: number; reward: number } | null>({
-    name: 'Scout',
-    seconds: 14,
-    hull: 65,
-    reward: 50,
-  });
-  const trackingIncoming = signal(false);
+it('shows base health and distinguishes a lock from completion', () => {
   const view = {
     career: signal(DEFAULT_CAREER),
-    incoming,
-    incomingMarker: signal({ x: 12, y: 45, direction: 1, distance: 331 }),
-    trackingIncoming,
     selected: signal(0),
-    targets: [{ ...TARGETS[0]!, x: 0, y: 0, z: 0, range: 80 }],
+    targets: [{ ...TARGETS.find((t) => t.id === 43)!, x: 0, y: 0, z: 0, range: 80 }],
     marker: signal(null),
     runPractice: signal(false),
-    trackIncoming() {
-      trackingIncoming.value = true;
-    },
-    selectTarget() {
-      trackingIncoming.value = false;
-    },
+    baseIntegrity: signal(100),
+    selectTarget: vi.fn(),
   };
-  render(<TargetMarker view={view} units="metric" />);
-  expect(document.querySelector('.course-pin--raid.course-pin--edge')?.textContent).toMatch(/331 m/);
-  expect(screen.getByText(/Launcher damaged.*65%/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Next target' }));
-  expect(screen.getByText('Scout')).toBeTruthy();
+  const ui = render(<TargetMarker view={view} units="metric" />);
+  expect(screen.getByText('Base health 100%')).toBeTruthy();
   act(() => {
-    incoming.value = null;
+    view.baseIntegrity.value = 50;
   });
-  expect(screen.getByText(new RegExp(TARGETS[0]!.name))).toBeTruthy();
+  expect(screen.getByText('Base health 50%')).toBeTruthy();
+  ui.rerender(
+    <TargetMarker view={{ ...view, targets: [], waitingForSarmat: signal(true) }} units="metric" />,
+  );
+  expect(screen.getByText('Unlock Sarmat')).toBeTruthy();
 });
-
 it('checks the next unmet finale requirement and honours a loaned preview', () => {
   const career = signal(DEFAULT_CAREER);
   const nuclear = signal(false);
@@ -105,7 +91,7 @@ it('checks the next unmet finale requirement and honours a loaned preview', () =
   act(() => {
     nuclear.value = true;
   });
-  expect(screen.getByText('Fuel + Propulsion 40')).toBeTruthy();
+  expect(screen.getByText('Hit the amber zone')).toBeTruthy();
   upgrade(40, false, 40);
   act(() => {
     previewMission.value = 30;

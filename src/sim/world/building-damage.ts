@@ -92,6 +92,14 @@ export function fullyBroken(fraction: number, y: number, box: Dimensions, radius
       (fraction < 0.1 && y < box[1] * 0.85))
   );
 }
+const COMPOUND = 'target:43';
+export function baseIntegrity(damage: DamageMap) {
+  const hit = damage.get(COMPOUND);
+  return !hit ? 100 : hit.full ? 0 : 50;
+}
+export function recordBaseHit(previous: DamageMap, strike: TreeStrike, warhead: number): DamageMap {
+  return new Map(previous).set(COMPOUND, { ...strike, full: previous.has(COMPOUND) || warhead >= 40 });
+}
 export function damageAfter(
   world: WorldQuery & { source?: string; cities?: readonly CitySite[]; targets?: readonly CourseTarget[] },
   previous: DamageMap,
@@ -124,6 +132,7 @@ export function damageAfter(
     (next ??= new Map(previous)).set(key, { x: at.x, y: at.y, z: at.z, radius, power, full });
   }
   for (const t of world.targets ?? []) {
+    if (t.id === 43) continue;
     if (t.model === 'Barracks' || t.model === 'Hangar' || t.model === 'Headquarters')
       affect(t, t.size, 0, 'target:' + t.id, true, hit?.id === t.id);
   }

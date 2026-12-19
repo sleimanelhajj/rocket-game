@@ -49,7 +49,7 @@ it('renders a metric fleet with separated components', () => {
     expect(names).toContain(id);
   expect(bytes.length).toBeLessThan(3000000);
 });
-it('keeps the stationary objective selected and advances occasional visitors in the workshop', () => {
+it('keeps the stationary objective selected without attackers in the workshop', () => {
   localStorage.clear();
   const ui = createUiStateStore();
   const s = createArcSession(
@@ -60,8 +60,8 @@ it('keeps the stationary objective selected and advances occasional visitors in 
     ui,
   );
   ui.openGarage();
-  s.tickWorkshop(240);
-  expect(s.attacker).toBeUndefined();
+
+  expect('attacker' in s).toBe(false);
   ui.play();
   expect(s.view.targets).toHaveLength(1);
   s.view.launch();
@@ -71,25 +71,8 @@ it('keeps the stationary objective selected and advances occasional visitors in 
   }
   expect(ui.screen.value).toBe('crashed');
   expect(s.shopOffset(false)).not.toBeNull();
-  expect(s.attacker).toBeUndefined();
-  s.tickWorkshop(180);
-  const z = s.attacker?.z ?? Infinity;
-  expect(s.view.trackingIncoming?.peek()).toBe(false);
-  expect(s.view.buy('fuel')).toBe(true);
-  s.tickWorkshop(1);
-  expect(s.attacker?.z).toBeGreaterThan(z);
-  s.view.setUnlimitedFuel(true);
-  expect(s.attacker).toBeUndefined();
-  s.tickWorkshop(300);
-  s.view.setUnlimitedFuel(false);
-  expect(s.attacker).toBeDefined();
-  const afterPractice = s.attacker?.z;
-  ui.restart();
-  s.tickWorkshop(30);
-  expect(s.attacker?.z).toBe(afterPractice);
-  expect(s.view.incoming?.peek()?.hull).toBe(100);
-  s.view.trackIncoming?.();
-  expect(s.view.trackingIncoming?.peek()).toBe(true);
+  expect('attacker' in s).toBe(false);
+  expect('incoming' in s.view).toBe(false);
   s.dispose();
 });
 it('enables mouse steering on clean install', async () =>
@@ -238,4 +221,36 @@ it('ships a narrated story with 14 seconds of picture and sound', () => {
   expect(data.readDoubleBE(d + 3)).toBeLessThan(14042);
   expect(data.includes(Buffer.from('V_VP9'))).toBe(true);
   expect(data.includes(Buffer.from('A_OPUS'))).toBe(true);
+});
+
+it.each([
+  [42, 'column-order'],
+  [30, 'base-fallen'],
+] as const)('keeps Voss on air after short briefing %i and honors mute', async (id, call) => {
+  const { briefing } = await import('./intro');
+  const { signal } = await import('@preact/signals');
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  try {
+    const mute = signal(false);
+    const target = { ...TARGETS.find((t) => t.id === id)!, x: 0, y: 0, z: 0, range: 1 };
+    const finished = briefing(document.body, mute, 0.5, target);
+    const film = document.querySelector('video')!;
+    film.dispatchEvent(new Event('playing'));
+    const radio = play.mock.instances[1] as unknown as HTMLAudioElement;
+    expect(radio.src).toContain(call + '.mp3');
+    expect(radio.volume).toBeCloseTo(0.5);
+    mute.value = true;
+    expect(radio.muted).toBe(true);
+    Object.defineProperty(radio, 'paused', { value: false });
+    Object.defineProperty(film, 'ended', { value: true });
+    film.dispatchEvent(new Event('ended'));
+    expect(film.isConnected).toBe(true);
+    radio.dispatchEvent(new Event('ended'));
+    await finished;
+    expect(film.isConnected).toBe(false);
+  } finally {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    vi.restoreAllMocks();
+  }
 });

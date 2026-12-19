@@ -18,15 +18,11 @@ const world = {
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 afterEach(() => vi.restoreAllMocks());
-it('persists only the career result and keeps day counts fresh on other tabs', () => {
+it('persists only the career result', () => {
   const writes = vi.spyOn(Storage.prototype, 'setItem');
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   ui.openGarage();
-  const refresh = vi.spyOn(s.view, 'refreshDaily');
-  render(<Garage view={s.view} units="metric" actions={ui} results={false} overloaded={false} />);
-  window.dispatchEvent(new Event('focus'));
-  expect(refresh).toHaveBeenCalled();
   ui.play();
   s.view.launch();
   for (let i = 0; i < 800 && s.run.phase !== 'crashed'; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
@@ -173,7 +169,7 @@ it('resumes a completed 30-site career at the city vehicles and commanders and k
   }
   expect(s.completedIds.value).toHaveLength(20);
   expect(s.completedIds.value).not.toContain(29);
-  expect(s.view.targets).toEqual([]);
+  expect(s.view.targets.map((t) => t.id)).toEqual([42]);
   s.dispose();
 });
 
@@ -224,6 +220,12 @@ it('blocks later sites in career and makes the whole course playable in practice
   expect(s.view.selected.value).toBe(targets.length - 1);
   ui.restart();
   expect(s.completedIds.value).toEqual([]);
+  contact(targets.length - 1);
+  expect(s.view.hit.value).toBeNull();
+  expect(s.view.baseIntegrity?.value).toBe(50);
+  expect(s.view.targets).toEqual(targets);
+  for (let i = 0; i < 120; i++) s.presentationDelta(1 / 30, true);
+  ui.restart();
   contact(targets.length - 1);
   expect(s.view.hit.value).toBe(targets.at(-1));
   expect(s.view.earned.value).toBe(0);
@@ -295,14 +297,25 @@ it.each([
   s.dispose();
 });
 
-it('distinguishes stopping an incoming threat from clearing or missing the mission', () => {
+it('shows base health and distinguishes the Sarmat lock from completion', () => {
   const ui = createUiStateStore();
   const session = createArcSession(world, ui);
-  const view = { ...session.view, hit: signal({ ...site, id: -1 }) };
-  render(<Garage view={view} units="metric" actions={ui} results overloaded={false} />);
-  expect(screen.getByText('Threat stopped')).toBeTruthy();
-  expect(screen.queryByText(/Mission clear|Target missed/)).toBeNull();
-  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  const view = {
+    ...session.view,
+    targets: [{ ...site, id: 43 }],
+    baseIntegrity: signal(50),
+    outcome: signal('base'),
+  };
+  const props = { actions: ui, results: true, overloaded: false };
+  const garage = render(<Garage view={view} units="metric" {...props} />);
+  expect(screen.getByText('Base health 50%')).toBeTruthy();
+  expect(screen.getByText('Base damaged')).toBeTruthy();
+  garage.rerender(
+    <Garage view={{ ...view, targets: [], waitingForSarmat: signal(true) }} units="metric" {...props} />,
+  );
+  expect(screen.getByText(/Unlock Sarmat/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Targets/i }));
+  expect(screen.queryByText(/All targets cleared|campaign complete/i)).toBeNull();
   session.dispose();
 });
 
@@ -366,7 +379,7 @@ it.each([2, 4, 6, 8, 10, 12])('previews quicker turns at Controls level %i', (le
   session.dispose();
 });
 
-it('offers targets and daily challenges while preserving the garage controls', () => {
+it('offers targets without daily challenges while preserving the garage controls', () => {
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   ui.openGarage();
@@ -377,8 +390,7 @@ it('offers targets and daily challenges while preserving the garage controls', (
   click(/^Targets/i);
   expect(screen.getByRole('button', { name: /Tank/ })).toBeTruthy();
   expect(screen.getByText('$15')).toBeTruthy();
-  click(/^Daily/i);
-  expect(screen.getByText(/Daily challenges/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Daily/i })).toBeNull();
   click(/^Garage$/i);
   expect(screen.queryByText(/best ghost/i)).toBeNull();
   s.dispose();

@@ -34,6 +34,7 @@ export interface TerrainLod {
 
 interface ChunkState {
   readonly chunk: TerrainChunk;
+  readonly contact: boolean;
   mesh: Mesh | null;
   stride: number;
   dirty: boolean;
@@ -44,6 +45,16 @@ interface ChunkState {
 // Keep a hard count cap as well as a soft clock budget. Always allow one
 // queued build to progress, and never defer missing contact geometry.
 export const TILE_WORK_MS = 1.5;
+
+function supportsRoadOrBuilding(field: Heightfield, chunk: TerrainChunk) {
+  const mask = field.contactVertices;
+  if (!mask) return false;
+  for (let j = chunk.j0; j <= chunk.j0 + chunk.cells; j++) {
+    const start = j * field.verticesPerSide + chunk.i0;
+    for (let k = start; k <= start + chunk.cells; k++) if (mask[k]) return true;
+  }
+  return false;
+}
 
 function release(s: ChunkState) {
   s.mesh?.removeFromParent();
@@ -71,12 +82,13 @@ export function createTerrainLod(
     overview = undefined;
   }
   const prepare = (field: Heightfield) => {
-    // The course grid spans 20x as many metres. Split its 10 km blocks into 2 km tiles.
+    // Split the authored course into 400 m tiles.
     const layout = progressive && field !== hf ? { ...cfg, chunkCells: 10, strides: [1, 2, 5, 10] } : cfg;
     const bounds = buildTerrainChunks(field, layout, seaLevelM);
     const maxHeightM = bounds.reduce((y, chunk) => Math.max(y, chunk.maxY), seaLevelM);
     const chunks = bounds.map((chunk): ChunkState => ({
       chunk,
+      contact: supportsRoadOrBuilding(field, chunk),
       mesh: null,
       stride: 0,
       dirty: false,
@@ -179,7 +191,7 @@ export function createTerrainLod(
         if (d > extent) continue;
         const near = cfg.distanceNearM * (s.stride === 1 ? 1 + cfg.hysteresis : 1);
         const stride =
-          streaming && d <= near
+          streaming && (s.contact || d <= near)
             ? 1
             : chooseLodStride(
                 d,

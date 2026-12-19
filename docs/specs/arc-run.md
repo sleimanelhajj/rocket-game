@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/player-input.ts`, `src/sim/world/craters.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/game/new-vehicle-range.test.ts`, `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/player-input.ts`, `src/sim/world/craters.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -37,8 +37,7 @@ first site is reachable and that a clear can happen before the previous benchmar
 At full power Sejjil doubles launch acceleration until 4.5 s. Sarmat uses 2.5×
 until 3.8 s then 2× until 9.2 s. Allow temporary overspeed and lengthen
 the flame while boosting. The 2× stage permits 1.65× cruise speed and
-the 2.5× stage permits 1.8×. After burnout both staged vehicles lose
-horizontal momentum with additional exponential damping of 0.18/s. After separation bleed excess speed smoothly. A full tank should expire within the course
+the 2.5× stage permits 1.8×. After burnout, apply extra horizontal damping of 0.0095/s per Propulsion level above 16 on Khorramshahr or above 18 on the staged vehicles. After separation bleed excess speed smoothly. A full tank should expire within the course
 while leaving enough momentum to reach 12 km at maximum levels. In a finite campaign run, taper the available powered reserve over the last part of the course so the final 500 m are unpowered. Unlimited practice is exempt.
 
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
@@ -74,15 +73,14 @@ With low inputs, ease toward a departure speed of up to 6 m/s at a rate of 0.18 
 From 6 m/s, hold speed at 48–52% throttle with fuel available and an intact tip.
 A level wing holds height under balanced power.
 Above the hold band, response scales with the excess over half. On initial release ease at 0.125/s toward
-45% of the speed at release. Let a near-stationary descent pick up up to 6 m/s of falling
+45% of the speed at release on the first two vehicles and 50% thereafter. Let a near-stationary descent pick up up to 6 m/s of falling
 speed to avoid an indefinitely suspended avatar. Use a 10-unit downward bias when idle,
 6 / (1 + 0.06 × Fuel level) under power, with a speed denominator of at least 23 and
-minimum angular drift 0.045 per second. Hold winged descent near 6 m/s at idle for six
-seconds, then fade the bonus over two seconds. Steer the glide transition at 1.9/s.
+minimum angular drift 0.045 per second. Tomahawk and all subsequent vehicles retain glide. Hold winged descent near 6 m/s at idle for five seconds, six at Controls 28, then fade the bonus over two seconds. Steer the glide transition at 1.9/s.
 
 After two continuous seconds of unpowered descent, blend from the initial coast into
 terminal descent over two seconds with a cubic smoothstep. Climbing, applying power
-or having an active wing glide resets the timer. Preserve the six-second wing benefit
+or having an active wing glide resets the timer. Preserve the wing benefit
 and its two-second fade before counting. Idle and empty fuel share the same glide timing.
 
 Damp horizontal travel exponentially at 0.007/s with glide or 0.016/s otherwise. Ease vertical motion toward a downward pace of 120 game
@@ -117,7 +115,7 @@ The fixed Mach threshold and destructive crossing are game rules.
 
 At every Controls level, raw simulation commands follow the displayed roll. Desktop cursor steering compensates for bank before applying those commands. A quarter roll turns pitch
 into a sideways input and yaw into a vertical input. A half roll reverses both. Rotate
-all three local commands together. Use pitch and yaw response 15/s with a 10% starter bonus, and 24/s on release. Roll keeps 8/s and 18/s. In fleet order, handling multipliers are 1, 1.14, 0.91, 0.97 and 0.86. Propulsion response multipliers are 1, 1.08, 0.87, 0.91 and 0.96. Authority grows from rest to 22 m/s. Preserve the existing turn allowance through 180 m/s. From 180 to 600 m/s blend smoothly to 1.2 radians/s for pitch and yaw, with response rising to 20/s and release to 26/s. Keep mouse smoothing and centre precision. At top speed, half a second at 60% of mouse radius should turn the first vehicle with full Controls at least 10 degrees and remain safe when sustained. Roll permits 2.2 radians/s at full authority. Keep automatic motion in world space. Roll alone must preserve the path and score 1 G.
+all three local commands together. Use pitch and yaw response 15/s with a 10% starter bonus, and 24/s on release. Roll keeps 8/s and 18/s. In fleet order, handling multipliers are 1, 1.14, 0.91, 0.97 and 0.86. Propulsion response multipliers are 1, 1.08, 1.2, 0.91 and 0.96. Authority grows from rest to 22 m/s. Preserve the existing turn allowance through 180 m/s. From 180 to 600 m/s blend smoothly to 1.2 radians/s for pitch and yaw, with response rising to 20/s and release to 26/s. Keep mouse smoothing and centre precision. At top speed, half a second at 60% of mouse radius should turn the first vehicle with full Controls at least 10 degrees and remain safe when sustained. Roll permits 2.2 radians/s at full authority. Keep automatic motion in world space. Roll alone must preserve the path and score 1 G.
 Use the resulting orientation as the base pose, the forward direction for movement and the
 original local commands for the fin animations. Avoid a sudden flip at vertical.
 
@@ -128,21 +126,23 @@ When enabled the tank stays full, including in the HUD. Automatic power continue
 
 ### 3.3 Empty-tank descent pose
 
-During a long fall with an empty tank the model should tip down more gently, particularly
-with an intact wing. Apply a visual pitch offset to the interpolated display pose only.
-Keep movement, heading, player roll, HUD speed, scoring, contact and camera rules unchanged.
-Powered travel, climbing and unlimited fuel retain the ordinary pose.
+Keep the nose aligned with the flight path through empty-tank descent, including
+near vertical falls, rolls and damage. Preserve steering, interpolation and contact.
 
-Ease the offset in over three seconds of empty-tank descent with a cubic smoothstep.
-Multiply it by the squared fraction of the current downward angle from level to vertical.
-This keeps the early, shallow glide close to the direction of travel. At vertical movement
-the maximum offsets are 12° for the starter, 20° for the first fin pair, 28° for both
-pairs and 40° for an intact wing. A damaged model uses the starter offset. These are animation
-choices. Raise the nose along the last heading even when banked or moving straight down.
-Interpolate successive poses at the existing fixed tick rate. Freeze on pause and contact
-and start each retry without an offset.
+### 3.4 Vehicle handoffs
+
+On Island 01 compare each capped vehicle with its successor at inherited levels
+plus one Fuel purchase. Neutral full-power flights should gain whole metres at
+matched launch angles with clear terrain and room below the 12 km limit.
+Preserve distinct steering, staged boosts and the maximum build's reach.
 
 ## 4. Acceptance
+- [x] Check all four vehicle handoffs at each whole degree from 0 through 85.
+      Allow ties at 0 through 4 where both vehicles can hit the same nearby rise.
+      Require a whole metre of improvement from 5 through 85.
+      At 27 degrees, the four measured pairs on Island 01 were 669 to 972 m,
+      2222 to 2280 m, 4558 to 6073 m and 9951 to 12000 m.
+
 - [x] Verify a smooth empty-tank pose across all four stages, bank, damage, interpolation,
       pause, impact and retry. Verify that powered travel remains unchanged.
 - [x] Check local banked pitch, yaw and mixed inputs in both roll directions and inverted.
@@ -258,6 +258,8 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- Preserved glide on later vehicles and scaled coast drag with Propulsion. Verified all 344 matched launches and the 12 km ceiling. Removed the nose-up animation on empty so the model and replay follow the flight direction.
 
 - Early Controls pairs increase yaw and roll. Existing fin, wing and maximum response milestones remain in place.
 

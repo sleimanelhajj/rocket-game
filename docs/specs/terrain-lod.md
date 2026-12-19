@@ -97,7 +97,13 @@ and haze.
   cache eviction, quality changes, mode changes and final disposal.
 - [x] Test maximum height across world switches and after mesh eviction.
 
+### Settlement contact
+
+Use the native grid on visible chunks carrying streets, foundations or graded roads, even beyond 1,300 m on Low. Mark them once during course preparation. Preserve the existing streaming distance, build budget and eviction. Other terrain keeps distance-based detail. Owners include `src/sim/world/{distance-world,heightfield,settled-terrain}.ts`.
+
 ## Changelog
+
+- 2026-12-19 — Kept native terrain detail on visible road and settlement chunks. Tested a distant Low road tile beside coarse neighbours. The contact mask covers fewer than 2.5% of the course grid vertices.
 - 2026-12-13 — Cached the maximum of the existing chunk bounds. The height test retained
   an 813 m peak after evicting every mesh and restored sea level on an underwater grid.
 - 2026-12-13 — Specified a cached terrain and sea ceiling for high-altitude shadow updates.

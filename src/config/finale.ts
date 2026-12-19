@@ -25,7 +25,7 @@ export function canEquip(profile: Career) {
 }
 export const INTERCEPT_SECONDS = 0.72;
 export function finaleReady(profile: Career) {
-  return canEquip(profile) && profile.levels.fuel === 40 && profile.levels.propulsion === 40;
+  return canEquip(profile);
 }
 export function outerZone(base: CourseTarget, heightAt: (x: number, z: number) => number): CourseTarget {
   const offset = 1500;

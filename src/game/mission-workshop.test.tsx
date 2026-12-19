@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-function workshop(vehicle: number, level: number) {
+function workshop(vehicle: number, level: number, warhead = level) {
   localStorage.setItem(
     'missile-launcher:career:v1',
     JSON.stringify({
@@ -20,7 +20,7 @@ function workshop(vehicle: number, level: number) {
         fuel: level,
         propulsion: level,
         controls: level,
-        warhead: level,
+        warhead,
         radius: level,
         income: level,
         structure: vehicle ? 2 : 0,
@@ -64,6 +64,13 @@ it('puts a locked purchase in view on Sarmat', () => {
   const s = workshop(4, 32);
   expect(screen.getByText('Nuclear warhead')).toBeTruthy();
   expect((screen.getByRole('button', { name: /Buy Nuclear/i }) as HTMLButtonElement).disabled).toBe(true);
+  s.dispose();
+});
+it('allows nuclear on Sarmat with Warhead 40 while other tracks are still at 32', () => {
+  const s = workshop(4, 32, 40);
+  fireEvent.click(screen.getByRole('button', { name: /Buy Nuclear/i }));
+  expect(screen.getByRole('switch', { name: /Nuclear warhead/i }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByText(/requires Fuel/i)).toBeNull();
   s.dispose();
 });
 it('switches the purchase to an active toggle after payment', () => {

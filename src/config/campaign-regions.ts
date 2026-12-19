@@ -13,12 +13,12 @@ const regions = [
 export function regionFor(id: number) {
   const index = TARGETS.findIndex((t) => t.id === id);
   if (index < 0) return 'Island campaign';
-  const part = Math.floor(index / 4);
+  const part = Math.min(regions.length - 1, Math.floor(index / 4));
   return 'Region ' + (part + 1) + ' / 5 · ' + regions[part];
 }
 
 export function objectiveRule(id: number) {
-  if (id === 12 || id === 24) return 'protect';
+  if (id === 12) return 'protect';
   if (id === 20 || id === 40) return 'direct';
   return 'standard';
 }

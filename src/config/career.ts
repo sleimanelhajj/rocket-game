@@ -37,7 +37,7 @@ export const VEHICLES = [
   { name: 'Sarmat', price: 6500, cap: 40, structure: 2 },
 ] as const;
 export const IMPACT_STEPS = 8;
-const IMPACT_PRICES = [120, 360, 800, 13600, 13600].flatMap((budget) => {
+const IMPACT_PRICES = [120, 360, 800, 6400, 8000].flatMap((budget) => {
   const base = Math.floor(budget / IMPACT_STEPS);
   const remainder = budget % IMPACT_STEPS;
   return Array.from({ length: IMPACT_STEPS }, (_, i) => (i < IMPACT_STEPS - remainder ? base : base + 1));
@@ -80,7 +80,7 @@ const prices = (starter: number, base: number) =>
   Array.from({ length: MAX_LEVEL }, (_, level) => {
     const tier = Math.floor(level / VEHICLES[0].cap);
     if (!tier) return starter;
-    const multiplier = [3, 6, 22, 80][tier - 1]!;
+    const multiplier = [3, 6, 16, 40][tier - 1]!;
     return Math.round(base * multiplier * 1.05 ** (level % VEHICLES[0].cap));
   });
 

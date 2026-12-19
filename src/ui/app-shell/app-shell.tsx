@@ -71,7 +71,6 @@ export function AppShell({
               actions={actions}
               results={screen === 'crashed'}
               overloaded={ui.crashCause.value === 'structure'}
-              platform={ui.crashCause.value === 'platform'}
               shockwave={ui.crashCause.value === 'shockwave'}
             />
           )}
@@ -102,6 +101,15 @@ export function AppShell({
           settings={settings}
           firstPlay={firstPlay?.value ? actions.play : undefined}
           onDistance={career.openGarage}
+          onSandbox={
+            career.sandboxUnlocked?.value && career.startSandbox
+              ? () =>
+                  batch(() => {
+                    career.openGarage();
+                    career.startSandbox?.();
+                  })
+              : undefined
+          }
           onSettings={actions.openSettings}
         />
       )}

@@ -38,11 +38,13 @@ export function assetUrl(url: string) {
 // and a short upload window before admitting another optional decode. The queue
 // advances independently of request completion so one failed server cannot block it.
 export function detailQueue(schedule: (next: () => void) => void) {
-  const waiting: { priority: number; heavy: boolean; run: () => void }[] = [];
+  const waiting: { priority: number; heavy: boolean; terrain: boolean; run: () => void }[] = [];
   let open = false;
   let pending = false;
   let flying = false;
-  const eligible = (job: (typeof waiting)[number]) => !flying || !job.heavy;
+  let starterOnly = false;
+  const eligible = (job: (typeof waiting)[number]) =>
+    (!flying || !job.heavy) && (!starterOnly || !job.terrain);
   function dispatch() {
     if (!open || pending || !waiting.some(eligible)) return;
     pending = true;
@@ -55,7 +57,8 @@ export function detailQueue(schedule: (next: () => void) => void) {
     });
   }
   return {
-    release() {
+    release(holdTerrain = false) {
+      starterOnly = holdTerrain;
       open = true;
       dispatch();
     },
@@ -64,9 +67,9 @@ export function detailQueue(schedule: (next: () => void) => void) {
       flying = active;
       dispatch();
     },
-    request(priority: number, heavy = false) {
+    request(priority: number, heavy = false, terrain = false) {
       return new Promise<void>((run) => {
-        waiting.push({ priority, heavy, run });
+        waiting.push({ priority, heavy, terrain, run });
         dispatch();
       });
     },
@@ -78,6 +81,8 @@ const details = detailQueue((next) => {
 });
 export const assetDetailsReady = (priority = 2, heavy = false) =>
   import.meta.env.PROD ? details.request(priority, heavy) : Promise.resolve();
-export const releaseAssetDetails = () => details.release();
+export const terrainDetailReady = () =>
+  import.meta.env.PROD ? details.request(3, false, true) : Promise.resolve();
+export const releaseAssetDetails = (holdTerrain = false) => details.release(holdTerrain);
 
 export const setStreamingFlight = details.inFlight;

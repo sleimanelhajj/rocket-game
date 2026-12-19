@@ -143,6 +143,7 @@ export async function connectPortal(): Promise<Portal> {
   if (!sdk) return offline;
   const full = mode === 'full';
   const game = sdk.game;
+  let playing = false;
   let active = false;
   let loading = true;
   let disposed = false;
@@ -151,7 +152,7 @@ export async function connectPortal(): Promise<Portal> {
   let cancel: (() => void) | undefined;
   let nextBreak = Date.now() + INTERVAL;
   const updateMute = () => {
-    muted.value = platformMute || adPlaying;
+    muted.value = document.hidden || platformMute || adPlaying;
   };
   const settings: Listener = (value) => {
     platformMute = Boolean(value.muteAudio);
@@ -162,11 +163,21 @@ export async function connectPortal(): Promise<Portal> {
   optional(() => game.addSettingsChangeListener(settings));
   if (full) optional(() => restore(sdk.data));
 
-  function gameplay(next: boolean) {
-    if (disposed || next === active || cancel) return;
+  function gameplay(requested: boolean) {
+    if (disposed || cancel) return;
+    playing = requested;
+    const next = playing && !document.hidden;
+    if (next === active) return;
     active = next;
     optional(() => (next ? game.gameplayStart() : game.gameplayStop()));
   }
+  function visibilityChanged() {
+    updateMute();
+    gameplay(playing);
+  }
+  document.addEventListener('visibilitychange', visibilityChanged);
+  updateMute();
+
   function loadingDone() {
     if (!loading) return;
     loading = false;
@@ -245,6 +256,7 @@ export async function connectPortal(): Promise<Portal> {
       gameplay(false);
       loadingDone();
       disposed = true;
+      document.removeEventListener('visibilitychange', visibilityChanged);
       cloud = undefined;
       optional(() => game.removeSettingsChangeListener(settings));
     },

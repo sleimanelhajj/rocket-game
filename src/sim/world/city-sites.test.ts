@@ -163,3 +163,67 @@ it('keeps each static contact after clearing the course, with open avenues and s
   }
   expect([...models].sort()).toEqual(Object.keys(CITY_BOXES).sort());
 });
+
+it('leaves offset low passes between summits across the flight line', () => {
+  for (const [gap, z, west, east] of [
+    [300, 5360, -180, 600],
+    [-285, 1920, -620, 205],
+  ] as const) {
+    const floor = Math.max(...[-95, 0, 95].map((dx) => world.groundHeightAt(gap + dx, z)));
+    expect(floor).toBeLessThan(440);
+    for (let offset = -360; offset <= 360; offset += 20)
+      for (const dx of [-75, 0, 75]) expect(world.groundHeightAt(gap + dx, z + offset)).toBeLessThan(460);
+    expect(world.groundHeightAt(0, z)).toBeGreaterThan(floor + 190);
+    for (const x of [west, east]) expect(world.groundHeightAt(x, z)).toBeGreaterThan(floor + 325);
+  }
+});
+
+it('blends district and village edges into the hills and keeps link kerbs on the terrain', () => {
+  const plots = civilianPlots.map((p) => ({ ...p, width: 430, depth: 430 }));
+  for (const p of [...sites.flatMap((c) => c.roads), ...plots]) {
+    const w = p.width / 2,
+      d = p.depth / 2;
+    let slope = 0;
+    for (const sign of [-1, 1]) {
+      for (let dz = -d; dz <= d; dz += 40) {
+        const x = p.x + sign * w,
+          z = p.z + dz;
+        slope = Math.max(
+          slope,
+          Math.abs(world.groundHeightAt(x + sign * 80, z) - world.groundHeightAt(x, z)) / 80,
+        );
+      }
+      for (let dx = -w; dx <= w; dx += 40) {
+        const x = p.x + dx,
+          z = p.z + sign * d;
+        slope = Math.max(
+          slope,
+          Math.abs(world.groundHeightAt(x, z + sign * 80) - world.groundHeightAt(x, z)) / 80,
+        );
+      }
+    }
+    expect(slope, JSON.stringify([p.x, p.z])).toBeLessThan(1.2);
+  }
+  for (const link of sites.flatMap((city) => city.links ?? []))
+    for (const row of link.rows) {
+      const dx = Math.cos(row.yaw) * row.halfWidth,
+        dz = -Math.sin(row.yaw) * row.halfWidth;
+      expect(world.groundHeightAt(row.x - dx, row.z - dz)).toBeCloseTo(row.leftY, 3);
+      expect(world.groundHeightAt(row.x + dx, row.z + dz)).toBeCloseTo(row.rightY, 3);
+    }
+});
+
+it('keeps the contact mesh beneath every road and leaves the wider island adaptive', () => {
+  const { contactVertices: mask, verticesPerSide: n, halfExtentM: half, cellSizeM: cell } = world.heightfield;
+  const covered = (x: number, z: number) =>
+    mask![Math.round((z + half) / cell) * n + Math.round((x + half) / cell)] === 1;
+  for (const city of sites) {
+    expect(
+      city.objects.every((p) => covered(p.x, p.z)),
+      city.name,
+    ).toBe(true);
+    for (const link of city.links ?? []) expect(link.rows.every((p) => covered(p.x, p.z))).toBe(true);
+  }
+  for (const p of civilianPlots) expect(covered(p.x, p.z)).toBe(true);
+  expect(mask!.reduce((sum, x) => sum + x, 0)).toBeLessThan(0.025 * n * n);
+});

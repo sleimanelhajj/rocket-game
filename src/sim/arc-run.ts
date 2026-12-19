@@ -15,7 +15,7 @@ import { courseHit, courseSplash } from './world/target-course';
 
 type Pad = { x: number; z: number; heightM: number };
 type Phase = 'prelaunch' | 'cruise' | 'coast' | 'crashed';
-type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'platform' | 'shield';
+type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'shield';
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** Same eased stick response as Play, with a per-upgrade ceiling. */
@@ -42,7 +42,6 @@ export class ArcRun {
   private readonly delta = new Quaternion();
   private readonly rotation = new Euler(0, 0, 0, 'YXZ');
   private readonly prior = new Vector3();
-  private readonly modelRotation = new Quaternion();
   private readonly priorRotation = new Quaternion();
   private readonly priorVelocity = new Vector3();
   private priorAge = 0;
@@ -54,7 +53,9 @@ export class ArcRun {
   };
   crossedMach = false;
   private readonly response: number;
+  private readonly coastDrag: number;
   private readonly wing: boolean;
+  private readonly glideSeconds: number;
   private readonly pace: number;
   private readonly capacity: number;
   private elapsed = 0;
@@ -64,7 +65,6 @@ export class ArcRun {
   private glideTime = 0;
   private fallTime = 0;
   private glideAge = 0;
-  private emptyDescentS = 0;
   private coastEntry?: number;
   private ground: number;
   private readonly structure: ReturnType<typeof createStructureContact>;
@@ -111,11 +111,14 @@ export class ArcRun {
     this.prior.copy(this.position);
     this.heading = this.rotation.setFromQuaternion(start.orientation).y;
     this.pace = speedLimit(levels.propulsion);
-    this.response =
-      lerp(0.85, 0.22, levels.propulsion / MAX_LEVEL) * ([1, 1.08, 0.87, 0.91, 0.96][vehicle] ?? 1);
+    this.response = lerp(0.85, 0.22, levels.propulsion / MAX_LEVEL) * (ARC.responseByVehicle[vehicle] ?? 1);
+    // Grow drag with earned speed. Staged hulls retain two extra levels of carry.
+    const dragStart = vehicle === 2 ? 16 : 18;
+    this.coastDrag = vehicle < 2 ? 0 : ARC.coastDragPerLevel * Math.max(0, levels.propulsion - dragStart);
     this.capacity = fuelSeconds(levels.fuel);
     const stage = controlStage(levels.controls);
-    this.wing = vehicle === 1 || stage === 3;
+    this.wing = vehicle >= 1 || stage === 3;
+    this.glideSeconds = ARC.slowFallSeconds - (stage === 3 ? 0 : 1);
     const progress = levels.controls / MAX_LEVEL;
     this.pitchShare = stage === 0 ? ARC.starterPitch : lerp(0.64, 1, progress);
     const tuningPairs = Math.floor(levels.controls / 2);
@@ -129,7 +132,6 @@ export class ArcRun {
     this.angle = clamp(Math.round(angle), 0, ARC.maxAngle);
     const tilt = this.angle * DEG2RAD;
     this.orientation.setFromEuler(this.rotation.set(-tilt, this.heading, 0));
-    this.modelRotation.copy(this.orientation);
     this.priorRotation.copy(this.orientation);
   }
   get ageS() {
@@ -137,7 +139,7 @@ export class ArcRun {
   }
   /** Read-only replay source without mutating the interpolated frame. */
   get visualOrientation() {
-    return this.modelRotation;
+    return this.orientation;
   }
   get fuelFraction() {
     return Math.max(0, 1 - this.spent / this.capacity);
@@ -191,7 +193,7 @@ export class ArcRun {
     if (alpha === undefined && this.elapsed > 0 && this.phase !== 'crashed') return this.frame;
     const t = alpha ?? 1;
     this.frame.position.lerpVectors(this.prior, this.position, t);
-    this.frame.orientation.slerpQuaternions(this.priorRotation, this.modelRotation, t);
+    this.frame.orientation.slerpQuaternions(this.priorRotation, this.orientation, t);
     this.frame.velocity.lerpVectors(this.priorVelocity, this.velocity, t);
     this.frame.ageS = lerp(this.priorAge, this.elapsed, t);
     return this.frame;
@@ -306,7 +308,7 @@ export class ArcRun {
     } else if (drive < 0) {
       // Decay is continuous on release. A slow descent still needs to reach the surface.
       this.coastEntry ??= previous;
-      const floor = this.coastEntry * ARC.descentFraction;
+      const floor = this.coastEntry * (this.vehicle >= 2 ? ARC.upgradedDescentFraction : ARC.descentFraction);
       speed = lerp(previous, floor, ease(-drive * ARC.coastResponse, dt));
     }
     if (tipLost) speed *= Math.exp(-ARC.damage.tipSlowdown * dt);
@@ -327,8 +329,8 @@ export class ArcRun {
     const arc = Math.max(-Math.PI / 2, slope - drift * dt);
     if (!this.wing || this.damaged || arc > 0) return arc;
     // Keep a climb on a power cut. Only blend into the wing bonus once past the crest.
-    this.glideTime = clamp(this.glideTime + (1 - 2 * power) * dt, 0, ARC.slowFallSeconds + ARC.slowFallFadeS);
-    const fade = Math.max(0, this.glideTime - ARC.slowFallSeconds) / ARC.slowFallFadeS;
+    this.glideTime = clamp(this.glideTime + (1 - 2 * power) * dt, 0, this.glideSeconds + ARC.slowFallFadeS);
+    const fade = Math.max(0, this.glideTime - this.glideSeconds) / ARC.slowFallFadeS;
     const target = -Math.atan2(
       ARC.slowFallSpeed * Math.max(0, 1 - power / ARC.hold),
       Math.max(1, horizontal),
@@ -340,7 +342,7 @@ export class ArcRun {
   /** A long fall forgets the cutoff speed. Keep the opening coast and wing glide intact. */
   private settleDescent(dt: number, power: number) {
     const v = this.priorVelocity;
-    const gliding = this.wing && !this.damaged && this.glideTime < ARC.slowFallSeconds + ARC.slowFallFadeS;
+    const gliding = this.wing && !this.damaged && this.glideTime < this.glideSeconds + ARC.slowFallFadeS;
     this.fallTime = !power && v.y < 0 && !gliding ? this.fallTime + dt : 0;
     const { base, perLevel, coastS, blendS, response } = ARC.terminal;
     if (this.fallTime <= coastS) return;
@@ -387,9 +389,8 @@ export class ArcRun {
     const stride = speed * Math.cos(angle);
     const v = this.velocity.set(stride * dx, speed * Math.sin(angle), stride * dz);
     this.settleDescent(dt, power);
-    // Spend the staged hulls' extra momentum over a short glide after burnout.
-    if (this.vehicle >= 3 && this.spent >= this.capacity) {
-      const carry = Math.exp(-0.18 * dt);
+    if (this.coastDrag && this.spent >= this.capacity) {
+      const carry = Math.exp(-this.coastDrag * dt);
       v.x *= carry;
       v.z *= carry;
     }
@@ -479,34 +480,13 @@ export class ArcRun {
     return 'finished' as const;
   }
 
-  /** Ease the model out of a vertical pose without feeding it back into movement or controls. */
-  private updateModelRotation(dt: number) {
-    this.modelRotation.copy(this.orientation);
-    const { x, y, z } = this.velocity;
-    if (this.spent < this.capacity || y >= 0) {
-      this.emptyDescentS = 0;
-      return;
-    }
-    this.emptyDescentS += dt;
-    const { easeS, offsetDeg } = ARC.emptyPose;
-    const stage = this.damaged ? 0 : controlStage(this.levels.controls);
-    const steepness = Math.atan2(-y, Math.hypot(x, z)) / (Math.PI / 2);
-    const offset = offsetDeg[stage] * DEG2RAD * steepness ** 2 * smoothstep(0, easeS, this.emptyDescentS);
-    // Use the last horizontal heading at vertical, preserving the player's bank.
-    this.axis.set(-Math.cos(this.heading), 0, Math.sin(this.heading));
-    this.modelRotation.premultiply(this.delta.setFromAxisAngle(this.axis, offset));
-  }
-
   private rememberPose() {
     this.prior.copy(this.position);
-    this.priorRotation.copy(this.modelRotation);
+    this.priorRotation.copy(this.orientation);
     this.priorVelocity.copy(this.velocity);
     this.priorAge = this.elapsed;
   }
 
-  breach() {
-    if (this.phase !== 'crashed' && this.phase !== 'prelaunch') return this.finish('platform');
-  }
   step(c: ControlState, dt: number): 'launched' | 'finished' | undefined {
     if (this.phase === 'crashed' || dt <= 0) return;
     this.throttle = clamp(c.throttle, 0, 1);
@@ -519,7 +499,6 @@ export class ArcRun {
     this.steer(c, dt);
     const power = this.useCharge(dt);
     const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
-    this.updateModelRotation(dt);
     if (this.finale && (this.interceptProgress > 0 || insideShield(this.finale.base, this.position))) {
       this.interceptProgress = Math.min(1, this.interceptProgress + dt / INTERCEPT_SECONDS);
       // The scripted catch plays out even if the player touches the ground inside the dome.

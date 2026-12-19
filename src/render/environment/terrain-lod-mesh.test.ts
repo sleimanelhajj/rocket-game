@@ -121,3 +121,16 @@ it('finishes the frame-limited queue at a stationary focus and disposes both cac
   expect(nextDisposed).toHaveBeenCalledOnce();
   for (const g of last) expect(g.dispose).toHaveBeenCalledOnce();
 });
+
+it('preserves a distant road tile on Low without refining its neighbours', () => {
+  const { lod, geometries } = setup();
+  const field = { ...course, contactVertices: new Uint8Array(course.heights.length) };
+  field.contactVertices[225 * course.verticesPerSide + 225] = 1;
+  lod.setField(field);
+  lod.update({ ...origin, y: 2100 }, 3600);
+  const fine = geometries().filter((g) => g.userData.stride === 1);
+  expect(fine).toHaveLength(1);
+  expect(fine[0]!.userData.region).toMatchObject({ i0: 200, j0: 200 });
+  expect(geometries().length).toBeGreaterThan(1);
+  lod.dispose();
+});

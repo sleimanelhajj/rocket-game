@@ -13,6 +13,8 @@ export interface Heightfield {
   readonly cellSizeM: number;
   readonly halfExtentM: number;
   readonly heights: Float32Array;
+  /** Vertices supporting model foundations or road strips at all visible distances. */
+  readonly contactVertices?: Uint8Array;
   /** Base terrain defaults to bilinear. Distance Run samples the two faces of each terrain cell. */
   readonly interpolation?: 'bilinear' | 'triangles';
 }
@@ -88,7 +90,9 @@ function gridCoordinate(hf: Heightfield, value: number): number {
 
 /** Height at world (x, z) on the selected surface. Clamp outside queries to the edge. */
 export function sampleHeight(hf: Heightfield, x: number, z: number): number {
-  return hf.interpolation === 'triangles' ? sampleTriangle(hf, x, z, 'height') : sampleHeightBilinear(hf, x, z);
+  return hf.interpolation === 'triangles'
+    ? sampleTriangle(hf, x, z, 'height')
+    : sampleHeightBilinear(hf, x, z);
 }
 
 /** Vertical component of the selected terrain triangle's unit normal. */

@@ -440,12 +440,3 @@ it('keeps a heavy hull in frame at the pad and in profile', async () => {
     expect(Math.abs(p.x)).toBeLessThan(0.9);
   }
 });
-
-it('cuts to the pad on breach even when the flight is kilometres away', () => {
-  const camera = new PerspectiveCamera();
-  camera.position.set(150, 5000, -58000);
-  const pad = new Vector3(10, 32, 42);
-  new DistanceCamera(camera, () => 28).platformImpact(pad);
-  expect(camera.position.toArray()).toEqual([10, 40, 64]);
-  expect(camera.getWorldDirection(new Vector3()).dot(pad.sub(camera.position).normalize())).toBeCloseTo(1);
-});

@@ -10,21 +10,21 @@
 ## Course
 
 One active objective at a time. The next uncleared entry in the following order
-becomes active. Keep all active IDs stable. Drop retired IDs when reading old saves. Map revision 4 translates known building damage and tree strikes on earlier maps, including reset backups.
+becomes active. Keep all active IDs stable. Drop retired IDs when reading old saves. Map revision 5 translates known building damage and tree strikes on earlier maps, including reset backups.
 
-Group consecutive rows in fours by course order, independent of save ID. The five regions are Launch valley, Western approaches, Highland cities, Northern airfield and Fortress coast.
+Group the first 16 rows in fours and the last six together by course order, independent of save ID. The five regions are Launch valley, Western approaches, Highland cities, Northern airfield and Fortress coast.
 
 Lead with the scout, tank, radar and valley truck. Follow with larger sites and commanders directing the army’s attack on our launch site.
-The final base requires the fifth vehicle in career play and uses a dedicated Headquarters model with a 78 × 26 × 48 m game box. See [Last stand](last-stand.md) for its special completion rules. The 20 first-clear awards total $1,675.
+The final base requires the fifth vehicle in career play and uses a dedicated Headquarters model with a 78 × 26 × 48 m game box. See [Last stand](last-stand.md) for its special completion rules. The 22 first-clear awards total $2,110. The last three require Sarmat. See [Endgame](endgame.md).
 Coordinates are fictional game offsets on Island 01, measured in metres from the pad.
 
 | Save ID | Objective | Model | East | North | First clear ($) |
 |---|---|---|---:|---:|---:|
-| 41 | Advance scout | Scout | 0 | 120 | 10 |
+| 41 | Advance scout | Scout | 0 | 120 | 20 |
 | 1 | Tank | Tank | -2 | 250 | 15 |
 | 2 | Radar | Radar | 80 | 570 | 20 |
-| 3 | Valley army truck | Truck | -280 | 1120 | 25 |
-| 4 | Base barracks | Barracks | 725 | 2150 | 30 |
+| 3 | Valley army truck | Truck | -280 | 1030 | 25 |
+| 4 | Base barracks | Barracks | 480 | 1780 | 30 |
 | 11 | Lt. Rusk · West village | Command | -393.06 | 2366 | 45 |
 | 18 | Kilbrae relay | Radar | -1550 | 2800 | 50 |
 | 12 | Westburn command center | Command | -1474 | 3444 | 55 |
@@ -39,6 +39,8 @@ Coordinates are fictional game offsets on Island 01, measured in metres from the
 | 39 | Prefect Soren · Glenhaven | Safehouse | 1626 | 8936 | 130 |
 | 40 | General Veyr · Alderwick | Safehouse | 1582 | 9936 | 165 |
 | 28 | Stonecross headquarters | Command | -1734 | 10222 | 180 |
+| 42 | Voss’s tank column | Tank ×5 | 650 | 10455 | 200 |
+| 43 | Iron Gate army base | Barracks compound | 650 | 10820 | 225 |
 | 30 | Marshal Voss’s base | Headquarters | 0 | 12000 | 250 |
 
 Use a shared layout for the rendered scenery, indicators and game collisions. Locally
@@ -50,7 +52,7 @@ Keep plant and stone placement clear of buildings, runway and the marked road.
 The [scout](scout.md) and [valley truck](truck-motion.md) move with flight time.
 The paved approach continues to the existing barracks. Markers, scenery,
 replay and contacts share the same pose at each instant. Clearing a truck
-leaves its road in place. [Occasional incoming units](campaign-flight.md) are separate.
+leaves its road in place. After Stonecross the moving column uses its own straight road from Iron Gate. No units raid the launcher.
 Load shared Blender assets on demand. Cull distant art, retaining the selected marker.
 These are inert props, with no detection, targeting assistance or combat simulation.
 
@@ -70,16 +72,16 @@ small props. Leave the hangar bays open.
 End the run on the first contact. Direct contact normally clears the prop, subject to the finale and [regional rules](campaign-playability.md).
 On ground contact, the Radius track also accepts the closest active target whose
 current centre is within the unlocked game radius, measured in three dimensions.
-Bracken (20) and Alderwick (40) require direct contact. At Westburn (12) and Northgate (24), mark the nearest eligible standing building in blue if available. A new collapse of that building denies the clear and target bonus. Keep career distance pay and damage, then select a surviving landmark on retry. Practice uses its own history.
+Bracken (20) and Alderwick (40) require direct contact. At Westburn (12), mark the nearest eligible standing building in blue if available. A new collapse of that building denies the clear and target bonus. Keep career distance pay and damage, then select a surviving landmark on retry. Practice uses its own history.
 Impact upgrades are specified in [Career](career.md). Play the existing impact sequence before showing
-the item name, distance pay, target pay, daily rewards, total and plain-text flight peaks.
+the item name, distance pay, target pay, total and plain-text flight peaks.
 Limit the target bonus to one per completed flight. Misses and interrupted flights
 still earn the normal distance pay. They earn no target bonus.
 
 On contact play the rocket burst and a separate prop burst. Break the main building
 into scattering rubble at the barracks, hangar and Headquarters. Leave neighbouring props playable.
 Keep the completed name in results. Remove its ID from the list, marker, visible
-intact props and future collisions. Select the first remaining entry in order. After all 20, show “All targets cleared” and keep flying available.
+intact props and future collisions. Select the first remaining entry in order. After all 22, show “All targets cleared” and keep flying available.
 Save cleared IDs with the wallet. Confirming a garage reset reopens every target,
 selects the advance scout and makes each first-clear bonus available once again. Undo
 restores the prior clears and selects the first remaining target. Clear stale
@@ -90,22 +92,24 @@ first uncleared site after practice without replaying an award.
 
 ## Checks
 
-The simulation includes [the five commander sites](ground-campaign.md). A human playthrough of all 20 remains open.
+The simulation includes [the five commander sites](ground-campaign.md). A human playthrough of all 22 remains open.
 
-- [x] Place all 20 sites on dry land and leave the source terrain unchanged.
+- [x] Place all 22 sites on dry land and leave the source terrain unchanged.
 - [x] Verify live contact and near misses at baseline and with Radius.
 - [x] Preserve the original roads, first prop, runway and hangar bay checks.
 - [x] Check the 60 Hz island simulation without a paid reward. The five vehicle caps
-  should each support range for at least the 350 m, 1.06 km, 4.54 km, 15.5 km and
-  50 km milestones respectively. This checks the game distance scale only.
+  should each support range for at least the 350 m, 1.06 km, 3 km, 7 km and
+  12 km milestones respectively. This checks the game distance scale only.
 - [x] Fly the opening sequence at 60 Hz with a test-only virtual stick and finite fuel. Check every marker’s moving or static contact volume separately. Keep obstructed approaches playable by clearing buildings over multiple launches. Verify that a collapsed lot leaves rubble and that a later flight can pass above it.
 - [x] Check the [campaign clock](campaign-pacing.md) with four vehicle purchases and both reward paths.
 
 ## 12 km course
 
-Use the 4× island, a 10,400 m launch Z and 20 distinct objectives in strictly increasing launch range. Follow the scout, tank and radar with one delivery truck, its barracks, Rusk’s village tower and a more distant radar. Visit each of eleven cities once. Expand the districts with staggered outer blocks and link their avenues by paved roads. Keep the last kilometre around the fortress clear and level its inner 900 m. Move compatible revision 3 scars to revision 4.
+Use the 4× island, a 10,400 m launch Z and 22 distinct objectives in strictly increasing launch range. Follow the scout, tank and radar with one delivery truck, its barracks, Rusk’s village tower and a more distant radar. Visit each of eleven cities once. Expand the districts with staggered outer blocks and link their avenues by paved roads. Keep the last kilometre around the fortress clear and level its inner 900 m. Carry matching scars from earlier maps into revision 5, including the moved barracks.
 
 ## Changelog
+
+- Added the five-tank column and Iron Gate, moved the early truck and barracks, removed Northgate protection and updated save migration.
 
 - 2026-12-19 — Grouped missions by region and recorded exceptions to direct and area credit.
 
