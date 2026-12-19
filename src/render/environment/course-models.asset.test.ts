@@ -8,6 +8,8 @@ const size = {
   Radar: [18, 19, 16],
   Barracks: [94, 12, 72],
   Hangar: [570, 26, 170],
+  RunwayExtension: [1100, 0.1, 170],
+  Maintenance: [78, 24, 48],
   JetA: [15, 6, 22],
   JetB: [15, 6, 22],
   DefenceSystem: [16, 10, 16],
@@ -92,4 +94,25 @@ it('fits both jets in the open hangar and keeps the runway inside the graded sit
     expect(floor!.point.y).toBeLessThanOrEqual(offset.y);
   }
   expect(model('JetA').geometry).not.toBe(model('JetB').geometry);
+});
+
+it('extends both runway ends and keeps the only thresholds outside the fortress strip', () => {
+  const extension = model('RunwayExtension');
+  const hangar = model('Hangar');
+  const top = (mesh: Mesh, x: number, z: number) =>
+    new Raycaster(new Vector3(x, 40, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0]?.point.y;
+  for (const sign of [-1, 1]) {
+    expect(top(extension, sign * 284, 112)).toBeUndefined();
+    expect(top(extension, sign * 285.01, 108)).toBeCloseTo(top(hangar, sign * 284.99, 108)!, 3);
+    expect(top(extension, sign * 549, 112)).toBeDefined();
+    expect(top(extension, sign * 551, 112)).toBeUndefined();
+    expect(top(hangar, sign * 263, 96.4)).toBeLessThan(0.04);
+    expect(top(extension, sign * 528, 96.4)).toBeGreaterThan(0.05);
+    for (let z = 0; z <= 112; z += 4) expect(top(extension, sign * 410, z)).toBeDefined();
+  }
+  const shed = model('Maintenance');
+  expect(top(shed, 30, 0)).toBeGreaterThan(15);
+  for (const x of [-8, 0, 8]) {
+    for (const z of [-6, 5, 16]) expect(top(shed, x, z)).toBeLessThanOrEqual(0.1);
+  }
 });

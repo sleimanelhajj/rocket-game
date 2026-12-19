@@ -11,6 +11,12 @@
 | Depends on | [terrain-authoring](terrain-authoring.md), [island-environment](island-environment.md), [renderer](renderer.md), [asset-pipeline](asset-pipeline.md) |
 | Owner files | `src/sim/world/heightfield.ts`, `src/render/environment/terrain-detail.ts`, `src/render/environment/terrain-detail.test.ts`, `src/render/environment/terrain-pebbles.ts`, `src/render/environment/terrain-pebbles.test.ts`, `src/render/environment/island-environment.ts`, `src/render/environment/deferred-terrain.test.ts`, `src/config/terrain-material.ts`, `src/render/environment/terrain-layers.ts`, `src/render/environment/terrain-layers.test.ts`, `src/render/environment/terrain-smooth-geometry.ts`, `src/render/environment/terrain-smooth-geometry.test.ts`, `src/render/environment/terrain-material.ts`, `src/render/environment/detail-normal.ts`, `src/render/environment/detail-normal.test.ts`, `src/render/environment/texture-stats.ts`, `src/render/environment/texture-stats.test.ts`, `src/render/environment/terrain-anti-tiling.ts`, `src/render/environment/terrain-anti-tiling.test.ts`, `public/assets/textures/terrain/*`, `assets-src/textures/`, `src/sim/world/target-course.ts` |
 
+## Distant limestone visibility
+
+Use the camera matrices from the vegetation update to hide the mesh before Three collects the render list. Leave a margin for impact shake and speed effects. Recheck visibility on every environment update, including replays and camera-only changes, without another transform update. Select azimuth sectors with the final render camera. WebGPU should never receive an empty draw for this range.
+
+Before drawing the outer range, skip all sectors only when the current perspective view cannot reach the relief's elevation band. Include the whole ring mesh, camera roll, off-centre projections and camera shake. Retain the horizon sector selection and restore it on the next visible frame. An overhead view from sufficient altitude can still see the mountains. Keep the full range for unsupported or degenerate projections. The material and draw order stay unchanged. Check visibility with `src/render/environment/terrain-countryside.test.ts`.
+
 ## 1. Purpose
 Replace the flat-colour ground with **real photo textures** (sand, grass, rock, snow) blended by height and slope,
 so the Blender island reads as real terrain from the air. Shape and collision are untouched (refinement in code only).
@@ -135,6 +141,8 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+
+- 2026-12-19 — Omit the distant mountain draw entirely when the view misses its full elevation band, including the maximum shake margin. Verified views at sea level, on the horizon and at altitude. Owner files include `src/render/environment/{highland-sky-range,island-environment,island-environment.test,terrain-countryside.test}.ts`.
 - 2026-12-19 — Switched Low to indexed terrain with baked layer colours in `terrain-mesh.ts`. Added fine and broad surface variation in `material-factory.ts`. Tested shared vertices, skirt colour and LOD continuity in `terrain-geometry.test.ts`.
 - 2026-12-19 — Add inexpensive surface grain on Low. Owner files include `src/render/materials/material-factory.ts` and `src/render/environment/crater-geometry.test.ts`.
 - 2026-12-15 — Implemented native gradients, normalized layer blending and upland tints. Checked the shared-vertex test and the flight view.

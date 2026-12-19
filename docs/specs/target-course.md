@@ -5,17 +5,17 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course art](course-art.md), [Career](career.md), [Distance Run](arc-run.md), [HUD](hud.md) |
-| Owner files | `src/game/{campaign-save,map-migration.test}.ts`, `src/sim/world/{command-posts,city-sites}.test.ts`, `src/config/{target-course,campaign-regions,campaign-regions.test}.ts`, `src/game/campaign-pacing.test.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,island-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
+| Owner files | `src/game/{campaign-save,campaign-save.test,map-migration.test}.ts`, `src/sim/world/{command-posts,city-sites}.test.ts`, `src/config/{airfield,target-course,campaign-regions,campaign-regions.test}.ts`, `src/game/campaign-pacing.test.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,island-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,airfield-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
 
 ## Course
 
 One active objective at a time. The next uncleared entry in the following order
 becomes active. Keep all active IDs stable. Drop retired IDs when reading old saves. Map revision 5 translates known building damage and tree strikes on earlier maps, including reset backups.
 
-Group the first 16 rows in fours and the last six together by course order, independent of save ID. The five regions are Launch valley, Western approaches, Highland cities, Northern airfield and Fortress coast.
+Assign missions 1–4, 5–8, 9–12, 13–17 and 18–23 to Launch valley, Western approaches, Highland cities, Northern airfield and Fortress coast respectively. The region boundaries use stable start IDs.
 
 Lead with the scout, tank, radar and valley truck. Follow with larger sites and commanders directing the army’s attack on our launch site.
-The final base requires the fifth vehicle in career play and uses a dedicated Headquarters model with a 78 × 26 × 48 m game box. See [Last stand](last-stand.md) for its special completion rules. The 22 first-clear awards total $2,110. The last three require Sarmat. See [Endgame](endgame.md).
+The final base requires the fifth vehicle in career play and uses a dedicated Headquarters model with a 78 × 26 × 48 m game box. See [Last stand](last-stand.md) for its special completion rules. The 23 first-clear awards total $2,222. The last three require Sarmat. See [Endgame](endgame.md).
 Coordinates are fictional game offsets on Island 01, measured in metres from the pad.
 
 | Save ID | Objective | Model | East | North | First clear ($) |
@@ -35,6 +35,7 @@ Coordinates are fictional game offsets on Island 01, measured in metres from the
 | 20 | Bracken headquarters | Command | 1302 | 6568 | 90 |
 | 38 | Major Corvin · Dunrock | Safehouse | -1410 | 7226 | 100 |
 | 7 | Airfield hangar | Hangar | 0 | 8000 | 110 |
+| 44 | Maintenance hangar | Hangar | 410 | 8000 | 112 |
 | 24 | Northgate command center | Command | -1582 | 8444 | 115 |
 | 39 | Prefect Soren · Glenhaven | Safehouse | 1626 | 8936 | 130 |
 | 40 | General Veyr · Alderwick | Safehouse | 1582 | 9936 | 165 |
@@ -49,6 +50,10 @@ Keep the first two sites at pad height where the shared grid overlaps. Keep
 later slope transitions clear of both sites. Keep Play, the pad,
 sea and shore intact.
 Keep plant and stone placement clear of buildings, runway and the marked road.
+
+Grade a single level runway covering X ±550 and Z −40 to +140, plus a clearance margin, relative to site 7. Place mission 16 (ID 44, Maintenance briefing) on the same surface. Use the shared Hangar model category for effects, with a 78 × 24 × 48 maintenance shed. Both doors face +Z. Site 7 has two bays with JetA at X −18 and JetB at X +18. Site 44 has a single centred JetB. All three aircraft sit at local Y 0.1 and Z 5. Sweep aircraft, side walls, door frames and rear walls as part of the parent objective. Keep door openings and the original open roof bays passable. Catch crossings through the maintenance roof. Empty runway pavement grants no direct hit. Once reduced to rubble, both sites use only their low remaining footprint. A descending flight cannot strike an absent truss, roof or jet.
+End the Dunrock road grade before the western runway edge. Keep the final link level as it meets the apron. The maintenance shed's central roof slot and rear service opening remain passable above the aircraft and below the crane.
+When only one parked aircraft is destroyed, use its [saved wreck](building-damage.md) for low contact. Keep the untouched bay and its aircraft active.
 The [scout](scout.md) and [valley truck](truck-motion.md) move with flight time.
 The paved approach continues to the existing barracks. Markers, scenery,
 replay and contacts share the same pose at each instant. Clearing a truck
@@ -81,7 +86,7 @@ still earn the normal distance pay. They earn no target bonus.
 On contact play the rocket burst and a separate prop burst. Break the main building
 into scattering rubble at the barracks, hangar and Headquarters. Leave neighbouring props playable.
 Keep the completed name in results. Remove its ID from the list, marker, visible
-intact props and future collisions. Select the first remaining entry in order. After all 22, show “All targets cleared” and keep flying available.
+intact props and future collisions. Select the first remaining entry in order. After all 23, show “All targets cleared” and keep flying available.
 Save cleared IDs with the wallet. Confirming a garage reset reopens every target,
 selects the advance scout and makes each first-clear bonus available once again. Undo
 restores the prior clears and selects the first remaining target. Clear stale
@@ -92,9 +97,9 @@ first uncleared site after practice without replaying an award.
 
 ## Checks
 
-The simulation includes [the five commander sites](ground-campaign.md). A human playthrough of all 22 remains open.
+The simulation includes [the five commander sites](ground-campaign.md). A human playthrough of all 23 remains open.
 
-- [x] Place all 22 sites on dry land and leave the source terrain unchanged.
+- [x] Place all 23 sites on dry land and leave the source terrain unchanged.
 - [x] Verify live contact and near misses at baseline and with Radius.
 - [x] Preserve the original roads, first prop, runway and hangar bay checks.
 - [x] Check the 60 Hz island simulation without a paid reward. The five vehicle caps
@@ -105,9 +110,13 @@ The simulation includes [the five commander sites](ground-campaign.md). A human 
 
 ## 12 km course
 
-Use the 4× island, a 10,400 m launch Z and 22 distinct objectives in strictly increasing launch range. Follow the scout, tank and radar with one delivery truck, its barracks, Rusk’s village tower and a more distant radar. Visit each of eleven cities once. Expand the districts with staggered outer blocks and link their avenues by paved roads. Keep the last kilometre around the fortress clear and level its inner 900 m. Carry matching scars from earlier maps into revision 5, including the moved barracks.
+Use the 4× island, a 10,400 m launch Z and 23 distinct objectives in strictly increasing launch range. Follow the scout, tank and radar with one delivery truck, its barracks, Rusk’s village tower and a more distant radar. Visit each of eleven cities once. Expand the districts with staggered outer blocks and link their avenues by paved roads. Keep the last kilometre around the fortress clear and level its inner 900 m. Carry matching scars from earlier maps into revision 5, including the moved barracks.
 
 ## Changelog
+
+- 2026-12-19 — Added low collision for previously destroyed aircraft and hangars. Checked open approaches, roof openings, clear IDs and two separate partial strikes.
+
+- 2026-12-19 — Added mission 16 at the maintenance hangar and kept the previous save IDs. Revision 6 preserves progression for earlier careers already past Northgate. Extended the level runway and adjusted the Dunrock approach. Verified aircraft hits, passable openings and swept roof contacts.
 
 - Added the five-tank column and Iron Gate, moved the early truck and barracks, removed Northgate protection and updated save migration.
 

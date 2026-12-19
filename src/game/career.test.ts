@@ -205,7 +205,8 @@ describe('career completion bonuses', () => {
     const completedIds = Array.from({ length: 30 }, (_, i) => i + 1);
     values.set(key, JSON.stringify({ version: 3, vehicle: 4, completedIds, cash: 42 }));
     const store = createCareerStore();
-    expect(store.completedIds.value).toHaveLength(15);
+    expect(store.completedIds.value).toHaveLength(16);
+    expect(store.completedIds.value).toContain(44);
     expect(store.completedIds.value).not.toContain(29);
     expect(store.career.value.cash).toBe(42);
     const open = TARGETS.filter((t) => !clearedCourseIds(store.completedIds.value).includes(t.id));

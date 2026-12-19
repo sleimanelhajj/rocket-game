@@ -72,7 +72,7 @@ it('migrates reset backups and marks subsequent saves without changing wallet ve
   });
   const store = createCareerStore();
   expect(store.undoReset()).toBe(true);
-  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 5, cash: 321 });
+  expect(JSON.parse(raw)).toMatchObject({ version: 4, mapRevision: 6, cash: 321 });
   expect(store.resetProgress()).toBe(true);
   const reloaded = createCareerStore();
   expect(reloaded.undoReset()).toBe(true);
@@ -109,7 +109,7 @@ it('translates the previous 30 km map without restoring retired vehicles', () =>
     damage: [[buildingKey(-1650 - 76, 21900 + 164), previous]],
   });
   expect(data.damage.get(moved)).toEqual({ ...translated, full: false });
-  expect(data.completedIds).toEqual([1, 30]);
+  expect(data.completedIds).toEqual([1, 44, 30]);
 });
 
 it('translates revision 3 scars while dropping retired objectives', () => {

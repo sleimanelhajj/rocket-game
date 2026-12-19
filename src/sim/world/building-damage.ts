@@ -1,5 +1,6 @@
 /** Saved impact patterns, independent of streaming and camera state. See building-damage.md. */
 import { civilianPlots, plotBuildings, STRUCTURE_BOXES } from '@/config/civilian-sites';
+import { HANGAR_ID, MAINTENANCE_ID, jetKey, parkedJets, reachedJet } from '@/config/airfield';
 import { citySites, CITY_BOXES, type CitySite } from '@/config/city-sites';
 import { dressVillage } from '@/config/village-dressing';
 import type { CourseTarget } from '@/config/target-course';
@@ -66,13 +67,19 @@ export function recordStrike(
   ];
 }
 
+const aircraftKeys = new Set(
+  [HANGAR_ID, MAINTENANCE_ID].flatMap((id) => parkedJets(id).map((jet) => jetKey(id, jet))),
+);
+
 export function readDamage(raw: unknown): DamageMap {
   if (!Array.isArray(raw)) return NO_DAMAGE;
   const out = new Map<string, BuildingDamage>();
   for (const pair of raw.slice(0, 8192)) {
     if (!Array.isArray(pair)) continue;
     const [key, hit] = pair;
-    if (typeof key !== 'string' || !/^(target:\d{1,2}|-?\d{1,7}:-?\d{1,7})$/.test(key) || !hit) continue;
+    if (typeof key !== 'string' || !hit) continue;
+    if (aircraftKeys.has(key) ? hit.full !== true : !/^(target:\d{1,2}|-?\d{1,7}:-?\d{1,7})$/.test(key))
+      continue;
     const { x, y, z, radius, power, full } = hit;
     if (validStrike(hit) && typeof full === 'boolean') out.set(key, { x, y, z, radius, power, full });
   }
@@ -130,11 +137,27 @@ export function damageAfter(
         ? d / radius < 0.36 && radius >= Math.hypot(dx, dz) + Math.min(box[0], box[2]) * 0.3
         : fullyBroken(d / radius, dy, box, radius, power));
     (next ??= new Map(previous)).set(key, { x: at.x, y: at.y, z: at.z, radius, power, full });
+    return full ? undefined : next;
   }
   for (const t of world.targets ?? []) {
     if (t.id === 43) continue;
-    if (t.model === 'Barracks' || t.model === 'Hangar' || t.model === 'Headquarters')
-      affect(t, t.size, 0, 'target:' + t.id, true, hit?.id === t.id);
+    if (t.model === 'Radar' && hit?.id === t.id) {
+      const key = 'target:' + t.id;
+      if (!previous.has(key))
+        (next ??= new Map(previous)).set(key, { x: at.x, y: at.y, z: at.z, radius, power, full: true });
+      continue;
+    }
+    if (t.model !== 'Barracks' && t.model !== 'Hangar' && t.model !== 'Headquarters') continue;
+    const partial = affect(t, t.size, 0, 'target:' + t.id, true, hit?.id === t.id);
+    if (!partial || t.model !== 'Hangar') continue;
+    for (const jet of parkedJets(t.id)) {
+      const key = jetKey(t.id, jet);
+      if (
+        !previous.has(key) &&
+        reachedJet(at.x - t.x - jet.x, at.y - t.y - jet.y, at.z - t.z - jet.z, radius)
+      )
+        partial.set(key, { x: at.x, y: at.y, z: at.z, radius, power, full: true });
+    }
   }
   if (world.source === 'authored' && world.halfExtent >= 20000) {
     for (const site of citySites(world)) {
@@ -170,5 +193,12 @@ export function damageAfter(
 
 export function damagedTarget(t: CourseTarget, damage: DamageMap): CourseTarget {
   const key = t.model === 'Safehouse' || t.model === 'Command' ? buildingKey(t.x, t.z) : 'target:' + t.id;
-  return damage.get(key)?.full ? { ...t, size: [t.size[0], RUBBLE_HEIGHT, t.size[2]] } : t;
+  if (damage.get(key)?.full) return { ...t, size: [t.size[0], RUBBLE_HEIGHT, t.size[2]] };
+  if (t.model === 'Hangar') {
+    const wreckedJets = parkedJets(t.id)
+      .filter((jet) => damage.has(jetKey(t.id, jet)))
+      .map((jet) => jet.model);
+    if (wreckedJets.length) return { ...t, wreckedJets };
+  }
+  return t;
 }

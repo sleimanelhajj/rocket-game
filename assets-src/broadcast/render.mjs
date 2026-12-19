@@ -64,6 +64,7 @@ try {
       'DefenceSystem',
       'DefenceBattery',
       'Hangar',
+      'Maintenance',
       'JetA',
       'JetB',
       'Headquarters',

@@ -159,7 +159,15 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 
 Feather detail from 32 to 57 m off the centre of the working pad. Avoid an obvious ring of matching cutouts. Grass at the nearest limit keeps 35% height, reaching full variation at 57 m. Blend normals 68% toward the sky on grass only. Use a 50% distance fade on grass and keep shrub falloff unchanged. High uses full trees within 148 m.
 
+## Avoid redundant meadow work
+
+**Status** Implemented and tested · Owner files `src/render/environment/{ground-cover,ground-cover.test,scatter,scatter.test}.ts`.
+
+A camera-only change can recull grass and change its detail. Reuse the view-independent shrub batches when the focus, cells and models stay fixed. Refill every kind after a move, new cell, world swap, altitude return or model change. Reuse the fixed pad-edge height multiplier per plant. Preserve density, placement, wind and damage. [Scatter](scatter.md) uses immutable root identity for tree and rock batches.
+
 ## Changelog
+
+- 2026-12-19 — Avoid redundant meadow work.
 
 - 2026-12-19 — Kept the camera sightline clear in replay without masking fallen trees around the contact point.
 - 2026-12-19 — Calibrated the foliage shader against the bundled pine, broadleaf and grass midtones. Increased diffuse fill for open meadow plants. Added regression checks in `wind.test.ts`.

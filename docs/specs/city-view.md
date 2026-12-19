@@ -21,11 +21,25 @@ Request the packed city kit asynchronously within 7,400 m. Show one distant batc
 
 ## 12 km course
 
-Render the staggered blocks with their own kerbs and crossings. Draw a textured, terrain-conforming strip for each link to the next city. Stream each link with its owning district. Share the asphalt texture across all links and release it when the city view closes.
+Render the staggered blocks with their own kerbs and crossings. Draw a textured, terrain-conforming strip for each link to the next city. Stream each link with its owning district. Use the [scene asphalt map](course-art.md) across all links and release the city's share when the city view closes.
+
+Keep streamed groups attached so late garden batches and changes to tree damage can still reach them. Skip automatic world matrix traversal below hidden districts and hidden detail tiers. Re-enter with current transforms and damage. Reuse façade choices for an unchanged focus and blast radius, and pedestrian matrices for unchanged time and impact state. Allow damage, resets, moving walkers, active blasts and backwards replay seeks to update independently.
 
 Draw the pavement and parks only in occupied blocks. Follow the individual street spans to avoid floating markings.
 
+## Headquarters blackout
+
+On a direct clear of the Bracken or Stonecross CityHQ, reserve the first detailed fracture for the matching Pinnacle instance. Carry its identity through partial damage. Keep splash hits, other towers, ordinary Command targets and already demolished lots on their existing paths.
+
+Light the glazing in warm ivory (#ffeaab) on contact, including in daylight. Use one temporary unlit, depth-tested draw with a one-unit polygon offset toward the camera and no fog. Reuse the moving fracture positions. The two blue glazing colours have linear red below 0.2 and consecutive linear RGB channel increases over 0.025. Group their triangles by centroid into 42 four-metre floors below the crown at 168 m. Turn floors dark in order from roof to lobby, first at 0.15 s and last at 0.75 s. Let the exterior fall progressively behind that blackout from 0.25 to 0.85 s. Use the existing impact clock and retain rubble and the existing saved damage rules.
+
+Check both authored targets, absence on splash, visible lower lights after upper lights go dark, full blackout before settlement, replay reconstruction, disposal and reset. Owners include `src/render/environment/{city-view,scenery-impact,settled-buildings,headquarters-lights,headquarters-lights.test}.ts`.
+
 ## Changelog
+
+- 2026-12-19 — Implemented the CityHQ blackout and [progressive collapse](signature-collapse.md). Tested both authored lots through live and replay effects. The top lit floor fell from 168 m to 84 m at 0.45 s, then all lights went out. Checked splash exclusion, partial damage, prior demolition, settled rubble, disposal and backward seeks.
+
+- 2026-12-19 — Implemented visibility-aware matrix updates and reuse during stationary views. In `src/render/environment/city-view.test.ts`, ten hidden frames previously called `updateMatrixWorld` 30 times across the near tower, distant tower and streets. The same check now counts zero. Over ten frozen visible frames, the pedestrian matrix buffer version increment fell from ten to zero. Verified re-entry, damage restoration, impact and reverse playback.
 
 - 2026-12-19 — Verified the portal-only omission in Basic and Full. Retained street life in standalone.
 

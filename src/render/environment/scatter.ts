@@ -3,7 +3,15 @@
  * (vegetation-models.ts). Trees: full model near the focus, crossed-card stand-in beyond (vegetation.md §3.1).
  * Spec: docs/specs/scatter.md.
  */
-import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three/webgpu';
+import {
+  Color,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type PerspectiveCamera,
+} from 'three/webgpu';
 import { SCATTER_CONFIG, SCATTER_LEVELS, type ScatterConfig, type ScatterKind } from '@/config/scatter';
 import { VEGETATION_CONFIG, VEGETATION_LEVELS } from '@/config/vegetation';
 import type { GraphicsQualitySettings, VegetationLevel } from '@/config/graphics';
@@ -32,7 +40,11 @@ const CASTER_RADIUS_M = 185;
 const STREAM_BATCH = 6;
 
 /** One InstancedMesh per model part per batch, reused across refills. */
-function createPartMeshes(parts: readonly ModelPart[], capacity: number, castShadows: boolean): InstancedMesh[] {
+function createPartMeshes(
+  parts: readonly ModelPart[],
+  capacity: number,
+  castShadows: boolean,
+): InstancedMesh[] {
   return parts.map((part) => {
     const mesh = new InstancedMesh(part.geometry, part.material, capacity);
     mesh.count = 0;
@@ -44,7 +56,24 @@ function createPartMeshes(parts: readonly ModelPart[], capacity: number, castSha
   });
 }
 
-function fillMeshes(meshes: InstancedMesh[], instances: readonly ScatterInstance[], colorJitter: number): void {
+// Each batch receives a new, ordered list of immutable tile roots. Keep only its
+// last list, so inactive tiles and disposed batches can be collected.
+const lastRoots = new WeakMap<InstancedMesh[], readonly ScatterInstance[]>();
+
+function fillMeshes(
+  meshes: InstancedMesh[],
+  instances: readonly ScatterInstance[],
+  colorJitter: number,
+): void {
+  if (!meshes.length) return;
+  const previous = lastRoots.get(meshes);
+  if (
+    previous?.length === instances.length &&
+    meshes[0]!.visible === instances.length > 0 &&
+    instances.every((root, i) => root === previous[i])
+  )
+    return;
+  lastRoots.set(meshes, instances);
   if (!instances.length) {
     for (const mesh of meshes) {
       mesh.count = 0;
@@ -100,7 +129,11 @@ interface ScatterDesign {
 }
 
 function fillDesign(
-  design: ScatterDesign, focus: FocusPoint, lod: number, jitter: number, view: VegetationView,
+  design: ScatterDesign,
+  focus: FocusPoint,
+  lod: number,
+  jitter: number,
+  view: VegetationView,
 ): number {
   const near: ScatterInstance[] = [];
   const far: ScatterInstance[] = [];
@@ -157,7 +190,10 @@ export function createScatterLayer(
   let drawn = 0;
   let canopy: ReturnType<typeof createDistantCanopy> | undefined;
   // All species share a ceiling, even when the layer only draws a subset of the models.
-  const maxPlacementM = Math.max(...SCATTER_CONFIG.kinds.map((k) => k.maxHeightM), ...cfg.kinds.map((k) => k.maxHeightM));
+  const maxPlacementM = Math.max(
+    ...SCATTER_CONFIG.kinds.map((k) => k.maxHeightM),
+    ...cfg.kinds.map((k) => k.maxHeightM),
+  );
   // Jittered roots can extend beyond their source tile by one cell on either axis.
   const tileOverhangM = Math.SQRT2 * Math.max(0, ...cfg.kinds.map((k) => k.spacingM));
   let pendingFrames = 0;
@@ -226,8 +262,12 @@ export function createScatterLayer(
     const lv = profile();
     if (!models || lv.density <= 0) return;
     const excess = Math.max(0, focus.y - world.seaLevel - maxPlacementM);
-    const overhead = !!world.targets?.length && level !== 'low' && models.has('Tree_Pine_B')
-      && focus.y > world.seaLevel + 180 && focus.y < world.seaLevel + 6920;
+    const overhead =
+      !!world.targets?.length &&
+      level !== 'low' &&
+      models.has('Tree_Pine_B') &&
+      focus.y > world.seaLevel + 180 &&
+      focus.y < world.seaLevel + 6920;
     if (overhead) {
       canopy ??= createDistantCanopy(group);
       canopy.update(world, focus);
@@ -242,7 +282,9 @@ export function createScatterLayer(
       return;
     }
     group.visible = true;
-    const moved = filledAt ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z) : Infinity;
+    const moved = filledAt
+      ? Math.hypot(focus.x - filledAt.x, focus.y - filledAt.y, focus.z - filledAt.z)
+      : Infinity;
     if (coveredAt && moved < cfg.refreshMoveM) {
       if (changedView) drawSelection();
       return;
@@ -293,8 +335,12 @@ export function createScatterLayer(
       for (const design of designs) design.selected.length = 0;
       for (const p of picked) {
         if (p.kind !== k.kind) continue;
-        const index = designs.length === 6 ? treeDesign(p, world.seaLevel)
-          : designs.length > 1 && alternateTree(p) ? 1 : 0;
+        const index =
+          designs.length === 6
+            ? treeDesign(p, world.seaLevel)
+            : designs.length > 1 && alternateTree(p)
+              ? 1
+              : 0;
         designs[index]?.selected.push(p);
       }
     }
@@ -310,7 +356,8 @@ export function createScatterLayer(
     const lv = profile();
     if (!models || lv.density <= 0) return;
     for (const k of cfg.kinds) {
-      const parts = (name: string | undefined): readonly ModelPart[] => (name ? (models?.get(name) ?? []) : []);
+      const parts = (name: string | undefined): readonly ModelPart[] =>
+        name ? (models?.get(name) ?? []) : [];
       const make = (name: string, standIn?: string): ScatterDesign => {
         const capacityLimit = models?.has('Tree_Pine_E') ? 1024 : SCATTER_LEVELS[level].maxInstances;
         const far = createPartMeshes(parts(standIn), capacityLimit, false);
@@ -323,7 +370,9 @@ export function createScatterLayer(
         const cellM = (2 * VEGETATION_LEVELS[level].lodDistanceM) / side;
         // One tree per placement grid square, including a straddling square at either edge.
         const capacity = far.length ? (Math.ceil(cellM / k.spacingM) + 2) ** 2 : capacityLimit;
-        const near = Array.from({ length: side ** 2 }, () => createPartMeshes(parts(name), capacity, lv.castShadows));
+        const near = Array.from({ length: side ** 2 }, () =>
+          createPartMeshes(parts(name), capacity, lv.castShadows),
+        );
         group.add(...near.flat(), ...far, ...shadowed);
         return { near, far, shadowed, selected: [] };
       };

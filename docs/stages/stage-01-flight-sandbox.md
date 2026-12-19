@@ -12,11 +12,15 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 | Opening and narration | [Film](../specs/opening-film.md), [audio](../specs/broadcast-audio.md) | assets-src/broadcast/, assets-src/audio/, src/game/intro.ts |
 | Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
-| 22 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| 23 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| Runway, two hangars and three aircraft | [Maintenance](../specs/maintenance-bay.md), [films](../specs/airfield-films.md) | assets-src/blender/course_maintenance.py, assets-src/broadcast/airfield.js, src/config/{airfield,mission-media}.ts, src/render/environment/airfield-view.ts |
+| Landmark destruction and camera | [Sequences](../specs/signature-collapse.md), [damage](../specs/building-damage.md) | src/render/environment/{signature-collapse,headquarters-lights}.ts, src/render/camera/signature-impact.ts |
 | Regions and flight guidance | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/flight-guidance.ts |
 | Optional gold routes | [Rewards](../specs/sky-rings.md), [hoops](../specs/ring-view.md) | src/sim/sky-rings.ts, src/render/environment/sky-rings.ts, src/game/{arc-session,career}.ts, src/ui/hud/career-hud.tsx |
 | Airfield and Iron Gate | [Challenge](../specs/base-defence.md), [flyby](../specs/base-defence-view.md) | src/sim/{arc-run,base-defence}.ts, src/render/environment/base-defence-view.ts, src/ui/screens/flight-guidance.ts |
-| Approach and contact sound | [Whistle](../specs/approach-sound.md), [mixer](../specs/run-audio.md) | src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts |
+| Five approach whistles and contact sound | [Whistle](../specs/approach-sound.md), [mixer](../specs/run-audio.md) | src/game/{app,approach-cue,approach-sound,run-audio,run-audio-mixer}.ts |
+| Workshop purchases | [Screens](../specs/screens.md) | src/ui/screens/{garage.tsx,garage.css,payload.tsx,flight-guidance.ts} |
+| Rendering cost | [Measurements](../specs/performance.md), [terrain](../specs/terrain-lod.md), [vegetation](../specs/vegetation.md) | src/render/environment/{terrain-lod-mesh,terrain-overview,highland-sky-range,city-view,road-surface,scatter,ground-cover}.ts |
 | Persistent terrain deformation | [Impact craters](../specs/impact-craters.md) | src/sim/world/craters.ts, src/render/environment/{crater-geometry,terrain-lod-mesh}.ts, src/game/arc-session.ts |
 | City builder and destruction sandbox | [Play modes](../specs/play-modes.md) | src/config/sandbox-layout.ts, src/game/arc-session.ts, src/render/environment/sandbox-view.ts, src/ui/screens/play-modes.tsx |
 | Mission previews and finale | [Island offensive](../specs/island-offensive.md) | src/game/arc-session.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
@@ -25,13 +29,29 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 | Replay | [Timeline](../specs/flight-presentation.md), [impact](../specs/replay-impact.md) | src/game/{app,flight-presentation,replay-impact}.ts, src/render/camera/replay-impact.ts, src/render/effects/{rocket-effects,ground-impact}.ts, src/ui/hud/flight-options.css |
 | Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md), [ads](../specs/portal-ads.md) | src/config/distribution.ts, scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
 | Final missions and voice | [Endgame](../specs/endgame.md), [Voss](../specs/boss-radio.md) | src/game/{app,intro,endgame-session.test}.ts, assets-src/audio/boss_radio.py |
-| Submission | [Basic review](../specs/release-review.md) | scripts/runtime-delivery.ts, src/config/mission-media.ts |
+| Submission | [Basic review](../specs/release-review.md), [assets](../specs/asset-review.md), [content](../specs/content-review.md) | scripts/runtime-delivery.ts, src/config/mission-media.ts, assets/CREDITS.md |
 
 ## Verification
 
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 2026-12-19 · Release cleanup
+
+Restored the two-frame offline [briefing preview](../specs/airfield-films.md) and checked the active [screens](../specs/screens.md), [HUD](../specs/hud.md) and [session](../specs/game-composition.md) instructions against the shipped modes. Keep generated previews, review packages, local paths and capture logs outside source control. The [submission review](../specs/release-review.md) stays local until authorized.
+
+### 2026-12-19 · Airfield expansion and landmark destruction
+
+The runway now spans 1.1 km. Mission 15 has two parked aircraft. Mission 16 uses a maintenance shed 410 m east with one aircraft, a crane, service deck and tool cabinets. Each has a three-second briefing and its own damage history. The [career migration](../specs/map-migration.md) preserves completed campaigns, cash and the reset backup. The final three missions now occupy slots 21–23.
+
+Full hits topple radar dishes, eject hangar doors ahead of collapsing roofs and extinguish headquarters windows from the top down. The live and Chase cameras hold for 0.75 s. Checked the radar, both hangars and Bracken headquarters in Chrome with saved test careers. Full validation passed 1,383 tests, type checking, lint and three local production builds. The [timing model](../specs/campaign-pacing.md) gives 27.84 minutes unaided and 24.85 with eight videos. These are estimates. The [scout review](../specs/content-review.md) leaves mission 1 intact pending feedback. Portal testing remains on hold.
+
+### 2026-12-19 · Workshop, fleet sound and flight rendering
+
+Each rocket gets a distinct approach whistle, with increasing energy across the fleet. Continuous replay follows the recorded vehicle. The next rocket and nuclear warhead have prominent pinned actions with locked, saving and ready states. The armed payload has a separate equipped indication. Keep all mission order, payouts and thresholds unchanged.
+
+The [local comparison](../specs/performance.md) reduced average terrain draws from about 129 to 43 per frame. Verified 1,337 browser-game unit and integration tests, five offline audio tests, TypeScript, ESLint, three production builds and local Chrome. The [Basic candidate](../specs/release-review.md) and two new gameplay previews passed local file checks. Commercial provenance and content recommendations are recorded separately. Physical devices and private hosted testing are separate release checks.
 
 ### 2026-12-19 · Flight routes, interception and approach sound
 

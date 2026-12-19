@@ -9,6 +9,7 @@ import { prepareBreakup, SETTLED as SETTLE } from './building-breakup';
 import { rubbleLayer } from './rubble-layer';
 import { warmFracturePhysics } from './collapse-world';
 import { treeAnimation } from './tree-strikes';
+import { headquartersLights } from './headquarters-lights';
 const MAX_FRAGMENTS = 8;
 const VERTEX_BUDGET = 144_000;
 const hub = new Vector3(0, 84, 5);
@@ -146,7 +147,7 @@ export function createSceneryImpact(scene: Scene) {
     batches.length = debris.length = wires.length = 0;
   }
 
-  function start(at: FocusPoint, radius: number, power: number, directHouse?: number) {
+  function start(at: FocusPoint, radius: number, power: number, directHouse?: number, directHQ?: number) {
     reset();
     strength = power;
     centre.copy(at);
@@ -169,11 +170,20 @@ export function createSceneryImpact(scene: Scene) {
     });
     const close = batches
       .filter((b) => b.kind === 'building')
-      .flatMap((batch) => batch.items.map((item) => ({ batch, item })));
-    close.sort((a, b) => a.item.fraction - b.item.fraction);
+      .flatMap((batch) => {
+        const hq = batch.mesh.userData.headquarters;
+        return batch.items.map((item) => ({
+          batch,
+          item,
+          headquarters: directHQ !== undefined && hq?.id === directHQ && hq.index === item.index,
+        }));
+      });
+    close.sort(
+      (a, b) => Number(b.headquarters) - Number(a.headquarters) || a.item.fraction - b.item.fraction,
+    );
     let remaining = VERTEX_BUDGET;
     const layer = rubbleLayer();
-    for (const { batch, item } of close) {
+    for (const { batch, item, headquarters } of close) {
       const source = batch.mesh.geometry;
       if (!source.boundingBox) source.computeBoundingBox();
       const size = source.boundingBox!.getSize(new Vector3());
@@ -182,6 +192,7 @@ export function createSceneryImpact(scene: Scene) {
       const frame = new Matrix4().multiplyMatrices(batch.mesh.matrixWorld, item.original);
       const origin = centre.clone().applyMatrix4(frame.clone().invert());
       const full =
+        headquarters ||
         (item.fraction < 0.36 &&
           batch.mesh.userData.safehouseIndex === item.index &&
           directHouse !== undefined &&
@@ -191,7 +202,14 @@ export function createSceneryImpact(scene: Scene) {
       const cost = source.index?.count ?? source.getAttribute('position').count;
       let detailed = false;
       if (debris.length < MAX_FRAGMENTS && cost <= remaining) {
-        const task = prepareBreakup(source, false, false, 'civilian', debris.length === 0);
+        const task = prepareBreakup(
+          source,
+          false,
+          false,
+          'civilian',
+          !headquarters && debris.length === 0,
+          headquarters ? 'headquarters' : undefined,
+        );
         let result = task.next();
         while (!result.done) result = task.next();
         const breakup = result.value;
@@ -206,12 +224,17 @@ export function createSceneryImpact(scene: Scene) {
           mesh.matrixWorldNeedsUpdate = true;
           mesh.castShadow = mesh.receiveShadow = true;
           mesh.frustumCulled = false;
+          const lights = headquarters ? headquartersLights(mesh) : undefined;
           scene.add(mesh);
           debris.push({
             mesh,
-            dispose: breakup.dispose,
+            dispose() {
+              lights?.dispose();
+              breakup.dispose();
+            },
             update: (time) => {
               mesh.visible = time >= (item.fraction * radius) / frontSpeed(radius);
+              lights?.update(time);
               if (mesh.visible) breakup.update(time, origin.x, origin.z, power, radius, origin.y, full);
             },
           });

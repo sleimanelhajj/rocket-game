@@ -43,10 +43,10 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Gold hoop rendering](specs/ring-view.md) | verified locally | 1 | `src/render/environment/sky-rings.ts` |
 | [Airfield and Iron Gate encounters](specs/base-defence.md) | verified locally | 1 | `src/sim/{base-defence,arc-run}.ts`, `src/game/arc-session.ts`, `src/ui/hud/career-hud.tsx` |
 | [Interceptor flyby](specs/base-defence-view.md) | verified locally | 1 | `src/render/environment/base-defence-view.ts`, `src/game/app.ts` |
-| [Pre-impact whistle](specs/approach-sound.md) | verified locally | 1 | `src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts` |
+| [Five escalating approach whistles for live flight and replay](specs/approach-sound.md) | verified locally | 1 | `src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts` |
 | [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
 | [Sandbox and city editor](specs/play-modes.md) | implemented | 1 | `src/config/{scenarios,sandbox-layout}.ts`, `src/game/arc-session.ts`, `src/ui/screens/play-modes.tsx` |
-| [Portable build, quality selection and streaming](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
+| [Portable build, quality selection and measured frame costs](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
 | [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/config/distribution.ts`, `src/game/{portal,career}.ts` |
 | [CrazyGames video ad eligibility](specs/portal-ads.md) | verified locally | 1 | `src/game/{app,arc-session,portal}.ts`, `src/ui/screens/garage.tsx` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
@@ -72,45 +72,50 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Eleven cities, 2,714 destructible buildings and cross-island roads](specs/city-sites.md) | implemented | 1 | `src/config/city-sites.ts`, `src/sim/world/structure-contact.ts` |
 | [City meshes and Blender skyscrapers](specs/city-art.md) | implemented | 1 | `assets-src/blender/build_city.py`, `public/assets/models/city.glb` |
 | [Pocket parks](specs/city-gardens.md) | implemented | 1 | `src/render/environment/city-gardens.ts` |
-| [District rendering, pedestrians and workshop preview](specs/city-view.md) | implemented | 1 | `src/render/environment/city-{view,walkers}.ts`, `src/ui/screens/target-list.tsx` |
+| [District visibility, stationary pedestrians and workshop preview](specs/city-view.md) | implemented | 1 | `src/render/environment/city-{view,walkers}.ts`, `src/ui/screens/target-list.tsx` |
 | [Terrain refresh and launch preparation](specs/loading-stalls.md) | implemented | 1 | `src/render/environment/terrain-surface.ts`, `src/render/effects/warm-scene.ts` |
 | [Opening film with synchronized radar hit and extended dialogue](specs/opening-film.md) | implemented | 1 | `assets-src/broadcast/`, `src/game/intro.ts`, `scripts/intro.py` |
 | [Marshal Voss narration, vocal tremor and soundtrack](specs/broadcast-audio.md) | implemented | 1 | `assets-src/audio/{narrator,broadcast}.py` |
-| [22 objectives from the scout to the 12 km fortress](specs/target-course.md) | implemented | 1 | `src/config/target-course.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
-| [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
+| [23 objectives from the scout to the 12 km fortress](specs/target-course.md) | implemented | 1 | `src/config/{airfield,target-course}.ts`, `src/sim/world/{target-course,course-roads}.ts`, `src/render/camera/course-marker.ts`, `src/ui/hud/target-marker.tsx` |
+| [Two aircraft hangars and an extended runway](specs/maintenance-bay.md) | implemented | 1 | `assets-src/blender/{build_course_01,course_maintenance}.py`, `src/render/environment/airfield-view.ts` |
+| [Airfield and maintenance briefing films](specs/airfield-films.md) | implemented | 1 | `assets-src/broadcast/{airfield.js,render.mjs}`, `scripts/mission-sound.py`, `src/config/mission-media.ts` |
+| [Radar, hangar and headquarters collapses](specs/signature-collapse.md) | implemented | 1 | `src/render/environment/{building-breakup,signature-collapse,headquarters-lights}.ts`, `src/render/camera/signature-impact.ts` |
+| [Shared road texture, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx` |
 | [Final three missions](specs/endgame.md) | implemented | 1 | `src/game/{arc-session,app,endgame-session.test}.ts`, `src/sim/world/building-damage.ts` |
 | [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/{boss_radio,broadcast,narrator}.py`, `src/game/intro.ts` |
 | [Sandbox terrain and rendering](specs/sandbox-site.md) | implemented | 1 | `src/sim/world/sandbox-site.ts`, `src/render/environment/sandbox-view.ts` |
-| [CrazyGames Basic review](specs/release-review.md) | packaged locally, review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts` |
+| [CrazyGames Basic package and local submission media](specs/release-review.md) | packaged locally, review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts` |
+| [Basic package asset and voice provenance](specs/asset-review.md) | audited, publisher confirmation pending | 1 | `assets/CREDITS.md`, `docs/specs/asset-review.md` |
+| [Content and PEGI review](specs/content-review.md) | reviewed locally, portal review pending | 1 | `docs/specs/content-review.md` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
 | [PBR authoring](specs/hero-materials.md) | archived | 1 | `assets-src/textures/distance-hero/` |
 | [Startup delivery](specs/startup-delivery.md) | implemented | 1 | `src/game/startup-downloads.ts`, `scripts/build-startup.mjs` |
 | [Visual review](specs/distance-art-review.md) | implemented | 1 | `scripts/hero-review.mjs`, `scripts/round-check.mjs` |
 | [Wind Pass range art, review and playback checks](specs/range-presentation.md) | implemented | 1 | `src/game/app.ts`, `assets-src/blender/build_range_art.py`, `scripts/round-check.mjs` |
-| [Flight sound, rising loudness across 15 fleet blasts, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
+| [Flight sound, fleet whistles, 15 blast mixes, weather and mute](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run Mach crossing and sustained speed streaks](specs/speed-effects.md) | implemented | 1 | `src/render/effects/{speed-effects,speed-wake}.ts` |
-| [Release-specific campaign career (8–40 impact levels, distance income and $2,110 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
+| [Release-specific campaign career (8–40 impact levels, distance income and $2,222 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
 | [Controls (Mouse or WASD steering, wheel roll and touch steering)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and scaled impact shake)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
 | [HUD (View menu, cockpit gauges, touch feedback, markers and flight warnings)](specs/hud.md) | implemented | 1 | `src/ui/hud` |
-| [Screens (upgrade workshop, previews, results, reset, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
+| [Workshop purchases, previews, results, replay and settings](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v6 migration, steering selection, wheel roll and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
-| [Game composition (loading, run flow, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
-| [Impact replay and rubble](specs/replay-impact.md) | implemented | 1 | `src/game/{app,flight-presentation,replay-impact}.ts`, `src/render/camera/replay-impact.ts`, `src/render/effects/rocket-effects.ts` |
-| [Flight presentation, camera options and cinematic replay](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
+| [Game composition, recorded vehicle audio and practice](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Impact replay and rubble](specs/replay-impact.md) | implemented | 1 | `src/game/{app,flight-presentation,replay-impact}.ts`, `src/render/camera/{replay-impact,signature-impact}.ts`, `src/render/effects/rocket-effects.ts` |
+| [Flight presentation, camera and recorded sound](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
 | [Persistent fallen trees, building damage and rubble](specs/building-damage.md) | implemented | 1 | `src/sim/world/building-damage.ts`, `src/render/environment/{settled-buildings,tree-strikes}.ts`, `src/game/campaign-save.ts` |
-| [Civilian scenery, winding roads and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |
+| [Civilian scenery, shared lanes and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |
 | [Daylight, clouds and changing weather](specs/sky-weather.md) | implemented | 1 | `src/config/sky-weather.ts`, `src/render/environment/{sky-weather,weather-effects}.ts` |
 | [Terrain authoring (Blender height maps and Distance Run worker)](specs/terrain-authoring.md) | implemented | 1 | `assets-src/blender`, `src/sim/world/heightmap-asset.ts`, `src/sim/world/heightfield.ts`, `src/game/load-terrain.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts` |
 | [Terrain erosion (valleys + surface masks)](specs/terrain-erosion.md) | implemented | 1 | `src/sim/world/terrain-erosion.ts`, `src/sim/world/terrain-masks.ts`, `src/config/terrain-erosion.ts`, `scripts/erode-terrain.ts` |
-| [Terrain LOD (chunk streaming and height bounds)](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/terrain-lod*.ts`, `src/config/terrain-lod.ts` |
-| [Terrain material (deferred textures, cliffs, wet sand and site clearances and stone culling)](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
+| [Terrain LOD, grouped course tiles and height bounds](specs/terrain-lod.md) | implemented | 1 | `src/render/environment/{terrain-lod*,terrain-overview}.ts`, `src/config/terrain-lod.ts` |
+| [Terrain material, distant skyline culling and ground detail](specs/terrain-material.md) | implemented | 1 | `src/render/environment/terrain-*`, `src/render/environment/highland-sky-range.ts`, `src/render/environment/detail-normal.ts`, `src/config/terrain-material.ts`, `public/assets/textures/terrain` |
 | [Ocean (waves, depth colour, shore foam & outer surf)](specs/ocean.md) | implemented | 1 | `src/render/environment/ocean-waves.ts`, `src/render/environment/water-depth.ts`, `src/render/materials/material-factory.ts`, `src/config/ocean.ts` |
 | [Atmosphere (valley haze, moving sun and layered clouds)](specs/atmosphere.md) | implemented | 1 | `src/render/environment/atmosphere*.ts`, `src/config/atmosphere.ts`, `src/config/clouds.ts` |
-| [Scatter (altitude culling, descent, course clearances and tile budgets)](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
-| [Vegetation (wind, culling, site, village and camera clearance)](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
+| [Tree and rock visibility, unchanged buffers and tile budgets](specs/scatter.md) | implemented | 1 | `src/render/environment/scatter*.ts`, `src/config/scatter.ts` (models from vegetation-01.glb) |
+| [Vegetation, camera-only meadow updates and clearance](specs/vegetation.md) | implemented | 1 | `assets-src/blender/build_vegetation_01.py`, `public/assets/models/vegetation-01.glb`, `src/config/vegetation.ts`, `src/render/environment/{vegetation-models,vegetation-lod,tree-clearance,wind,ground-cover,ground-cover-placement}.ts` |
 | [Rocket effects (white exhaust, ground shockwave and radius-scaled impacts)](specs/rocket-effects.md) | implemented | 1 | `src/render/effects` including `ground-shockwave.ts`, `ground-impact.ts` and `impact-billows.ts`, `src/render/missile/exhaust-flame.ts`, `src/config/effects.ts` |
 | [Vehicle views, pad angle preview and replay animation](specs/missile-view.md) | implemented | 1 | `src/render/missile`, `public/assets/models`, `assets-src/` |
 | [Graphics settings (adaptive resolution, presets and benchmarks)](specs/graphics-settings.md) | implemented | 1 | `src/render/core/adaptive-resolution.ts`, `src/game/perf.ts`, `src/config/graphics.ts`, `src/ui/screens/graphics-settings.tsx`, `src/game/settings/settings-schema.ts` |

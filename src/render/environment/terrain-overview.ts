@@ -17,8 +17,11 @@ export function buildOverview(
   build: ChunkGeometryBuilder,
   group: Group,
 ) {
-  const stride = chunkCells / 5;
-  const cells = Math.min(field.cellsPerSide, 20 * chunkCells);
+  // Keep the previous overview sample spacing and 100 × 100 cell budget
+  // when four small terrain draws become a single larger tile.
+  const samples = chunkCells === 20 ? 10 : 5;
+  const stride = chunkCells / samples;
+  const cells = Math.min(field.cellsPerSide, 100 * stride);
   const first = (v: number) =>
     Math.max(
       0,
@@ -53,11 +56,12 @@ export function buildOverview(
       let n = 0;
       for (let z = 0; z < side; z++) {
         for (let x = 0; x < side; x++) {
-          if (covered[Math.floor(z / 5) * width + Math.floor(x / 5)]) continue;
+          if (covered[Math.floor(z / samples) * width + Math.floor(x / samples)]) continue;
           const start = (z * side + x) * 6;
           for (let k = start; k < start + 6; k++) indices.array[n++] = source?.[k] ?? k;
         }
       }
+      mesh.visible = n > 0;
       indices.clearUpdateRanges();
       if (n) {
         indices.addUpdateRange(0, n);

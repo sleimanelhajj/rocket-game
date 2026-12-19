@@ -80,6 +80,25 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
    at the shifted eye. Hold the final offset on impact, disable the pullback with reduced
    motion and leave the pad and Play unchanged.
 
+### 2.6 Direct-hit framing
+
+Owner files — `src/render/camera/{signature-impact,distance-camera,replay-impact}.ts`,
+`src/render/camera/signature-impact.test.ts` and the two call sites in `src/game/app.ts`.
+
+For a direct radar, hangar (including maintenance), headquarters or CityHQ command
+strike, use the contact flash to cut to a three-quarter view. Keep the structure
+centred and the camera still for the first 0.75 seconds, then ease back and up
+within the existing impact period. Look across the hangar openings from the apron,
+leave the opposite bay visible past an off-centre strike, and sight city towers
+through a gap between neighbouring blocks. Include the roof, ground and contact
+even on a narrow phone. Keep the eye outside oversized blasts at small radar sites.
+Preserve terrain clearance. Reduced motion holds a single
+composition. This controls framing only and leaves impact timing and shake alone.
+
+Live and chase replay share a shot determined by elapsed impact time. Other replay
+angles retain their original controls. The caller passes a direct target only,
+excluding splash and the scripted finale. Ordinary targets keep the prior framing.
+
 ## 3. Parameters
 Base settings are mirrored in `src/config/camera.ts`. Distance Run framing values live in `distance-camera.ts`.
 
@@ -121,7 +140,8 @@ Base settings are mirrored in `src/config/camera.ts`. Distance Run framing value
   Call `new DistanceCamera(camera, groundHeightAt, reducedMotion?)` once, then `update(padPose, snapshot, ageS, dtS)` per render.
   Read the live reduced-motion media query by default.
   Use the interpolated snapshot, elapsed flight time in seconds (zero on the pad), and frame delta in seconds.
-  During the impact effects call `impact(finalPosition)` each frame instead.
+  During effects call `impact(finalPosition, size, age, directTarget)` each frame.
+  Pass the same optional target as the final argument of `frameReplayImpact`.
 
 ## 5. Rendering / Assets
 No camera assets. [Speed cues](speed-effects.md) apply their own transient camera rotation.
@@ -179,6 +199,10 @@ Use the configured view distance times `GAME_CONFIG.cameraFarMultiplier` and ref
 projection matrix. The terrain renderer reads the same camera. Preserve the current framing.
 
 ## Changelog
+- 2026-12-19 — Implemented the 0.75 s hold and gentle pullback through 2.9 s. Checked
+  all seven sites in portrait and landscape, both authored CityHQ street sight lines,
+  oversized radar blasts, reduced motion, replay parity and manual replay views.
+- 2026-12-19 — Specified the short direct-hit hold and the shared live and chase replay framing.
 - 2026-12-13 — Verified reversible projection changes at 3 and 12 km while keeping the existing launch and chase framing.
 - 2026-12-13 — Specified projection updates when the view distance changes during a session.
 - 2026-12-12 — Implemented the high-speed eye offset and checked pause, reduced motion, reversal,

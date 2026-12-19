@@ -129,7 +129,15 @@ and tints matched in both replays. On Ultra, the 40 m refresh interval fell on a
 frame during descent, leaving 27 additional trees in their stand-in levels at the detail
 boundary. No placements were lost.
 
+## Reuse unchanged tree and rock batches
+
+**Status** Implemented and tested · Owner files `src/render/environment/{scatter,scatter.test}.ts`.
+
+After applying visibility, LOD and caster selection, reuse only batches with identical ordered root references and visible meshes. Skip transform, colour, bounds and upload work for those batches. Keep impact animation and restoration authoritative. Hidden, replaced or re-ordered batches must repopulate, including when returning from altitude or changing worlds. Keep at most the latest selection per batch.
+
 ## Changelog
+
+- 2026-12-19 — Reuse unchanged tree and rock batches.
 
 - Applied [saved tree falls](civilian-scenery.md#fallen-trees) across near batches, stand-ins and camera refills. Verified that changing altitude after the animation preserves the fallen tree and the number of instances.
 

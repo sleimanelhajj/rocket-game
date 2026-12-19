@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | implemented |
-| Owner files | `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/loading.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts` |
+| Owner files | `scripts/build-runtime-assets.mjs`, `assets/runtime/models/course-01.glb`, `src/render/environment/packed-model.test.ts`, `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/loading.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts` |
 
 ## Behaviour
 
@@ -58,7 +58,37 @@ The intermediate 24.08 MB build with full woodland had a 3.4 s first workshop ga
 
 In CrazyGames builds admit starter terrain, silhouettes and contact geometry during the intro. Hold optional stratum downloads until the first interactive pad. Still spread decoding over frames and defer heavy uploads during flight. Package just the active mission films and both radio cues. Owner files include `src/config/mission-media.ts`, `scripts/runtime-delivery.ts`, `src/core/runtime-assets.ts` and `src/game/app.ts`.
 
+## Measured work reduction
+
+**Status** Verified in local Chrome · Owner files `src/render/environment/{highland-sky-range,road-surface,city-view,terrain-lod-mesh,terrain-overview,scatter,ground-cover}.ts`.
+
+Keep the visual presets, mission payouts and difficulty fixed. Measure a Low first flight with the same viewport, CPU throttling and backend before and after. Pair sampled frame rates with deterministic checks on offscreen triangles, duplicate road loads, hidden city transforms and vegetation uploads. Document the actual adapter name and distinguish emulation from hardware.
+
+### First flight, 2026-12-19
+
+The local production builds used the same flight from a clean browser profile. Skip both opening sequences, let the launcher settle for 4.5 seconds, launch at 27° without steering, and stop the airborne measurement at the first impact frame. Chrome 159 ran headlessly with the RTX 5060 Laptop GPU, CPU throttling at 4×, four reported threads, 4 GB reported memory, auto Low and adaptive resolution enabled. The low-power WebGPU request still returned NVIDIA Blackwell. Touch used a 390 × 844 CSS viewport at DPR 3. These are emulated conditions on this laptop.
+
+Each cell is the average of two approximately 3.9-second runs per build. Reverse build order on the second pass. Measure distinct canvas-rendering frames using WebGL drawElements or WebGPU getCurrentTexture, coalesced by document timeline tick. The interval is the mean of each run’s 95th percentile frame spacing. It includes CPU, streaming and graphics time. Headless frame rates may exceed the refresh rate of a physical screen.
+
+| Viewport / renderer | Old FPS | New FPS | Old interval | New interval |
+|---|---:|---:|---:|---:|
+| 1280 × 720 WebGL 2 | 44.25 | 67.15 | 36.65 ms | 24.85 ms |
+| 1280 × 720 WebGPU | 55.10 | 87.40 | 29.70 ms | 20.05 ms |
+| Touch WebGPU | 62.45 | 124.65 | 33.25 ms | 12.90 ms |
+
+The first round of culling and reuse alone had mixed timings. A Chrome profile then showed renderer bookkeeping and buffer writes dominating flight. A separate WebGPU trace over the first 3.2 seconds counted 22,383 terrain submissions over 173 observed frames on the old build and 12,071 over 282 on the new one. That is about 129 versus 43 terrain draws per frame after [grouping tiles](terrain-lod.md). All-object submissions averaged 287 versus 198. The larger tiles trade finer culling for fewer submissions. The submitted terrain triangle estimate rose from about 24k to 31k per frame. No per-pixel quality or simulation change was required.
+
+Counter checks also found one lane texture load instead of three, zero hidden district child matrix updates across ten frames (previously 30 for the selected objects), and zero redundant uploads for a stable 2,000-root batch across ten camera shifts. At sea level, 50° vertical FOV, 16∶9 and −38° pitch, range geometry fell from 67,584 triangles to zero. The 49,152-triangle horizontal view remained unchanged. Long high-altitude flights, physical phones and inexpensive laptops still need separate measurements.
+
+## Airfield model delivery
+
+After the Blender export, run `node scripts/build-runtime-assets.mjs . --course-only` from the repository. The course has vertex colours and no embedded images. Use the installed meshoptimizer for this single export. Leave all texture files and unrelated model inputs unchanged. Compare every exported root, attribute and index with the runtime kit in `packed-model.test.ts` before building. The runway extension and maintenance building must both be present in the production pack.
+
 ## Changelog
+
+- 2026-12-19 — Rebuilt the runtime course only. Verified eleven roots against the Blender source. The 1,423,856-byte GLB is 515,310 bytes in its runtime pack.
+
+- 2026-12-19 — Measured work reduction.
 - Added the portal first-play detail budget and the 22-mission asset roster.
 
 - 2026-12-18 — Removed the menu replay path for loading the opening film.

@@ -17,5 +17,6 @@ for shot in sorted((work/'intel-frames').iterdir()):
                     str(shot/'%04d.jpg'),'-frames:v',str(count),'-an','-vf',
                     'scale=1024:576:in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
                     '-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',
-                    '-c:v','libvpx-vp9','-crf','25','-b:v','2100k','-g','48','-row-mt','1',
+                    '-c:v','libvpx-vp9','-crf','25','-b:v',
+                    '1150k' if shot.name in {'Hangar','Maintenance'} else '2100k','-g','48','-row-mt','1',
                     '-threads','8','-cpu-used','4', str(out/(shot.name+'.webm'))],check=True)

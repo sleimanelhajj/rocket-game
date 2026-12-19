@@ -49,7 +49,8 @@ function connectCities(world: IslandWorld, cities: readonly CitySite[]) {
     if (north) connect(city.x, city.z - 392, 0, north.z - city.z + 784);
     if (city.name === 'Westburn') connect(city.x + 656, city.z, 1788, -500, 125);
     if (city.name === 'Northgate') connect(city.x + 656, city.z, 1788, -300, -432, 0, 0.35);
-    if (city.name === 'Dunrock') connect(city.x + 656, city.z, 609, -538, -65, 75);
+    // Finish the grade west of the extended runway. The remaining link follows the level apron.
+    if (city.name === 'Dunrock') connect(city.x + 656, city.z, 609, -538, -65, 300);
     if (city.name === 'Kilbrae') connect(city.x + 656, city.z, 609, -116, -105, 110);
     if (city.name === 'Lochside') {
       const east = cities.find((c) => c.name === 'Bracken')!;

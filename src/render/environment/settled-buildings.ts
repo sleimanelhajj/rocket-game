@@ -107,6 +107,8 @@ export function settledBuildings(parent: Group) {
       rubble.castShadow = !saved.full;
       if (!saved.full) {
         rubble.userData = { impactKind: 'building', partial: true, box: close.userData.box };
+        const hq = close.userData.headquarters;
+        if (hq?.index === i) rubble.userData.headquarters = { id: hq.id, index: 0 };
       }
       lot.ruin = rubble;
       parent.add(rubble);

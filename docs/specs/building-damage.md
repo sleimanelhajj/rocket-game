@@ -1,7 +1,7 @@
 # Persistent building damage
 
 Status — implemented
-Owner files — `src/sim/world/{building-damage,structure-contact}.ts`, `src/config/{civilian-sites,village-dressing}.ts`, `src/game/{app,arc-session,career,campaign-save}.ts`, `src/render/environment/{settled-buildings,rubble-layer,building-breakup,city-view,civilian-scenery,scenery-impact,course-view}.ts` and associated tests.
+Owner files — `src/sim/world/{building-damage,structure-contact,target-course}.ts`, `src/config/{airfield,target-course,civilian-sites,village-dressing}.ts`, `src/game/{app,arc-session,career,campaign-save}.ts`, `src/render/environment/{settled-buildings,rubble-layer,building-breakup,city-view,civilian-scenery,scenery-impact,course-view,airfield-view}.ts` and associated tests.
 
 Ground hits leave permanent damage in the current career. Save one entry per affected building alongside the wallet at impact, including direct hits, nearby damage and unmarked streets, villages and outbuildings. Keep surviving sections after a partial hit. Keep supported bays outside a partial impact standing even on small buildings. Compare roof vertices after plane cuts, as fracture subdivision changes their count. A second strike on the damaged structure can finish it. A fully collapsed structure stays down. Its ground rubble replaces tall collision, including when an objective becomes available later. Keep each objective's existing order and reward. A damaged objective still requires its own clear.
 
@@ -9,11 +9,21 @@ The live collapse owns the impact shot. Keep the exposed interior slabs in one s
 
 Keep existing v4 saves valid. Ignore malformed entries, retain the old fallback for cleared buildings, share the career save with portal storage and restore damage on undo. Reset clears damage. A practice session has a separate temporary map that survives practice retries and disappears on exit. Other scenery and rewards are unchanged.
 
+## Radar
+
+Keep the broken dish and platform after clearing a campaign radar. Restore the settled geometry from a full `target:<id>` strike at the original contact. Keep nearby, uncredited radar damage temporary and retain the previous hidden-prop fallback in saves without a strike record.
+
+## Hangar aircraft
+
+Retain the first wreck of each aircraft caught in a partial strike. The only extra damage records are `jet:7:JetA`, `jet:7:JetB` and `jet:44:JetB`. Each uses the ordinary validated strike shape and has no separate reward. A full collapse already covers every remaining aircraft. Reuse the 15 × 6 × 22 m game boxes and local offsets from the [airfield layout](target-course.md) in the live shot, saved wrecks and contacts. Treat each destroyed aircraft as low rubble. Approaches above that rubble pass through an otherwise open bay. A neighbouring blast, replay rewind and a career reload must all keep earlier wrecks in place.
+
 ## Acceptance
 
 Verify partial and complete damage, missed impacts, another visit after reloading the save, reset and undo, new practice flights, both detail levels and contact over the remains of a previously tall building.
 
 ## Changelog
+
+- 2026-12-19 — Kept radar wreckage after reload. Verified independent parked-aircraft damage and low contact over the rubble through two strikes and a save round trip.
 - 2026-12-19 — Preserve the optional terrainContact boolean for [craters](impact-craters.md). Tree damage from a building strike must not suppress subsequent terrain damage within the same area.
 
 - Delayed live swaps until the front reaches the wall. Limited total collapse to the inner 36% of blast reach and made partial damage depend on distance from the facing surface.

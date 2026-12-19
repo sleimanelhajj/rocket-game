@@ -396,60 +396,63 @@ describe('Distance Run', () => {
     });
     expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
   });
-  it.each([7, 43])('shows defence cues only for selected mission %i and distinguishes shield loss', (id) => {
-    const { hud, settings, ui, view } = setup('flight');
-    view.targets.push(
-      ...[30, id].map((key) => ({ ...TARGETS.find((t) => t.id === key)!, x: 0, y: 0, z: 0, range: 8000 })),
-    );
-    act(() => {
-      view.selected.value = 1;
-    });
-    expect(screen.getByText(/below 250 m or above 1,800 m/i)).toBeTruthy();
-    act(() => {
-      view.selected.value = 0;
-    });
-    expect(screen.queryByText(/below 250 m/i)).toBeNull();
-    act(() => {
-      view.selected.value = 1;
-      hud.phase.value = 'cruise';
-      settings.settings.value = { ...DEFAULT_SETTINGS, units: 'imperial' };
-      view.defence.value = 'scan';
-    });
-    expect(screen.getByRole('alert').textContent).toMatch(/below 820 ft or above 5,906 ft/i);
-    act(() => {
-      view.defence.value = 'incoming';
-      hud.fuelFraction.value = 0;
-    });
-    expect(screen.getByRole('alert').textContent).toMatch(/incoming.*steer hard.*hold/i);
-    act(() => {
-      ui.screen.value = 'paused';
-    });
-    expect(screen.queryByRole('alert')).toBeNull();
-    act(() => {
-      ui.screen.value = 'flight';
-      view.defence.value = 'evaded';
-    });
-    expect(screen.getByText(/evaded/i)).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
-    act(() => {
-      view.defence.value = 'clear';
-    });
-    expect(screen.getByText('Scan clear')).toBeTruthy();
-    act(() => {
-      view.interception.value = true;
-    });
-    expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
-    act(() => {
-      view.interception.value = false;
-      view.defence.value = 'hit';
-      view.outcome.value = 'defence';
-      ui.screen.value = 'crashed';
-    });
-    expect(screen.getByRole('heading', { name: 'Base defence hit' })).toBeTruthy();
-    expect(screen.getByText(/steer hard/i)).toBeTruthy();
-    expect(screen.getByText(/below 820 ft or above 5,906 ft/i)).toBeTruthy();
-    expect(screen.queryByText(/amber zone/i)).toBeNull();
-  });
+  it.each([7, 44, 43])(
+    'shows defence cues only for selected mission %i and distinguishes shield loss',
+    (id) => {
+      const { hud, settings, ui, view } = setup('flight');
+      view.targets.push(
+        ...[30, id].map((key) => ({ ...TARGETS.find((t) => t.id === key)!, x: 0, y: 0, z: 0, range: 8000 })),
+      );
+      act(() => {
+        view.selected.value = 1;
+      });
+      expect(screen.getByText(/below 250 m or above 1,800 m/i)).toBeTruthy();
+      act(() => {
+        view.selected.value = 0;
+      });
+      expect(screen.queryByText(/below 250 m/i)).toBeNull();
+      act(() => {
+        view.selected.value = 1;
+        hud.phase.value = 'cruise';
+        settings.settings.value = { ...DEFAULT_SETTINGS, units: 'imperial' };
+        view.defence.value = 'scan';
+      });
+      expect(screen.getByRole('alert').textContent).toMatch(/below 820 ft or above 5,906 ft/i);
+      act(() => {
+        view.defence.value = 'incoming';
+        hud.fuelFraction.value = 0;
+      });
+      expect(screen.getByRole('alert').textContent).toMatch(/incoming.*steer hard.*hold/i);
+      act(() => {
+        ui.screen.value = 'paused';
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => {
+        ui.screen.value = 'flight';
+        view.defence.value = 'evaded';
+      });
+      expect(screen.getByText(/evaded/i)).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => {
+        view.defence.value = 'clear';
+      });
+      expect(screen.getByText('Scan clear')).toBeTruthy();
+      act(() => {
+        view.interception.value = true;
+      });
+      expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
+      act(() => {
+        view.interception.value = false;
+        view.defence.value = 'hit';
+        view.outcome.value = 'defence';
+        ui.screen.value = 'crashed';
+      });
+      expect(screen.getByRole('heading', { name: 'Base defence hit' })).toBeTruthy();
+      expect(screen.getByText(/steer hard/i)).toBeTruthy();
+      expect(screen.getByText(/below 820 ft or above 5,906 ft/i)).toBeTruthy();
+      expect(screen.queryByText(/amber zone/i)).toBeNull();
+    },
+  );
   it('compares equipment without buying and updates a single preview through the final purchase', () => {
     const { view } = setup('garage');
     expect(screen.getByRole('heading', { name: 'Upgrade workshop' })).toBeTruthy();

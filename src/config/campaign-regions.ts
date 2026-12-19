@@ -1,20 +1,28 @@
 /** The course is ordered independently of stable save IDs. See campaign-playability.md. */
-import { TARGETS } from './target-course';
+import { SCOUT_ID, TARGETS } from './target-course';
 import { CITY_BOXES, type CitySite } from './city-sites';
 import { buildingKey, type DamageMap } from '@/sim/world/building-damage';
 
-const regions = [
-  'Launch valley',
-  'Western approaches',
-  'Highland cities',
-  'Northern airfield',
-  'Fortress coast',
-];
+// Boundaries follow the first site in each region, even when an earlier mission is inserted.
+const regions = new Map([
+  [SCOUT_ID, 'Launch valley'],
+  [4, 'Western approaches'],
+  [13, 'Highland cities'],
+  [20, 'Northern airfield'],
+  [39, 'Fortress coast'],
+]);
 export function regionFor(id: number) {
-  const index = TARGETS.findIndex((t) => t.id === id);
-  if (index < 0) return 'Island campaign';
-  const part = Math.min(regions.length - 1, Math.floor(index / 4));
-  return 'Region ' + (part + 1) + ' / 5 · ' + regions[part];
+  let part = 0;
+  let name = '';
+  for (const target of TARGETS) {
+    const start = regions.get(target.id);
+    if (start) {
+      part++;
+      name = start;
+    }
+    if (target.id === id) return `Region ${part} / ${regions.size} · ${name}`;
+  }
+  return 'Island campaign';
 }
 
 export function objectiveRule(id: number) {

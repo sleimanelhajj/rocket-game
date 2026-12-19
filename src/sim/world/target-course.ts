@@ -1,10 +1,12 @@
 /** Shared positions, grading and arcade contacts. See docs/specs/target-course.md. */
 import { civilianPlots } from '@/config/civilian-sites';
+import { AIRCRAFT_SIZE, AIRFIELD_FOOTPRINT, HANGAR_ID, MAINTENANCE_ID, parkedJets } from '@/config/airfield';
 import { impactPower, impactRadius, type Career } from '@/config/career';
 import { CIVIC_CENTRES, CITY_FOOTPRINT, CITY_PLAZA, withinDistrict, hasCity } from '@/config/city-sites';
 import { SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
 import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
+import { RUBBLE_HEIGHT } from './building-damage';
 import { smoothstep } from './heightfield';
 import { attachTruckRoutes, buildRoute, nearRoad, truckPose } from './course-roads';
 
@@ -45,7 +47,7 @@ export function footprint(t: CourseTarget) {
   if (t.id === 43) return [145, 120] as const;
   if (t.id === 42) return [14, 620] as const;
   if (t.city) return CITY_FOOTPRINT;
-  if (t.model === 'Hangar') return [300, 155] as const;
+  if (t.id === HANGAR_ID) return AIRFIELD_FOOTPRINT;
   if (t.model === 'Barracks' || t.model === 'Headquarters') return [55, 45] as const;
   return [t.size[0] / 2 + 6, t.size[2] / 2 + 6] as const;
 }
@@ -111,12 +113,13 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
       z,
       range: Math.hypot(spec.east, spec.north),
     };
-    // Aircraft share their hangar floor and city vehicles use the existing plaza.
+    // Both sheds share the first hangar's graded runway. City vehicles use the existing plaza.
     const inPlaza = list.some(
       (t) => t.city && Math.abs(x - t.x) <= CITY_PLAZA.width / 2 && Math.abs(z - t.z) <= CITY_PLAZA.depth / 2,
     );
     if (
       !site.road &&
+      site.id !== MAINTENANCE_ID &&
       site.model !== 'Command' &&
       site.model !== 'Safehouse' &&
       !site.model.startsWith('Jet') &&
@@ -247,6 +250,45 @@ function localPoint(point: Point, pose: Point & Partial<Pose>) {
   };
 }
 
+function hangarEntry({ id, wreckedJets }: CourseTarget, from: Point, to: Point) {
+  let at = Infinity;
+  function box(x: number, y: number, z: number, w: number, h: number, d: number) {
+    at = Math.min(at, boxEntry(from.x - x, from.y - y, from.z - z, to.x - x, to.y - y, to.z - z, w, h, d));
+  }
+  function pair(x: number, y: number, z: number, w: number, h: number, d: number) {
+    box(-x, y, z, w, h, d);
+    box(x, y, z, w, h, d);
+  }
+  if (id === MAINTENANCE_ID) {
+    // Side walls, sliding leaves, rear service portal and front truss.
+    pair(38, 0, 0, 2, 20, 48);
+    pair(30, 0, 23, 18, 17, 2);
+    pair(26, 0, -23.4, 25.6, 20, 1.2);
+    box(0, 17, -23.4, 27, 3, 1.2);
+    box(0, 17.25, 23, 78, 3.25, 1.5);
+    // The two roof strips leave a central opening above the aircraft.
+    pair(29.5, 19.9, 0, 19, 0.7, 48);
+    pair(29.5, 20.6, 0, 6.8, 2.2, 40);
+    box(0, 19.9, -18.6, 40, 0.7, 10.8);
+    box(0, 16, -11.7, 41.6, 2, 3.2);
+    box(-12, 5, -11.7, 1.5, 13, 1.2);
+  } else {
+    // Central spine, walls, stacked doors and partly retracted roof.
+    box(0, 0, 0, 9, 26, 48);
+    pair(36, 0, 0, 6, 20, 48);
+    pair(34.5, 0, 22, 9, 15, 2);
+    box(0, 0, -20, 78, 24, 8);
+    box(0, 21, -17, 60, 4, 14);
+    box(0, 14, 22.5, 78, 1.5, 1);
+  }
+  const [w, h, d] = AIRCRAFT_SIZE;
+  for (const jet of parkedJets(id)) {
+    const wreck = wreckedJets?.includes(jet.model);
+    box(jet.x, wreck ? 0 : jet.y, jet.z, w, wreck ? RUBBLE_HEIGHT : h, d);
+  }
+  return at;
+}
+
 export function courseHit(sites: readonly CourseTarget[], a: Point, b: Point, start: number, end: number) {
   let best: CourseTarget | undefined;
   let at = Infinity;
@@ -264,13 +306,10 @@ export function courseHit(sites: readonly CourseTarget[], a: Point, b: Point, st
       continue;
     const from = localPoint(a, p),
       to = localPoint(b, q);
-    const test = (x: number, z: number, width: number, depth: number) =>
-      boxEntry(from.x - x, from.y, from.z - z, to.x - x, to.y, to.z - z, width, h, depth);
-    // The central spine, side walls and rear of the open structure are separate from its two bays.
     const entry =
-      t.model === 'Hangar'
-        ? Math.min(test(0, 0, 9, d), test(-36, 0, 6, d), test(36, 0, 6, d), test(0, -20, w, 8))
-        : test(0, 0, w, d);
+      t.model === 'Hangar' && h > RUBBLE_HEIGHT
+        ? hangarEntry(t, from, to)
+        : boxEntry(from.x, from.y, from.z, to.x, to.y, to.z, w, h, d);
     if (entry < at) {
       at = entry;
       best = dynamic ? atPose(t, targetPose(t, lerp(start, end, entry))) : t;

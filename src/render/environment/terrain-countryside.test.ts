@@ -1,6 +1,6 @@
 import { sampleField, woodlandCover } from './terrain-countryside';
-import { BufferGeometry, PerspectiveCamera } from 'three/webgpu';
-import { cullRange, rangeMeshData } from './highland-sky-range';
+import { BufferGeometry, OrthographicCamera, PerspectiveCamera } from 'three/webgpu';
+import { cullRange, rangeInView, rangeMeshData } from './highland-sky-range';
 import { civilianPlots } from './civilian-plots';
 import { plotBins } from './terrain-land-use';
 
@@ -31,10 +31,41 @@ it('culls unseen sectors without gaps through the azimuth seam, and restores the
   expect(mesh.drawRange.start).toBeLessThan(total);
   expect(mesh.drawRange.start + mesh.drawRange.count).toBeGreaterThan(total);
   expect(mesh.drawRange.start + mesh.drawRange.count).toBeLessThanOrEqual(1.5 * total);
-  camera.lookAt(0, -1, 0);
+  camera.position.y = 8000;
+  camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
+  expect(rangeInView(camera)).toBe(true);
   cullRange(mesh, camera);
   expect(mesh.drawRange).toEqual({ start: 0, count: total });
+  mesh.dispose();
+});
+
+it('skips steep views clear of the range and restores the horizon on a camera change', () => {
+  const mesh = new BufferGeometry();
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 3600);
+  function triangles(degrees: number, roll = 0) {
+    camera.rotation.set((degrees * Math.PI) / 180, 0, roll, 'YXZ');
+    camera.updateMatrixWorld();
+    if (!rangeInView(camera)) return 0;
+    cullRange(mesh, camera);
+    return mesh.drawRange.count / 3;
+  }
+  expect(triangles(0)).toBe(49152);
+  expect(triangles(-38)).toBe(0);
+  expect(triangles(-38, Math.PI / 2)).toBeGreaterThan(0);
+  expect(triangles(-25)).toBeGreaterThan(0);
+  expect(triangles(-90)).toBe(0);
+  expect(triangles(90)).toBe(0);
+  expect(triangles(0)).toBe(49152);
+  camera.setViewOffset(1600, 900, 0, -500, 1600, 900);
+  expect(triangles(-40)).toBeGreaterThan(0);
+  camera.projectionMatrix.elements[5] = 0;
+  expect(triangles(-90)).toBe(196608);
+  camera.clearViewOffset();
+  camera.projectionMatrix.elements[4] = 0.25;
+  expect(triangles(-90)).toBe(196608);
+  cullRange(mesh, new OrthographicCamera());
+  expect(mesh.drawRange.count / 3).toBe(196608);
   mesh.dispose();
 });
 

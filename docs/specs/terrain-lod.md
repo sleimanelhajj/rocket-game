@@ -8,7 +8,7 @@
 | Owner files | `src/config/terrain-lod.ts`, `src/render/environment/terrain-lod.ts`, `src/render/environment/terrain-lod.test.ts`, `src/render/environment/terrain-lod-mesh.ts`, `src/render/environment/terrain-lod-mesh.test.ts`, `src/render/environment/island-environment.ts`, `src/render/environment/island-environment.test.ts`, region/skirt options in `terrain-smooth-geometry.ts` and `terrain-geometry.ts` |
 
 ## 1. Purpose
-Play uses a 10 km × 10 km island at 10 m cells. Distance Run uses 100 km × 100 km at 100 m cells.
+The source grid covers 10 km × 10 km at 10 m cells. The live campaign scales this to 40 km × 40 km at 40 m cells. The playable mission corridor occupies part of this field.
 Both grids contain 1000² cells. One mesh at a fixed stride is either far too heavy
 (2 M triangles at 10 m) or far too coarse near the camera (25–200 m cells). The terrain is drawn as square
 chunks, each at its own resolution chosen from its distance to the focus point, so the ground near the
@@ -26,7 +26,7 @@ player keeps its native detail without drawing every distant triangle.
    `d · (1 ± hysteresis)`, so it does not flip back and forth at a boundary.
 4. **Rebuild budget.** Level changes are built lazily on the CPU, at most `maxRebuildsPerFrame` per frame,
    nearest chunks first. Each chunk keeps its current and previous geometry; older ones are disposed.
-   The first frame after a terrain quality change builds the visible region and its preload band at once.
+   On progressive builds a quality change immediately restores contact and streams the remaining tiles over the overview.
 5. **Cracks.** Neighbours at different strides don't share edge vertices. Every chunk has a skirt: its
    edge vertices repeated `skirtM` lower, joined to the edge by outward-facing triangles. `skirtM` =
    2 × the worst edge deviation (any stride, linear interpolation vs the real samples along that edge) +
@@ -39,16 +39,16 @@ player keeps its native detail without drawing every distant triangle.
 7. **Material.** One material for all chunks; it is rebuilt only when the terrain option changes.
    Every chunk casts and receives shadows.
 8. **Distance Run relief.** Build meshes, normals, bounds and skirts directly from the active
-   [100 km course](island-environment.md#23-distance-run-extent) in metres. Its cells are 100 m
-   wide and each chunk spans 5 km. Every preset keeps stride 1 at contact, including Low. Low
+   [campaign field](island-environment.md#23-distance-run-extent). Its cells are 40 m
+   wide and each streamed tile spans 800 m. Every preset keeps stride 1 at contact, including Low. Low
    uses stride 1 within 1,300 m of the chunk box and keeps it through the hysteresis band.
 9. **Distance Run streaming.** Cover the far corners of the active camera's view, including
    off-centre and wide views with fog disabled. Project the extreme corners to the far plane
    using the camera projection matrix. Add the camera's distance from the focus to the longest
    corner distance. Without a camera use the selected view distance times the camera far multiplier.
    Preload beyond this distance, keep a second margin before eviction and dispose evicted geometry.
-   Build nearest first under the frame budget as the player moves. A switch or quality change
-   can fill the visible region immediately. A stationary view must finish pending work and then
+   Build nearest first under the frame budget as the player moves. An interim overview
+   covers the initial fill. A stationary view must finish pending work and then
    reuse its geometry. Play keeps its original levels and whole-island coverage.
 10. **Ownership.** Attach only the active terrain. Keep the Play cache and at most one course
     cache. Reuse the same material on a world switch. Changing terrain quality invalidates
@@ -58,7 +58,7 @@ player keeps its native detail without drawing every distant triangle.
 ## 3. Parameters (`src/config/terrain-lod.ts`)
 | Name | Value | Notes |
 |---|---|---|
-| chunkCells | 50 | 500 m in Play, 5 km in Distance Run |
+| chunkCells | 50 | 500 m on the source island. The authored course uses 20-cell tiles on compatible grids. |
 | strides | 1, 2, 5, 10, 25, 50 | cells per quad side |
 | skipBelowSeaM | 2 | chunks entirely deeper than this are not drawn |
 | skirtMarginM | 2 | m |
@@ -101,7 +101,15 @@ and haze.
 
 Use the native grid on visible chunks carrying streets, foundations or graded roads, even beyond 1,300 m on Low. Mark them once during course preparation. Preserve the existing streaming distance, build budget and eviction. Other terrain keeps distance-based detail. Owners include `src/sim/world/{distance-world,heightfield,settled-terrain}.ts`.
 
+## Campaign draw calls
+
+**Status** Implemented and tested · Owner files `src/render/environment/{terrain-lod-mesh,terrain-overview,terrain-progressive.test}.ts`.
+
+The first Low flight submitted roughly 130 terrain meshes per frame in a WebGPU trace. On the streamed campaign use 20 × 20 cell tiles where the field divides evenly, retaining the original 10-cell fallback and strides 1, 2, 5 and 10. Preserve the terrain grid, normal and mask coordinates, contact resolution, road tags, skirts, crater edits, budgets and eviction. Keep the interim overview aligned with whole tiles, including at map edges. Hide the overview when its last visible cell is covered, then restore it if needed. Measure the settled draw count and shared CPU profile on the same route.
+
 ## Changelog
+
+- 2026-12-19 — Specified fewer campaign terrain submissions and suppression of empty overview draws.
 
 - 2026-12-19 — Kept native terrain detail on visible road and settlement chunks. Tested a distant Low road tile beside coarse neighbours. The contact mask covers fewer than 2.5% of the course grid vertices.
 - 2026-12-13 — Cached the maximum of the existing chunk bounds. The height test retained

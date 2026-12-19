@@ -1,5 +1,33 @@
 import { createApproachSound } from './approach-sound';
 
+it('gives each hull a different dive contour and progressively stronger bounded sound', () => {
+  const { cue, ctx } = setup();
+  const contours = new Set<number>();
+  let previous = 0;
+  for (let hull = 0; hull < 5; hull++) {
+    for (const x of [0.01, 0.5, 1]) cue.update(x, hull);
+    const source = ctx.createBufferSource.mock.results[hull]!.value;
+    const [begin, middle, end] = source.playbackRate.setTargetAtTime.mock.calls.map(([n]: number[]) => n!);
+    expect(begin).toBeGreaterThan(middle!);
+    expect(middle).toBeGreaterThan(end!);
+    contours.add(Math.round((100 * (begin! - middle!)) / (begin! - end!)));
+    const samples: Float32Array = ctx.createBuffer.mock.results[hull]!.value.getChannelData();
+    const rms = Math.sqrt(samples.reduce((s, v) => s + v * v, 0) / samples.length);
+    expect(rms).toBeGreaterThan(previous);
+    previous = rms;
+    expect(samples.every((v) => Math.abs(v) < 0.35)).toBe(true);
+  }
+  expect(contours.size).toBe(5);
+});
+
+it('swaps hulls at equal progress, reuses loops and defaults invalid indices to starter', () => {
+  const { cue, ctx } = setup();
+  for (const hull of [0, 2, 0, 99, NaN, -1, 0.2]) cue.update(0.5, hull);
+  expect(ctx.createBufferSource).toHaveBeenCalledTimes(3);
+  expect(ctx.createBuffer).toHaveBeenCalledTimes(2);
+  expect(ctx.createBufferSource.mock.results[0]!.value.stop).toHaveBeenCalledOnce();
+});
+
 function setup() {
   const param = () => ({ value: 0, setTargetAtTime: vi.fn((n: number) => n) });
   const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });

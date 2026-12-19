@@ -3,10 +3,10 @@ import { NUCLEAR_PRICE, payout, VEHICLES } from '@/config/career';
 import { COURSE_PAD_Z, TARGETS } from '@/config/target-course';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { createArcSession } from './arc-session';
-import { STORAGE_KEY, VERSION } from './campaign-save';
+import { MAP_REVISION, STORAGE_KEY, VERSION } from './campaign-save';
 import { createUiStateStore } from './stores';
 
-const targets = TARGETS.slice(18).map((t) => ({
+const targets = TARGETS.map((t) => ({
   ...t,
   x: t.east,
   y: 0,
@@ -26,6 +26,7 @@ function seed(cleared: number, vehicle: number, warhead: number, cash: number) {
     STORAGE_KEY,
     JSON.stringify({
       version: VERSION,
+      mapRevision: MAP_REVISION,
       vehicle,
       cash,
       levels: { fuel: 32, propulsion: 32, controls: 32, structure: 1, income: 32, radius: 32, warhead },
@@ -66,7 +67,28 @@ function open() {
 
 beforeEach(() => localStorage.clear());
 
-it.each([19, 20, 21])('keeps Sejjil out of the next mission after %i saved clears', (cleared) => {
+it('keeps each airfield clear and its own payout across reload before Northgate', () => {
+  seed(14, 3, 32, 0);
+  const first = open();
+  first.strike(7);
+  expect(first.view.targetBonus.value).toBe(110);
+  const afterFirst = first.view.career.value.cash;
+  first.session.dispose();
+
+  const second = open();
+  expect(second.view.career.value.cash).toBe(afterFirst);
+  second.strike(44);
+  expect(second.view.targetBonus.value).toBe(112);
+  const afterSecond = second.view.career.value.cash;
+  second.session.dispose();
+
+  const next = open();
+  expect(next.view.career.value.cash).toBe(afterSecond);
+  expect(next.view.targets.map((target) => target.id)).toEqual([24]);
+  next.session.dispose();
+});
+
+it.each([20, 21, 22])('keeps Sejjil out of the next mission after %i saved clears', (cleared) => {
   seed(cleared, 3, 32, VEHICLES[4].price - 1);
   const { session, view } = open();
   expect(view.waitingForSarmat?.value).toBe(true);
@@ -78,7 +100,7 @@ it.each([19, 20, 21])('keeps Sejjil out of the next mission after %i saved clear
 });
 
 it('gates the column after Stonecross and keeps the first army base hit across reload', () => {
-  seed(18, 3, 31, 20000);
+  seed(19, 3, 31, 20000);
   const first = open();
   first.strike(28);
   expect(first.view.waitingForSarmat?.value).toBe(true);
@@ -90,7 +112,7 @@ it('gates the column after Stonecross and keeps the first army base hit across r
   expect(first.view.career.value.cash).toBe(cash - VEHICLES[4].price);
   expect(first.view.waitingForSarmat?.value).toBe(false);
   first.strike(42);
-  expect(first.session.completedIds.value).toHaveLength(20);
+  expect(first.session.completedIds.value).toHaveLength(21);
   expect(first.view.baseIntegrity?.value).toBe(100);
   first.strike(43, false);
   expect(first.view.baseIntegrity?.value).toBe(50);
@@ -108,7 +130,7 @@ it('gates the column after Stonecross and keeps the first army base hit across r
 });
 
 it('clears the compound with Warhead 40 but requires a paid nuclear strike to win', () => {
-  seed(20, 4, 40, NUCLEAR_PRICE - 1);
+  seed(21, 4, 40, NUCLEAR_PRICE - 1);
   const first = open();
   expect(first.view.buyNuclear?.()).toBe(false);
   first.strike(43);

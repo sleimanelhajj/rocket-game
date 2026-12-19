@@ -6,7 +6,7 @@ Owner files — `src/game/{mission-workshop.test.tsx}`, `src/ui/screens/payload.
 
 ## Campaign and workshop
 
-The 22 objectives move outward across the 12 km course. Keep permanent save IDs. #22 remains ID 30. The final playable marker is the outer zone at 10.5 km. Career victory needs the final vehicle with Warhead 40 and the equipped purchase. Offer the Nuclear purchase on Sarmat immediately, with lock reason until Warhead 40, price, outstanding cost and equipped status. Persist the purchase and restore it across undo. Allow post-victory play with it equipped and three times ordinary blast reach. Highlight the next vehicle when all its predecessor’s tracks are complete.
+The 23 objectives move outward across the 12 km course. Keep permanent save IDs. #23 remains ID 30. The final playable marker is the outer zone at 10.5 km. Career victory needs the final vehicle with Warhead 40 and the equipped purchase. Offer the Nuclear purchase on Sarmat immediately, with lock reason until Warhead 40, price, outstanding cost and equipped status. Persist the purchase and restore it across undo. Allow post-victory play with it equipped and three times ordinary blast reach. Highlight the next vehicle when all its predecessor’s tracks are complete.
 
 In standalone Targets offer skip forward and jump to finale as an isolated preview. Loan the final vehicle, allow launching, victory film and retries, and return to the original career. Never pay, record damage, spend real currency or grant permanent completion in preview. Clear preview on menu exit. Keep normal practice separate. Power is automatic.
 
@@ -23,6 +23,8 @@ Fill the enclosure with a sprawling command district using the existing original
 Test purchase, load, isolation, reset, cadence, approach, impact, fleet and building coverage, mission playback and render the browser preview. Validate full tests, typecheck, lint and production build.
 
 ## Changelog
+
+- Added Maintenance hangar at mission 16 and retained the final objective ID.
 
 - Retired raids and added a campaign convoy, Iron Gate and the Warhead-only level gate.
 

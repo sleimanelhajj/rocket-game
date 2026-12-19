@@ -8,18 +8,20 @@ import {
   MeshStandardMaterial,
   type Material,
   type Scene,
-  type Texture,
 } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadScout } from './scout';
 import { loadModel } from './packed-model';
 import { TARGETS, SCOUT_RUN, type CourseTarget } from '@/config/target-course';
+import { AIRFIELD_FOOTPRINT, HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 import type { DamageMap } from '@/sim/world/building-damage';
 import { nearRoad } from '@/sim/world/course-roads';
 import { coursePieces, targetPose } from '@/sim/world/target-course';
 import { courseBurstFor } from '@/config/effects';
 import { prepareBreakup, type BuildingBreakup } from './building-breakup';
-import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
+import { createBay } from './airfield-view';
+import type { CollapseSequence } from './signature-collapse';
+import { roadGeometry, roadMaterial } from './road-surface';
 
 const SURFACE_Y = 0.12;
 const SIGN_LIFT = 0.04;
@@ -99,6 +101,8 @@ function compound(t: CourseTarget): CourseTarget[] {
 
 interface Site {
   target: CourseTarget;
+  bay?: ReturnType<typeof createBay>;
+  sequence?: CollapseSequence;
   road?: Mesh;
   prop: Mesh;
   building?: BufferGeometry;
@@ -133,7 +137,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
   let library: Group | undefined;
   let tankTemplate: Mesh | undefined;
   const sites: Site[] = [];
-  const resources = new Set<BufferGeometry | Material | Texture>();
+  const resources = new Set<BufferGeometry | Material>();
   let lastHit: number | undefined;
   let age = 0,
     contactX = 0,
@@ -164,7 +168,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
     library = models;
     for (const site of sites) {
       const { target, prop } = site;
-      const model = models.getObjectByName(target.model);
+      const model = models.getObjectByName(target.id === MAINTENANCE_ID ? 'Maintenance' : target.model);
       if (!(model instanceof Mesh)) continue;
       site.ready = true;
       if (target.model === 'Tank') tankTemplate = model;
@@ -174,6 +178,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       prop.scale.setScalar(1);
       prop.castShadow = true;
       prop.position.y += (target.model.startsWith('Jet') ? 0.1 : 0) - SIGN_LIFT;
+      if (target.model === 'Hangar') site.bay = createBay(root, models, target.id, prop, target.y);
     }
     if (sites.every((site) => site.prop.geometry !== sign)) {
       resources.delete(sign);
@@ -190,7 +195,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
     for (const target of coursePieces(targets).flatMap(compound)) {
       if (target.model === 'Safehouse' || target.model === 'Command') continue;
       if (target.model === 'Scout') void addScout();
-      const radius = target.model === 'Hangar' ? 320 : 0;
+      const radius = target.id === HANGAR_ID ? AIRFIELD_FOOTPRINT[0] : 0;
       const prop = new Mesh(sign, surface);
       prop.name = 'course-prop-' + target.id;
       prop.receiveShadow = true;
@@ -198,11 +203,11 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       prop.position.set(target.x, target.y + SURFACE_Y + SIGN_LIFT, target.z);
       root.add(prop);
       const site: Site = { target, prop, visibleRangeSq: (VISIBILITY_M + radius) ** 2 };
+      if (target.model === 'Hangar') site.sequence = target.id === MAINTENANCE_ID ? 'maintenance' : 'hangar';
+      if (target.model === 'Radar' && target.id !== 43) site.sequence = 'radar';
       if (target.route) {
         if (!asphalt) {
-          const map = roadTexture();
-          asphalt = roadMaterial(scene, 'asphalt', map);
-          resources.add(map);
+          asphalt = roadMaterial(scene, 'asphalt');
           resources.add(asphalt);
         }
         const road = new Mesh(roadGeometry(target, target.route), asphalt);
@@ -310,7 +315,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
           ? nearWing || scar?.full
             ? scar
             : undefined
-          : structure
+          : structure || site.sequence === 'radar'
             ? damage?.get('target:' + t.id)
             : undefined;
         const cleared = struck || collected || adjacent || !!saved;
@@ -323,14 +328,37 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
           site.repeat.dispose();
           site.repeat = undefined;
         }
-        prop.visible = visible && (!cleared || (!!building && (structure || struck || adjacent)));
+        prop.visible = visible && (!cleared || (!!building && (structure || struck || adjacent || !!saved)));
+        site.bay?.show(prop.visible);
         if (!prop.visible) continue;
-        if (building && !site.breakup && (cleared || (structure && fxDt > 0))) {
+        const full =
+          cleared &&
+          (base ||
+            !structure ||
+            (!!repeat && distance < damageRadius * 0.12) ||
+            (!adjacent && (!struck || !damageRadius || distance < damageRadius * 0.36)) ||
+            (distance < damageRadius * 0.36 &&
+              damageRadius >=
+                Math.hypot(focus.x - pose.x, focus.z - pose.z) + Math.min(t.size[0], t.size[2]) * 0.3));
+        const contact = struck || adjacent;
+        site.bay?.update(
+          contact ? focus : t,
+          contact ? age : Infinity,
+          power,
+          contact ? damageRadius : 0,
+          full && (contact || collected),
+          fxDt > 0,
+          saved,
+          damage,
+        );
+        if (building && !site.breakup && (cleared || ((structure || site.sequence) && fxDt > 0))) {
           const task = (site.preparation ??= prepareBreakup(
             building,
             t.model === 'Hangar',
             t.model === 'Headquarters',
-            structure ? 'course' : 'vehicle',
+            structure || site.sequence ? 'course' : 'vehicle',
+            true,
+            site.sequence,
           ));
           let batch = task.next();
           while (cleared && !batch.done) batch = task.next();
@@ -355,7 +383,14 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
             if (!repeat) continue;
             // Fracture the remaining walls, starting from their settled shape.
             if (!site.repeat) {
-              const task = prepareBreakup(breakup.geometry, t.model === 'Hangar', t.model === 'Headquarters');
+              const task = prepareBreakup(
+                breakup.geometry,
+                t.model === 'Hangar',
+                t.model === 'Headquarters',
+                'course',
+                true,
+                site.sequence,
+              );
               let batch = task.next();
               while (!batch.done) batch = task.next();
               site.repeat = batch.value;
@@ -370,13 +405,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
             power,
             damageRadius || 10,
             cleared && !struck && !adjacent ? 0 : focus.y - pose.y,
-            base ||
-              !structure ||
-              (!!repeat && distance < damageRadius * 0.12) ||
-              (!adjacent && (!struck || !damageRadius || distance < damageRadius * 0.36)) ||
-              (distance < damageRadius * 0.36 &&
-                damageRadius >=
-                  Math.hypot(focus.x - pose.x, focus.z - pose.z) + Math.min(t.size[0], t.size[2]) * 0.3),
+            full,
           );
         } else if (building) prop.geometry = building;
         if (moving) {
@@ -394,6 +423,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
       for (const site of sites) {
         site.breakup?.dispose();
         site.repeat?.dispose();
+        site.bay?.dispose();
       }
       sites.length = 0;
       release();

@@ -71,6 +71,8 @@ export function createRunAudio(
   let replayAudible = false;
   const output = () => (audible && mixer?.ctx.state === 'running' ? mixer : undefined);
   const effects = () => (settings.peek().effectsVolume > 0 ? output() : undefined);
+  const replayEffects = () =>
+    replayAudible && mixer?.ctx.state === 'running' && settings.peek().effectsVolume > 0 ? mixer : undefined;
   const variation = () => 1 + 0.015 * (((runId * 3) % 5) - 2);
 
   function sync() {
@@ -174,20 +176,24 @@ export function createRunAudio(
       effects()?.propBurst(masonry);
       if (masonry) collapse();
     },
-    replay(approach: number, contact?: SoundFrame, buildingCollapse = false) {
-      if (!replayAudible || mixer?.ctx.state !== 'running' || !settings.peek().effectsVolume) return;
-      mixer.approach.update(contact ? 0 : approach);
-      if (!contact || contact.cause === 'outOfBounds') return;
-      if (contact.cause === 'water') mixer.replayCue('water', variation());
-      else impact(mixer, contact, false);
-      if (buildingCollapse) mixer.replayCue('collapse', variation());
+    replayApproach(approach: number, vehicle = 0) {
+      replayEffects()?.approach.update(approach, vehicle);
+    },
+    replayContact(contact: SoundFrame, buildingCollapse = false) {
+      const fx = replayEffects();
+      if (!fx) return;
+      fx.approach.update(0, contact.vehicle ?? 0);
+      if (contact.cause === 'outOfBounds') return;
+      if (contact.cause === 'water') fx.replayCue('water', variation());
+      else impact(fx, contact, false);
+      if (buildingCollapse) fx.replayCue('collapse', variation());
     },
     stopReplaySound() {
       if (replayAudible) mixer?.silence();
     },
     update(run: SoundFrame, practice = false, approach = 0) {
       const fx = effects();
-      fx?.approach.update(run.phase === 'crashed' ? 0 : approach);
+      fx?.approach.update(run.phase === 'crashed' ? 0 : approach, run.vehicle ?? 0);
       fx?.engine(run.engineOn ? run.throttle : 0);
       if (run.crossedMach && !crossed) {
         crossed = true;

@@ -40,7 +40,7 @@ import { atmosphereDetail, sunColorForElevation } from './atmosphere-math';
 import { registerVillagePlants } from './civilian-scenery';
 import { cratersFor } from '@/sim/world/craters';
 import type { TreeStrike } from '@/sim/world/building-damage';
-import { createHighlandRange } from './highland-sky-range';
+import { createHighlandRange, rangeInView } from './highland-sky-range';
 import { createVerge } from './verge';
 import { createScatterLayer } from './scatter';
 import { createGroundCoverLayer } from './ground-cover';
@@ -353,6 +353,8 @@ export function createIslandEnvironment(
       scatter.update(focus, camera);
       if (camera) wet.focus(camera.position);
       groundCover.update(focus, camera);
+      // VegetationView has refreshed the camera matrices, even with planting off.
+      range.visible = !!sky && (!camera || rangeInView(camera));
       pebbles.update(focus, current, vegModels);
       verge.update(activeWorld, focus, current.vegetation !== 'off', camera);
     },

@@ -14,6 +14,7 @@ Distance Run gains settled valleys along the island from the opening kilometre t
 ## Rendering
 
 - Join each cluster with a winding paved approach, access lanes and gravel yards. Vary the lane layout by district and taper the approaches to gravel turnarounds. Clip the ground surfaces to the heightfield triangles using the existing road builder. Reserve the occupied plots from tree, grass and rock scatter only in Distance Run.
+- Borrow the [scene asphalt colour map](course-art.md) for paved lanes. Keep the village fallback colour until the map loads, keep normal and packed roughness maps local and avoid updating closed materials on late delivery.
 - Author the architecture and spinning turbine blades in headless Blender. Load a single local vertex-painted GLB on first need. Batch repeated forms using [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html) and update only visible rotors following the [dynamic instancing example](https://github.com/mrdoob/three.js/blob/dev/examples/webgl_instancing_dynamic.html).
 - Use 24 districts. Build at most one new district per frame, nearest first. Generate its two ground meshes and model batches only when within 3.8 km in three dimensions, then hide the district outside that radius. Hide everything when inactive and release all resources, including models loaded after disposal. Missing optional art must leave flight usable.
 
@@ -96,6 +97,8 @@ Check authored placement against the real Distance terrain and routes, five-metr
 Keep all 336 rural structures across the relocated plots. Blend the ground outside each foundation into the hillside and preserve the native grid along approaches. See [city grading](city-sites.md) and [terrain detail](terrain-lod.md). Level each plot on the derived terrain and place the West village tower on a rise so its roof clears the ridge from the launch pad. Leave the shield and final approach free of civilian buildings.
 
 ## Changelog
+
+- 2026-12-19 — Shared lane colour with course and city roads. Verified late map delivery, separate scenes, early material disposal and a single final release in `civilian-scenery.test.ts`. See [road measurements](course-art.md#changelog).
 
 - 2026-12-19 — Verified the terrain blend on all rural plots, road contact and the opening tower view. Owners include `src/sim/world/{settled-terrain,city-sites.test}.ts`.
 

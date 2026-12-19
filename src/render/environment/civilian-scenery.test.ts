@@ -1,5 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, MeshBasicMaterial, Scene, Matrix4, InstancedMesh, type Mesh } from 'three/webgpu';
+import {
+  BoxGeometry,
+  MeshBasicMaterial,
+  Scene,
+  Matrix4,
+  InstancedMesh,
+  Texture,
+  TextureLoader,
+  type Mesh,
+  type MeshStandardMaterial,
+} from 'three/webgpu';
+import { createCityView } from './city-view';
+import { createCourseView } from './course-view';
+import { roadMaterial } from './road-surface';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { vi } from 'vitest';
 import {
@@ -138,6 +151,74 @@ it('releases the optional model if the environment closes during loading', async
 async function art() {
   return new GLTFLoader().parseAsync(bytes('models/civilian-01.glb'), '');
 }
+
+it('loads lane colour once for course, district and village and keeps it until the last release', async () => {
+  const cityKit = await new GLTFLoader().parseAsync(bytes('models/city.glb'), '');
+  const models = await art();
+  const courseKit = await new GLTFLoader().parseAsync(bytes('models/course-01.glb'), '');
+  const scene = new Scene();
+  const link = world.cities.find((city) => city.links?.length)!;
+  const truck = world.targets!.find((target) => target.route)!;
+  const village = { ...civilianPlots[0]!, y: 5 };
+  const course = createCourseView(scene, [truck]);
+  const city = createCityView(scene, [link], async () => cityKit.scene);
+  const rural = createCivilianScenery(scene, world);
+  const lanes: Texture[] = [];
+  const deliver: (() => void)[] = [];
+  vi.stubGlobal('document', {});
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async (url) =>
+    url.endsWith('course-01.glb') ? courseKit : models,
+  );
+  vi.spyOn(TextureLoader.prototype, 'load').mockImplementation((url, loaded) => {
+    const texture = new Texture<HTMLImageElement>();
+    if (url.endsWith('lane-color.webp')) lanes.push(texture);
+    deliver.push(() => loaded?.(texture));
+    return texture;
+  });
+  try {
+    course.update(true, truck, 0, null);
+    city.update(true, link.objects[0]!, 0, 0);
+    rural.update(true, village, 0);
+    await Promise.resolve();
+    city.update(true, link.objects[0]!, 0, 0);
+    rural.update(true, village, 0);
+    expect(lanes.length).toBe(1);
+    const material = (mesh: Mesh) => mesh.material as MeshStandardMaterial;
+    const highway = material(scene.getObjectByName('Intercity road') as Mesh);
+    const approach = material(scene.getObjectByName('course-road-' + truck.id) as Mesh);
+    const lane = material(scene.getObjectByName('Civilian scenery')!.children[0]!.children[1] as Mesh);
+    expect(highway.map).toBe(lanes[0]);
+    expect(approach.map).toBe(highway.map);
+    expect(approach).not.toBe(highway);
+    expect(lane.map).toBeNull();
+    const release = vi.spyOn(lanes[0]!, 'dispose');
+    const closed = roadMaterial(scene, 'lane');
+    closed.dispose();
+    course.dispose();
+    expect(release).not.toHaveBeenCalled();
+    for (const finish of deliver) finish();
+    expect(closed.map).toBeNull();
+    expect(lane.map).toBe(highway.map);
+    expect(lane.normalMap).toBeTruthy();
+    expect(lane.roughnessMap).toBeTruthy();
+    const late = roadMaterial(scene, 'lane');
+    expect(late.map).toBe(highway.map);
+    late.dispose();
+    const separate = roadMaterial(new Scene(), 'asphalt');
+    expect(separate.map).not.toBe(highway.map);
+    separate.dispose();
+    city.dispose();
+    expect(release).not.toHaveBeenCalled();
+    rural.dispose();
+    expect(release).toHaveBeenCalledOnce();
+    const reopened = roadMaterial(scene, 'asphalt');
+    expect(reopened.map).not.toBe(highway.map);
+    reopened.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
 
 it('leaves the procedural fallback and Play free of authored plots', () => {
   const scene = new Scene();

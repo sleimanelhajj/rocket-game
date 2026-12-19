@@ -87,8 +87,8 @@ it('binds practice selection on departure and ignores later marker changes', () 
   session.dispose();
 });
 
-it.each([7, 43, 1])('binds only qualifying previews for %i', (id) => {
-  const { ui, session, view, launch } = setup([7, 43, 1]);
+it.each([7, 44, 43, 1])('binds only qualifying previews for %i', (id) => {
+  const { ui, session, view, launch } = setup([7, 44, 43, 1]);
   expect(view.skipTo!(id)).toBe(true);
   ui.play();
   launch();
@@ -97,7 +97,7 @@ it.each([7, 43, 1])('binds only qualifying previews for %i', (id) => {
 });
 
 it('leaves sandbox clear even when defended sites remain', () => {
-  const { ui, session, view, launch } = setup([7, 43], [30]);
+  const { ui, session, view, launch } = setup([7, 44, 43], [30]);
   expect(view.startSandbox!()).toBe(true);
   ui.play();
   launch();

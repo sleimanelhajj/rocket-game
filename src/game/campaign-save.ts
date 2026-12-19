@@ -20,12 +20,13 @@ import { civilianPlots, plotBuildings, type Plot } from '@/config/civilian-sites
 import { CITY_BOXES, citySites } from '@/config/city-sites';
 import { dressVillage } from '@/config/village-dressing';
 import { COURSE_PAD_Z, TARGETS } from '@/config/target-course';
+import { HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 
 import { releaseKey } from './release-key';
 
 export const STORAGE_KEY = releaseKey('missile-launcher:career:v1');
 export const VERSION = 4;
-export const MAP_REVISION = 5;
+export const MAP_REVISION = 6;
 
 export function supportsVehicles(version: unknown) {
   return version === 3 || version === VERSION;
@@ -76,10 +77,19 @@ function readCareer(data: Record<string, unknown>, version: unknown): Career {
   };
 }
 
-function readCompleted(ids: unknown, version: unknown): readonly number[] {
-  return Array.isArray(ids)
-    ? TARGETS.filter((t) => (supportsVehicles(version) || t.id <= 10) && ids.includes(t.id)).map((t) => t.id)
-    : [];
+function readCompleted(ids: unknown, version: unknown, revision: unknown): readonly number[] {
+  if (!Array.isArray(ids)) return [];
+  const clears = new Set<unknown>(ids);
+  const modern = supportsVehicles(version);
+  // Credit the inserted hangar only after Northgate or campaign completion.
+  // This changes the course list without running the first-clear payout.
+  if (
+    modern &&
+    (revision === undefined || whole(revision, 5) > 0) &&
+    (clears.has(30) || (clears.has(HANGAR_ID) && clears.has(24)))
+  )
+    clears.add(MAINTENANCE_ID);
+  return TARGETS.filter((t) => (modern || t.id <= 10) && clears.has(t.id)).map((t) => t.id);
 }
 
 export function hasProgress(profile: Career, ids: readonly number[]): boolean {
@@ -342,14 +352,14 @@ export function readCampaign(value: unknown) {
   const data = fields(value);
   const career = readCareer(data, data.version);
   const { damage, treeStrikes } = readScars(data, data.mapRevision);
-  const completedIds = readCompleted(data.completedIds, data.version);
+  const completedIds = readCompleted(data.completedIds, data.version, data.mapRevision);
   let backup: Backup | undefined;
   if (data.beforeReset) {
     const raw = fields(data.beforeReset);
     // Older resets kept clears outside the backup.
     const oldFormat = raw.completedIds === undefined;
     const saved = readCareer(raw, data.version);
-    const ids = readCompleted(raw.completedIds, data.version);
+    const ids = readCompleted(raw.completedIds, data.version, data.mapRevision);
     const { damage: savedDamage, treeStrikes: savedTrees } = readScars(raw, data.mapRevision);
     if (
       !treeStrikes.length &&

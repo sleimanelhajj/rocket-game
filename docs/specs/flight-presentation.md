@@ -41,7 +41,15 @@ Save the cosmetic controls in each sampled frame. Preserve the original impact b
 - [x] Restore saved choices on reload and keep the game playable when storage is unavailable.
 - [x] Verify cockpit dials and View menu placement at 390 × 844 and 844 × 390, and check centered results after impact.
 
+## Vehicle identity on replay
+
+**Status** Implemented and tested · Owner files `src/game/{app,run-audio,run-audio.test}.ts`.
+
+The last completed run supplies both the replay silhouette and [whistle](approach-sound.md). Use the recorded run for the entire lead-in, including when a different vehicle is available in the workshop.
+
 ## Changelog
+
+- 2026-12-19 — Vehicle identity on replay.
 
 - 2026-12-19 — Verified that replay reconstructs the [ring course](sky-rings.md) from the recorded attempt and never awards additional money.
 

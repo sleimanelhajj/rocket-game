@@ -3,6 +3,7 @@ import { civilianPlots, plotBuildings, STRUCTURE_BOXES } from './civilian-sites'
 import { CIVIC_CENTRES, CITY_BOXES } from './city-sites';
 import { COURSE_RANGE } from './finale';
 import { VEHICLES, type Career } from './career';
+import { HANGAR_ID, MAINTENANCE_ID, type ParkedJet } from './airfield';
 
 export interface RoadRow {
   readonly x: number;
@@ -34,11 +35,12 @@ export interface TargetSpec {
   /** Game collision area, local metres. */
   readonly size: readonly [number, number, number];
   readonly plot?: string;
-  readonly briefing?: 'host36' | 'CityHQ' | 'Research';
+  readonly briefing?: 'host36' | 'CityHQ' | 'Research' | 'Maintenance';
   readonly road?: 'valley' | 'ridge';
 }
 
 export interface CourseTarget extends TargetSpec {
+  readonly wreckedJets?: readonly ParkedJet['model'][];
   readonly city?: boolean;
   readonly route?: RoadRoute;
   readonly x: number;
@@ -147,7 +149,12 @@ export const TARGETS: readonly TargetSpec[] = [
     ...site(38, 'Major Corvin · Dunrock', 'Safehouse', -1410, 7226, 100),
     plot: 'Corvin’s column is moving toward our launch site.',
   },
-  site(7, 'Airfield hangar', 'Hangar', 0, 8000, 110),
+  site(HANGAR_ID, 'Airfield hangar', 'Hangar', 0, 8000, 110),
+  {
+    ...site(MAINTENANCE_ID, 'Maintenance hangar', 'Hangar', 410, 8000, 112),
+    briefing: 'Maintenance',
+    size: [78, 24, 48],
+  },
   district(24, 'Northgate command center', 105, -32, 356, 'Offices', 115),
   {
     ...site(39, 'Prefect Soren · Glenhaven', 'Safehouse', 1626, 8936, 130),

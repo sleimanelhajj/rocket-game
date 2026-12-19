@@ -57,7 +57,7 @@ export interface RocketEffects {
     hit?: CourseTarget | null,
     levels?: Career['levels'],
     nuclear?: boolean,
-    impact?: { velocity: Vector3; seed?: number },
+    impact?: { velocity: Vector3; seed?: number; directHQ?: number },
   ): void;
   reset(): void;
   setWeather(state: SkyState): void;
@@ -264,6 +264,7 @@ export function createRocketEffects(
           reach,
           power,
           hit?.model === 'Safehouse' || hit?.model === 'Command' ? hit.id : undefined,
+          impact?.directHQ,
         );
         startFlash(at, {
           ...cfg.groundImpact,

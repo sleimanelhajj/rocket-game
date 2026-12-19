@@ -2,9 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented |
+| Status | implemented, vehicle-specific routing verified in audio tests |
 | Stage | 1 |
-| Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md) |
+| Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md), [Approach whistle](approach-sound.md) |
+| Approach routing owners | `src/game/run-audio.ts`, `src/game/run-audio.test.ts` |
 | Owner files | `src/render/environment/scenery-impact.ts`, `src/render/effects/rocket-effects.ts`, `scripts/check-mix.cjs` (Chrome mix and loudness checks), `src/game/run-audio*.ts` (event handling, voice graph, `run-audio-blasts.ts` scores, `run-audio-buffers.ts` synthesis and gain, tests), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
@@ -226,6 +227,9 @@ The full mix peaked at 0.752 and teardown produced silence.
 
 ## Changelog
 
+- 2026-12-19 — Routed all five vehicle whistles through live flight, practice and replay.
+  Verified contact blast independence and fallback selection. All 42 flight and approach sound tests passed.
+
 - 2026-12-19 — Verified the [whistle](approach-sound.md) against the engine in Chrome and heard both impact and building collapse on a replay.
 
 - Added a two-second stereo echo loop after the 2.35-second burst for vehicles three through five. They stop when the garage shows results. Let only the single low victory layer carry into the final film. Stop it on skip, mute, tab hide or retry.
@@ -306,8 +310,15 @@ seek, rewind, exit, mute, hidden tab, interrupted context, restart and teardown.
 Resuming after a skipped contact must not start a delayed explosion.
 
 Pass the replay playing signal through a reader to `createRunAudio`. Call
-`update(run, practice, approach)` during flight, `replay(approach, contact, collapse)`
+`update(run, practice, approach)` during flight, `replayApproach(approach, vehicle)` and `replayContact(contact, collapse)`
 during playback, and `stopReplaySound()` before changing the replay position.
+
+Select the approach whistle by the current run's vehicle in career and practice.
+Playback uses the recorded vehicle on every frame, including before contact.
+Use the starter (index zero) for a missing vehicle. Contact stops the approach. Only the contact frame determines the blast
+and upgrade mix. Changing the whistle selection must leave those sounds unchanged.
+
+- [x] Check all five live and recorded selections, fallback behavior and contact blast independence.
 
 - [x] Verify shared whistle pitch and buffers, effects and platform mute,
       replay-only contact and collapse, and immediate heavy echo cutoff on

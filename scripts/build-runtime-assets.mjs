@@ -2,6 +2,7 @@
  * Offline, from the repository root:
  * npm install --prefix <tools> meshoptimizer@1.2.0 sharp@0.35.6
  * node scripts/build-runtime-assets.mjs <tools>
+ * For the vertex-painted course alone: node scripts/build-runtime-assets.mjs . --course-only
  * Neither the encoders nor the authoring exports ship with the production app.
  */
 import assert from 'node:assert/strict';
@@ -11,9 +12,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const require = createRequire(resolve(process.argv[2] ?? '.', 'package.json'));
-const sharp = require('sharp');
+const courseOnly = process.argv[3] === '--course-only';
+const sharp = courseOnly ? undefined : require('sharp');
 const { MeshoptEncoder, MeshoptDecoder } = require('meshoptimizer');
-sharp.concurrency(2);
+sharp?.concurrency(2);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const ext = 'EXT_meshopt_compression';
 const webp = 'EXT_texture_webp';
@@ -132,42 +134,48 @@ async function encodeModel(name) {
   );
 }
 
-for (const name of [
-  'launcher-01',
-  'range-apron',
-  'course-01',
-  'civilian-01',
-  'vegetation-preview',
-  'vegetation-02',
-]) {
-  await encodeModel(name);
-}
+if (courseOnly) {
+  await encodeModel('course-01');
+} else await buildAll();
 
-async function texture(tier, file, width, bytes = original('textures/' + file + '.webp'), quality = 91) {
-  const encoded = await sharp(bytes)
-    .resize(width)
-    .webp({ quality, alphaQuality: 100, smartSubsample: true })
-    .toBuffer();
-  save(tier + '/textures/' + file + '.webp', encoded);
-}
-const hero = openModel('tomahawk');
-for (const image of hero.json.images) {
-  await texture(
-    image.name === 'orm' ? 'high' : 'medium',
-    'wx17/' + image.name,
-    2048,
-    hero.view(image.bufferView),
-    95,
-  );
-}
-for (const tier of ['high', 'medium']) {
-  const high = tier === 'high';
-  for (const subject of ['lane', 'track', 'village']) {
-    const width = subject === 'village' ? (high ? 2048 : 1536) : high ? 768 : 512;
-    for (const channel of ['color', 'normal', 'arm']) {
-      await texture(tier, 'rural/' + subject + '-' + channel, width);
+async function buildAll() {
+  for (const name of [
+    'launcher-01',
+    'range-apron',
+    'course-01',
+    'civilian-01',
+    'vegetation-preview',
+    'vegetation-02',
+  ]) {
+    await encodeModel(name);
+  }
+
+  async function texture(tier, file, width, bytes = original('textures/' + file + '.webp'), quality = 91) {
+    const encoded = await sharp(bytes)
+      .resize(width)
+      .webp({ quality, alphaQuality: 100, smartSubsample: true })
+      .toBuffer();
+    save(tier + '/textures/' + file + '.webp', encoded);
+  }
+  const hero = openModel('tomahawk');
+  for (const image of hero.json.images) {
+    await texture(
+      image.name === 'orm' ? 'high' : 'medium',
+      'wx17/' + image.name,
+      2048,
+      hero.view(image.bufferView),
+      95,
+    );
+  }
+  for (const tier of ['high', 'medium']) {
+    const high = tier === 'high';
+    for (const subject of ['lane', 'track', 'village']) {
+      const width = subject === 'village' ? (high ? 2048 : 1536) : high ? 768 : 512;
+      for (const channel of ['color', 'normal', 'arm']) {
+        await texture(tier, 'rural/' + subject + '-' + channel, width);
+      }
     }
   }
+  await texture('high', 'apron/weathering', 1024);
+  for (const map of ['aggregate', 'relief']) await texture('medium', 'apron/' + map, 1536);
 }
-await texture('high', 'apron/weathering', 1024);
-for (const map of ['aggregate', 'relief']) await texture('medium', 'apron/' + map, 1536);

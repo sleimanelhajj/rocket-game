@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
 import { DEFAULT_CAREER, VEHICLES } from '@/config/career';
 import { createUiStateStore } from './stores';
 import { createRunAudio } from './run-audio';
+import * as approachSound from './approach-sound';
 import { synthesize } from './run-audio-buffers';
 
 class Param {
@@ -304,6 +305,44 @@ function bursts(ctx: Context) {
     .map((s) => s.value.buffer as AudioBuffer);
 }
 
+it('uses the flying and recorded vehicles for the whistle and the contact vehicle for the blast', () => {
+  const create = vi.spyOn(approachSound, 'createApproachSound');
+  const replay = signal(false);
+  const { audio, ui, ctx, play } = setup(undefined, undefined, replay);
+  play();
+  const update = vi.spyOn(create.mock.results[0]!.value, 'update');
+  const coast = { ...flight, engineOn: false };
+  audio.update(coast, false, 0.3);
+  expect(update).toHaveBeenLastCalledWith(0.3, 0);
+  for (const vehicle of VEHICLES.keys()) {
+    for (const practice of [false, true]) {
+      audio.update({ ...coast, vehicle }, practice, 0.6);
+      expect(update).toHaveBeenLastCalledWith(0.6, vehicle);
+    }
+  }
+  const contact = { ...crash, vehicle: 4 };
+  audio.update(contact, false, 1);
+  expect(update).toHaveBeenLastCalledWith(0, 4);
+  ui.crash('terrain');
+  replay.value = true;
+  for (const vehicle of VEHICLES.keys()) {
+    audio.replayApproach(0.7, vehicle);
+    expect(update).toHaveBeenLastCalledWith(0.7, vehicle);
+  }
+  audio.replayApproach(0.5);
+  expect(update).toHaveBeenLastCalledWith(0.5, 0);
+  audio.replayContact(contact);
+  expect(update).toHaveBeenLastCalledWith(0, 4);
+  audio.stopReplaySound();
+  audio.replayApproach(0.5, 1);
+  audio.replayContact(contact);
+  expect(update).toHaveBeenLastCalledWith(0, 4);
+  const [live, recorded, override] = bursts(ctx);
+  expect(live?.duration).toBe(4.35);
+  expect(recorded).toBe(live);
+  expect(override).toBe(live);
+});
+
 it('routes the approach through live and replay effects with the same mute and stop controls', () => {
   const muted = signal(false);
   const replay = signal(false);
@@ -324,25 +363,25 @@ it('routes the approach through live and replay effects with the same mute and s
   expect(resumed.stop).toHaveBeenCalledOnce();
   ui.crash('terrain');
   replay.value = true;
-  audio.replay(0.7);
+  audio.replayApproach(0.7);
   const playback = approach();
   expect(playback.buffer).toBe(live.buffer);
   expect(playback.playbackRate.value).toBe(resumed.playbackRate.value);
   expect(playback.playbackRate.value).not.toBe(live.playbackRate.value);
   muted.value = true;
   expect(playback.stop).toHaveBeenCalledOnce();
-  audio.replay(1, crash);
+  audio.replayContact(crash);
   muted.value = false;
   settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0 };
-  audio.replay(1, crash);
+  audio.replayContact(crash);
   expect(approach()).toBe(playback);
   expect(bursts(ctx)).toHaveLength(1);
   settings.value = DEFAULT_SETTINGS;
-  audio.replay(0.5);
+  audio.replayApproach(0.5);
   expect(approach().stop).not.toHaveBeenCalled();
   audio.stopReplaySound();
   expect(approach().stop).toHaveBeenCalledOnce();
-  audio.replay(0.9);
+  audio.replayApproach(0.9);
   expect(approach().stop).not.toHaveBeenCalled();
   audio.dispose();
   expect(approach().stop).toHaveBeenCalledOnce();
@@ -354,36 +393,36 @@ it('reuses the live impact at replay contact and cuts its tail on seek, pause or
   settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0.37 };
   const contact = { ...crash, vehicle: 3 };
   play();
-  audio.replay(0, contact);
+  audio.replayContact(contact);
   expect(bursts(ctx)).toHaveLength(0);
   audio.update(contact);
   ui.crash('terrain');
-  audio.replay(0, contact);
+  audio.replayContact(contact);
   expect(bursts(ctx)).toHaveLength(1);
   replay.value = true;
-  audio.replay(0, contact, true);
-  audio.replay(0);
+  audio.replayContact(contact, true);
+  audio.replayApproach(0);
   expect(bursts(ctx).map((b) => b.duration)).toEqual([4.35, 4.35, 2.1]);
   expect(bursts(ctx)[1]).toBe(bursts(ctx)[0]);
   const effectsBus = ctx.createGain.mock.results.find((g) => g.value.gain.value === 0.37)!.value;
   expect(ctx.createBufferSource.mock.results.at(-1)!.value.connect).toHaveBeenCalledWith(effectsBus);
   audio.stopReplaySound();
   expect(ctx.createBufferSource.mock.results.every((s) => s.value.stop.mock.calls.length)).toBe(true);
-  audio.replay(0, { ...crash, cause: 'water' });
+  audio.replayContact({ ...crash, cause: 'water' });
   expect(bursts(ctx).at(-1)?.duration).toBe(1.52);
   expect(ctx.createBufferSource.mock.results.at(-1)!.value.connect).toHaveBeenCalledWith(effectsBus);
   replay.value = false;
   expect(ctx.createBufferSource.mock.results.at(-1)!.value.stop).toHaveBeenCalledOnce();
   replay.value = true;
-  audio.replay(0, { ...crash, cause: 'outOfBounds' }, true);
+  audio.replayContact({ ...crash, cause: 'outOfBounds' }, true);
   expect(bursts(ctx)).toHaveLength(4);
-  audio.replay(0, contact);
+  audio.replayContact(contact);
   const echo = ctx.createBufferSource.mock.results.at(-1)!.value;
   expect(echo.loop).toBe(true);
   replay.value = false;
   expect(echo.stop).toHaveBeenCalledOnce();
   replay.value = true;
-  audio.replay(0);
+  audio.replayApproach(0);
   expect(bursts(ctx)).toHaveLength(5);
   ui.restart();
   audio.update(crash);

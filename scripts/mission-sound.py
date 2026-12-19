@@ -62,6 +62,15 @@ def score(key, duration):
             for beat in np.arange(.08, duration, .106 if key == 'Tank' else .249):
                 engine += .76 * knock(beat)
         mix += (.19 + .4 * p) * engine
+    elif key == 'Maintenance':
+        # Air wrench spins down as the camera passes the red tool chests.
+        for start in (.23, .56, .74):
+            mix += .65 * knock(start) + .26 * ping(start, 720)
+        mix += .46 * band(800, 3200) * strike(.79, .43, .09)
+        mix += .19 * np.sin(tau * (360 * t - 47 * t**2)) * strike(.77, .42)
+        for start in (1.49, 2.29):
+            mix += .34 * ping(start, 392) + .19 * ping(start + .14, 587)
+        mix += .16 * tone(96) + .08 * tone(144)
     elif key == 'Scout':
         for step in np.arange(.15, duration, 1 / 3.2):
             mix += 1.45 * knock(step) + .39 * grit * strike(step + .052, .058)
@@ -123,12 +132,14 @@ def video_hash(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--test', action='store_true')
+    parser.add_argument('--only', nargs='+', help='Score or verify just the named briefings')
     args = parser.parse_args()
+    selected = set(args.only or [])
     seen = set()
     with tempfile.TemporaryDirectory(dir=DIR.parent) as tmp:
         for path in sorted(DIR.glob('*.webm')):
             key = path.stem
-            if key in {'end', 'intro'}:
+            if key in {'end', 'intro'} or (selected and key not in selected):
                 continue
             duration = 5 if key.startswith('host') else 4.5 if key in ROOMS else 3
             output = path if args.test else Path(tmp) / path.name
@@ -144,8 +155,9 @@ def main():
             seen.add(audio)
             if not args.test:
                 output.replace(path)
-    if len(seen) != 19:
-        raise ValueError(f'Expected 19 scored briefings, got {len(seen)}')
+    expected = len(selected) if selected else 20
+    if len(seen) != expected:
+        raise ValueError(f'Expected {expected} scored briefings, got {len(seen)}')
 
 
 if __name__ == '__main__':

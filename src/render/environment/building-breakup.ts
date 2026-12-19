@@ -4,6 +4,8 @@ import { clamp, createRng } from '@/core';
 
 import { frontSpeed } from '@/sim/world/building-damage';
 import { collapseWorld } from './collapse-world';
+import { isHeadquartersGlass } from './headquarters-lights';
+import { releaseDelay, releaseFor, tipDish, type CollapseSequence, type Release } from './signature-collapse';
 export const SETTLED = 2.92;
 export interface BuildingBreakup {
   geometry: BufferGeometry;
@@ -36,7 +38,14 @@ export function fractureBody(
   delay: number,
   bed: number,
   loose = false,
+  release?: Release,
 ) {
+  const original = centre;
+  const initial = release === 'reflector' ? new Quaternion() : undefined;
+  if (initial) {
+    centre = new Vector3();
+    tipDish(original, 1, centre, initial);
+  }
   const rng = createRng(seed);
   const dx = centre.x - origin.x,
     dz = centre.z - origin.z;
@@ -45,15 +54,26 @@ export function fractureBody(
   const kick = power * (0.22 + 0.78 * intensity);
   const throwM = kick * rng.range(light ? 3.5 : 1.2, light ? 10 : 4.6);
   const slump = light ? 0 : rng.range(0.04, 0.15);
-  const travelX = throwM * Math.cos(bearing) - centre.x * slump;
-  const travelZ = throwM * Math.sin(bearing) - centre.z * slump;
-  const speed = kick * rng.range(light ? 5 : 1, light ? 14 : 5);
+  let travelX = throwM * Math.cos(bearing) - centre.x * slump;
+  let travelZ = throwM * Math.sin(bearing) - centre.z * slump;
+  let speed = kick * rng.range(light ? 5 : 1, light ? 14 : 5);
+  if (release === 'door') {
+    travelX = Math.sign(centre.x) * rng.range(7, 11);
+    travelZ = rng.range(15, 22);
+    speed = rng.range(8, 12);
+  } else if (release === 'roof') {
+    travelX = -centre.x * 0.32;
+    travelZ = -centre.z * 0.21;
+    speed = -1.6;
+  } else if (release === 'storey') {
+    speed = -1.2;
+  }
   // Match the rigid solver gravity and keep the last rebound inside the results clock.
   const g = 42;
   const duration = clamp(
     (speed + Math.sqrt(speed * speed + 2 * g * Math.max(0, centre.y - bed))) / g,
     0.33,
-    2.26,
+    release ? Math.max(0.33, Math.min(2.26, SETTLED - delay - 0.19)) : 2.26,
   );
   const sign = rng.next() > 0.5 ? 1 : -1;
   const narrow =
@@ -84,14 +104,20 @@ export function fractureBody(
     ),
     omega: new Vector3(axis.x * sign * rng.range(1.8, 5), yaw * 1.3, axis.z * sign * rng.range(1.8, 5)),
     sample(time: number) {
+      if (initial && time < delay) {
+        tipDish(original, unit(time / delay), position, rotation);
+        this.shade = 1;
+        return;
+      }
       const elapsed = Math.max(0, time - delay);
       const t = unit(elapsed / duration);
       const b = unit((elapsed - duration) / 0.19);
       const rebound = b * (1 - b) * 4;
       const slide = 0.88 * t * (1.35 - 0.35 * t) + 0.12 * b * (2 - b);
       const spin = t * (1.25 - 0.25 * t);
+      if (initial) rotation.copy(initial);
+      else rotation.identity();
       rotation
-        .identity()
         .slerp(flat, spin)
         .premultiply(rot.setFromAxisAngle(up, yaw * slide))
         .premultiply(twist.setFromAxisAngle(axis, turns * spin + 0.12 * sign * rebound));
@@ -139,6 +165,7 @@ export function* prepareBreakup(
   headquarters = false,
   kind: 'course' | 'civilian' | 'vehicle' = 'course',
   simulate = true,
+  sequence?: CollapseSequence,
 ): Generator<void, BuildingBreakup> {
   const vehicle = kind === 'vehicle',
     civilian = kind === 'civilian';
@@ -154,7 +181,7 @@ export function* prepareBreakup(
         : tall
           ? 5.6
           : 3.8;
-  const floor = tall ? 4.1 : edge * 0.83;
+  const floor = sequence === 'headquarters' ? 4 : tall ? 4.1 : edge * 0.83;
   const steps = [edge, floor, edge];
   const pos = source.getAttribute('position'),
     normal = source.getAttribute('normal');
@@ -244,6 +271,13 @@ export function* prepareBreakup(
   const position = dynamic(positions),
     direction = dynamic(normals),
     paint = dynamic(colors);
+  // Preserve the source paint for the window overlay. Only its glass goes dark.
+  const darkGlass = sequence === 'headquarters' ? new Uint8Array(position.count) : undefined;
+  if (darkGlass) {
+    for (let i = 0; i < paint.count; i++) {
+      if (isHeadquartersGlass(paint.getX(i), paint.getY(i), paint.getZ(i))) darkGlass[i] = 1;
+    }
+  }
   geometry.setAttribute('position', position);
   geometry.setAttribute('normal', direction);
   if (color) geometry.setAttribute('color', paint);
@@ -288,7 +322,8 @@ export function* prepareBreakup(
     previous = time;
     if (changed) {
       world?.dispose();
-      world = simulate && time < 0.55 ? collapseWorld() : undefined;
+      const directed = full ? sequence : undefined;
+      world = !directed && simulate && time < 0.55 ? collapseWorld() : undefined;
       origin.set(x, y, z);
       lastPower = power;
       lastRadius = radius;
@@ -318,8 +353,10 @@ export function* prepareBreakup(
           (vehicle ? 0 : distance / frontSpeed(radius)) +
           Math.min(0.28, range / 210 + 0.0023 * Math.max(0, centre.y - y) + (unsupported ? 0.04 : 0));
         const bed = vehicle ? 0.08 : 0.12 + unit(centre.y / Math.max(1, bounds.max.y)) * (tall ? 1.9 : 0.78);
+        const release = directed && releaseFor(directed, centre, half);
+        const delay = release ? releaseDelay(release, centre, lag) : lag;
         piece.body = detached
-          ? fractureBody(centre, half, origin, power, impulse, id * 1531 + 37, lag, bed, vehicle)
+          ? fractureBody(centre, half, origin, power, impulse, id * 1531 + 37, delay, bed, vehicle, release)
           : undefined;
       }
     }
@@ -341,7 +378,7 @@ export function* prepareBreakup(
         if (body) point.applyQuaternion(body.rotation);
         direction.setXYZ(i, point.x, point.y, point.z);
         if (color) {
-          const s = body?.shade ?? 1;
+          const s = (body?.shade ?? 1) * (full && darkGlass?.[i] ? 0.3 : 1);
           paint.setXYZ(i, colors[j]! * s, colors[j + 1]! * s, colors[j + 2]! * s);
         }
       }

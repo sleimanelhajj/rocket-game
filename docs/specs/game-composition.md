@@ -13,6 +13,8 @@
 
 ## Distance Run
 
+Keep the last pre-impact set of completed objectives while presenting the blast, including in the editor. Use the same direct contact for the [live and replay shots](replay-impact.md) and pass the tower identity to the effects stage. No change to when the wallet settles. The expanded [airfield](course-art.md) shares its aircraft placements with collision and campaign rendering.
+
 Bind the [gold ring route](sky-rings.md) to the objective on launch. Advance crossings only from live fixed steps. Reconstruct visuals from the same route in replay. Store the completed route separately so a later workshop preview can never replace it.
 
 Play the [approach whistle](approach-sound.md) from live descent and record its intensity in the same samples as the [base encounter](base-defence.md). The [interceptor view](base-defence-view.md) uses the same scripted state on replay. Handle a lost encounter as an airborne detonation with its own results reason. See [replay impact](replay-impact.md) for the shared presentation and separate replay sounds.
@@ -22,7 +24,7 @@ once at the presentation time of the flash. Do not schedule a second wall timer.
 Publish the first Distance Run HUD snapshot directly after constructing the new run.
 This keeps the next marker visible on retry regardless of reaction order.
 
-Wire the [course](target-course.md), [daily challenges](daily-challenges.md) and
+Wire the [course](target-course.md) and
 [flight history](flight-history.md) only into Distance Run. Track peaks on simulation steps,
 record replay poses for career runs, show the previous best and close history with the wallet
 on exit, and post any bonuses once on completion. Practice cannot change the saved record.
@@ -31,7 +33,7 @@ Keep garage projection separate from the follow camera. Start each run at camera
 the displayed frame on pause. Restore the original pad presentation on return to the menu.
 The primary menu action opens the workshop, which shares the [arcade run](arc-run.md) and [career](career.md) state.
 A distance run starts on Play from the garage or Retry. Snapshot the current [practice](career.md)
-options at that point, including all five independently selected upgrade levels.
+options at that point, including the selected rocket and its seven upgrade tracks.
 The garage uses the preview levels immediately, while results retain
 their original flight's model and payout. Ignore option changes in flight, pause or settings.
 Keep practice distance in memory independently of the wallet. Clear both options on menu exit. Pause freezes the run and any delayed result.
@@ -148,7 +150,19 @@ The production entry always uses normal startup.
 
 Display a static accessible loading panel immediately, update the real startup phase and fade to the first rendered scene. Respect reduced motion and expose startup failures. Wire [flight options and replay](flight-presentation.md), [sky](sky-weather.md) and Distance Run [civilian scenery](civilian-scenery.md) with cleanup.
 
+## Replay sound routing
+
+**Status** Implemented and tested · Owner files `src/game/{app,run-audio,run-audio.test}.ts`.
+
+Feed the recorded vehicle into [approach audio](approach-sound.md) throughout continuous replay. Changing workshop selections must never change a prior flight’s sound. Contact, seeks and pauses still end the approach cue.
+
 ## Changelog
+
+- 2026-12-19 — Aligned the active session contract with the current workshop and the removal of daily challenges.
+
+- 2026-12-19 — Used the launch-time state during impact and replay. Forwarded the direct hit to framing and the CityHQ lighting cue.
+
+- 2026-12-19 — Replay sound routing.
 
 - 2026-12-19 — Integrated the recorded approach, two arcade encounters, airborne impact and launch-specific ring route.
 - 2026-12-15 - Made Distance Run the sole playable route and retained workshop, replay, practice and settings.

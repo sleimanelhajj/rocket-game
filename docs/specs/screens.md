@@ -172,11 +172,11 @@ keeps purchases and releases flight controls.
 
 ## 11. Post-animation Distance Run results (implemented)
 
-Show **Threat stopped** for a hit with a negative ID. Keep Retry available and reserve **Mission clear** for successful campaign hits with positive IDs.
+Use **Mission clear** for campaign wins, **Base damaged** for a partial Iron Gate hit and **Target missed** for a miss.
 Show the results only when the game transitions to `crashed` after the end animation.
 In paid results, itemize ring cash as Rings +$N whenever positive, even without a target hit. Distance pay excludes rings, target cash and video bonuses. Only distance pay counts toward video multipliers. Preserve the existing breakdown when ring cash is zero or absent. Practice and sandbox never show ring rewards.
 Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, or one permanent level on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
-On the pad, guide launch angle. Start with automatic full power. After launch, introduce steering for the active input. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
+Guide launch angle on the pad and start at automatic full power. Introduce steering for the active input after launch. Show the active objective and the [defence alert](base-defence.md) at each defended site. Mark locked objectives with their required vehicle outside practice. After clearing the fortress in career, announce victory over Marshal Voss and offer **Fly again**.
 Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
 “Structure limit” on overload, otherwise “Flight complete”. Distinguish misses from wins with Retry or Next launch respectively. Pin the report independently of the shop. Label the career values “Distance” and “Earned (USD)”.
 Practice uses the labels in §9.1.
@@ -199,7 +199,21 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Verify the recorded loss survives Controls purchases and clears for a fresh run.
 - [x] Test the direct workshop, optional replay and return to results.
 
+### Workshop purchases
+
+Keep the next rocket or Sarmat's nuclear warhead in a compact purchase row at the bottom of Campaign progress, visible independently of scrolling mission details, upgrades and reward offers. Retain the current practice controls. Use a rocket or trefoil emblem, item name, one short status and a price. When locked, show requirements or progress and a disabled price. When unlocked but short on cash, show the missing amount. Use yellow for affordable upgrade choices. Only affordable purchases get a gold edge, illuminated icon and a brief gleam every five seconds, disabled for reduced motion. Show the owned payload as a switch and distinguish equipped with a steady mint accent. Preserve the existing purchase, level, vehicle and practice rules.
+
+Fit the longest rocket name on one line at 568 × 320. When the vehicle card already shows an affordable purchase, omit redundant purchase tips. Keep mission rules and loss advice. In workshops that sell Nuclear, wait for ownership before declaring all upgrades owned. On the finale guide the player through any missing Warhead levels, purchase, equip and amber zone in order. Buying, toggling or resetting must refresh this guidance immediately.
+
+Owner files include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/screens/payload.tsx`, `src/ui/screens/garage-purchases.test.tsx` and `src/ui/screens/flight-guidance{,.test}.ts`.
+
 ## Changelog
+
+- 2026-12-19 — Reconciled result labels and guidance with the current campaign. Removed obsolete launcher damage and raid instructions.
+
+- 2026-12-18 — Adjusted narrow rocket labels and purchase hints for the current payload state. Verified that a paid career reset restores the locked starter offer and undo restores the owned payload switch.
+
+- 2026-12-19 — Implemented persistent rocket and nuclear purchase rows. Eight workshop tests cover locked, saving, affordable, owned and equipped states, switching tabs and preserving cash in practice. Checked nine viewport sizes from 320 × 568 to 1216 × 684, including touch purchases and the payload switch.
 
 - 2026-12-18 — Specified ring earnings and reward exclusions in `src/ui/screens/garage.tsx`, covered by `src/ui/app-shell/app-shell.test.tsx`.
 

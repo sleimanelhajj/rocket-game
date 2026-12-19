@@ -140,16 +140,42 @@ export function rangeMeshData(rays = RAYS, rings = RINGS, sectors = 1) {
   return geometry;
 }
 
-/** Enclose all four corners with a cone. Its azimuth interval includes
- * projected slopes regardless of relief, film offset, pitch or camera roll. */
-export function cullRange(geometry: BufferGeometry, camera: Camera) {
+function viewTangent(camera: Camera) {
+  const m = camera.projectionMatrix.elements;
+  const x = (1 + Math.abs(m[8])) / Math.abs(m[0]);
+  const y = (1 + Math.abs(m[9])) / Math.abs(m[5]);
+  const perspective = m[15] === 0 && m[11] === -1 && m[1] === 0 && m[4] === 0;
+  return perspective && x > 0 && y > 0 ? Math.hypot(x, y) : Infinity;
+}
+
+export function rangeInView(camera: Camera) {
+  const tangent = viewTangent(camera);
+  if (!Number.isFinite(tangent)) return true;
   const m = camera.projectionMatrix.elements;
   const w = camera.matrixWorld.elements;
-  const tangent = Math.hypot((1 + Math.abs(m[8])) / m[0], (1 + Math.abs(m[9])) / m[5]);
+  // At unit forward depth every ray has world Y within this spread of -w[9].
+  // Bound its normalized Y using the longest corner ray, only on the side
+  // away from the horizon. Pad the 4350 m inner chords and 0–2790 m heights.
+  const spread = Math.abs(w[1] / m[0]) * (1 + Math.abs(m[8])) + Math.abs(w[5] / m[5]) * (1 + Math.abs(m[9]));
+  const length = Math.hypot(1, tangent);
+  const above = Math.max(0, 2791 - w[13]);
+  const below = Math.max(0, w[13] + 1);
+  // Post-update rotations from eventMotion and crossingKick total at most 0.077 radians.
+  const margin = 0.08;
+  return (
+    (-w[9] - spread) / length <= above / Math.hypot(4349, above) + margin &&
+    (w[9] - spread) / length <= below / Math.hypot(4349, below) + margin
+  );
+}
+
+/** Select azimuth sectors with the final camera, after any shake. */
+export function cullRange(geometry: BufferGeometry, camera: Camera) {
+  const w = camera.matrixWorld.elements;
+  const tangent = viewTangent(camera);
   const horizontal = Math.hypot(w[8], w[10]);
-  const sine = tangent / Math.hypot(1, tangent);
   const all = PER_SECTOR * SECTORS;
-  if (m[15] !== 0 || horizontal <= sine) {
+  const sine = tangent / Math.hypot(1, tangent);
+  if (!Number.isFinite(tangent + horizontal) || horizontal <= sine) {
     geometry.setDrawRange(0, all);
     return;
   }
@@ -158,7 +184,7 @@ export function cullRange(geometry: BufferGeometry, camera: Camera) {
   const scale = SECTORS / (2 * Math.PI);
   const first = Math.floor((axis - half) * scale);
   const n = Math.ceil((axis + half) * scale) - first;
-  if (n > SECTORS / 2) geometry.setDrawRange(0, all);
+  if (n <= 0 || n > SECTORS / 2) geometry.setDrawRange(0, all);
   else geometry.setDrawRange(((first + SECTORS) % SECTORS) * PER_SECTOR, n * PER_SECTOR);
 }
 

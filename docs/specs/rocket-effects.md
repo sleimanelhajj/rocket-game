@@ -13,6 +13,8 @@ a smoke trail that hangs in the air behind the missile, a dust/smoke blast at la
 water splash) on impact. The ground effect uses an original, locally baked texture atlas.
 
 ## 2. Behaviour
+
+For a direct strike on a tower with the CityHQ briefing, pass its mission ID to the city damage renderer. The tower goes dark from top to bottom as the [floor sequence](signature-collapse.md) starts. Keep the usual shock, debris and smoke on all presets. A nearby burst, a standard office and the finale do not trigger the lighting cue.
 1. **Exhaust flame** (replaces the flat cone): two nested additive meshes at `socket_exhaust` along local −Z.
    - *Core*: short, white-yellow, near-opaque. *Plume*: longer, orange → red → transparent toward the tip.
    - Colour > 1.0 (HDR) so bloom picks it up. Length and width follow throttle (`flameLength(throttle)`, pure, tested),
@@ -329,6 +331,8 @@ Water, airborne effects and out-of-bounds play are unchanged.
 - [x] Verify ground-only damage, instance restoration, textures and disposal.
 
 ## Changelog
+
+- 2026-12-19 — Linked CityHQ blackout and floor release to the same contact in live play and replay. Verified direct and nearby hits.
 
 - 2026-12-19 — Reused the airborne burst for [base interceptions](base-defence.md) in live play and replay.
 

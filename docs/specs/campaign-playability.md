@@ -8,7 +8,7 @@
 
 This contract replaces older throttle, fuel coach and stick prompts. All campaign and practice launches use automatic full power up to the upgraded speed, with existing acceleration, stage transitions and coast when fuel ends. Keep finite fuel and unlimited practice. Ignore legacy throttle settings. Mobile steering starts anywhere on open canvas, stops on release/cancel, excludes UI and uses a text hint with no stick or slider. Retain mouse, WASD, optional tilt, wheel roll and angle controls.
 
-Split the 22 missions into five regions of four, four, four, four and six. Display region and current objective in the workshop, explain the previous failure and remaining range in selected units, offer an angle suggestion after a short flight and mark every affordable upgrade in yellow. Preserve independent affordability and require all current levels. Every pair of purchases should show tangible differences in run performance or available capabilities. Restrict testing shortcuts to standalone builds.
+Split the 23 missions into five regions of four, four, four, five and six. Display region and current objective in the workshop, explain the previous failure and remaining range in selected units, offer an angle suggestion after a short flight and mark every affordable upgrade in yellow. Preserve independent affordability and require all current levels. Every pair of purchases should show tangible differences in run performance or available capabilities. Restrict testing shortcuts to standalone builds.
 
 At Westburn only, mark a nearby intact building that must survive the attempt. A new collapse fails that objective while distance income and damage persist. Re-evaluate intact landmarks on retry. Bracken and Alderwick require direct contact instead of area credit. Show special rules in briefings, on the pad and in flight. Practice remains separate. Present all regions through distinct landscape-oriented names and progress.
 
@@ -21,6 +21,8 @@ Early Controls upgrades increase yaw and roll authority every two levels from 2 
 A protected building lost outside the objective radius still explains the failure. Refresh the protected landmark as soon as the workshop shows another mission. Omit the protection instruction in both the briefing and the workshop when no eligible neighbour remains.
 
 ## Changelog
+
+- Keep both hangars and Northgate in Northern airfield. Fortress coast starts at Glenhaven, mission 18.
 
 - 2026-12-19 — Removed the extra camera passes and canvas captures. Tested ground damage across results and restart.
 - Removed the Northgate protection requirement and extended Fortress coast through mission 22.

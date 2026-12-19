@@ -5,7 +5,7 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Asset pipeline](asset-pipeline.md) |
-| Owner files | `src/render/environment/collapse-world.ts`,  `assets-src/blender/build_course_01.py`, `assets-src/blender/course_vehicles.py`, `assets-src/blender/course_aircraft.py`, `assets-src/blender/course_sites.py`, `public/assets/models/course-01.glb`, `src/render/environment/course-models.asset.test.ts`, `src/render/environment/course-view.ts`, `src/render/environment/course-view.test.ts`, `src/render/environment/road-surface.ts`, `src/render/environment/building-breakup.ts` |
+| Owner files | `src/render/environment/collapse-world.ts`,  `assets-src/blender/build_course_01.py`, `assets-src/blender/course_vehicles.py`, `assets-src/blender/course_aircraft.py`, `assets-src/blender/course_sites.py`, `assets-src/blender/course_maintenance.py`, `public/assets/models/course-01.glb`, `src/render/environment/course-models.asset.test.ts`, `src/render/environment/course-view.ts`, `src/render/environment/airfield-view.ts`, `src/config/airfield.ts`, `src/render/environment/course-view.test.ts`, `src/render/environment/road-surface.ts`, `src/render/environment/building-breakup.ts` |
 
 ## 1. Intent
 
@@ -23,7 +23,7 @@ Build the scene in Blender 5.3 from the repository root.
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' --background --factory-startup --python-exit-code 1 --python assets-src/blender/build_course_01.py
 ```
 
-Export one GLB with nine independently placeable root meshes. Apply transforms and
+Export one GLB with eleven independently placeable root meshes. Apply transforms and
 use metres, +Y up and +Z forward. The origin is the ground contact under each
 landmark. The airfield origin is under the hangar. Place the parked jets independently
 in the hangar's frame at (-18, 0.1, 5) and (18, 0.1, 5).
@@ -34,12 +34,21 @@ in the hangar's frame at (-18, 0.1, 5) and (18, 0.1, 5).
 | Radar | 18 × 19 × 16 | Curved dish and pedestal |
 | Barracks | 94 × 12 × 72 | Central 36 × 22 hall, huts, fenced yard and gate |
 | Hangar | 570 × 26 × 170 | Open 78 × 48 shed with partly retracted roof, apron, taxi markings and runway at Z = 112 |
+| RunwayExtension | 1,100 × 0.1 × 170 | Two outer runway sections, approach markings, taxiways and aprons |
+| Maintenance | 78 × 24 × 48 | Separate service shed with doors facing +Z |
 | JetA, JetB | 15 × 6 × 22 each | Two subdued finishes, visible from above and through the opening |
 | DefenceSystem | 16 × 10 × 16 | Static installation |
 | DefenceBattery | 30 × 9 × 26 | Cluster of static props |
 | Truck | 3.2 × 3.9 × 10.8 | Canvas-backed road vehicle |
 
-Keep the runway within X ±285 and Z −30…140. Origin height is zero throughout.
+Keep Hangar inside X ±285 and Z −30…140 for independent fortress reuse. Its
+central runway section retains edge and centre paint. In the campaign, place
+RunwayExtension at the same origin and orientation. Join both ends at X ±285
+without steps. Place the only thresholds and reciprocal 09/27 markings near
+X ±550. Continue the centreline across both joins. Connect the runway to the
+two paved aprons at X ±410 with curved guidance lines and holding bars.
+Place Maintenance at (410, 0, 0) in this frame. Its open centre fits a separate
+JetB at (410, 0.1, 5). Keep all aircraft independent of the buildings.
 Use one shared opaque vertex-colour material. No downloads, textures, lights,
 cameras or animation clips. Allow 15% size tolerance. Aim for 6,000 triangles per
 root and stay under 11,000 for each root and 5 MB for the complete GLB. Retain
@@ -47,6 +56,10 @@ the existing placement origins. Add shed cladding, structural seams, door frames
 glazing, lamp fittings, segmented aprons, roads, fences and gate detailing.
 
 ## 3. Course renderer
+
+The campaign displays RunwayExtension and Hangar on the same foundation. The extension is pavement, retained at every damage state. The second objective uses Maintenance on the eastern apron. Use `parkedJets` from `src/config/airfield.ts` to draw the two aircraft in the main building and a third in the maintenance bay. Reuse the library, with a separate local fracture for each plane. The hangars take damage independently. A full clear leaves the aircraft as wreckage together with the rest of the building. A replay rewind restores each intact jet and any pre-existing damage.
+
+Use the [staged collapse](signature-collapse.md) for both radar objectives and the two shed designs. Preparation runs incrementally before the shot. Keep the runway markings and thresholds together with their paving. The army compound and finale retain their existing presentation.
 
 The central spine separates the two open hangar bays. Keep both bays visible from
 above. Use the same fixed site coordinates and forward direction as
@@ -60,12 +73,16 @@ Keep the inner shoulders touching without a gap or overlapping surfaces where
 the road branches join the driveway.
 Use a shared generated asphalt texture with aggregate shoulders, wheel wear, pale
 edges and dashed centre paint. Keep one draw per approach and no separate decals.
+Load `lane-color.webp` once per scene while any course, district or village road uses it.
+Keep separate road materials with independent wet shading, offsets and roughness.
+Retain sRGB colour, vertical repeat and 2× anisotropy. Release the map only with the
+last material, including when layers close during loading. A new scene owns its own map.
 Sample the centre and edges of each row. Split crossing triangles along terrain cell
 edges and diagonals to keep all pavement 0.12 m above the visible ground on slopes.
 
 Load the GLB once when Distance Run first becomes active. Reuse its geometry and
 material across instances. Hide scenery beyond 2,200 m from the focus, adding
-320 m for the airfield footprint. Cull roads by the distance to the route and
+the airfield half-width for the shared runway. Cull roads by the distance to the route and
 trucks by their parked positions. At the gate both roads remain visible even
 if the trucks are still far away or have been cleared.
 Hide collected props on every subsequent run while their IDs remain completed.
@@ -124,6 +141,9 @@ preserving outside walls and foreground pavement.
 
 ## 4. Acceptance
 
+- [x] Checked both runway joins, outer thresholds, taxiways and independent maintenance geometry.
+  Reimported the GLB in Blender 5.3.1 and verified all three aircraft from overhead.
+
 - [x] Verify a distinct fortress silhouette, shared palette and intact source meshes.
 
 - [x] Verified open road ends, sloped pavement, terrain triangle boundaries,
@@ -131,8 +151,8 @@ preserving outside walls and foreground pavement.
   Checked both inner edges with raycasts through the merge. On the production
   island, the two road meshes contain 2,002 and 10,590 triangles. Their centres
   follow the terrain within 0.05 mm of the specified offset. All face upward.
-- [x] Checked all nine independent ground origins, revised proportions and muted finishes.
-  The updated GLB contains 59,751 triangles across nine draws and uses 3,730,124 bytes.
+- [x] Checked all eleven independent ground origins, revised proportions and muted finishes.
+  The updated GLB contains 67,625 triangles across eleven draws and uses 4,282,192 bytes.
   Every mesh has fewer than 11,000 triangles and shares the same vertex-colour material.
 - [x] Tested both parked models' fit, open overhead views and the central divider with raycasts.
 - [x] Reimported the GLB into Blender and reviewed all silhouettes, liveries and the shared airfield.
@@ -147,6 +167,13 @@ preserving outside walls and foreground pavement.
   restoration without a recorded objective clear across all three structures.
 
 ## Changelog
+
+- 2026-12-19 — Shared three airfield aircraft between the course layout and its [briefing films](airfield-films.md). Preserved individual plane wrecks through partial damage.
+
+- 2026-12-19 — Added separate campaign runway extensions and a maintenance shed.
+  The old GLB failed six checks. All 25 asset tests passed after the new export.
+
+- 2026-12-19 — Shared the asphalt colour map through the lifetime of the scene's road materials. The three-layer fixture in `src/render/environment/civilian-scenery.test.ts` counted three `TextureLoader.load` calls for lane colour before sharing and one afterward. The count measures loader calls, independent of browser caching.
 
 - 2026-12-18 — Restored saved building damage in the course view. Repeat hits
   fracture the remaining walls. Updated tests for the expanded set of moving

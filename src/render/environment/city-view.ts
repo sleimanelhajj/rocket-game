@@ -8,18 +8,21 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Vector3,
   type Scene,
 } from 'three/webgpu';
 import type { CourseTarget } from '@/config/target-course';
 import { settledBuildings } from './settled-buildings';
 import { NO_DAMAGE, type DamageMap } from '@/sim/world/building-damage';
 import { CITY_BOXES, type CitySite } from '@/config/city-sites';
-import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
+import { roadGeometry, roadMaterial } from './road-surface';
 import { addCityGardens } from './city-gardens';
 import { loadModel } from './packed-model';
 import { walkerPose, type StreetImpact } from './city-walkers';
 import { isPortalBuild } from '@/config/distribution';
 import type { FocusPoint } from './types';
+
+const NO_CLEARS: readonly number[] = [];
 
 export function districtFrame(aspect: number, portrait: boolean) {
   return {
@@ -88,6 +91,13 @@ function streets(site: CitySite, ground: number) {
   return surface;
 }
 
+// Keep hidden gardens attached for streaming and tree strikes, but skip the frame traversal.
+class DistrictGroup extends Group {
+  override updateMatrixWorld(force?: boolean) {
+    if (this.visible) super.updateMatrixWorld(force);
+  }
+}
+
 function buildDistrict(
   scene: Scene,
   site: CitySite,
@@ -95,9 +105,9 @@ function buildDistrict(
   targets: readonly CourseTarget[],
   highwayMaterial: () => ReturnType<typeof roadMaterial>,
 ) {
-  const group = new Group(),
-    near = new Group(),
-    far = new Group();
+  const group = new DistrictGroup(),
+    near = new DistrictGroup(),
+    far = new DistrictGroup();
   const ruins = settledBuildings(group);
   group.name = site.name;
   const ground = site.objects[0]!.y;
@@ -173,6 +183,9 @@ function buildDistrict(
         if (safehouse) {
           close.userData.safehouseIndex = i;
           close.userData.safehouseId = safehouse.id;
+          if (safehouse.briefing === 'CityHQ' && name === 'Pinnacle') {
+            close.userData.headquarters = { id: safehouse.id, index: i };
+          }
         }
         ruins.add(close, i, p.x, p.z, simple, safehouse?.id, simpleIndex++);
       });
@@ -180,6 +193,11 @@ function buildDistrict(
   }
   const people = isPortalBuild() ? null : batch(near, 'Pedestrian', site.walkers.length);
   if (people) people.frustumCulled = false;
+  const lastFocus = new Vector3();
+  let lastReach = -1;
+  let lastTime = NaN;
+  let lastBlast: StreetImpact | undefined;
+  let lastElapsed: number | undefined;
   function update(
     focus: FocusPoint,
     distance: number,
@@ -190,11 +208,20 @@ function buildDistrict(
   ) {
     near.visible = distance < 1150;
     far.visible = !near.visible;
-    if (near.visible) for (const select of facades) select(focus, blast?.reach ?? 0);
+    const reach = blast?.reach ?? 0;
+    if (near.visible && (lastReach !== reach || !lastFocus.equals(focus))) {
+      for (const select of facades) select(focus, reach);
+      lastFocus.copy(focus);
+      lastReach = reach;
+    }
     if (!blast) ruins.update(damage, completed);
     if (!people) return;
     people.visible = distance < 720;
     if (!people.visible) return;
+    if (time === lastTime && blast === lastBlast && blast?.elapsed === lastElapsed) return;
+    lastTime = time;
+    lastBlast = blast;
+    lastElapsed = blast?.elapsed;
     site.walkers.forEach((path, i) => {
       const pose = walkerPose(path, i, time, blast, ground);
       transform.position.set(pose.x, ground + 0.12, pose.z);
@@ -237,7 +264,7 @@ export function createCityView(
   let asphalt: ReturnType<typeof roadMaterial> | undefined;
   const highwayMaterial = () => {
     if (!asphalt) {
-      asphalt = roadMaterial(scene, 'asphalt', roadTexture());
+      asphalt = roadMaterial(scene, 'asphalt');
       asphalt.polygonOffset = true;
       asphalt.polygonOffsetFactor = -1;
       asphalt.polygonOffsetUnits = -2;
@@ -254,7 +281,7 @@ export function createCityView(
     at: FocusPoint,
     time: number,
     dt: number,
-    completed: readonly number[] = [],
+    completed: readonly number[] = NO_CLEARS,
     damage: DamageMap = NO_DAMAGE,
   ) {
     if (disposed) return;
@@ -313,7 +340,6 @@ export function createCityView(
         d.dispose();
       }
       districts.clear();
-      asphalt?.map?.dispose();
       asphalt?.dispose();
       if (kit) disposeKit(kit);
     },

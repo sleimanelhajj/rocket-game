@@ -6,7 +6,7 @@ Owner files include src/game/{arc-session,app,player-input}.ts, src/sim/arc-run.
 ## Acceptance
 - Lead to the selected target with optional [route rings](sky-rings.md) worth $10 per crossing. Keep the five campaign vehicles. A new player sees Play and a locked Sandbox. Play starts the narrated broadcast and camera move, then shows the launch pad with the first ground objective. A returning player can resume from the workshop. Show a readable control hint. Keep the entire impact interval before opening the results workshop. Selecting or buying a track animates the current vehicle, respecting reduced motion.
 - Grade steering on speed, control upgrades and an arcade feel per hull, independently of remaining fuel. Permit free roll-relative yaw and pitch while coasting. Preserve horizontal travel in long descents, with gravitational sag, wing glide, gradual settling and damped input. Apply automatic full power in campaign and practice. Coast after fuel exhaustion. Use Mouse or WASD steering on desktop. Drag on open canvas on mobile and release to stop steering. Separate body animation from gameplay.
-- Track one of 22 objectives. Use the [endgame sequence](endgame.md) with Sarmat for missions 20–22. The column is a road objective. Remove all incoming waves and launch site damage.
+- Track one of 23 objectives. Use the [endgame sequence](endgame.md) with Sarmat for missions 21–23. The column is a road objective. Remove all incoming waves and launch site damage.
 - Original Blender meshes in one metric GLB, +Z nose, +Y up. Grad 2.73×.122 intact. Tomahawk 6.2×.53 with folding 2.6 span and detachable booster. Khorramshahr 13.3×1.7 intact. Sejjil 18×1.25 one split. Sarmat 35.3×3 two splits. Scale camera with vehicle size. Use the fictional acceleration stages from [Distance Run](arc-run.md) and shared release times for the visual components. Distinct trails, cosmetic timings and silhouettes, replay resets. Keep the existing rocket impact at level zero. Stronger and wider effects respond to distinct upgrade tracks. Keep the latest 64 qualifying [impact craters](impact-craters.md) for terrain rendering and contact. See [campaign playability](campaign-playability.md) for regional rules, workshop guidance and results.
 - Validate stock, coasting, input, model structure, reward isolation, retry, first launch, final site and portable build. All asset builds use local tools. Portal integrations stay optional in the standalone build.
 
@@ -23,6 +23,8 @@ Owner files include src/game/{arc-session,app,player-input}.ts, src/sim/arc-run.
 - Early tests cover exported scale, stage rewind, paid and practice paths, input, vehicle handoffs, progress after reload and peak statistics in src/game/{campaign-flight,flight-history,player-input}.test.ts and the camera unit tests. Other owner files include src/render/environment/course-view.ts, src/render/camera/{distance-camera,flight-views}.ts and src/config/settings-defaults.ts.
 
 ## Changelog
+
+- Renumbered the final three Sarmat missions for the second airfield objective.
 
 - 2026-12-19 — Added optional [hoops](sky-rings.md), two [base encounters](base-defence.md) and the [approach whistle](approach-sound.md).
 

@@ -4,6 +4,8 @@ import { CAMERA_CONFIG } from '@/config/camera';
 import type { CameraChoice } from '@/config/flight-options';
 import type { GroundHeightFn } from './chase-camera-math';
 import { setTreeClearance } from '../environment/tree-clearance';
+import type { CourseTarget } from '@/config/target-course';
+import { frameSignatureImpact } from './signature-impact';
 
 const aim = new Vector3();
 
@@ -17,7 +19,16 @@ export function frameReplayImpact(
   groundHeightAt: GroundHeightFn,
   reduced: boolean,
   airborne = false,
+  direct?: CourseTarget | null,
 ): void {
+  if (
+    !airborne &&
+    angle === 'chase' &&
+    frameSignatureImpact(camera, point, size, elapsedS, groundHeightAt, reduced, direct)
+  ) {
+    setTreeClearance(camera, point, -1.75);
+    return;
+  }
   const floor = airborne ? point.y : groundHeightAt(point.x, point.z);
   const height = Math.max(0, point.y - floor);
   const span = Math.max(18, size, height * 1.4);

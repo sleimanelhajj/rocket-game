@@ -6,7 +6,7 @@ Owners — `src/sim/sky-rings.ts`, `src/game/{arc-session,app,career}.ts`, `src/
 
 ## Flight
 
-Show a short chain of optional gold rings on the way to the current objective on all 22 missions. Keep the objective marker and usual flight controls. No mandatory gate, penalty, auto-steering, combo or objective changes. Use the launch point and current mission anchor, including the outer zone on the final mission. Keep the course fixed in flight, including on vehicle missions. Start new attempts with a fresh set. Show practice routes without awarding career cash. No gates in the free builder, between vehicles without a mission, or in the workshop.
+Show a short chain of optional gold rings on the way to the current objective on all 23 missions. Keep the objective marker and usual flight controls. No mandatory gate, penalty, auto-steering, combo or objective changes. Use the launch point and current mission anchor, including the outer zone on the final mission. Keep the course fixed in flight, including on vehicle missions. Start new attempts with a fresh set. Show practice routes without awarding career cash. No gates in the free builder, between vehicles without a mission, or in the workshop.
 
 Place 2–12 vertical hoops on a broad arc, oriented across the route. Adapt the size and spacing to the distance. Match the arc to the vehicle, using a lower arc for the Sarmat. Check the glowing rim against steep terrain at close intervals. Leave room before the objective and clear local ground and water. Reveal the route at liftoff to keep the angled pad view clear. Render at most the next three. Keep the completed flight’s route for replay, even after entering the workshop or changing gear. Use position to reconstruct the view during replay and backwards seeking. Hide all hoops at contact, through the explosion and in results.
 
@@ -21,6 +21,8 @@ Set the radius to 6.2% of L with an 8 m minimum, limited to 300 m and 21% of dis
 Count forward crossings of the circular opening using the whole fixed-step segment, even at high speed. Each hoop pays exactly $10 once per launch. Missing one leaves later rings available. No payout from proximity, reversing, recrossing the same hoop, replay, practice or Sandbox. On collection, show a short gold +$10 near the live earnings. Keep the amount through later distance updates, misses, interceptions and completion. Show the ring portion separately in the report. Never multiply the bonus with Income or ads. Preserve existing saves, distance, target bonuses and upgrade costs.
 
 ## Changelog
+
+- The new Maintenance hangar uses its own anchor for the optional route.
 
 - 2026-12-19 — Verified automatic first flight and separate distance, ring and target totals in Chrome. Independently checked ring counts on 111 simulated flights across all missions. Adjusted the Sejjil arc and ridge clearance. Replaying a finished attempt retains its original route.
 

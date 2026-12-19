@@ -6,7 +6,7 @@ Owner files — `src/config/{career,progression,progression.test}.ts`, `src/game
 
 ## Contract
 
-Measure all 22 clears at 70% accuracy on reachable attempts. Start fresh,
+Measure all 23 clears at 70% accuracy on reachable attempts. Start fresh,
 use normal fuel and count misses through landing or course exit. Include
 30 seconds per optional video. Exclude daily rewards and incoming waves.
 Require every upgrade before buying the next vehicle. Require Sarmat for
@@ -40,10 +40,10 @@ the extra distance payout. The eight videos take four minutes in total.
 
 | Videos | Attempts | Vehicle purchase attempts | Paid purchases | Quick minutes | Standard minutes |
 |---:|---:|---|---:|---:|---:|
-| 0 | 51 | 13, 24, 32, 43 | 222 | 23.92 | 27.62 |
-| 8 | 39 | 8, 15, 20, 28 | 178 | 21.58 | 24.54 |
+| 0 | 52 | 13, 24, 32, 43 | 222 | 24.14 | 27.84 |
+| 8 | 40 | 8, 15, 20, 28 | 178 | 21.89 | 24.85 |
 
-These are modeled estimates. Range credit skips [direct hits and protected buildings](campaign-playability.md) and does not accumulate crater damage. Steering, retries and shopping speed can change human completion times.
+These are modeled estimates. Range credit skips [direct hits and protected buildings](campaign-playability.md), defence encounters, optional ring earnings and cumulative crater damage. Distance supplies $85,265 of $87,487 before video bonuses on the unaided route and $82,881 of $85,103 on the eight-video route. Steering, retries and shopping speed can change human completion times.
 
 At five-degree launch intervals the five capped vehicles reached 1,060, 2,673,
 4,692, 9,961 and 12,000 m respectively. Sarmat’s furthest powered sample
@@ -60,6 +60,10 @@ npm test -- src/game/campaign-pacing.test.ts --reporter=verbose
 ```
 
 ## Changelog
+
+- 2026-12-19 — Verified the 23-objective campaign across five regions. Existing prices and rewards remain unchanged. The new hangar adds $112.
+
+- Include the $112 Maintenance hangar between Airfield hangar and Northgate without changing the timing limits, equipment gates or economy.
 
 - Remeasured the graded island, revised valley route and moving convoy. Distance accounts for $81,899 of $84,009 unaided. The last three sites take four modeled launches, including one miss.
 

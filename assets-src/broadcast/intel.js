@@ -1,6 +1,7 @@
 // The briefing unit shoots each subject on the opening film's exterior set.
 // The five interiors are intercepted still photographs on the physical monitor.
 import * as T from 'three';
+import { airfieldSet } from './airfield.js';
 export async function intel({
   renderer,
   scene,
@@ -60,7 +61,6 @@ export async function intel({
     DefenceBattery: [42, 4],
     JetA: [22, 2],
     JetB: [22, 2],
-    Hangar: [98, 10],
     Barracks: [96, 7],
     Headquarters: [142, 21],
     Apartments: [53, 12],
@@ -74,7 +74,12 @@ export async function intel({
   vignette.addColorStop(0, '#00162900');
   vignette.addColorStop(1, '#030b18c4');
   const fog = new T.FogExp2(0xdbab92, 0.004);
+  const airfield = airfieldSet({ groups, place, scene, sun, camera, sky, renderer, screen, ctx, vignette });
   window.drawFrame = ([key, frame, total]) => {
+    if (key === 'Hangar' || key === 'Maintenance') {
+      red.intensity = blue.intensity = 0;
+      return airfield(key, frame, total);
+    }
     const p = frame / total,
       resident = key.startsWith('host'),
       ending = key === 'end';

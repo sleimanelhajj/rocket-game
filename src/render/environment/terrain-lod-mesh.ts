@@ -82,8 +82,11 @@ export function createTerrainLod(
     overview = undefined;
   }
   const prepare = (field: Heightfield) => {
-    // Split the authored course into 400 m tiles.
-    const layout = progressive && field !== hf ? { ...cfg, chunkCells: 10, strides: [1, 2, 5, 10] } : cfg;
+    // Group four course tiles per draw without changing the underlying 40 m grid.
+    const layout =
+      progressive && field !== hf
+        ? { ...cfg, chunkCells: field.cellsPerSide % 20 === 0 ? 20 : 10, strides: [1, 2, 5, 10] }
+        : cfg;
     const bounds = buildTerrainChunks(field, layout, seaLevelM);
     const maxHeightM = bounds.reduce((y, chunk) => Math.max(y, chunk.maxY), seaLevelM);
     const chunks = bounds.map((chunk): ChunkState => ({
@@ -173,8 +176,7 @@ export function createTerrainLod(
         release(s);
       }
     }
-    // Only visit the cells under the preload disc. The course has >4,000
-    // non-empty tiles, but only a few hundred can be visible at any one time.
+    // Visit only the cells inside the preload disc.
     const { grid, side, field, layout } = active;
     const extent = streaming ? radius + cfg.preloadM : Infinity;
     const bin = field.cellSizeM * layout.chunkCells;

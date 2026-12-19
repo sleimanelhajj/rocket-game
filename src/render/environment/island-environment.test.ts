@@ -18,6 +18,31 @@ import { createIslandEnvironment } from './island-environment';
 
 afterEach(() => vi.restoreAllMocks());
 
+it('hides the mountains before submission and restores them in time for impact shake', () => {
+  const scene = new Scene();
+  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
+  const env = createIslandEnvironment(scene, world, getGraphicsSettings('low', { vegetation: 'off' }));
+  const range = scene.getObjectByName('outer-limestone-range') as Mesh;
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 3600);
+  const draw = (pitch: number) => {
+    camera.rotation.x = pitch;
+    env.update(camera.position, camera);
+    return range.visible;
+  };
+  try {
+    expect(draw(-Math.PI / 2)).toBe(false);
+    expect(draw((-26 * Math.PI) / 180)).toBe(true);
+    Reflect.apply(range.onBeforeRender, range, [null, scene, camera]);
+    expect(range.geometry.drawRange.count).toBeGreaterThan(0);
+    expect(draw(0)).toBe(true);
+    expect(range.geometry.drawRange.count).toBeGreaterThan(0);
+    env.setQuality(getGraphicsSettings('low', { vegetation: 'off', fog: false }));
+    expect(draw(0)).toBe(false);
+  } finally {
+    env.dispose();
+  }
+});
+
 it('uses the active island maximum to restore shadows even at a fixed high focus', () => {
   const base = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 100 });
   base.heightfield.heights.fill(26);

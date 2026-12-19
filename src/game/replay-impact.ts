@@ -6,8 +6,12 @@ import type { ArcRun } from '@/sim/arc-run';
 
 type Contact = Pick<
   ArcRun,
-  'position' | 'velocity' | 'hit' | 'cause' | 'levels' | 'nuclear' | 'ageS' | 'wonFinale'
+  'position' | 'velocity' | 'hit' | 'directHit' | 'cause' | 'levels' | 'nuclear' | 'ageS' | 'wonFinale'
 >;
+
+export function directImpact(run: Contact) {
+  return run.cause === 'ground' && run.directHit && !run.wonFinale ? run.hit : null;
+}
 
 interface District {
   impact(position: Vector3, reach: number, seconds: number): void;
@@ -35,6 +39,7 @@ export function createReplayImpact(fx: RocketEffects, districts: readonly Distri
   }
 
   function ignite(run: Contact, seed?: number) {
+    const target = directImpact(run);
     if (run.cause === 'ground') {
       const reach = impactStyle(run.levels, run.nuclear).reach;
       for (const district of districts) district.impact(run.position, reach, run.ageS);
@@ -45,7 +50,7 @@ export function createReplayImpact(fx: RocketEffects, districts: readonly Distri
       run.wonFinale ? null : run.hit,
       run.levels,
       run.nuclear,
-      { velocity: run.velocity, seed },
+      { velocity: run.velocity, seed, directHQ: target?.briefing === 'CityHQ' ? target.id : undefined },
     );
     return fx.impactSeed;
   }

@@ -4,9 +4,9 @@
 
 > 2026-12-18 · Implemented the desktop neutral ring in src/ui/hud/hud.tsx with a diameter matching the configured mouse dead zone. When enabled, wheel roll appears in the steering hint in src/ui/hud/career-hud.tsx.
 
-> **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Show the current objective, optional approaching unit and remaining hull. Show overload effects by handling consequence.
+> **Campaign HUD** · The [current campaign](campaign-flight.md) shows the active objective, overload effects and [defence cues](base-defence.md) on defended missions. The HUD has no incoming raids or launcher health.
 >
-> Owner files include `src/ui/hud/{target-marker,career-hud}.tsx, src/ui/hud/format.ts`.
+> Owner files include `src/ui/hud/{target-marker,career-hud}.tsx` and `src/ui/hud/format.ts`.
 
 | Field | Value |
 |---|---|
@@ -25,7 +25,7 @@ over the 3D view, cheaply and readably on phones. Built only from ui-kit compone
 The optional `CareerView.ringBonus` signal is the cumulative ring cash included in Earned. Show a compact gold hoop and the gain (+$10 per pickup) for 0.9 seconds at the earnings readout on increases only. Keep the cue outside the live total, beside it in landscape and below it on phones. Restart the cue on another pickup. Preserve the existing layout, inputs and hints. With reduced motion keep a static cue for the same duration. No cue on mount, reset, practice, sandbox or missing data.
 ### Arcade defence encounters
 
-Only the selected Airfield hangar (7) and Iron Gate army base (43) show the arcade defence hint above Launch. Use the simulation's safe bands below 250 m or above 1,800 m above ground, converted to the active units. Endpoints are inside the scan band. During the scan, repeat both bands. During incoming, replace them with an urgent instruction to steer hard and hold one direction. Keep the cue above the bottom readouts, clear of the steering centre, with no pointer capture or flashing. Give clear and evaded feedback without a persistent urgent alert. Hide the warning when paused or crashed.
+Only the selected Airfield hangar (7), Maintenance hangar (44) and Iron Gate army base (43) show the arcade defence hint above Launch. Use the simulation's safe bands below 250 m or above 1,800 m above ground, converted to the active units. Endpoints are inside the scan band. During the scan, repeat both bands. During incoming, replace them with an urgent instruction to steer hard and hold one direction. Keep the cue above the bottom readouts, clear of the steering centre, with no pointer capture or flashing. Give clear and evaded feedback without a persistent urgent alert. Hide the warning when paused or crashed.
 
 On a defence loss show a compact retry hint explaining the hard turn and safe bands, including at Iron Gate where base integrity normally takes priority. Keep final shield and amber zone messaging separate. The final shield alert takes priority over passive clearance or evasion feedback.
 
@@ -132,7 +132,7 @@ In Distance Run prelaunch, show a launch angle suggestion and allow Launch at ev
 
 ## 10. Distance Run practice (implemented)
 
-In [extra modes](play-modes.md), `src/ui/hud/career-hud.tsx` replaces the Practice label with Sandbox or the current daily goal in the selected units.
+In [Sandbox](play-modes.md), `src/ui/hud/career-hud.tsx` displays **Sandbox** in place of the Practice label.
 
 For a practice attempt, keep the live distance in the selected units and replace the signed
 earnings with **Practice** from the pad through impact. Read `runPractice` for that attempt.
@@ -149,6 +149,10 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the drag reminder. Keep the canvas clear for steering.
 
 ## Changelog
+
+- 2026-12-19 — Documented current defence cues and Sandbox labels. Removed obsolete raid and daily indicators from the active contract.
+
+- Show the same preflight, scan and incoming cues for both airfield hangars.
 
 - 2026-12-19 — Verified the ring reward beside the total at 1160 × 680 and 821 × 462 and below it at 390 × 844 and 320 × 568 in Chrome.
 

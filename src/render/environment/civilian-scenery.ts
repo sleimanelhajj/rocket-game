@@ -114,7 +114,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
         },
       );
     }
-    apply('map', 'color');
+    if (name !== 'lane') apply('map', 'color');
     apply('normalMap', 'normal');
     apply('roughnessMap', 'arm');
     if (strip) material.alphaTest = 0.42;
@@ -222,7 +222,7 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
         source = undefined;
         return release();
       }
-      asphalt = roadMaterial(scene, 'asphalt');
+      asphalt = roadMaterial(scene, 'lane');
       surface(walls, 'village');
       surface(asphalt, 'lane', true);
       surface(gravel, 'track', true);

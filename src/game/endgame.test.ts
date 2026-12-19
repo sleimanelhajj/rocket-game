@@ -6,7 +6,8 @@ import { DEFAULT_CAREER } from '@/config/career';
 import { baseIntegrity, recordBaseHit } from '@/sim/world/building-damage';
 
 it('keeps the column, army base and fortress on Sarmat', () => {
-  expect(TARGETS).toHaveLength(22);
+  expect(TARGETS).toHaveLength(23);
+  expect(TARGETS.slice(14, 17).map((t) => t.id)).toEqual([7, 44, 24]);
   expect(TARGETS.slice(-4).map((t) => t.id)).toEqual([28, 42, 43, 30]);
   for (const t of TARGETS.slice(-3)) {
     expect(targetUnlocked({ ...DEFAULT_CAREER, vehicle: 3 }, t)).toBe(false);

@@ -16,28 +16,74 @@ import { roadWeather } from './wet-uniforms';
 import { lerp } from '@/core';
 import type { CourseTarget, RoadRoute } from '@/config/target-course';
 
-/** Identical paint phase at the join on both approaches. */
-export function roadTexture() {
+const asphaltMaps = new WeakMap<Scene, ReturnType<typeof loadAsphalt>>();
+
+function loadAsphalt() {
+  const users = new Set<MeshStandardNodeMaterial>();
+  let ready = false;
+  function loaded(texture: Texture) {
+    ready = true;
+    for (const material of users) {
+      if (material.map) continue;
+      material.map = texture;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
+    }
+  }
   const map =
     typeof document === 'undefined'
       ? new Texture()
-      : new TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/rural/lane-color.webp');
+      : new TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/rural/lane-color.webp', loaded);
   map.wrapT = RepeatWrapping;
   map.anisotropy = 2;
   map.colorSpace = SRGBColorSpace;
-  return map;
+  return {
+    map,
+    users,
+    get ready() {
+      return ready;
+    },
+  };
+}
+
+function shareAsphalt(scene: Scene, material: MeshStandardNodeMaterial, village: boolean) {
+  const entry = asphaltMaps.get(scene) ?? loadAsphalt();
+  asphaltMaps.set(scene, entry);
+  entry.users.add(material);
+  // Village roads retain their solid base colour until the scan is ready.
+  if (!village || entry.ready) {
+    material.map = entry.map;
+    material.color.set(0xffffff);
+  }
+  function release() {
+    material.removeEventListener('dispose', release);
+    entry.users.delete(material);
+    if (entry.users.size) return;
+    asphaltMaps.delete(scene);
+    entry.map.dispose();
+  }
+  material.addEventListener('dispose', release);
 }
 
 /** Follow the existing asynchronous road scans as they replace their fallback colours. */
-export function roadMaterial(scene: Scene, kind: 'asphalt' | 'gravel', map?: Texture) {
-  const color = map ? 0xffffff : kind === 'asphalt' ? 0x575852 : 0xb5a385;
-  const material = new MeshStandardNodeMaterial({ map: map ?? null, color, roughness: map ? 0.97 : 1 });
+export function roadMaterial(scene: Scene, kind: 'asphalt' | 'lane' | 'gravel') {
+  const color = kind === 'gravel' ? 0xb5a385 : 0x575852;
+  const material = new MeshStandardNodeMaterial({ color, roughness: kind === 'asphalt' ? 0.97 : 1 });
+  if (kind !== 'gravel') shareAsphalt(scene, material, kind === 'lane');
   const wet = roadWeather(scene);
   if (wet) {
     // MaterialNode returns RGBA once the strip texture supplies the feathered edges.
     const albedo = vec4(new MaterialNode<'vec4'>(MaterialNode.COLOR));
     const pores = float(0.85).sub(materialRoughness).mul(0.14).add(float(0.12).sub(albedo.g).mul(0.23));
-    wetPavement(material, wet, kind, albedo, materialRoughness, materialNormal, pores);
+    wetPavement(
+      material,
+      wet,
+      kind === 'lane' ? 'asphalt' : kind,
+      albedo,
+      materialRoughness,
+      materialNormal,
+      pores,
+    );
   }
   return material;
 }

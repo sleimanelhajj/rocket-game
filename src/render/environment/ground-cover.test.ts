@@ -1,5 +1,12 @@
 import { vi } from 'vitest';
-import { BoxGeometry, BufferGeometry, MeshBasicMaterial, InstancedMesh, Matrix4 } from 'three/webgpu';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  MeshBasicMaterial,
+  InstancedMesh,
+  Matrix4,
+  PerspectiveCamera,
+} from 'three/webgpu';
 import { getGraphicsSettings } from '@/config/graphics';
 import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { createIslandWorld } from '@/sim/world/island-world';
@@ -188,9 +195,21 @@ it('keeps streamed grass correct with a mutable focus and skips stationary scans
     expect(layer.instanceCount()).toBeGreaterThan(0);
     layer.update(focus);
     expect(scan).toHaveBeenCalledTimes(stable);
+    const shrubs = layer.group.children[1] as InstancedMesh;
+    const version = shrubs.instanceMatrix.version;
+    const camera = new PerspectiveCamera(55, 1.2, 0.1, 2000);
+    camera.position.set(focus.x, focus.y, focus.z);
+    layer.update(focus, camera);
+    expect(shrubs.count).toBeGreaterThan(0);
+    expect(grass.instanceMatrix.version).toBeGreaterThan(initialVersion);
+    expect(shrubs.instanceMatrix.version).toBe(version);
+    expect(layer.instanceCount()).toBe(grass.count + shrubs.count);
+    camera.rotateY(Math.PI);
+    layer.update(focus, camera);
+    expect(shrubs.instanceMatrix.version).toBe(version);
     focus.x += 6;
     layer.update(focus);
-    expect(grass.instanceMatrix.version).toBeGreaterThan(initialVersion);
+    expect(shrubs.instanceMatrix.version).toBeGreaterThan(version);
     focus.x = 300;
     layer.update(focus);
     const first = layer.instanceCount();

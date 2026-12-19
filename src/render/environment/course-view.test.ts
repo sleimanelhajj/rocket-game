@@ -6,6 +6,7 @@ import { TARGETS, type CourseTarget } from '@/config/target-course';
 import { DEFAULT_CAREER } from '@/config/career';
 import { courseSplash, targetPose } from '@/sim/world/target-course';
 import { attachTruckRoutes } from '@/sim/world/course-roads';
+import { damageAfter, NO_DAMAGE, readDamage } from '@/sim/world/building-damage';
 import { createCourseView } from './course-view';
 
 const course = TARGETS.map((spec): CourseTarget => ({
@@ -86,6 +87,145 @@ it('replaces the scout marker, advances the runner, tumbles on contact and resta
 });
 
 const buildings = targets.filter((site) => site.model === 'Hangar' || site.model === 'Barracks');
+
+it('places three independent aircraft, keeps both runway ends and restores only the cleared hangar', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const airfield = targets.filter((t) => t.model === 'Hangar');
+  const main = airfield[0]!,
+    workshop = airfield[1]!;
+  const view = createCourseView(scene, airfield);
+  onTestFinished(() => view.dispose());
+  view.update(true, main, 0, null);
+  await Promise.resolve();
+  view.update(true, main, 0, null);
+  const east = mesh(scene, 'course-prop-44');
+  expect(east.geometry.uuid).toBe(mesh(gltf.scene, 'Maintenance').geometry.uuid);
+  const extension = mesh(scene, 'runway-extension');
+  expect(extension.geometry).toBe(mesh(gltf.scene, 'RunwayExtension').geometry);
+  expect(extension.getWorldPosition(new Vector3())).toEqual(mesh(scene, 'course-prop-7').position);
+  const left = mesh(scene, 'parked-7-JetA'),
+    right = mesh(scene, 'parked-7-JetB');
+  const serviced = mesh(scene, 'parked-44-JetB');
+  for (const [plane, x] of [
+    [left, -18],
+    [right, 18],
+    [serviced, 410],
+  ] as const) {
+    expect(plane.position.x).toBe(main.x + x);
+    expect(plane.position.y).toBeCloseTo(main.y + 0.22);
+    expect(plane.position.z).toBe(main.z + 5);
+    expect(plane.visible).toBe(true);
+  }
+  const jet = right.geometry;
+  expect(serviced.geometry).toBe(jet);
+  const at = { ...workshop, z: workshop.z + 14, y: workshop.y + 3, full: true, power: 1.3, radius: 40 };
+  const sample = (dt: number) => view.update(true, at, 7, workshop, [], dt, at.radius, at.power);
+  sample(0.8);
+  expect(right.geometry).toBe(jet);
+  expect(serviced.geometry).not.toBe(jet);
+  const pos = () => serviced.geometry.getAttribute('position').array;
+  const flying = pos().slice();
+  sample(0);
+  expect(pos().every((v, i) => v === flying[i])).toBe(true);
+  sample(2.5);
+  const wreck = pos().slice();
+  expect(wreck.some((v, i) => Math.abs(v - flying[i]!) > 0.5)).toBe(true);
+  view.update(true, main, 0, null, [44], 0, 0, 1, new Map([['target:44', at]]));
+  expect(pos().every((v, i) => v === wreck[i])).toBe(true);
+  view.update(true, main, 0, null);
+  expect(serviced.geometry).toBe(jet);
+  sample(0.8);
+  expect(pos().every((v, i) => v === flying[i])).toBe(true);
+  view.update(true, main, 0, main, [], 1, 20);
+  expect(right.geometry).not.toBe(jet);
+  expect(left.geometry).not.toBe(mesh(gltf.scene, 'JetA').geometry);
+  expect(serviced.geometry).toBe(jet);
+  expect(extension.geometry).toBe(mesh(gltf.scene, 'RunwayExtension').geometry);
+  view.update(true, focus, 0, null);
+  expect(left.visible || right.visible || serviced.visible).toBe(false);
+});
+
+it('holds an earlier aircraft wreck in place during and after a hit in the other bay', async () => {
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(await asset());
+  const main = targets.find((t) => t.id === 7)!;
+  const scene = new Scene();
+  const view = createCourseView(scene, [main]);
+  onTestFinished(() => view.dispose());
+  view.update(true, main, 0, null);
+  await Promise.resolve();
+  const at = { x: main.x - 18, z: main.z + 29, y: main.y + 1, radius: 16, power: 1, full: true };
+  const other = { ...at, x: main.x + 18, full: false };
+  const left = mesh(scene, 'parked-7-JetA');
+  const intact = left.geometry;
+  const damage = new Map([
+    ['jet:7:JetA', at],
+    ['target:7', { ...at, full: false }],
+  ]);
+  view.update(true, main, 0, null, [], 0, 0, 1, damage);
+  expect(left.geometry).not.toBe(intact);
+  const settled = left.geometry.getAttribute('position').array.slice();
+  view.update(true, other, 0, null, [], 0.35, other.radius, 1, damage);
+  expect(left.geometry.getAttribute('position').array.every((v, i) => v === settled[i])).toBe(true);
+  damage.set('target:7', other);
+  view.update(true, main, 0, null, [], 0, 0, 1, damage);
+  expect(left.geometry.getAttribute('position').array.every((v, i) => v === settled[i])).toBe(true);
+  view.update(true, main, 0, null);
+  expect(left.geometry).toBe(intact);
+});
+
+it('keeps cleared radar rubble at the same location after a reload', async () => {
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(await asset());
+  const site = targets.find((t) => t.model === 'Radar')!;
+  const at = { ...site, x: site.x + 3, y: site.y + 8 };
+  const scene = new Scene();
+  const view = createCourseView(scene, [site]);
+  onTestFinished(() => view.dispose());
+  view.update(true, site, 0, null);
+  await Promise.resolve();
+  const world = { targets: [site], halfExtent: 10000, seaLevel: 0, groundHeightAt: () => 0 };
+  expect(damageAfter(world, NO_DAMAGE, at, 20, 1)).toBe(NO_DAMAGE);
+  view.update(true, at, 0, site, [], 4, 20, 1);
+  const prop = mesh(scene, 'course-prop-' + site.id);
+  const settled = prop.geometry.getAttribute('position').array.slice();
+  const saved = readDamage([...damageAfter(world, NO_DAMAGE, at, 20, 1, site)]);
+  view.update(true, site, 0, null);
+  view.update(true, site, 0, null, [site.id], 0, 0, 1, saved);
+  expect(prop.visible).toBe(true);
+  expect(prop.geometry.getAttribute('position').array.every((v, i) => v === settled[i])).toBe(true);
+});
+
+it('keeps the radar rim moving together before separation on the course clock', async () => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const radar = targets.find((t) => t.model === 'Radar')!;
+  const scene = new Scene();
+  const view = createCourseView(scene, [radar]);
+  onTestFinished(() => view.dispose());
+  view.update(true, radar, 0, null);
+  await Promise.resolve();
+  view.update(true, radar, 0, radar, [], 0);
+  const position = mesh(scene, 'course-prop-' + radar.id).geometry.getAttribute('position');
+  const rim = (x: number) => {
+    let best = Infinity,
+      index = 0;
+    for (let i = 0; i < position.count; i++) {
+      const d = Math.hypot(position.getX(i) - x, position.getY(i) - 12.8, position.getZ(i) - 1);
+      if (d < best) {
+        best = d;
+        index = i;
+      }
+    }
+    return () => new Vector3().fromBufferAttribute(position, index);
+  };
+  const a = rim(-7.68),
+    b = rim(7.68),
+    span = a().distanceTo(b());
+  view.update(true, radar, 0, radar, [], courseBurstFor('Radar').delay + 0.52);
+  expect(Math.abs(a().y - b().y)).toBeGreaterThan(5);
+  expect(a().distanceTo(b())).toBeCloseTo(span, 4);
+});
 
 it.each(['Barracks', 'Hangar', 'Headquarters'])(
   'restores saved %s damage without a clear and keeps rubble through another strike',
@@ -203,16 +343,23 @@ it.each(buildings.filter((t) => t.id !== 43))(
     const positions = broken.getAttribute('position');
     const colours = broken.getAttribute('color');
     const originalColours = colours.array.slice();
-    const heightAt = (x: number, z: number) => {
+    const heightAt = (x: number, z: number, below = Infinity) => {
       building.updateMatrixWorld();
       const ray = new Raycaster(new Vector3(site.x + x, site.y + 40, site.z + z), new Vector3(0, -1, 0));
-      return ray.intersectObject(building)[0]!.point.y - building.position.y;
+      return (
+        ray.intersectObject(building).find((hit) => hit.point.y - building.position.y < below)!.point.y -
+        building.position.y
+      );
     };
-    expect(heightAt(0, 0)).toBeGreaterThan(site.size[1] * 0.9);
+    // The maintenance aircraft is under an open skylight. Check both raised service roofs.
+    const maintenance = site.briefing === 'Maintenance';
+    const roof = () => (maintenance ? heightAt(-29, 0) : heightAt(0, 0));
+    expect(roof()).toBeGreaterThan(site.size[1] * 0.9);
     const hangar = site.model === 'Hangar';
-    const neighbour = () => (hangar ? heightAt(57, 12) : heightAt(33, 6));
+    const neighbour = () => (maintenance ? heightAt(29, 0) : hangar ? heightAt(57, 12) : heightAt(33, 6));
     const roofHeight = neighbour();
-    const paving = () => (hangar ? heightAt(0, 112) : heightAt(0, 18));
+    // The maintenance floor lies inside the wreckage. Sample its painted taxi line below the rubble.
+    const paving = () => (maintenance ? heightAt(0, 18, 0.1) : hangar ? heightAt(0, 112) : heightAt(0, 18));
     const pavingHeight = paving();
     const before = positions.array.slice();
     view.update(true, at, 1, site, [site.id], 0.49);
@@ -240,7 +387,7 @@ it.each(buildings.filter((t) => t.id !== 43))(
     expect(highest).toBeLessThan(site.size[1] / 2);
     expect(inside / moved).toBeGreaterThan(0.12);
     expect(colours.array.some((v, i) => v < originalColours[i]! * 0.7)).toBe(true);
-    expect(heightAt(0, 0)).toBeLessThan(site.size[1] * 0.6);
+    expect(roof()).toBeLessThan(site.size[1] * 0.6);
     expect(neighbour()).toBeLessThan(roofHeight);
     expect(paving()).toBeCloseTo(pavingHeight);
     expect(source.getAttribute('position').array.every((v, i) => v === original[i])).toBe(true);

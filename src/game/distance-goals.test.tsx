@@ -167,7 +167,8 @@ it('resumes a completed 30-site career at the city vehicles and commanders and k
     presentation.stopReplay();
     ui.restart();
   }
-  expect(s.completedIds.value).toHaveLength(20);
+  expect(s.completedIds.value).toHaveLength(21);
+  expect(s.completedIds.value).toContain(44);
   expect(s.completedIds.value).not.toContain(29);
   expect(s.view.targets.map((t) => t.id)).toEqual([42]);
   s.dispose();

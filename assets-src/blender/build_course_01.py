@@ -328,47 +328,113 @@ def barracks():
             m.girder((-8.82+s*2.31, 30+i*2.76, 1.2), (-8.82+s*2.31, 30+i*2.76, 3.2), .1, IVORY)
     return m.finish()
 
-def runway(m):
-    # Patched asphalt, aggregate margins, worn paving edges and touchdown streaks.
-    rng = Random(16)
-    m.stripe(0, 112, 570, 56, 0, "7b7a6a")
-    m.stripe(0, 112, 570, 49, .017, TAR)
+def runway_surface(m, centre, length, pours):
+    """One asphalt section. Keep the same heights at both expansion joints."""
+    rng = Random(16 + centre)
+    m.stripe(centre, 112, length, 56, 0, "7b7a6a")
+    m.stripe(centre, 112, length, 49, .017, TAR)
+    step = length / pours
     for j in range(4):
-        for i in range(24):
-            m.stripe((i-11.5)*23.75, 94+12*j, 23.68, 11.93, .032,
+        for i in range(pours):
+            m.stripe(centre + (i + .5 - pours/2)*step, 94+12*j, step-.07, 11.93, .032,
                      rng.choice(("565958", "535655", "505453", "545757", "555856")))
     for y in (89.35, 134.65):
-        m.stripe(0, y, 560, .54, .055, PAINT)
-    for x in range(-189, 190, 21):
+        m.stripe(centre, y, length, .54, .055, PAINT)
+
+
+def taxiway(m, x, start):
+    # Flared throat, holding position and curved lead-ins towards both headings.
+    m.decal([(x+u, f) for u, f in ((-14,start),(14,start),(14,73),(35,91),(-35,91),(-14,73))],
+            .068, LANE)
+    m.stripe(x, (start+82)/2, .46, 82-start, .082, OCHRE)
+    for t in (-1, 1):
+        m.stripe(x+t*9.51, (start+78)/2, .28, 78-start, .08, PAINT)
+        for i in range(12):
+            a, b = i*tau/48, (i+1)*tau/48
+            m.decal([(x+t*(30-r*cos(arc)), 82+r*sin(arc))
+                     for r,arc in ((29.75,a),(30.25,a),(30.25,b),(29.75,b))], .087, OCHRE)
+    for i in range(2):
+        m.stripe(x, 71+i, 17, .3, .092, OCHRE)
+        for j in range(-5, 6):
+            m.stripe(x+j*1.55, 73+i, .86, .3, .092, OCHRE)
+
+
+def runway(m):
+    runway_surface(m, 0, 570, 24)
+    for x in range(-273, 274, 21):
         m.stripe(x, 112, 12.7, .55, .062, PAINT)
     for s in (-1, 1):
-        for y in (93, 96.4, 99.8, 103.2, 106.6, 117.4, 120.8, 124.2, 127.6, 131):
-            m.stripe(263*s, y, 26, 1.85, .06, PAINT)
         for t in (-1, 1):
-            m.stripe(189*s, 112+t*12.9, 28, 4, .06, PAINT)
-            for i in range(19):
-                m.stripe(s*rng.uniform(136, 191), 112+t*rng.uniform(1.4, 6.32),
-                         rng.uniform(8, 69), rng.uniform(.16, .43), .045+i*.001, TAR)
-            for x in range(17, 275, 18):
+            for x in range(17, 285, 18):
                 m.stripe(x*s, 112+t*24.1, 1.1, .46, .06, "ffdfa3")
+        taxiway(m, s*87, 57)
+        m.stripe(s*87, 51.5, .46, 11, .082, OCHRE)
+
+
+def service_apron(m, x):
+    # The eastern apron accepts the independently destructible maintenance shed.
+    slabs(m, x, 12.5, 120, 85, .001, 20, 14)
+    taxiway(m, x, 55)
+    m.stripe(x, 39.75, .46, 30.5, .049, OCHRE)
+    for t in (-1, 1):
+        # Vehicle lanes, equipment staging areas and diagonal safety hatching.
+        m.stripe(x+t*54, 12, 8, 82, .035, LANE)
+        for j in range(13):
+            m.stripe(x+t*54, j*6-24, .2, 3.3, .047, PAINT)
+        for dx in (42, 48):
+            m.stripe(x+t*dx, 8, .22, 68, .045, PAINT)
+        for j in range(16):
+            f = 4*j-24
+            m.decal([(x+t*u, f+v) for u,v in ((42,0),(48,3),(48,3.42),(42,.42))], .048, PAINT)
+        m.stripe(x+t*26, 30, 30, .25, .049, PAINT)
+        m.stripe(x+t*26, 44, 51, .25, .048, OCHRE)
+    if x < 0:
+        # Transient parking on the western apron, with nose wheel stop marks.
+        m.stripe(x, 5, .46, 39, .049, OCHRE)
+        for t in (-1, 1):
+            m.stripe(x+t*25, 15, .35, 58, .049, OCHRE)
+        for u in (-25, 0, 25):
+            for f in (-11, -7, -3):
+                m.stripe(x+u, f, 5, .25, .061, OCHRE)
+            for t in (-1, 1):
+                m.stripe(x+u+t*11, 2, .24, 38, .045, PAINT)
+
+
+def runway_extension():
+    """Campaign-only outer paving and threshold paint in the main hangar frame."""
+    m = Model("RunwayExtension")
+    rng = Random(74)
+    for s in (-1, 1):
+        runway_surface(m, s*417.5, 265, 12)
+        service_apron(m, s*410)
+        for x in range(294, 463, 21):
+            m.stripe(s*x, 112, 12.7, .55, .062, PAINT)
+        for y in (93, 96.4, 99.8, 103.2, 106.6, 117.4, 120.8, 124.2, 127.6, 131):
+            m.stripe(528*s, y, 26, 1.85, .06, PAINT)
+        m.stripe(544*s, 112, 1.5, 45, .06, PAINT)
+        for t in (-1, 1):
+            m.stripe(363*s, 112+t*12.9, 28, 4, .06, PAINT)
+            for offset in (11, 14):
+                m.stripe(450*s, 112+t*offset, 19, 1.6, .06, PAINT)
+            for i in range(19):
+                m.stripe(s*rng.uniform(320, 387), 112+t*rng.uniform(1.4, 6.32),
+                         rng.uniform(8, 69), rng.uniform(.16, .43), .04+i*.001, TAR)
+            for x in range(287, 550, 18):
+                if t < 0 and abs(x-410) < 32:
+                    continue
+                m.stripe(x*s, 112+t*24.1, 1.1, .46, .06, "ffdfa3")
+            for i in range(7):
+                y = 112+t*(2+i*3.35)
+                m.stripe(s*547, y, 1.4, 1.6, .04, TAR)
+                m.stripe(s*547, y, .64, .92, .1, "8dc5a7")
         # Stencilled runway numerals in a condensed block typeface.
         for centre, segments in zip((-4.26,4.26), (("abdeg", "abc") if s == 1 else ("abcdef", "abcdfg"))):
             for k,(p,q,w,d) in zip("abcdefg", ((-7,0,1.4,5.6),(-3.5,2.1,5.6,1.4),
                     (3.5,2.1,5.6,1.4),(7,0,1.4,5.6),(3.5,-2.1,5.6,1.4),(-3.5,-2.1,5.6,1.4),(0,0,1.4,5.6))):
                 if k in segments:
-                    m.stripe(s*(229+p), 112-s*(q+centre), w, d, .064, PAINT)
+                    m.stripe(s*(494+p), 112-s*(q+centre), w, d, .064, PAINT)
 
-        # Smooth taxiway bends from the apron onto the runway.
-        m.decal([(s*x,f) for x,f in ((73,57),(101,57),(101,73),(122,91),(52,91),(73,73))], .068, LANE)
-        m.stripe(s*87, 64, .46, 36, .082, OCHRE)
-        for t in (-1,1):
-            m.stripe(s*(87+t*9.51), 67.5, .28, 21.24, .08, PAINT)
-            for i in range(10):
-                a,b = i*tau/40,(i+1)*tau/40
-                m.decal([(s*(87+t*(30-r*cos(arc))),82+r*sin(arc))
-                         for r,arc in ((29.75,a),(30.25,a),(30.25,b),(29.75,b))], .087, OCHRE)
-        for i in range(2):
-            m.stripe(s*87, 73+i, 17, .3, .092, OCHRE)
+    return m.finish()
 
 
 def tower(m, x, f):
@@ -487,7 +553,7 @@ def export():
     objects = [vehicles["tank"](), vehicles["truck"](), sites["radar"](),
                sites["defence_system"](), sites["defence_battery"](),
                planes["jet"]("JetA", False), planes["jet"]("JetB", True),
-               barracks(), hangar()]
+               barracks(), hangar(), runway_extension(), author("course_maintenance.py")["maintenance"]()]
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
         obj.select_set(True)

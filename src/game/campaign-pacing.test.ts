@@ -57,7 +57,7 @@ it('flies the opening scout, tank and radar sequence with finite fuel', () => {
     income: 40,
   };
   const goals = world.targets ?? [];
-  expect(goals).toHaveLength(22);
+  expect(goals).toHaveLength(23);
 
   const attempt = (goal: (typeof goals)[number]) => {
     const run = new ArcRun({ ...world, targets: [goal] }, world.launchPad, levels, 38, start, false, 4);
@@ -180,9 +180,9 @@ function spend(wallet: ReturnType<typeof createCareerStore>) {
 // Use the same range and accuracy assumptions on both routes.
 const workshopSeconds = 4;
 const playbackSeconds = 30;
-it.each([0, 8])('times all 22 objectives with up to %i videos at 70% accuracy', (limit) => {
+it.each([0, 8])('times all 23 objectives with up to %i videos at 70% accuracy', (limit) => {
   const course = world.targets ?? [];
-  expect(course).toHaveLength(22);
+  expect(course).toHaveLength(23);
   const wallet = createCareerStore();
   let distancePay = 0,
     basePay = 0;
@@ -289,7 +289,7 @@ it.each([0, 8])('times all 22 objectives with up to %i videos at 70% accuracy', 
   expect(entries).toHaveLength(4);
   expect(wallet.career.value.nuclearOwned).toBe(true);
   expect(finaleReady(wallet.career.value)).toBe(true);
-  expect(wallet.completedIds.value).toHaveLength(22);
+  expect(wallet.completedIds.value).toHaveLength(23);
   expect(claims).toBe(limit);
   expect(minutes).toBeGreaterThanOrEqual(limit ? 20 : 26);
   expect(minutes).toBeLessThanOrEqual(limit ? 25 : 32);

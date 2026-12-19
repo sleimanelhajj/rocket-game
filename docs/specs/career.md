@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | implemented |
+| Save migration owners | `src/game/campaign-save.ts`, `src/game/campaign-save.test.ts`, `src/game/map-migration.test.ts` |
 | Stage | 1 |
 | Depends on | [Game composition](game-composition.md), [HUD](hud.md), [Screens](screens.md) |
 | Owner files | `vite.config.ts`, `src/game/release-key.ts`, `src/game/release-key.test.ts`, `src/config/career.ts`, `src/config/target-course.ts`, `src/game/distance-goals.test.tsx`, `src/config/progression.ts`, `src/game/career.ts`, `src/game/campaign-save.ts`, `src/game/campaign.test.ts`, `src/game/campaign-pacing.test.ts`, `src/game/career.test.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/ui/app-shell/types.ts`, `src/ui/course-view.fixture.ts`, `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/mode-navigation.test.tsx` |
@@ -67,6 +68,15 @@ launch records earnings as usual.
 During an open career flight, each ring pass adds exactly $10 to cash, earnings and the run's ring total. Further distance reports preserve ring cash. Income upgrades and both video rewards apply only to distance pay. Ignore ring calls outside a run. Clear the ring total on begin and reset. Practice and preview leave the wallet untouched.
 
 Use `finish({ targetId })` for an optional first-clear bonus on top of distance and ring earnings. Ignore duplicate, unknown or locked IDs. Combine all amounts once and save the damage, contact history and wallet together. Plain `finish()` banks distance and collected rings. No daily or raid awards. Map revision 5 translates the earlier barracks and nearby strikes on load for both the main and reset saves.
+Map revision 6 inserts the maintenance hangar (ID 44) between the original
+hangar (7) and Northgate (24). For version 3 and 4 careers from earlier maps,
+credit 44 if both 7 and 24 are cleared or the player already finished the
+campaign (30). Preserve all other valid IDs and sandbox access. A player who
+cleared only the first hangar can still play the new mission and earn its
+first-clear reward. Never change cash, upgrades, best, damage or strike
+coordinates for this insertion. Apply the same rule to reset backups.
+Write revision 6 on the next normal save. Practice clears remain separate.
+
 Completion after one or more purchases reports the signed whole-metre difference
 from the previous completed paid attempt this session. Never compare against practice.
 Clear run-specific signals on next launch or reset.
@@ -128,7 +138,7 @@ and zero for every count. This calculation never spends cash or changes the prof
 
 ### Pacing scenario
 
-See [Island campaign timing](campaign-pacing.md) for the full 22-objective simulation,
+See [Island campaign timing](campaign-pacing.md) for the full 23-objective simulation,
 including playback, shop time, the two Voss calls and accuracy assumptions.
 
 ## 4. Interfaces
@@ -158,7 +168,7 @@ Multi-tab merging. Reject conflicting Full writes and preserve the existing SDK 
 ## 7. Acceptance criteria
 - [x] Bank $10 per ring in career play. Keep ring earnings fixed across distance updates, Income upgrades and video rewards. Persist cash on finish and clear the displayed total on retry or reset.
 - [x] Start fresh on a new release and preserve the active save on reload.
-- [x] Verify all 22 first-clear bonuses separately from distance earnings.
+- [x] Verify all 23 first-clear bonuses separately from distance earnings.
 - [x] Exercise each vehicle gate and reset/undo with permanent upgrades.
 - [x] Reject invalid claims, double claims, over-cap grants and claims during a flight.
 - [x] Set each track independently in either direction, reject invalid edits, preserve the completed flight and restore purchased levels.
@@ -176,6 +186,9 @@ Multi-tab merging. Reject conflicting Full writes and preserve the existing SDK 
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- 2026-12-19 — Added revision 6 hangar credit to existing careers and reset backups.
+  Verified the mission boundary, first-clear pay, completed careers, unchanged map damage and reload.
 
 - 2026-12-19 — Added fixed $10 ring passes to career earnings. Covered both video grants, partial saves, reset and undo, and the safe balance limit.
 

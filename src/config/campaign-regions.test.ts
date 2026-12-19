@@ -5,6 +5,9 @@ it('uses mission order rather than legacy IDs to divide five contiguous regions'
   expect(new Set(TARGETS.map((t) => regionFor(t.id))).size).toBe(5);
   expect(regionFor(41)).toBe(regionFor(3));
   expect(regionFor(41)).not.toBe(regionFor(4));
+  expect(regionFor(44)).toBe('Region 4 / 5 · Northern airfield');
+  expect(regionFor(24)).toBe(regionFor(7));
+  expect(regionFor(39)).toBe('Region 5 / 5 · Fortress coast');
   expect(regionFor(30)).toContain('5');
   expect(objectiveRule(20)).toBe('direct');
   expect(objectiveRule(40)).toBe('direct');

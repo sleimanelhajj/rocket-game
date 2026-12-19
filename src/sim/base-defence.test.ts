@@ -16,7 +16,10 @@ const tick = 1 / 60;
 
 describe('base defence', () => {
   it('ignores every unrelated objective and empty flights', () => {
-    for (const t of [undefined, ...TARGETS.filter((t) => ![7, 43].includes(t.id)).map((t) => site(t.id))]) {
+    for (const t of [
+      undefined,
+      ...TARGETS.filter((t) => ![7, 44, 43].includes(t.id)).map((t) => site(t.id)),
+    ]) {
       const game = createBaseDefence(t);
       expect(game.target).toBeUndefined();
       expect(game.step(near, 700, neutral, 5)).toBe(false);
@@ -116,4 +119,16 @@ describe('base defence', () => {
     expect(Math.abs(run.position.x)).toBeGreaterThan(10);
     expect(run.distance).toBeLessThan(8000);
   });
+});
+
+it.each([7, 44])('binds the full encounter to the selected hangar %i', (id) => {
+  const target = site(id);
+  const game = createBaseDefence(target);
+  expect(game.target).toBe(target);
+  game.step(near, 700, neutral, tick);
+  expect(game.phase).toBe('scan');
+  game.step(near, 700, neutral, 1.1);
+  expect(game.phase).toBe('incoming');
+  game.step(near, 700, hard, 0.23);
+  expect(game.phase).toBe('evaded');
 });

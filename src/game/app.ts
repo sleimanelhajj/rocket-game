@@ -11,7 +11,7 @@ import { eventMotion } from '@/render/camera/event-motion';
 import { apron } from '@/render/missile/apron';
 import { flightView } from '@/render/camera/flight-views';
 import { frameReplayImpact } from '@/render/camera/replay-impact';
-import { aftermathDuration, createReplayImpact } from './replay-impact';
+import { aftermathDuration, createReplayImpact, directImpact } from './replay-impact';
 import { approachCue } from './approach-cue';
 import { createBaseDefenceView } from '@/render/environment/base-defence-view';
 import { createRingView } from '@/render/environment/sky-rings';
@@ -602,6 +602,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         groundForCamera,
         reduce.matches,
         intercepted || run.cause === 'shockwave',
+        directImpact(run),
       );
     }
     setTreeStrikes(ctx.scene, treesAtLaunch);
@@ -659,8 +660,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     if (!sample.continuous) audio.stopReplaySound();
     else if (contact) {
       const building = fx.buildingDamaged || !!(run.hit && courseBurstFor(run.hit.model).masonry);
-      audio.replay(0, run, building);
-    } else if (age === null) audio.replay(sample.approach);
+      audio.replayContact(run, building);
+    } else if (age === null) audio.replayApproach(sample.approach, run.vehicle);
     presenter.render();
   }
   document.addEventListener('visibilitychange', hudPublisher.resetFrameRate);
@@ -808,7 +809,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       missileView.exhaust(nozzle, exhaustDir);
       if (playingRun && frame) {
         if (playingRun.phase === 'crashed') {
-          camera.impact(playingRun.position, framingSize, blastAge);
+          camera.impact(playingRun.position, framingSize, blastAge, directImpact(playingRun));
           blastAge += fxDt;
         } else camera.update(distance.start, snap, frame.ageS, fxDt);
       } else rig.updateLaunch(distance.start, frameS);
@@ -908,7 +909,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       scenery.update(active, focus, seconds, visibleDamage);
       const impact = crashed && run.cause === 'ground' ? impactStyle(run.levels, run.nuclear) : undefined;
       const hit = active ? distance.impactHit : null;
-      const completed = distance.completedIds.peek();
+      const completed = crashed ? clearedAtLaunch : distance.completedIds.peek();
       courseView.update(
         active,
         focus,

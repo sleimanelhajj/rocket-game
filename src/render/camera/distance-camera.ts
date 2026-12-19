@@ -5,6 +5,8 @@ import { MACH_ONE } from '@/config/progression';
 import { lerp, type KinematicSnapshot, type Pose } from '@/core';
 import { clampAboveGround, type GroundHeightFn } from './chase-camera-math';
 import { ChaseCameraRig } from './chase-camera-rig';
+import type { CourseTarget } from '@/config/target-course';
+import { frameSignatureImpact } from './signature-impact';
 
 const UP = new Vector3(0, 1, 0);
 const PAD_BACK_M = 19;
@@ -116,7 +118,7 @@ export class DistanceCamera {
   private readonly blastAim = new Vector3();
 
   /** Preserve the approach direction, then reveal the extent of a ground collapse. */
-  impact(finalPosition: Vector3, size = 0, age = 0): void {
+  impact(finalPosition: Vector3, size = 0, age = 0, direct?: CourseTarget | null): void {
     if (this.follow > 0) {
       this.displacement.subVectors(finalPosition, this.previousSubject);
       this.camera.position.addScaledVector(this.displacement, this.follow);
@@ -125,6 +127,18 @@ export class DistanceCamera {
     }
     if (size > 0) {
       const { camera, blastEye, blastStart, blastAim } = this;
+      if (
+        frameSignatureImpact(
+          camera,
+          finalPosition,
+          size,
+          age,
+          this.groundHeightAt,
+          !!this.reducedMotion?.matches,
+          direct,
+        )
+      )
+        return;
       if (age === 0) {
         blastStart.copy(camera.position);
         const ground = this.groundHeightAt(finalPosition.x, finalPosition.z);

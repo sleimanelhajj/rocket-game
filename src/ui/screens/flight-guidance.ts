@@ -1,5 +1,6 @@
 import { regionFor, missionInstruction } from '@/config/campaign-regions';
 import { nextCost, nextVehicle, upgradeProgress } from '@/config/career';
+import { canEquip } from '@/config/finale';
 import type { CareerView } from '../app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { formatDistance } from '../hud/format';
@@ -71,18 +72,14 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
   const progress = upgradeProgress(profile);
   if (next && progress.remaining === 0)
     return result(
-      profile.cash >= next.price
-        ? 'Ready to buy ' + next.name
-        : 'Earn $' + (next.price - profile.cash) + ' for ' + next.name,
+      profile.cash >= next.price ? '' : 'Earn $' + (next.price - profile.cash) + ' for ' + next.name,
     );
-  if (target.id === 30)
-    return result(
-      profile.vehicle < 4
-        ? 'Complete every track to unlock Sarmat'
-        : !profile.nuclearOwned
-          ? 'Max Warhead and buy Nuclear'
-          : 'Equip Nuclear · Aim for the amber zone',
-    );
+  if (target.id === 30) {
+    if (profile.vehicle < 4) return result('Complete every track to unlock Sarmat');
+    if (!canEquip(profile)) return result('Reach Warhead 40');
+    if (!profile.nuclearOwned) return result('');
+    return result(view.nuclear?.value ? 'Aim for the amber zone' : 'Equip Nuclear');
+  }
   const gap = Math.round(target.range - view.distance.value);
   const short = gap > 0 && !won && outcome;
   const label = short

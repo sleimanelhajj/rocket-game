@@ -26,6 +26,64 @@ const site = {
   walkers: [path],
   objects: [{ x: 0, y: 0, z: 0, yaw: 0, model: 'Tower' }],
 };
+it('skips hidden district and tier matrix updates, then restores the same batches on return', async () => {
+  const { scene: kit } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(readFileSync('public/assets/models/city.glb')).buffer,
+    '',
+  );
+  const scene = new Scene();
+  const view = createCityView(scene, [site], async () => kit as Group);
+  onTestFinished(view.dispose);
+  const draw = (x: number) => view.update(true, { x, y: 0, z: 0 }, 1, 0);
+  draw(0);
+  await Promise.resolve();
+  draw(0);
+  const tower = scene.getObjectByName('Tower')!;
+  const near = vi.spyOn(tower, 'updateMatrixWorld');
+  const far = vi.spyOn(scene.getObjectByName('TowerFar')!, 'updateMatrixWorld');
+  const streets = vi.spyOn(scene.getObjectByName('Streets')!, 'updateMatrixWorld');
+  draw(6000);
+  for (let i = 0; i < 10; i++) scene.updateMatrixWorld();
+  expect([near, far, streets].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+  draw(1500);
+  scene.updateMatrixWorld();
+  expect(far).toHaveBeenCalledOnce();
+  expect(near).not.toHaveBeenCalled();
+  draw(0);
+  scene.updateMatrixWorld();
+  expect(scene.getObjectByName('Tower')).toBe(tower);
+  expect(near).toHaveBeenCalledOnce();
+  expect(far).toHaveBeenCalledOnce();
+});
+
+it('avoids pedestrian uploads on frozen frames and updates on impact, replay and reset', async () => {
+  const { scene: kit } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(readFileSync('public/assets/models/city.glb')).buffer,
+    '',
+  );
+  const scene = new Scene();
+  const view = createCityView(scene, [site], async () => kit as Group);
+  onTestFinished(view.dispose);
+  const at = { x: 0, y: 0, z: 0 };
+  const draw = (time = 1, dt = 0) => view.update(true, at, time, dt);
+  draw();
+  await Promise.resolve();
+  draw();
+  const matrices = (scene.getObjectByName('Pedestrian') as InstancedMesh).instanceMatrix;
+  const before = matrices.version;
+  for (let i = 0; i < 10; i++) draw();
+  expect(matrices.version - before).toBe(0);
+  view.impact(at, 50, 1);
+  draw(1, 0.5);
+  expect(matrices.version - before).toBe(2);
+  draw();
+  expect(matrices.version - before).toBe(2);
+  view.reset();
+  draw();
+  draw(0.5);
+  expect(matrices.version - before).toBe(4);
+});
+
 it('defers loading outside streaming range, swaps tiers, freezes the damaged city, and disposes shared assets', async () => {
   const { scene: kit } = await new GLTFLoader().parseAsync(
     Uint8Array.from(readFileSync('public/assets/models/city.glb')).buffer,
@@ -156,7 +214,10 @@ it('keeps rubble and hides ruined towers at both detail levels, restores after r
   view.reset();
   draw(0);
   expect(scene.getObjectByName('Settled masonry')).toBeTruthy();
+  draw(6000);
+  scene.updateMatrixWorld();
   view.update(true, { x: 0, y: 0, z: 0 }, 1, 0, [], new Map());
+  scene.updateMatrixWorld();
   expect((scene.getObjectByName('Tower') as InstancedMesh).instanceMatrix.array[5]).toBe(1);
   expect(scene.getObjectByName('Settled masonry')).toBeUndefined();
   view.dispose();

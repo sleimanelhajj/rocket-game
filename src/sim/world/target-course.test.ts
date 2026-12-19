@@ -8,7 +8,9 @@ import {
 } from './index';
 import { courseHit, courseSplash, onCourseSite, targetPose } from './target-course';
 import { ArcRun } from '@/sim/arc-run';
+import { damageAfter, damagedTarget, NO_DAMAGE, readDamage, RUBBLE_HEIGHT } from './building-damage';
 import { DEFAULT_CAREER } from '@/config/career';
+import { parkedJets } from '@/config/airfield';
 import { NEUTRAL_CONTROLS } from '@/core';
 import { Quaternion, Vector3 } from 'three';
 
@@ -25,14 +27,14 @@ const original = grid.heights.slice();
 const wide = createDistanceWorld(base);
 const sites = wide.targets!;
 
-it('places 22 distinct rewards on dry land up to the final base at 12 km, preserving Play', () => {
+it('places 23 distinct rewards on dry land up to the final base at 12 km, preserving Play', () => {
   expect(sites.map((t) => t.id)).toEqual([
-    41, 1, 2, 3, 4, 11, 18, 12, 13, 37, 5, 17, 20, 38, 7, 24, 39, 40, 28, 42, 43, 30,
+    41, 1, 2, 3, 4, 11, 18, 12, 13, 37, 5, 17, 20, 38, 7, 44, 24, 39, 40, 28, 42, 43, 30,
   ]);
   expect(sites[0]).toMatchObject({ id: 41, model: 'Scout', reward: 20, north: 120, east: 0 });
   expect(sites.at(-1)).toMatchObject({ id: 30, name: 'Marshal Voss’s base', range: 12000 });
   expect(sites.map((t) => t.reward)).toEqual([
-    20, 15, 20, 25, 30, 45, 50, 55, 60, 70, 75, 80, 90, 100, 110, 115, 130, 165, 180, 200, 225, 250,
+    20, 15, 20, 25, 30, 45, 50, 55, 60, 70, 75, 80, 90, 100, 110, 112, 115, 130, 165, 180, 200, 225, 250,
   ]);
   expect(sites.every((t, i) => !i || t.range > sites[i - 1]!.range)).toBe(true);
   expect(sites.at(-2)!.range).toBeLessThan(11000);
@@ -72,8 +74,19 @@ it('supports the entire first prop after grading the neighbouring site', () => {
 });
 it('keeps the runway level and the building and apron at their authored position', () => {
   const apron = sites.find((t) => t.model === 'Hangar')!;
-  for (const x of [-285, 285])
-    for (const z of [-30, 140]) {
+  expect(sites[15]).toMatchObject({
+    id: 44,
+    name: 'Maintenance hangar',
+    model: 'Hangar',
+    briefing: 'Maintenance',
+    east: 410,
+    north: 8000,
+    size: [78, 24, 48],
+    z: apron.z,
+  });
+  expect(sites[15]!.y).toBeCloseTo(apron.y, 3);
+  for (const x of [-560, -550, -410, -285, 0, 285, 410, 550, 560])
+    for (const z of [-50, -40, 0, 112, 140, 150]) {
       expect(wide.groundHeightAt(apron.x + x, apron.z + z)).toBeCloseTo(apron.y, 2);
       expect(onCourseSite(sites, apron.x + x, apron.z + z)).toBe(true);
     }
@@ -82,6 +95,12 @@ it('keeps the runway level and the building and apron at their authored position
   expect(base.y).toBeGreaterThan(wide.seaLevel);
   for (const x of [-47, 47])
     for (const z of [-36, 36]) expect(wide.groundHeightAt(base.x + x, base.z + z)).toBeCloseTo(base.y, 2);
+});
+
+it('keeps the Dunrock link level over the extended runway pavement', () => {
+  const t = sites.find((t) => t.id === 7)!;
+  for (let x = -550; x <= -285; x += 5)
+    for (let z = 95; z <= 130; z += 5) expect(wide.groundHeightAt(t.x + x, t.z + z)).toBeCloseTo(t.y, 3);
 });
 
 it('moves the column, a truck and the Scout while keeping static landmarks fixed', () => {
@@ -166,6 +185,74 @@ it('uses the road elevation at the parked prop for the impact effect', () => {
   expect(run.hit?.id).toBe(t.id);
   expect(run.hit?.y).toBeCloseTo(wide.groundHeightAt(run.position.x, run.position.z), 4);
 });
+it('shares the two parked aircraft and single maintenance aircraft with the scene', () => {
+  expect(parkedJets(7)).toEqual([
+    { model: 'JetA', x: -18, y: 0.1, z: 5 },
+    { model: 'JetB', x: 18, y: 0.1, z: 5 },
+  ]);
+  expect(parkedJets(44)).toEqual([{ model: 'JetB', x: 0, y: 0.1, z: 5 }]);
+  expect(parkedJets(30)).toEqual([]);
+});
+
+it.each([
+  [7, -18],
+  [7, 18],
+  [44, 0],
+])('credits aircraft to hangar %i in bay %i and preserves clearance', (id, x) => {
+  const t = sites.find((t) => t.id === id)!;
+  const point = (y: number, z: number, dx = x) => ({ x: t.x + dx, y: t.y + y, z: t.z + z });
+  const sweep = (y: number, z: number, dx = x) => courseHit(sites, point(y, 40, dx), point(y, z, dx), 0, 1);
+  expect(sweep(2, 5)?.target).toBe(t);
+  expect(sweep(2, -30)?.at).toBeCloseTo((40 - 16) / 70, 5);
+  expect(sweep(10, 0)).toBeUndefined();
+  if (id === 7) expect(sweep(10, -30)?.target).toBe(t);
+  else {
+    expect(sweep(10, -30)).toBeUndefined();
+    expect(sweep(10, -30, 16)?.target).toBe(t);
+    expect(sweep(18, 20)?.target).toBe(t);
+    for (const [dx, z] of [
+      [29, 5],
+      [-29, -5],
+      [0, -18],
+      [0, -12],
+    ] as const)
+      expect(courseHit(sites, point(32, z, dx), point(10, z, dx), 0, 1)?.target).toBe(t);
+  }
+  expect(sweep(5, 0, 38)?.target).toBe(t);
+  expect(courseHit(sites, point(2, 140), point(2, 40), 0, 1)).toBeUndefined();
+  const roof = courseHit(sites, point(32, 5), point(10, 5), 0, 1);
+  expect(roof).toBeUndefined();
+});
+
+it('leaves the other bay usable and retains each aircraft wreck across separate partial hits', () => {
+  const main = sites.find((t) => t.id === 7)!;
+  const blast = (x: number) => ({ x: main.x + x, y: main.y + 1, z: main.z + 29 });
+  const first = damageAfter(wide, NO_DAMAGE, blast(-18), 16, 1);
+  const left = damagedTarget(main, readDamage([...first]));
+  const cross = (t: typeof main, x: number, h: number) => {
+    const start = { ...blast(x), y: main.y + h };
+    return courseHit([t], start, { ...start, z: main.z }, 0, 1);
+  };
+  expect(first.get('target:7')?.full).toBe(false);
+  expect(cross(left, -18, 3)).toBeUndefined();
+  expect(cross(left, -18, 1)).toBeDefined();
+  expect(cross(left, 18, 3)).toBeDefined();
+  const both = readDamage([...damageAfter(wide, first, blast(18), 16, 1)]);
+  expect(both.get('target:7')?.full).toBe(false);
+  expect(both.get('jet:7:JetA')).toEqual({ ...blast(-18), radius: 16, power: 1, full: true });
+  expect(cross(damagedTarget(main, both), -18, 3)).toBeUndefined();
+  expect(cross(damagedTarget(main, both), 18, 3)).toBeUndefined();
+  expect(readDamage([['jet:44:JetA', both.get('jet:7:JetA')]]).size).toBe(0);
+});
+
+it.each([7, 44])('clears the original roof and aircraft after a full collapse at site %i', (id) => {
+  const t = sites.find((t) => t.id === id)!;
+  const rubble = damagedTarget(t, new Map([['target:' + id, { ...t, power: 1, radius: 20, full: true }]]));
+  const above = { x: t.x + 33, y: t.y + 36, z: t.z };
+  expect(courseHit([rubble], above, { ...above, y: t.y + 3 }, 0, 1)).toBeUndefined();
+  expect(courseHit([rubble], above, { ...above, y: t.y }, 0, 1)?.at).toBeCloseTo(1 - RUBBLE_HEIGHT / 36);
+});
+
 it('keeps the bays open, distinguishes the hangar from empty ground', () => {
   for (const t of sites.filter((t) => t.model === 'Hangar')) {
     const start = { x: t.x, y: t.y + 60, z: t.z };

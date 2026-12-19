@@ -1,10 +1,11 @@
 /** One scripted arcade encounter per flight. Spec: docs/specs/base-defence.md. */
 import type { Vector3 } from 'three';
 import type { CourseTarget } from '@/config/target-course';
+import { HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 
 export type DefencePhase = 'idle' | 'scan' | 'clear' | 'incoming' | 'evaded' | 'hit';
 export const DEFENCE_BAND = { low: 250, high: 1800 } as const;
-export const isDefended = (id: number | undefined) => id === 7 || id === 43;
+export const isDefended = (id: number | undefined) => id === HANGAR_ID || id === MAINTENANCE_ID || id === 43;
 
 // Snap the last tick to one when summing fractional seconds at 60 Hz.
 const fraction = (elapsed: number, duration: number) => (elapsed >= duration - 1e-9 ? 1 : elapsed / duration);

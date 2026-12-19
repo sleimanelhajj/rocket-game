@@ -39,7 +39,7 @@ it('opens with a village tower between the barracks and distant relay and ties c
     true,
   );
   expect(TARGETS.filter((t) => t.plot).every((t) => t.plot?.includes('launch site'))).toBe(true);
-  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(2110);
+  expect(TARGETS.reduce((total, t) => total + t.reward, 0)).toBe(2222);
   expect(TARGETS.filter((t) => t.model === 'Barracks')).toHaveLength(2);
   expect(TARGETS.some((t) => t.id === 29)).toBe(false);
   expect(readFileSync('public/assets/intel/Command.webm').readUInt32BE(0)).toBe(0x1a45dfa3);

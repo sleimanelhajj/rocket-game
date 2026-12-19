@@ -3,6 +3,7 @@ import {
   Float32BufferAttribute,
   InstancedMesh,
   Matrix4,
+  PerspectiveCamera,
   MeshBasicMaterial,
   Scene,
   Vector3,
@@ -18,12 +19,19 @@ import { setTreeStrikes } from './tree-strikes';
 import { createSceneryImpact } from './scenery-impact';
 
 it('shrinks the tile footprint, sleeps during high travel and budgets every tile on a distant return', async () => {
-  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, halfExtentM: 10000, cellsPerSide: 50, seaLevelM: 30 });
+  const world = createIslandWorld({
+    ...ENVIRONMENT_CONFIG,
+    halfExtentM: 10000,
+    cellsPerSide: 50,
+    seaLevelM: 30,
+  });
   const focus = { x: -6000, z: 0, y: 60 };
   const scan = vi.spyOn(placement, 'scatterTilesAround');
-  const generate = vi.spyOn(placement, 'scatterPlacements').mockImplementation((_, { rect }) => [
-    { kind: 'rock', x: rect!.x0 + 125, y: 35, z: rect!.z0 + 125, scale: 1, yawRad: 0, shade: 0, keep: 0 },
-  ]);
+  const generate = vi
+    .spyOn(placement, 'scatterPlacements')
+    .mockImplementation((_, { rect }) => [
+      { kind: 'rock', x: rect!.x0 + 125, y: 35, z: rect!.z0 + 125, scale: 1, yawRad: 0, shade: 0, keep: 0 },
+    ]);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
   const material = new MeshBasicMaterial();
@@ -103,8 +111,13 @@ it('skips missing outer tiles only when their nearest possible roots cannot disp
   const generate = vi.spyOn(placement, 'scatterPlacements').mockImplementation((_, { rect }) =>
     Array.from({ length: SCATTER_LEVELS.low.maxInstances / 4 }, (_, i) => ({
       kind: 'rock' as const,
-      x: rect!.x0 + 114 + i % 22, y: 30, z: rect!.z0 + 114 + Math.floor(i / 22),
-      scale: 1, shade: 0, keep: 0, yawRad: 0,
+      x: rect!.x0 + 114 + (i % 22),
+      y: 30,
+      z: rect!.z0 + 114 + Math.floor(i / 22),
+      scale: 1,
+      shade: 0,
+      keep: 0,
+      yawRad: 0,
     })),
   );
   const geometry = new BufferGeometry();
@@ -112,7 +125,8 @@ it('skips missing outer tiles only when their nearest possible roots cannot disp
   const material = new MeshBasicMaterial();
   const models = Promise.resolve(new Map([['Rock_A', [{ geometry, material }]]]));
   const layer = createScatterLayer(world, focus, () => models, {
-    ...SCATTER_CONFIG, kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'rock'),
+    ...SCATTER_CONFIG,
+    kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'rock'),
   });
   try {
     // Exercise the default Low vegetation budget.
@@ -121,6 +135,26 @@ it('skips missing outer tiles only when their nearest possible roots cannot disp
     layer.update(focus);
     expect(layer.instanceCount()).toBe(SCATTER_LEVELS.low.maxInstances);
     expect(generate).toHaveBeenCalledTimes(4);
+    const rock = layer.group.children[0] as InstancedMesh;
+    const camera = new PerspectiveCamera(65, 1.78, 0.1, 3500);
+    camera.position.set(0, 31, 400);
+    const versions = [rock.instanceMatrix.version, rock.instanceColor!.version];
+    const bounds = vi.spyOn(rock, 'computeBoundingSphere');
+    for (let i = 0; i < 10; i++) {
+      camera.position.x += 5;
+      layer.update(focus, camera);
+    }
+    expect(rock.count).toBe(SCATTER_LEVELS.low.maxInstances);
+    expect([rock.instanceMatrix.version, rock.instanceColor!.version]).toEqual(versions);
+    expect(bounds).not.toHaveBeenCalled();
+    camera.rotateY(Math.PI);
+    layer.update(focus, camera);
+    expect(rock.visible).toBe(false);
+    camera.rotateY(Math.PI);
+    layer.update(focus, camera);
+    expect(rock.count).toBe(SCATTER_LEVELS.low.maxInstances);
+    expect(rock.visible).toBe(true);
+    expect(bounds).toHaveBeenCalledOnce();
     layer.update({ ...focus, x: 250 });
     expect(generate.mock.calls.length).toBeGreaterThan(4);
     expect(layer.instanceCount()).toBe(SCATTER_LEVELS.low.maxInstances);
@@ -142,18 +176,22 @@ it('refills cullable near batches with wind margin after vertical movement witho
   const alternateFar = new MeshBasicMaterial();
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
-  const models = Promise.resolve(new Map([
-    ['Tree_Pine', [{ geometry, material: near }]],
-    ['Tree_Pine_Far', [{ geometry, material: far }]],
-    ['Tree_Pine_B', [{ geometry, material: alternate }]],
-    ['Tree_Pine_B_Far', [{ geometry, material: alternateFar }]],
-  ]));
+  const models = Promise.resolve(
+    new Map([
+      ['Tree_Pine', [{ geometry, material: near }]],
+      ['Tree_Pine_Far', [{ geometry, material: far }]],
+      ['Tree_Pine_B', [{ geometry, material: alternate }]],
+      ['Tree_Pine_B_Far', [{ geometry, material: alternateFar }]],
+    ]),
+  );
   const cfg = { ...SCATTER_CONFIG, kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'pine') };
   const layer = createScatterLayer(world, focus, () => models, cfg);
   layer.setQuality(getGraphicsSettings('ultra'));
   await models;
-  const visible = () => layer.group.children.filter((m): m is InstancedMesh =>
-    m instanceof InstancedMesh && m.visible && m.count > 0);
+  const visible = () =>
+    layer.group.children.filter(
+      (m): m is InstancedMesh => m instanceof InstancedMesh && m.visible && m.count > 0,
+    );
   const treeCount = () => visible().reduce((n, m) => n + m.count, 0);
   const full = () => visible().filter((m) => m.material === near);
   const count = layer.instanceCount();

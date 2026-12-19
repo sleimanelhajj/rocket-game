@@ -10,6 +10,7 @@ const strike = {
   velocity: new Vector3(20, -54, 0),
   levels: DEFAULT_CAREER.levels,
   hit: null,
+  directHit: false,
   nuclear: false,
   wonFinale: false,
   ageS: 2,
