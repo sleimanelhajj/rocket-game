@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented, vehicle-specific routing verified in audio tests |
+| Status | implemented, vehicle routing and replay impact layers verified in audio graph tests |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md), [Approach whistle](approach-sound.md) |
-| Approach routing owners | `src/game/run-audio.ts`, `src/game/run-audio.test.ts` |
+| Approach and replay routing owners | `src/game/{app,run-audio,run-audio-mixer,run-audio.test,replay-impact,replay-impact.test}.ts` |
 | Owner files | `src/render/environment/scenery-impact.ts`, `src/render/effects/rocket-effects.ts`, `scripts/check-mix.cjs` (Chrome mix and loudness checks), `src/game/run-audio*.ts` (event handling, voice graph, `run-audio-blasts.ts` scores, `run-audio-buffers.ts` synthesis and gain, tests), `src/game/app.ts` (session integration), `src/config/effects.ts` (shared course burst timing), `src/config/sky-weather.ts`, `src/ui/hud/flight-options.tsx` |
 
 ## 1. Purpose
@@ -227,6 +227,8 @@ The full mix peaked at 0.752 and teardown produced silence.
 
 ## Changelog
 
+- Matched replay debris to the secondary flash and routed debris and collapse through the spatial contact path. Verified camera movement, cached voices, one collapse per hit and cancellation on mute or seek.
+
 - 2026-12-19 — Routed all five vehicle whistles through live flight, practice and replay.
   Verified contact blast independence and fallback selection. All 42 flight and approach sound tests passed.
 
@@ -302,16 +304,20 @@ or contact releases the whistle. Leave the opening film and menu silent on this 
 
 During replay on the results screen, use the contact frame supplied by playback
 to trigger the same vehicle, upgrade and water sounds as live flight, plus one
-collapse when requested. Send replay water and collapse directly to the effects
-bus so the final live camera position cannot attenuate them. Keep live cues
-spatial. Leaving the course stays silent. Playback owns its
+collapse when requested. Play the recorded target's debris on its secondary flash.
+For masonry without a scenery collapse at contact, add one collapse on that flash.
+Track the replay camera every impact frame and send debris and collapse through
+the live spatial contact path. Keep replay water on the effects bus. Leaving
+the course stays silent. Playback owns its
 contact timing and never changes live flight flags. Silence playback on pause,
 seek, rewind, exit, mute, hidden tab, interrupted context, restart and teardown.
 Resuming after a skipped contact must not start a delayed explosion.
 
 Pass the replay playing signal through a reader to `createRunAudio`. Call
 `update(run, practice, approach)` during flight, `replayApproach(approach, vehicle)` and `replayContact(contact, collapse)`
-during playback, and `stopReplaySound()` before changing the replay position.
+during playback. Follow contact with `replayScene(camera, position, flash)` on
+continuous impact frames. Use `stopReplaySound()` on discontinuities and
+discard pending debris when playback is interrupted.
 
 Select the approach whistle by the current run's vehicle in career and practice.
 Playback uses the recorded vehicle on every frame, including before contact.

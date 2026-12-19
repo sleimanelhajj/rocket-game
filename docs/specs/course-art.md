@@ -139,6 +139,12 @@ and keep the shared material. The main contact volume is 78 × 26 × 48 game met
 Use a separate 41 × 25 m half-footprint for breakup without reserved aircraft bays,
 preserving outside walls and foreground pavement.
 
+### 3.3 Five-tank reaction
+
+Status — implemented and tested with the shipped meshes. Owners — `src/render/environment/course-view.ts` and `src/render/environment/course-view.test.ts`.
+
+For mission 21 (ID 42), start the struck tank's breakup at the existing secondary flash. Stagger the others outward from the resolved contact tank by 0.16 effect seconds per 32 m gap. Vary each breakup origin toward the contact side. Sample fragment positions analytically from impact age so pause, rewind and direct replay seeks preserve the same motion. Keep the five vehicles as a single objective with one reward, secondary flash and debris cue. Preserve the road, spacing, movement, saved IDs and ordinary single-tank animation.
+
 ## 4. Acceptance
 
 - [x] Checked both runway joins, outer thresholds, taxiways and independent maintenance geometry.
@@ -167,6 +173,8 @@ preserving outside walls and foreground pavement.
   restoration without a recorded objective clear across all three structures.
 
 ## Changelog
+
+- Staggered the column breakup from the struck tank. Tests check middle and rear contacts, distinct fragment paths on opposite sides, pause and a replay seek.
 
 - 2026-12-19 — Shared three airfield aircraft between the course layout and its [briefing films](airfield-films.md). Preserved individual plane wrecks through partial damage.
 

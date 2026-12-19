@@ -387,6 +387,64 @@ it('routes the approach through live and replay effects with the same mute and s
   expect(approach().stop).toHaveBeenCalledOnce();
 });
 
+it.each([true, false])('replays spatial debris with exactly one collapse (scenery damage %s)', (building) => {
+  const replay = signal(false);
+  const { audio, ctx, ui, play } = setup(undefined, undefined, replay);
+  play();
+  const position = new Vector3(4, 10, 35);
+  const hit = { ...TARGETS[0]!, model: 'Hangar', x: 4, y: 10, z: 35, range: 35 };
+  const contact = { ...crash, position, hit };
+  audio.update(contact);
+  if (building) audio.collapse();
+  audio.propBurst();
+  const live = ctx.createBufferSource.mock.results.map((r) => r.value);
+  ui.crash('terrain');
+  replay.value = true;
+  const camera = new PerspectiveCamera();
+  camera.position.z = 55;
+  audio.replayContact(contact, building);
+  audio.replayScene(camera, position, false);
+  expect(ctx.listener.positionZ.value).toBe(55);
+  expect(bursts(ctx)).toHaveLength(building ? 5 : 4);
+  camera.position.z = 115;
+  audio.replayScene(camera, position, true);
+  audio.replayScene(camera, position, true);
+  expect(ctx.listener.positionZ.value).toBe(115);
+  const copies = ctx.createBufferSource.mock.results.slice(3).map((r) => r.value);
+  expect(copies).toHaveLength(3);
+  copies.forEach((copy, i) => {
+    expect(copy.buffer).toBe(live[i].buffer);
+    expect(copy.playbackRate.value).toBe(live[i].playbackRate.value);
+    expect(copy.connect.mock.calls[0][0]).toBe(live[i].connect.mock.calls[0][0]);
+  });
+  audio.replayContact(contact);
+  audio.stopReplaySound();
+  audio.replayScene(camera, position, true);
+  expect(bursts(ctx)).toHaveLength(7);
+});
+
+it('plays ordinary replay debris without collapse and discards a pending flash across mute', () => {
+  const replay = signal(false);
+  const muted = signal(false);
+  const { audio, ctx, ui, play } = setup(undefined, muted, replay);
+  play();
+  ui.crash('terrain');
+  replay.value = true;
+  const camera = new PerspectiveCamera();
+  const position = new Vector3();
+  const hit = { ...TARGETS.find((t) => t.model === 'Tank')!, x: 0, y: 0, z: 0, range: 1 };
+  const contact = { ...crash, position, hit };
+  audio.replayContact(contact);
+  audio.replayScene(camera, position, true);
+  expect(bursts(ctx).map((b) => b.duration)).toEqual([2.35, 1.15]);
+  expect(ctx.createBufferSource.mock.results.at(-1)!.value.playbackRate.value).toBe(1);
+  audio.replayContact(contact);
+  muted.value = true;
+  muted.value = false;
+  audio.replayScene(camera, position, true);
+  expect(bursts(ctx)).toHaveLength(3);
+});
+
 it('reuses the live impact at replay contact and cuts its tail on seek, pause or exit', () => {
   const replay = signal(false);
   const { audio, ctx, ui, play, settings } = setup(undefined, undefined, replay);
@@ -405,7 +463,8 @@ it('reuses the live impact at replay contact and cuts its tail on seek, pause or
   expect(bursts(ctx).map((b) => b.duration)).toEqual([4.35, 4.35, 2.1]);
   expect(bursts(ctx)[1]).toBe(bursts(ctx)[0]);
   const effectsBus = ctx.createGain.mock.results.find((g) => g.value.gain.value === 0.37)!.value;
-  expect(ctx.createBufferSource.mock.results.at(-1)!.value.connect).toHaveBeenCalledWith(effectsBus);
+  const contactFilter = ctx.createBufferSource.mock.results.at(-1)!.value.connect.mock.calls[0][0];
+  expect(contactFilter.connect).toHaveBeenCalledWith(ctx.createPanner.mock.results[2]!.value);
   audio.stopReplaySound();
   expect(ctx.createBufferSource.mock.results.every((s) => s.value.stop.mock.calls.length)).toBe(true);
   audio.replayContact({ ...crash, cause: 'water' });

@@ -46,7 +46,8 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Five escalating approach whistles for live flight and replay](specs/approach-sound.md) | verified locally | 1 | `src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts` |
 | [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
 | [Sandbox and city editor](specs/play-modes.md) | implemented | 1 | `src/config/{scenarios,sandbox-layout}.ts`, `src/game/arc-session.ts`, `src/ui/screens/play-modes.tsx` |
-| [Portable build, quality selection and measured frame costs](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
+| [Portable build, quality selection and measured frame costs](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/{starter-surface,app}.ts`, `src/render/environment/city-fractures.ts` |
+| [Startup resource hints](specs/runtime-preload.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `src/core/runtime-delivery.test.ts` |
 | [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/config/distribution.ts`, `src/game/{portal,career}.ts` |
 | [CrazyGames video ad eligibility](specs/portal-ads.md) | verified locally | 1 | `src/game/{app,arc-session,portal}.ts`, `src/ui/screens/garage.tsx` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
@@ -85,9 +86,9 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Final three missions](specs/endgame.md) | implemented | 1 | `src/game/{arc-session,app,endgame-session.test}.ts`, `src/sim/world/building-damage.ts` |
 | [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/{boss_radio,broadcast,narrator}.py`, `src/game/intro.ts` |
 | [Sandbox terrain and rendering](specs/sandbox-site.md) | implemented | 1 | `src/sim/world/sandbox-site.ts`, `src/render/environment/sandbox-view.ts` |
-| [CrazyGames Basic package and local submission media](specs/release-review.md) | packaged locally, review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts` |
+| [CrazyGames Basic package and local submission media](specs/release-review.md) | media and build reviewed locally, hosted review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts`, `assets/CREDITS.md`, `src/game/loading.jpg` |
 | [Basic package asset and voice provenance](specs/asset-review.md) | audited, publisher confirmation pending | 1 | `assets/CREDITS.md`, `docs/specs/asset-review.md` |
-| [Content and PEGI review](specs/content-review.md) | reviewed locally, portal review pending | 1 | `docs/specs/content-review.md` |
+| [Content and PEGI review](specs/content-review.md) | reviewed locally, portal review pending | 1 | `docs/specs/content-review.md`, `src/config/career.ts`, `src/ui/screens/vehicle-label.test.tsx` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
 | [PBR authoring](specs/hero-materials.md) | archived | 1 | `assets-src/textures/distance-hero/` |
 | [Startup delivery](specs/startup-delivery.md) | implemented | 1 | `src/game/startup-downloads.ts`, `scripts/build-startup.mjs` |

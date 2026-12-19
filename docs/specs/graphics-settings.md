@@ -46,6 +46,11 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 ### 3.2 UI (`GraphicsSettings`)
 The preset selector accompanies toggles for Adaptive resolution, Clouds, Fog & haze, Glow (bloom), Ambient occlusion and Anti-aliasing (after restart).
 Segmented controls set Terrain detail, Water, Trees & grass, Shadows, Effects detail, View distance and Resolution.
+When the first-run device hints suggest Low or Medium and the selected preset is higher,
+show one line under the selector suggesting that lower preset for smoother play.
+Hide the hint at or below the suggested tier and whenever the device defaults to High.
+Only the player can apply the suggestion. Opening Settings preserves saved choices,
+custom overrides and adaptive resolution.
 
 ### 3.3 Derived values
 | Derived | From | Values |
@@ -63,7 +68,7 @@ Segmented controls set Terrain detail, Water, Trees & grass, Shadows, Effects de
 ## 4. Interfaces
 `QualityTier`, `GraphicsOptions`, `GraphicsOverrides`, `GraphicsQualitySettings`, `GRAPHICS_PRESETS`,
 `GRAPHICS_OPTION_VALUES`, `GRAPHICS_TIERS`, `resolveGraphics`, `getGraphicsSettings(tier, overrides?)`,
-`sanitizeGraphicsOverrides`, `sameGraphics`, `isQualityTier`, `parseQualityTier`, `suggestQualityTier`,
+`sanitizeGraphicsOverrides`, `sameGraphics`, `isQualityTier`, `parseQualityTier`, `suggestQualityTier`, `suggestLowerPreset`,
 `resolvePixelRatio`.
 
 ## 5. Rendering / Assets
@@ -75,6 +80,7 @@ scene presenter (`bloom`, `ambientOcclusion`).
 Automatic changes to the selected preset and per-option restart prompts.
 
 ## 7. Acceptance criteria
+- [x] Checked that the hint only recommends a lower tier on constrained devices (`graphics.test.ts`).
 - [x] Every tier resolves; Ultra ≥ High on every option (tests: `graphics.test.ts`)
 - [x] Overrides beat the preset; invalid / no-op overrides are dropped (tests)
 - [x] v1 settings migrate to v2 with empty overrides (tests: `settings-schema.test.ts`)
@@ -280,6 +286,9 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+
+- 2026-12-19 — Added an optional lower preset suggestion in Graphics settings. The 28 graphics,
+  settings store and adaptive resolution unit tests passed. The screen test verifies that a Medium suggestion preserves saved High settings until selected.
 - 2026-12-19 — Low now shares the smooth grid, skips atlas requests and uses two samples of one local noise tile. The shadow, resolution and scatter budgets are unchanged.
 - 2026-12-19 — Low defaults to Low vegetation. terrainTextures controls the full terrain atlas only.
 

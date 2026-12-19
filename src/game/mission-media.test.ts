@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 it('ships a landscape loading cover and loads it from the initial page', () => {
   expect(readFileSync('index.html', 'utf8')).toContain('loading.jpg');
   expect(readFileSync('src/game/loading.jpg').length).toBeGreaterThan(10000);
+  expect(readFileSync('src/game/loading.jpg').length).toBeLessThan(200_000);
 });
 it('scores every mission film and delivers a thirteen second finale', () => {
   for (const file of readdirSync('public/assets/intel').filter((f) => f.endsWith('.webm'))) {

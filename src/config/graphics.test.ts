@@ -15,9 +15,22 @@ import {
   resolvePixelRatio,
   bufferRatio,
   suggestQualityTier,
+  suggestLowerPreset,
 } from './graphics';
 
 describe('graphics quality tiers', () => {
+  it('only recommends a lower preset when device hints suggest Low or Medium', () => {
+    const desktop = { coarsePointer: false };
+    const sixCores = { ...desktop, hardwareConcurrency: 6 };
+    expect(suggestLowerPreset('high', { coarsePointer: true })).toBe('low');
+    expect(suggestLowerPreset('medium', { ...desktop, deviceMemory: 4 })).toBe('low');
+    expect(suggestLowerPreset('ultra', sixCores)).toBe('medium');
+    expect(suggestLowerPreset('medium', sixCores)).toBeNull();
+    expect(suggestLowerPreset('low', sixCores)).toBeNull();
+    expect(suggestLowerPreset('ultra', desktop)).toBeNull();
+    expect(suggestLowerPreset('ultra', { ...desktop, hardwareConcurrency: 16 })).toBeNull();
+  });
+
   it('keeps adaptive resolution optional on each preset and validates the saved override', () => {
     for (const tier of QUALITY_TIERS) {
       expect(GRAPHICS_TIERS[tier].adaptiveResolution).toBe(true);

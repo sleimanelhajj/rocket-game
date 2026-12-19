@@ -69,6 +69,7 @@ export function createRunAudio(
   let collapsed = false;
   let audible = false;
   let replayAudible = false;
+  let replayBurst: { masonry: boolean; collapse: boolean } | undefined;
   const output = () => (audible && mixer?.ctx.state === 'running' ? mixer : undefined);
   const effects = () => (settings.peek().effectsVolume > 0 ? output() : undefined);
   const replayEffects = () =>
@@ -85,6 +86,7 @@ export function createRunAudio(
     const wasReplay = replayAudible;
     audible = enabled && screen === 'flight';
     replayAudible = enabled && screen === 'crashed' && playingReplay();
+    if (!replayAudible || !effectsVolume || next !== runId) replayBurst = undefined;
     if ((!audible && !replayAudible) || replayAudible !== wasReplay || next !== runId)
       mixer?.silence(enabled && screen === 'crashed' && !wasReplay && !replayAudible && next === runId);
     if (next !== runId) {
@@ -95,7 +97,10 @@ export function createRunAudio(
   }
 
   function stateChange() {
-    if (mixer?.ctx.state !== 'running') mixer?.silence();
+    if (mixer?.ctx.state !== 'running') {
+      replayBurst = undefined;
+      mixer?.silence();
+    }
   }
 
   function activate() {
@@ -180,15 +185,33 @@ export function createRunAudio(
       replayEffects()?.approach.update(approach, vehicle);
     },
     replayContact(contact: SoundFrame, buildingCollapse = false) {
+      replayBurst = undefined;
       const fx = replayEffects();
       if (!fx) return;
       fx.approach.update(0, contact.vehicle ?? 0);
       if (contact.cause === 'outOfBounds') return;
-      if (contact.cause === 'water') fx.replayCue('water', variation());
-      else impact(fx, contact, false);
-      if (buildingCollapse) fx.replayCue('collapse', variation());
+      if (contact.cause === 'water') {
+        fx.replayWater(variation());
+        return;
+      }
+      impact(fx, contact, false);
+      if (buildingCollapse) fx.collapse(variation());
+      if (contact.cause === 'ground' && contact.hit && !contact.wonFinale) {
+        const masonry = !!courseBurstFor(contact.hit.model).masonry;
+        replayBurst = { masonry, collapse: masonry && !buildingCollapse };
+      }
+    },
+    replayScene(camera: Camera, p: Point, flash: boolean) {
+      const fx = replayEffects();
+      if (!fx) return;
+      fx.scene(camera, p, 0);
+      if (!flash || !replayBurst) return;
+      fx.propBurst(replayBurst.masonry);
+      if (replayBurst.collapse) fx.collapse(variation());
+      replayBurst = undefined;
     },
     stopReplaySound() {
+      replayBurst = undefined;
       if (replayAudible) mixer?.silence();
     },
     update(run: SoundFrame, practice = false, approach = 0) {

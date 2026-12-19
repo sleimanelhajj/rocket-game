@@ -13,7 +13,7 @@ export function createStartupDownloads(report: (bytes: number, completed: number
   let completed = 0;
   let closed = false;
 
-  async function request(path: string) {
+  async function transfer<T>(consume: (download: (url: string) => Promise<Response>) => Promise<T>) {
     const controller = new AbortController();
     const cancel = () => controller.abort();
     batch.signal.throwIfAborted();
@@ -24,6 +24,7 @@ export function createStartupDownloads(report: (bytes: number, completed: number
       idle = setTimeout(() => controller.abort(), IDLE_MS);
     }
     async function download(url: string) {
+      controller.signal.throwIfAborted();
       activity();
       const response = await fetch(url, { signal: controller.signal, priority: 'high' });
       if (!response.ok || !response.body) return response;
@@ -44,26 +45,33 @@ export function createStartupDownloads(report: (bytes: number, completed: number
       return new Response(body);
     }
     try {
-      let response =
-        import.meta.env.PROD && !path.endsWith('.json') && !path.endsWith('.gzbin')
-          ? await packedResponse(path, download)
-          : null;
+      const result = await consume(download);
       controller.signal.throwIfAborted();
-      if (!response) {
-        const raw = await download(assetUrl(path));
-        response = raw.ok && raw.body ? new Response(await raw.arrayBuffer()) : raw;
-      }
       completed++;
       if (!closed) report(bytes, completed);
-      return response;
+      return result;
     } finally {
       clearTimeout(idle!);
       batch.signal.removeEventListener('abort', cancel);
     }
   }
 
+  function request(path: string) {
+    return transfer(async (download) => {
+      if (import.meta.env.PROD && !path.endsWith('.json') && !path.endsWith('.gzbin')) {
+        const packed = await packedResponse(path, download);
+        if (packed) return packed;
+      }
+      const raw = await download(assetUrl(path));
+      return raw.ok && raw.body ? new Response(await raw.arrayBuffer()) : raw;
+    });
+  }
+
   return {
     request,
+    stream<T>(path: string, consume: (file: Response) => Promise<T>) {
+      return transfer(async (download) => consume(await download(assetUrl(path))));
+    },
     signal: batch.signal,
     finish() {
       closed = true;

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Basic candidate built locally. Live QA and rights confirmation pending. |
 | Stage | Basic Launch, 23-mission campaign |
-| Owner files | `docs/specs/release-review.md` |
+| Owner files | `docs/specs/release-review.md`, `assets/CREDITS.md`, `index.html`, `src/game/loading.jpg`, `src/game/mission-media.test.ts` |
 | Depends on | [Portal integration](portal.md), [controls](controls.md), [asset register](../../assets/CREDITS.md) |
 
 ## Suggested listing
@@ -19,19 +19,21 @@ Offer desktop landscape. Enable mobile and individual orientations only after de
 
 ## Submission media
 
-Keep the three covers and two previews in `promo-current/submission/` under the local media working directory, separate from the game ZIP. Local paths, verification logs, browser captures and draft builds stay outside the repository.
+### 23-mission release · local review complete
 
-| File | Pixels | Bytes | Local check |
+Keep the three [cover formats and two previews](https://docs.crazygames.com/requirements/game-covers/) in the local `release-media/submission/` directory. Preserve the lossless masters, capture logs and earlier set outside the repository. The [media register](../../assets/CREDITS.md) records the source assets and hashes. Do not insert the trailers into the game download.
+
+| File | Pixels | Bytes | Verified format |
 |---|---:|---:|---|
-| cover-landscape.jpg | 1920 × 1080 | 437,833 | 16∶9 |
-| cover-portrait.jpg | 800 × 1200 | 186,338 | 2∶3 |
-| cover-square.jpg | 800 × 800 | 145,343 | 1∶1 |
-| preview-landscape.mp4 | 1920 × 1080 | 40,644,816 | AVC, 16.100 s |
-| preview-portrait.mp4 | 1080 × 1620 | 36,973,326 | AVC, 16.100 s |
+| cover-landscape.jpg | 1920 × 1080 | 583,706 | 16∶9 |
+| cover-portrait.jpg | 800 × 1200 | 305,159 | 2∶3 |
+| cover-square.jpg | 800 × 800 | 234,241 | 1∶1 |
+| preview-landscape.mp4 | 1920 × 1080 | 42,667,259 | H.264, 18.634 s |
+| preview-portrait.mp4 | 1080 × 1620 | 42,521,994 | H.264, 18.567 s |
 
-The [cover and video specifications](https://docs.crazygames.com/requirements/game-covers/) call for these three still formats and two full-frame 1080p previews, each 15–20 seconds and at most 50 MB. Both MP4s played to the end in local Chrome with zero decoded audio bytes. The landscape hash matches the source recorded for the loading image. All three stills show the same launcher lifting off against mountains, without borders, logos or text. The landscape subject is small at thumbnail scale. Consider a tighter crop if click-through is weak.
+The covers frame the campaign Sejjil diagonally against an alpine ridge at dawn. Each orientation was rendered from game geometry and island heights and reviewed at thumbnail size. Omit logos, labels and borders. The 1280 × 720 starting image uses a smaller encoding of the landscape art.
 
-- [x] Both new silent previews begin with half a second of the corresponding still. The native captures use the Basic gameplay at the branch point, Medium and fixed resolution. They show two ring pickups, an airfield warning and evasion, then the command building and its collapse. The previous workshop is outside the edit. They preserve wall-clock speed at 30 fps, with no mouse cursor, custom marketing copy or black transitions. Both decoded from start to finish in Chrome. The edit combines three separate flights.
+Both silent 30 fps previews open with six frames of the matching cover. Normal-speed gameplay from the 23-mission branch point shows the two ring bonuses, radar fall, Bracken collapse, defended approach and maintenance hangar strike. The footage precedes the performance and radio changes. No menu overlay, added marketing copy or visible attack on a person. Both edits decoded in full with FFmpeg, with no black frame or freeze of 350 ms or longer. The two films and three covers remain local.
 
 ## Rights and suitability
 
@@ -43,9 +45,13 @@ The [endgame](endgame.md) includes a nuclear upgrade bought with game currency. 
 
 ## Local checks
 
-The 23-mission local package `Tactical-Missile-Launcher-Basic-Airfield.zip` has 76 files, 44,460,741 bytes unpacked and 41,980,536 bytes compressed. SHA-256 `959fec8900299bf390d8a76c4e01c6cf73bb294d4003064089a15cbfccf39d75`. Verified CRCs, index.html, notices, all 63 asset path hashes and the three new or changed payloads against local files. This is a working copy based on `eaadb6b`. No upload, review or publication.
+The local 23-mission `Tactical-Missile-Launcher-Basic-Release.zip` contains 76 files, 44,147,139 bytes unpacked and 41,664,753 bytes compressed. SHA-256 `d4eff120257dacc2ca42bf2ff4784d53e7b687999f998b5026e3866fd747b4de`. Checked CRCs, the root HTML, notices and 63 runtime assets against the previous Airfield package. The branch is based on `54eb09b`. The ZIP is local only.
 
-Local Chrome checked the radar, Bracken headquarters and both hangar missions, live and replay, using prepared careers and normal mouse input. The airfield checks included a direct hit on the serviced aircraft, a near miss that only damaged the building and a full splash clear. Separate pacing simulations are documented in [campaign timing](campaign-pacing.md). All 1,383 tests in 186 files passed alongside type checking, ESLint and three Vite builds. Large existing dependency chunks still trigger warnings.
+All 1,415 tests in 190 files passed along with TypeScript, ESLint and standalone, Basic and Full Vite builds. The large-chunk warning remains. Local Chrome confirmed a fresh first flight, upgrade, next pad and reload with the purchase intact in standalone and Basic. Both portal builds display BGM-109. Standalone keeps Tomahawk. [Performance samples](performance.md#desktop-release-measurements) cover the full and skipped opening and two later strike sites.
+
+A scripted career using exact mission coordinates at 12 Hz, finite fuel and earned upgrades completed all 23 objectives in 39 launches, reached the ending and unlocked Sandbox. This verifies progression only. Test retention and difficulty with human players separately. Chrome runs with prepared checkpoints verified live and replay strikes at Bracken HQ and the maintenance hangar, including delayed debris sound.
+
+The [film and sound review](content-review.md#evidence-and-limits) covered the opening, 22 transitions, ending and both Voss calls. The browser rendered the overlays at 980 × 554. The opening, calls and finale played through. The remaining short films were sampled in the browser and fully decoded offline. A 2 dB playback trim brings the ending peak to approximately −1.4 dBTP. The two calls now keep a bright frame while the dialogue finishes. Adjacent missions 8 and 9 still share the command room, 18 and 19 use the same apartment exterior and 21 shows a single tank before the column.
 
 ### Previous 22-mission browser and campaign checks
 
@@ -81,6 +87,8 @@ The updated workshop was checked in Chrome at 1216 × 684, 1077 × 606, 907 × 5
 Review the Basic package against its media and licensing record. Capture both preview orientations from current campaign gameplay with a matching cover first. Report device and hosted Preview checks separately from simulated tests. Keep review submission and publication on hold.
 
 ## Changelog
+
+- 2026-12-19 — Replaced the local promo set and loading art, verified the Basic archive and recorded 23-mission visual, sound, timing and progression checks.
 
 - 2026-12-19 — Made the submission asset reference portable and checked the repository for temporary captures and local settings. The portal remains on hold.
 

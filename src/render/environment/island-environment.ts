@@ -166,6 +166,7 @@ export function createIslandEnvironment(
     padFocus,
     TERRAIN_LOD_CONFIG,
     world.source === 'authored',
+    world.targets !== undefined,
   );
   const updateShadowBounds = () =>
     lighting.setSurfaceCeiling(Math.max(terrain.maxHeightM, activeWorld.launchPad.heightM));
@@ -323,7 +324,8 @@ export function createIslandEnvironment(
       if (camera)
         weather.rain.update(camera.position, weather.elapsed, weather.precipitation, current.effects);
       else weather.rain.lines.visible = false;
-      if (sky && activeWorld !== world) sky.position.set(focus.x, focus.y, focus.z);
+      const onCourse = activeWorld.targets !== undefined;
+      if (sky && onCourse) sky.position.set(focus.x, focus.y, focus.z);
       water.position.x = focus.x;
       water.position.z = focus.z;
       lighting.follow(focus, padFocus);
@@ -346,7 +348,7 @@ export function createIslandEnvironment(
         }
       }
       const radius =
-        camera && activeWorld !== world
+        camera && onCourse
           ? clipRadius(camera, focus)
           : current.viewDistanceM * GAME_CONFIG.cameraFarMultiplier;
       terrain.update(focus, radius);
@@ -372,7 +374,7 @@ export function createIslandEnvironment(
       ) {
         throw new Error('Island changes require matching grid, mask and sea data');
       }
-      terrain.setField(next.heightfield);
+      terrain.setField(next.heightfield, next.targets !== undefined);
       history = undefined;
       depthTexture.image.data = buildWaterDepthData(next.heightfield, next.seaLevel, OCEAN_CONFIG.deepAtM);
       depthTexture.needsUpdate = true;

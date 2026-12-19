@@ -109,6 +109,21 @@ it('reduces streamed course submissions, preserving native contact geometry and 
   expect(squares.find((s) => s.i0 === 0 && s.j0 === 0)?.stride).toBe(1);
   expect(squares.find((s) => s.i0 === 80 && s.j0 === 80)?.stride).toBeGreaterThan(1);
   expect(squares.find((s) => s.i0 === 40 && s.j0 === 40)?.stride).toBe(1);
+  const direct = createTerrainLod(
+    course,
+    0,
+    build,
+    new MeshBasicMaterial(),
+    cfg.levels.low,
+    focus,
+    cfg,
+    true,
+    true,
+  );
+  expect(direct.group.children).toHaveLength(0);
+  for (let i = 0; i < 100; i++) direct.update(focus, 8000);
+  expect((direct.group.children as Mesh[]).map((mesh) => mesh.geometry.userData)).toEqual(squares);
+  direct.dispose();
   lod.setField(hf);
   lod.update(focus, 8000);
   expect(lod.group.children).toHaveLength(4);

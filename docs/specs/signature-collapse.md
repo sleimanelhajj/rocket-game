@@ -14,6 +14,12 @@ Evaluate these shots from absolute impact age, independent of Rapier loading or 
 
 Run `node node_modules/vitest/vitest.mjs run src/render/environment/signature-collapse.test.ts` to check the meshes, timing, partial damage, seeking and settled poses.
 
+### City buffer lifetime
+
+See [city view](city-view.md#preparing-tower-damage) for shared cuts. Preserve the full-precision source positions and deterministic piece order, separate ordinary and headquarters cuts, and never share mutable poses. Use versioned civilian vertex attributes. Frozen, settled and paused rubble must not request repeated position, normal or colour uploads. Preserve the existing camera, blackout, timing and physics.
+
 ## Changelog
+
+- 2026-12-19 — Switched civilian rubble to versioned uploads and isolated mutable impact buffers from shared cuts. Checked ordinary and headquarters geometry byte for byte through playback, settlement and rewind in `src/render/environment/city-fractures.test.ts`.
 
 - 2026-12-19 — Added timed radar, hangar and headquarters sequences. Verified direct hits in the browser, including the aircraft inside the maintenance bay. The 0.75 s hold applies to live and Chase cameras.

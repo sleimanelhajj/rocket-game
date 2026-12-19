@@ -1,11 +1,52 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { loadTerrainWorld } from './load-terrain';
-import { applySurface, loadOuterSurfaces, unpackContact } from './stream-island';
+import { applySurface, loadIsland, loadOuterSurfaces, unpackContact } from './stream-island';
+import { createStartupDownloads } from './startup-downloads';
 
 const raw = (suffix: string) =>
   gunzipSync(readFileSync('public/assets/terrain/island-01-' + suffix + '.gzbin'));
 const asBytes = (field?: Float32Array) => Buffer.from(field!.buffer as ArrayBuffer);
+
+it('decodes the streamed contact file once and counts compressed bytes without fetching fallback files', async () => {
+  const contact = readFileSync('public/assets/terrain/island-01-contact.gzbin');
+  const fetcher = vi.fn(async () => new Response(contact));
+  vi.stubGlobal('fetch', fetcher);
+  const report = vi.fn();
+  const downloads = createStartupDownloads(report);
+  try {
+    const { streamed, world } = await loadIsland(downloads);
+    expect(streamed).toBe(true);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenLastCalledWith(contact.byteLength, 1);
+    const expected = unpackContact(raw('contact'));
+    expect(asBytes(world.heightfield.heights).equals(asBytes(expected.heightfield.heights))).toBe(true);
+    expect(asBytes(world.masks?.flow).equals(asBytes(expected.masks?.flow))).toBe(true);
+  } finally {
+    downloads.finish();
+    vi.unstubAllGlobals();
+  }
+});
+it('falls back to the authored island when the contact stream is corrupt', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.stubGlobal(
+    'fetch',
+    async (path: string) =>
+      new Response(path.endsWith('.gzbin') ? Uint8Array.of(1) : readFileSync('public' + path)),
+  );
+  const downloads = createStartupDownloads(vi.fn());
+  try {
+    const { streamed, world } = await loadIsland(downloads);
+    expect(streamed).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(world.source).toBe('authored');
+  } finally {
+    downloads.finish();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('delivers all original contact samples at boot and reconstructs each cosmetic band losslessly', async () => {
   const original = await loadTerrainWorld(async (path) => new Response(readFileSync('public' + path)));
   const world = unpackContact(raw('contact'));

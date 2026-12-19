@@ -46,7 +46,7 @@ import { createCityView, districtFrame } from '@/render/environment/city-view';
 import { setTreeStrikes } from '@/render/environment/tree-strikes';
 import { craterGround } from '@/sim/world/craters';
 import { CITY_BOXES, citySites } from '@/config/city-sites';
-import { impactStyle, effectsSettingsFor, courseBurstFor } from '@/config/effects';
+import { impactStyle, effectsSettingsFor } from '@/config/effects';
 import { TERRAIN_MATERIAL_CONFIG } from '@/config/terrain-material';
 import { loadIsland, loadOuterSurfaces } from './stream-island';
 import { GyroSource } from '@/input';
@@ -120,15 +120,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     peak = Math.max(peak, files);
     progress(`Loading island and artwork · ${(bytes / 1e6).toFixed(1)} MB`, 28 + 15 * Math.min(3, peak));
   });
-  const worlds = loadIsland(downloads.request).then(async ({ world, streamed }) => ({
-    world,
-    streamed,
-    course: await loadDistanceWorld(world),
-  }));
+  const island = loadIsland(downloads);
+  const courseReady = loadDistanceWorld(island.then(({ world }) => world));
   const models = tryLoadVehicleModels(downloads);
   await settingsStore.load();
-  const portal = await portalReady;
-  const first = needsBriefing();
   let watching = false;
   const ui = createUiStateStore();
   const hud = createHudStore();
@@ -143,16 +138,19 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   if (benchmark) releaseAssetDetails();
   const loadTextures = () => loadTerrainTextures(TERRAIN_MATERIAL_CONFIG);
   const starter = graphics.terrainTextures ? loadTextures().catch(() => null) : undefined;
-  const [ctx, vehicleModels, { world, course, streamed }] = await Promise.all([
+  const [ctx, vehicleModels, { world, streamed }, course, portal] = await Promise.all([
     createRenderContext(canvasLayer, graphics, { powerPreference: benchmark?.powerPreference }),
     models,
-    worlds,
+    island,
+    courseReady,
+    portalReady,
   ])
     .catch((error: unknown) => {
-      portal.dispose();
+      void portalReady.then((connection) => connection.dispose(), () => undefined);
       throw error;
     })
     .finally(downloads.finish);
+  const first = needsBriefing();
   const surfaces = new AbortController();
   if (streamed && benchmark) await loadOuterSurfaces(world, surfaces.signal);
   // Download in parallel, but don't dispose the startup material while WebGL
@@ -166,10 +164,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     : benchmark
       ? await starter
       : await starterSurface(starter, warmup);
-  let site = world;
+  // Only the base-island benchmark uses the unscaled terrain.
+  const site = import.meta.env.DEV && benchmark && !benchmark.distance ? world : course;
   progress('Setting up the scene…', 78);
-  const env = createIslandEnvironment(ctx.scene, world, graphics, undefined, { terrainTextures });
-  let ground = world.groundHeightAt;
+  const env = createIslandEnvironment(ctx.scene, site, graphics, undefined, { terrainTextures });
+  let ground = site.groundHeightAt;
   const groundForCamera = (x: number, z: number): number => Math.max(ground(x, z), site.seaLevel);
   const rig = new ChaseCameraRig({ groundHeightAt: groundForCamera });
   const flightNear = rig.camera.near;
@@ -177,7 +176,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const offResize = ctx.onResize((w, h) => rig.setAspect(w / h));
 
   // --- sim session + views
-  const pad = world.launchPad;
+  const pad = site.launchPad;
   const launcherPose = computeLauncherPose(pad, LAUNCHER_CONFIG);
   const menuPose = { ...launcherPose, velocity: new Vector3(), ageS: 0 };
   const { missile: missileView, launcher: launcherView } = createVehicleViews(
@@ -188,16 +187,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   ctx.scene.add(missileView.object, missileView.debris, launcherView.object);
   const dressing = apron(ctx.scene);
   dressing.place(pad);
-  const launcherOrigin = launcherView.object.position.clone();
-  const setSite = (next: typeof world) => {
-    site = next;
-    ground = next.groundHeightAt;
-    dressing.place(site.launchPad);
-    env.setWorld(site);
-    launcherView.object.position.copy(launcherOrigin);
-    launcherView.object.position.x += site.launchPad.x - pad.x;
-    launcherView.object.position.z += site.launchPad.z - pad.z;
-  };
   const osMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const reduce = {
     get matches() {
@@ -251,11 +240,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     try {
       if (!terrainTextures || !vehicleModels) throw Error('Benchmark requires all scene assets');
       const snapshot = { ...menuPose, position: menuPose.position.clone() };
-      if (benchmark.distance) {
-        setSite(course);
-        snapshot.position.x += course.launchPad.x - pad.x;
-        snapshot.position.z += course.launchPad.z - pad.z;
-      }
       missileView.update({
         snapshot,
         throttle: 0,
@@ -275,7 +259,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   // Workshop, flight and replay share a single course and session.
   // Keep the campaign terrain and vegetation warm across menu, workshop and flight.
-  setSite(course);
   const presentation = createFlightPresentation(() => reduce.matches);
   const distance = createArcSession(
     course,
@@ -331,6 +314,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     uiLayer.hidden = hidden;
   });
   const firstPlay = signal(first);
+  let padPrepared!: () => void;
+  const padReady = new Promise<void>((resolve) => {
+    padPrepared = resolve;
+  });
   let tour:
     | {
         clock: number;
@@ -353,7 +340,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     watching = true;
     uiLayer.inert = true;
     try {
-      await briefing(root, portal.muted, settingsStore.settings.peek().masterVolume);
+      // Keep the gesture for media playback. An instant skip still waits for the scene.
+      await Promise.all([briefing(root, portal.muted, settingsStore.settings.peek().masterVolume), padReady]);
     } finally {
       watching = false;
     }
@@ -393,7 +381,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   // The workshop and preferences can be used while Three compiles. Defer the
   // scene reactions until compileAsync releases its render objects (WebGL2).
   const loading = document.getElementById('loading');
-  if (!first) loading?.classList.add('compact');
+  loading?.classList.add('compact');
   canvasLayer.classList.add('preparing');
   performance.mark('highland-menu');
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -434,6 +422,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
           next,
           wash,
           !!distance.landmark.peek(),
+          reduce.matches,
         );
       } finally {
         if (victory) audio.endFilm();
@@ -658,10 +647,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       );
     });
     if (!sample.continuous) audio.stopReplaySound();
-    else if (contact) {
-      const building = fx.buildingDamaged || !!(run.hit && courseBurstFor(run.hit.model).masonry);
-      audio.replayContact(run, building);
-    } else if (age === null) audio.replayApproach(sample.approach, run.vehicle);
+    else if (age === null) audio.replayApproach(sample.approach, run.vehicle);
+    else {
+      if (contact) audio.replayContact(run, fx.buildingDamaged);
+      audio.replayScene(rig.camera, position, impactPlayback.propBurst);
+    }
     presenter.render();
   }
   document.addEventListener('visibilitychange', hudPublisher.resetFrameRate);
@@ -745,7 +735,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       }
     },
     onRender(alpha, frameS) {
-      if (document.hidden || watching) return;
+      if (document.hidden || (watching && ready.peek())) return;
       const opening = tour;
       const menu = !opening && ui.screen.peek() === 'menu';
       if (menu) {
@@ -987,9 +977,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   await waitForPad(undefined);
   stopGate();
   uiLayer.hidden = false;
-  uiLayer.inert = false;
+  uiLayer.inert = watching;
   portal.loadingDone();
   ready.value = true;
+  padPrepared();
   return {
     dispose() {
       stopDriver();

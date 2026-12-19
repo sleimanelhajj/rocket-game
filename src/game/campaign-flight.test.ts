@@ -173,11 +173,13 @@ it('places the clickable intro above both fixed app and loader, then removes it 
   }
 });
 
-it('keeps returning menus active but does not offer launch before input is connected', async () => {
+it('offers Play during preparation while keeping flight controls locked until ready', async () => {
   const { canShowGame } = await import('./intro');
   expect(canShowGame(false, false, 'garage')).toBe(true);
   expect(canShowGame(false, false, 'flight')).toBe(false);
-  expect(canShowGame(true, false, 'menu')).toBe(false);
+  expect(canShowGame(true, false, 'menu')).toBe(true);
+  expect(canShowGame(true, false, 'flight')).toBe(false);
+  expect(canShowGame(true, false, 'garage')).toBe(false);
   expect(canShowGame(false, true, 'flight')).toBe(true);
 });
 
@@ -223,6 +225,45 @@ it('ships a narrated story with 14 seconds of picture and sound', () => {
   expect(data.includes(Buffer.from('A_OPUS'))).toBe(true);
 });
 
+it.each([42, 30])(
+  'mutes both tracks on autoplay retry for briefing %i until sound is restored',
+  async (id) => {
+    const { briefing } = await import('./intro');
+    const { signal } = await import('@preact/signals');
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('Autoplay blocked', 'NotAllowedError'))
+      .mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    try {
+      const mute = signal(false);
+      const target = { ...TARGETS.find((t) => t.id === id)!, x: 0, y: 0, z: 0, range: 1 };
+      const finished = briefing(document.body, mute, 0.5, target);
+      const film = document.querySelector('video')!;
+      await Promise.resolve();
+      expect(play).toHaveBeenCalledTimes(2);
+      film.dispatchEvent(new Event('playing'));
+      const radio = play.mock.instances[2] as unknown as HTMLAudioElement;
+      const sound = Array.from(document.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Sound off',
+      )!;
+      expect([film.muted, radio.muted]).toEqual([true, true]);
+      mute.value = true;
+      expect(sound.hidden).toBe(true);
+      mute.value = false;
+      expect([film.muted, radio.muted]).toEqual([true, true]);
+      sound.click();
+      expect(sound.textContent).toBe('Sound on');
+      expect([film.muted, radio.muted]).toEqual([false, false]);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await finished;
+    } finally {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      vi.restoreAllMocks();
+    }
+  },
+);
+
 it.each([
   [42, 'column-order'],
   [30, 'base-fallen'],
@@ -243,9 +284,15 @@ it.each([
     mute.value = true;
     expect(radio.muted).toBe(true);
     Object.defineProperty(radio, 'paused', { value: false });
-    Object.defineProperty(film, 'ended', { value: true });
+    Object.defineProperty(film, 'duration', { value: 3 });
+    // Seeking into an ended clip clears its ended flag and produces another timeupdate.
+    Object.defineProperty(film, 'ended', { get: () => film.currentTime === 3 });
+    film.currentTime = 3;
     film.dispatchEvent(new Event('ended'));
     expect(film.isConnected).toBe(true);
+    expect(film.currentTime).toBeCloseTo(2.7);
+    film.dispatchEvent(new Event('timeupdate'));
+    expect(play).toHaveBeenCalledTimes(2);
     radio.dispatchEvent(new Event('ended'));
     await finished;
     expect(film.isConnected).toBe(false);

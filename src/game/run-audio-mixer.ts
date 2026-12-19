@@ -169,8 +169,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),
     collapse: (rate: number) => start(sounds.collapse, scene.contact.input, rate),
-    // The listener still holds the live camera's last position during playback.
-    replayCue: (cue: 'water' | 'collapse', rate: number) => start(sounds[cue], effects, rate),
+    replayWater: (rate: number) => start(sounds.water, effects, rate),
     endFilm() {
       if (!victoryBoom) return;
       playing.delete(victoryBoom);

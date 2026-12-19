@@ -22,7 +22,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('plays the finale at the effects level, holds one wash to first playback and follows portal mute', async () => {
+it('keeps the opening at the requested volume', async () => {
+  const done = briefing(document.body, signal(false), 0.8);
+  const video = document.querySelector('video')!;
+  expect(video.volume).toBe(0.8);
+  video.dispatchEvent(new Event('ended'));
+  await done;
+});
+
+it('trims the finale by 2 dB after effects volume, holds one wash and follows portal mute', async () => {
   const muted = signal(false);
   const volume = missionVolume({ ...DEFAULT_SETTINGS, masterVolume: 0.7, effectsVolume: 0.4 });
   const wash = victoryWash(document.body, false);
@@ -30,7 +38,7 @@ it('plays the finale at the effects level, holds one wash to first playback and 
   const video = document.querySelector('video')!;
   expect(document.querySelector('.mission-film')).toBeNull();
   expect(video.src).toContain('end.webm');
-  expect(video.volume).toBeCloseTo(0.28);
+  expect(video.volume).toBeCloseTo(0.28 * 0.794328, 6);
   expect(video.muted).toBe(false);
   expect(wash.isConnected).toBe(true);
   video.dispatchEvent(new Event('playing'));
@@ -55,6 +63,7 @@ it('dims the wash and recovers sound from a blocked autoplay attempt', async () 
   expect(sound.hidden).toBe(false);
   sound.click();
   expect(video.muted).toBe(false);
+  expect(video.volume).toBeCloseTo(0.794328, 6);
   video.dispatchEvent(new Event('error'));
   await done;
   expect(wash.isConnected).toBe(false);

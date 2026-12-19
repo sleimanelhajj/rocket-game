@@ -19,6 +19,7 @@ import { roadGeometry, roadMaterial } from './road-surface';
 import { addCityGardens } from './city-gardens';
 import { loadModel } from './packed-model';
 import { walkerPose, type StreetImpact } from './city-walkers';
+import { createCityFractures } from './city-fractures';
 import { isPortalBuild } from '@/config/distribution';
 import type { FocusPoint } from './types';
 
@@ -261,6 +262,7 @@ export function createCityView(
   targets: readonly CourseTarget[] = [],
 ) {
   const districts = new Map<CitySite, ReturnType<typeof buildDistrict>>();
+  let fractures: ReturnType<typeof createCityFractures> | undefined;
   let asphalt: ReturnType<typeof roadMaterial> | undefined;
   const highwayMaterial = () => {
     if (!asphalt) {
@@ -286,6 +288,7 @@ export function createCityView(
   ) {
     if (disposed) return;
     if (blast) blast.elapsed += dt;
+    else if (active && dt > 0) fractures?.advance();
     const focus = blast ?? at;
     for (const site of sites) {
       const dist = active
@@ -296,7 +299,16 @@ export function createCityView(
         void load()
           .then((sceneKit) => {
             if (disposed) disposeKit(sceneKit);
-            else kit = sceneKit;
+            else {
+              kit = sceneKit;
+              const models = new Set<string>();
+              for (const site of sites) for (const object of site.objects) models.add(object.model);
+              fractures = createCityFractures(
+                kit,
+                targets.some((t) => t.briefing === 'CityHQ'),
+                models,
+              );
+            }
           })
           .catch(() => {
             // packedResponse has already retried. Allow another attempt only after a new sortie.
@@ -340,6 +352,7 @@ export function createCityView(
         d.dispose();
       }
       districts.clear();
+      fractures?.dispose();
       asphalt?.dispose();
       if (kit) disposeKit(kit);
     },

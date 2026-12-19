@@ -1,4 +1,4 @@
-import { effect, type ReadonlySignal } from '@preact/signals';
+import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
 import { assetUrl } from '@/core/runtime-assets';
 
@@ -8,6 +8,7 @@ import { releaseKey } from './release-key';
 import './briefing.css';
 
 const seen = releaseKey('missile-launcher:broadcast:v6');
+const FINALE_GAIN = 10 ** (-2 / 20);
 
 function objectiveCard(next: CourseTarget, hasLandmark: boolean) {
   const card = document.createElement('section');
@@ -54,6 +55,7 @@ export function briefing(
   next?: CourseTarget | null,
   wash?: HTMLElement,
   hasLandmark = true,
+  reducedMotion = false,
 ) {
   const mission = next !== undefined;
   const panel = document.createElement('div');
@@ -66,15 +68,15 @@ export function briefing(
   const call = next?.id === 42 ? 'column-order' : next?.id === 30 ? 'base-fallen' : undefined;
   const voice = call ? new Audio(assetUrl('/assets/audio/' + call + '.mp3')) : null;
   if (voice) voice.volume = volume;
-  film.volume = voice ? volume * 0.18 : volume;
+  film.volume = volume * (next === null ? FINALE_GAIN : voice ? 0.18 : 1);
   const skip = document.createElement('button');
   const sound = document.createElement('button');
   skip.textContent = mission ? 'Continue  ›' : 'Skip intro  ›';
-  sound.textContent = 'Sound on';
-  let silent = false;
+  const silent = signal(false);
   const off = effect(() => {
-    film.muted = mute.value || silent || !volume;
+    film.muted = mute.value || silent.value || !volume;
     if (voice) voice.muted = film.muted;
+    sound.textContent = silent.value ? 'Sound off' : 'Sound on';
     sound.hidden = mute.value || !volume;
   });
   for (const b of [skip, sound])
@@ -95,13 +97,17 @@ export function briefing(
   parent.ownerDocument.body.append(panel);
   return new Promise<void>((resolve) => {
     let closed = false;
+    let holding = false;
     function finish(watched = true) {
       if (closed) return;
       closed = true;
       clearTimeout(timeout);
       off();
-      film.ontimeupdate = film.onplaying = null;
-      voice?.pause();
+      film.ontimeupdate = film.onplaying = film.onended = null;
+      if (voice) {
+        voice.onended = null;
+        voice.pause();
+      }
       film.pause();
       film.removeAttribute('src');
       panel.remove();
@@ -130,10 +136,7 @@ export function briefing(
     skip.onclick = () => finish();
     skip.focus();
     sound.onclick = () => {
-      silent = !silent;
-      film.muted = mute.peek() || silent || !volume;
-      if (voice) voice.muted = film.muted;
-      sound.textContent = silent ? 'Sound off' : 'Sound on';
+      silent.value = !silent.peek();
     };
     if (voice) {
       film.addEventListener(
@@ -141,19 +144,31 @@ export function briefing(
         () => {
           if (!closed)
             void voice.play().catch(() => {
-              if (film.ended) finish();
+              if (holding || film.ended) finish();
             });
         },
         { once: true },
       );
       voice.onended = () => {
-        if (film.ended) finish();
+        if (holding || film.ended) finish();
       };
     }
     film.onended = () => {
       if (!voice || voice.paused || voice.ended) return finish();
+      // The score has finished. Show the last well-lit shot under the longer radio call.
+      // Seeking clears HTMLMediaElement.ended, so track the hold independently.
+      holding = true;
+      film.ontimeupdate = null;
       clearTimeout(timeout);
       timeout = setTimeout(() => finish(), 7000);
+      if (Number.isFinite(film.duration) && film.duration > 0.3) {
+        try {
+          film.currentTime = film.duration - 0.3;
+          if (!reducedMotion) film.classList.add('mission-radio-hold');
+        } catch {
+          // A non-seekable stream can keep its last frame until the call ends.
+        }
+      }
     };
     film.onerror = () => finish(false);
     const clip = next?.briefing ?? (next?.plot ? 'host' + next.id : (next?.model ?? 'end'));
@@ -161,9 +176,7 @@ export function briefing(
 
     void film.play().catch(() => {
       if (closed) return;
-      silent = true;
-      film.muted = true;
-      sound.textContent = 'Sound off';
+      silent.value = true;
       void film.play().catch(() => finish(false));
     });
   });
@@ -179,5 +192,5 @@ export async function waitForPad(
 }
 
 export function canShowGame(first: boolean, ready: boolean, screen: string) {
-  return ready || (!first && screen !== 'flight');
+  return ready || (first ? screen === 'menu' : screen !== 'flight');
 }

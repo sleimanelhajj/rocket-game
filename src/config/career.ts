@@ -1,5 +1,6 @@
 /** Distance economy. Spec: docs/specs/career.md §3. */
 import { MAX_LEVEL } from './progression';
+import { isPortalBuild } from './distribution';
 
 export const TRACKS = ['fuel', 'propulsion', 'controls', 'structure', 'income', 'warhead', 'radius'] as const;
 export type Track = (typeof TRACKS)[number];
@@ -31,7 +32,7 @@ export const DEFAULT_CAREER: Career = Object.freeze({
 
 export const VEHICLES = [
   { name: '122mm', price: 0, cap: 8, structure: 0 },
-  { name: 'Tomahawk', price: 100, cap: 16, structure: 0 },
+  { name: isPortalBuild() ? 'BGM-109' : 'Tomahawk', price: 100, cap: 16, structure: 0 },
   { name: 'Khorramshahr', price: 500, cap: 24, structure: 1 },
   { name: 'Sejjil', price: 3000, cap: 32, structure: 1 },
   { name: 'Sarmat', price: 6500, cap: 40, structure: 2 },

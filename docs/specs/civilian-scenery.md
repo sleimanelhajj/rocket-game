@@ -5,13 +5,17 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Environment](island-environment.md), [Course](target-course.md) |
-| Owner files | `src/render/environment/{building-breakup,collapse-world,rubble-layer,packed-model}.ts`,  `src/config/civilian-sites.ts`, `src/sim/world/target-course.ts`, `src/sim/world/structure-contact{,.test}.ts`, `src/render/environment/scenery-impact{,.test}.ts`, `src/render/effects/rocket-effects.ts`, `public/assets/models/city.glb` (tower test), `src/game/app.ts`, `src/render/environment/{civilian-scenery,civilian-plots,civilian-scenery.test,road-surface,scatter,ground-cover,terrain-pebbles}.ts`, `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb` |
+| Owner files | `src/render/environment/{building-breakup,collapse-world,rubble-layer,packed-model}.ts`,  `src/config/civilian-sites.ts`, `src/sim/world/target-course.ts`, `src/sim/world/structure-contact{,.test}.ts`, `src/render/environment/scenery-impact{,.test}.ts`, `src/render/effects/rocket-effects.ts`, `public/assets/models/city.glb` (tower test), `src/game/app.ts`, `src/render/environment/{civilian-scenery,civilian-plots,rural-texture,rural-texture.test,civilian-scenery.test,road-surface,scatter,ground-cover,terrain-pebbles}.ts`, `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb` |
 
 ## Scope
 
 Distance Run gains settled valleys along the island from the opening kilometre to the far end. Keep eight villages, eight farms and eight wind farms at full local scale on the 14.8 km island. Preserve all 336 structures, counting each turbine and its rotor as one. Keep the first village 300 m west and 2,500 m ahead of the pad. Use 512 m terrain lookup cells so neighboring farm and village clearings stay distinct. Mix slate and clay tiled farmhouses with village clock towers, grain stores and working wind farms. Place these visual landmarks on dry ground clear of existing course sites and roads. Use the current [road and terrain plan](island-environment.md).
 
 ## Rendering
+
+### Texture delivery during flight
+
+The first visible rural draw must not decode eight compressed scans in a single render pass. Decode village walls and road detail ahead of assignment using the browser bitmap API, preserve linear data and road orientation and release image memory with its owning texture. Admit one detail map at a time outside an active flight. Geometry, base paint and contacts remain available while detail is deferred. Retain the image fallback for unavailable or rejected bitmap decoding. A disposed village must never receive a texture.
 
 - Join each cluster with a winding paved approach, access lanes and gravel yards. Vary the lane layout by district and taper the approaches to gravel turnarounds. Clip the ground surfaces to the heightfield triangles using the existing road builder. Reserve the occupied plots from tree, grass and rock scatter only in Distance Run.
 - Borrow the [scene asphalt colour map](course-art.md) for paved lanes. Keep the village fallback colour until the map loads, keep normal and packed roughness maps local and avoid updating closed materials on late delivery.
@@ -97,6 +101,8 @@ Check authored placement against the real Distance terrain and routes, five-metr
 Keep all 336 rural structures across the relocated plots. Blend the ground outside each foundation into the hillside and preserve the native grid along approaches. See [city grading](city-sites.md) and [terrain detail](terrain-lod.md). Level each plot on the derived terrain and place the West village tower on a rise so its roof clears the ridge from the launch pad. Leave the shield and final approach free of civilian buildings.
 
 ## Changelog
+
+- 2026-12-19 — Scheduled the eight village and road map decodes one at a time outside flight. Preserved road orientation, missing bitmap fallback, geometry and contacts.
 
 - 2026-12-19 — Shared lane colour with course and city roads. Verified late map delivery, separate scenes, early material disposal and a single final release in `civilian-scenery.test.ts`. See [road measurements](course-art.md#changelog).
 

@@ -35,7 +35,30 @@ Light the glazing in warm ivory (#ffeaab) on contact, including in daylight. Use
 
 Check both authored targets, absence on splash, visible lower lights after upper lights go dark, full blackout before settlement, replay reconstruction, disposal and reset. Owners include `src/render/environment/{city-view,scenery-impact,settled-buildings,headquarters-lights,headquarters-lights.test}.ts`.
 
+## Preparing tower damage
+
+Reuse the plane cuts of each immutable city model, including distant artwork, across buildings, impacts, replay and settled rubble. Keep one normal layout per building model and a separate four-metre layout for the Pinnacle headquarters. Exclude already damaged geometry from this cache. Share only the unmodified source data, cut indices and cell bounds. Every hit keeps independent buffers, lighting, transforms, debris and physics.
+
+Start after the city library arrives. Spread background preparation across active approach frames, stopping after 0.75 ms or three generator steps, whichever comes first. Yield between batches of 64 input triangles or 64 cell bounds. A step already in progress can finish. Do no background preparation while inactive or during impact. On early contact finish the required layout immediately and preserve the original swap times. Count the cut vertices before allocating private render buffers for secondary buildings. Keep the existing first-hit allowance, eight-building limit and 144,000-vertex budget.
+
+Release layouts with the library. Check that warm direct hits, replay and saved rubble read no more source triangles. Check simultaneous copies, a partial repeat hit, early impact, frozen frames and disposal. Owner files include `src/render/environment/{city-view,city-fractures,city-fractures.test,fracture-layout,building-breakup,settled-buildings,scenery-impact}.ts`.
+
+### Local CPU check
+
+Node 24.22.3 loaded Bracken's authored lots and city GLB over level terrain. The test struck the headquarters at 48 m height, 80 m radius and power 2. Ten lots took damage. The new path used 250 approach updates before the first impact. The probe excluded browser rendering and Rapier and measured setup separately from motion.
+
+| Operation | Before | With prepared layouts |
+|---|---:|---:|
+| First impact setup | 128.91 ms | 11.05 ms |
+| First saved rubble rebuild | 146.42 ms | 20.24 ms |
+| Repeat impact setup | 77.80 ms | 4.47 ms |
+| Repeat saved rubble rebuild | 83.13 ms | 13.20 ms |
+
+These are individual observations. The first animation update still took 12.23 ms. The 250 city updates had a 1.41 ms 95th percentile and a 2.51 ms peak. The complete set retained 23.2 MiB of numeric layout data plus object overhead. Checking the expanded vertex budget first reduced private vertex allocation from 314,817 to 130,029 with the same four detailed buildings and 369 slab instances. Checksums for final live and saved position, normal and colour arrays matched their respective baselines.
+
 ## Changelog
+
+- 2026-12-19 — Implemented incremental preparation and reuse across impact, replay and saved rubble. Verified independent instances, early contact and disposal in `city-fractures.test.ts`.
 
 - 2026-12-19 — Implemented the CityHQ blackout and [progressive collapse](signature-collapse.md). Tested both authored lots through live and replay effects. The top lit floor fell from 168 m to 84 m at 0.45 s, then all lights went out. Checked splash exclusion, partial damage, prior demolition, settled rubble, disposal and backward seeks.
 

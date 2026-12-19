@@ -4,16 +4,49 @@
 |---|---|
 | Owner files | `docs/specs/asset-review.md`, `assets/CREDITS.md` |
 | Scope | Inspect the 76 entries in the Basic candidate, compare runtime notices with installed components and review commercial rights separately from content suitability. |
-| Status | Local file audit complete. Contributor and likeness rights depend on the publisher’s source records. |
+| Status | Release ZIP and five listing files checked. BGM-109 confirmed in Basic. Publisher confirmations remain open. Platform eligibility is assessed separately. |
 | Method | Hash the archive, read entries without extracting them, compare source assets and license text, identify external terms and evidence gaps. |
 
 ## Result
 
-**Keep the current media for testing.** The [local Airfield package](release-review.md) contains 76 files, 44,460,741 bytes before ZIP compression. SHA-256 `959fec8900299bf390d8a76c4e01c6cf73bb294d4003064089a15cbfccf39d75`. Compared with the previous Polish package, the runtime course model and main hangar clip changed, and Maintenance was added. The remaining 60 hashed assets and runtime notice match the earlier audit. Contributor and likeness rights still need the publisher’s records.
+The [23-mission Basic candidate](release-review.md), `Tactical-Missile-Launcher-Basic-Release.zip`, contains 76 files, 44,147,139 bytes unpacked and 41,664,753 bytes compressed. SHA-256 `d4eff120257dacc2ca42bf2ff4784d53e7b687999f998b5026e3866fd747b4de`. The reviewed licenses support commercial use of the identified software, scans and production tools under the conditions below. This record identifies rights to use third-party materials. It cannot establish exclusive ownership of them.
+
+## Publisher confirmation
+
+Record the answers against the final ZIP and five listing files. The [public CrazyGames developer terms dated 18 August 2025](https://files.crazygames.com/documents/developer_terms_20250818.pdf) cover worldwide game access, promotion and covers in §§3.1, 3.4 and 3.10. Section 4.4(a)(iv) addresses written permission for protected third-party material. Sections 7.1(f)–(h) address ownership, necessary rights, commissioned work and infringement. Check the version offered to the account. A sole creator can confirm their own work. Retain written licenses and the necessary assignments for commissioned contributions. Keep private records outside the game.
+
+- [ ] **Project and promotion.** I made or control the models, code, story, music, screenshots, videos and edits, subject to the listed third-party licenses. I can authorize distribution and promotion under the applicable developer agreement.
+- [ ] **Portraits and voice.** I used an authorized account and inputs for Voss and the commanders, or received permission from their creator. The portraits and directed speech do not deliberately imitate an identifiable person without permission. I have no separate conflicting agreement covering these outputs.
+- [ ] **Production tools.** The Windows fonts and authoring tools used to create the final media were available for this commercial use. I have identified any additional source material or restricted tools outside the recorded workflow.
+
+If an answer is uncertain, identify that specific item and obtain permission or replace it. A file digest can establish a match between copies, but cannot answer these questions.
+
+## Names and branding
+
+The Basic [workshop catalog](../../src/config/career.ts) offers 122mm, BGM-109, Khorramshahr, Sejjil and Sarmat. Grad is the first model’s internal name. The fleet uses project geometry and vertex paint. The [heavy builder](../../assets-src/blender/campaign_heavy.py) draws its own chevrons and alignment marks. No manufacturer logo file was identified.
+
+**CrazyGames display decision.** The shipped Basic application’s workshop condition resolves to [BGM-109](https://www.history.navy.mil/content/history/nhhc/browse-by-topic/wars-conflicts-and-operations/middle-east/shield-storm.html), a real model designation. The [distribution check](../../src/config/distribution.ts) also selects it for Full, independently of SDK availability. The [portal label test](../../src/ui/screens/vehicle-label.test.tsx) covers the split. Tomahawk remains in internal model keys and the standalone branch, where the owner retained the original label.
+
+[NAVAIR](https://www.navair.navy.mil/node/14821) identifies Tomahawk as a registered Navy trademark. [Raytheon’s product page](https://www.rtx.com/raytheon/what-we-do/sea/tomahawk-cruise-missile) states its own permission. That permission does not extend to this publisher. [Navy guidance](https://www.navy.mil/TRADEMARKS/Trademark-License/) calls for prior approval for merchandise or services displaying Navy marks and cautions against implying sponsorship. Review the retained standalone label before any separate public release. Targeted public searches leave worldwide clearance of the title, designation and other names unverified. The [USPTO](https://www.uspto.gov/trademarks/search/likelihood-confusion) explains why related goods and services matter.
+
+## From shared links to project files
+
+The owner reports finding GitHub links on X. No matching post URLs or list of copied files accompanied that statement. [GitHub explains the limits of public access](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). A link documents discovery. Permission depends on the license for each item used. The [lockfile](../../package-lock.json) resolves the reviewed runtime libraries through npm. Installed package metadata identifies the upstream projects.
+
+| Source | What reached the game |
+|---|---|
+| [Preact](https://github.com/preactjs/preact/blob/main/LICENSE), [Signals and Signals Core](https://github.com/preactjs/signals/blob/main/LICENSE), [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE) | MIT application and renderer code. Three.js also supplies the two helpers detailed below. |
+| [Rapier JS](https://github.com/dimforge/rapier.js/blob/master/LICENSE), [idb-keyval](https://github.com/jakearchibald/idb-keyval/blob/main/LICENCE) | Apache 2.0 physics and storage code. The production notice includes the license terms. |
+| [Kokoro](https://github.com/hexgrad/kokoro), [ONNX model repository](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/main/LICENSE) | The offline project renderer runs the Apache 2.0 ONNX weights with MIT-licensed ONNX Runtime. Only three mixed audio tracks contain Voss speech. No repository sound sample was identified as an input. |
+| [Cinetic](https://github.com/Leonxlnx/cinetic#license), [Physika](https://github.com/voyager-so/physika/blob/main/LICENSE) | [Motion and fracture references](../research/campaign-exteriors.md). Cinetic’s MIT code license does not cover every linked recording. Physika separates engine, Blender add-on and example licenses. No import of either package, media catalog or add-on was found. The game uses [project sound](run-audio.md) and [Rapier](civilian-scenery.md). |
+| [Cinematic City](https://github.com/Prithvi-Web/cinematic-city-blender), [Building Tools](https://github.com/ranjian0/building_tools), [CrowdMaster](https://github.com/johnroper100/CrowdMaster) | The [city specification](city-view.md) describes design references. The [builder](../../assets-src/blender/build_city.py) constructs project geometry. No copied project scene, crowd library or supplied model was identified. |
+| Rendering and effects references | [Heliostat and 3D FPS](distance-art-review.md), [Drei and terrain examples](../highland-environment.md), [particle libraries](rocket-effects.md) and [Tone.js](run-audio.md) appear in design notes. No direct runtime imports were found. Do not assume permission for unlicensed examples. |
+
+This check covers documented links, source import paths, asset generators and packaged files. It cannot rule out manual copying from an unrecorded source. If a contributor copied a model, snippet, recording, portrait or other material outside this list, record its project path, upstream URL, revision and item-specific terms. Obtain a grant or replace it if no matching license permits the use.
 
 ## File reconciliation
 
-For all 63 entries under `assets/<16 hex digits>/`, the first 16 digits of SHA-256 matched the directory name. After reversing gzip on ten packs, the prior 60 unchanged and three updated payload hashes matched local inputs selected in [runtime delivery](../../scripts/runtime-delivery.ts). The remaining 13 entries are two JPEGs and eleven application or notice files. The rows below omit hash prefixes and Vite suffixes.
+For all 63 entries under `assets/<16 hex digits>/`, the first 16 digits of SHA-256 matched the directory name. After reversing gzip on ten packs, all 63 payload hashes matched local inputs selected in [runtime delivery](../../scripts/runtime-delivery.ts). The remaining 13 entries are two JPEGs and eleven application or notice files. The rows below omit hash prefixes and Vite suffixes.
 
 | Count | Members | Evidence |
 |---:|---|---|
@@ -29,7 +62,7 @@ For all 63 entries under `assets/<16 hex digits>/`, the first 16 digits of SHA-2
 | 5 | `intel/host36.webm` through `host40.webm` | [Fictional commanders](../../assets-src/broadcast/intel.js) from commanders.png and project score. |
 | 11 | `intel/{Barracks,CityHQ,Command,DefenceSystem,Hangar,Headquarters,Maintenance,Radar,Research,Tank,Truck}.webm` | Project models and [briefing scores](../../scripts/mission-sound.py), including [airfield shots](../../assets-src/broadcast/airfield.js) and [interiors](../../assets-src/broadcast/interiors.js). |
 | 1 | `intel/end.webm` | [Fortress film](../../assets-src/broadcast/finale.js) and [synthesized finale](../../scripts/finale.py). |
-| 2 | `assets/{loading,highland-horizon}.jpg` | Landscape cover and preview frame. Hashes and extraction details in the register. The three covers and two MP4 previews are separate uploads. |
+| 2 | `assets/{loading,highland-horizon}.jpg` | Separate 1280 × 720 loading render and earlier gameplay frame. Both match the local source JPEGs. See [stills and listing files](../../assets/CREDITS.md#loading-frame-provenance). |
 | 3 | `index.html`, `assets/{index,app}.css` | Project shell, inline geometric SVG icon and styles. No bundled font files or CSS font-face declaration found. |
 | 7 | `assets/{app,index,distance-relief.worker,run-audio.worker,rapier.es,three-core,three-renderer}.js` | Application, synthesized sounds, workers, libraries and embedded runtime code. The CrazyGames SDK loads remotely. The ShaderToy URL in three-renderer is a comment in Three.js WGSLNodeBuilder. |
 | 1 | `NOTICE.txt` | Runtime software comparison below. |
@@ -38,22 +71,35 @@ For all 63 entries under `assets/<16 hex digits>/`, the first 16 digits of SHA-2
 
 The actual ZIP notice contains the installed license texts for Preact 11.3.0, Signals 2.11.4, Signals Core 1.14.5, Three.js 0.187.0, Rapier compat 0.12.0 and idb-keyval 6.3.0. The first four use [MIT](https://opensource.org/license/mit). The latter two use [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The short Jake Archibald notice and full Apache text are present. Retain this file in the upload.
 
+Section 3.8 of the public developer terms requires separate written agreement when distributed software imposes contractual obligations on CrazyGames. It names GPL and LGPL as examples. Neither license appeared among the reviewed runtime imports. Blender and FFmpeg stay outside the package. Confirm the platform can retain the MIT and Apache notices when distributing the ZIP. The account’s acceptance of these arrangements was not checked.
+
 Two bundled Three.js helpers merit separate checks. The [meshoptimizer decoder](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) has the Arseny Kapoulkine 2016–2026 attribution and MIT terms in the ZIP. Three.js embeds fflate **0.8.3**. The generator reads the installed **0.8.4** license. Both identify Arjun Barrett, 2026, under [MIT for 0.8.3](https://raw.githubusercontent.com/101arrowz/fflate/v0.8.3/LICENSE). Recheck this pairing on upgrades. No missing notice identified for the reviewed direct imports and helpers. This comparison does not independently trace every transitive contribution inside compiled libraries.
 
-The [narrator](../../assets-src/audio/narrator.py) validates a quantized [Kokoro model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) and [bm_george voice](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/main/voices/bm_george.bin). Both expected SHA-256 values match the published file pages. The [radio generator](../../assets-src/audio/boss_radio.py) calls the same loader. The [model publisher](https://huggingface.co/hexgrad/Kokoro-82M) describes Apache licensing, commercial deployment and mixed training sources. No model, voice file, tokenizer or speech engine ships. The scripts and published hashes support this attribution but cannot prove which weights made a finished recording. Earlier audition voices in the [audio history](broadcast-audio.md) are absent from the current production path.
+The [narrator](../../assets-src/audio/narrator.py) checks the quantized [Kokoro model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx) and [bm_george voice](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/main/voices/bm_george.bin). Both expected SHA-256 values match the published file pages. The cached `kokoro-official.onnx` also matches. A local copy of the voice binary was unavailable for independent comparison. The voice link tracks the current upstream branch. The [radio generator](../../assets-src/audio/boss_radio.py) calls the same loader. The [model publisher](https://huggingface.co/hexgrad/Kokoro-82M) describes Apache licensing, commercial deployment and mixed training sources. No model, voice file, tokenizer or speech engine ships. The available evidence cannot prove which weights made a finished recording.
 
-## Publisher decisions
+The [voice table](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) lists bm_george. No additional restriction on this preset was identified in the reviewed material. No performer endorsement should be claimed. There is no evidence here requiring replacement of these three mixes solely because they are synthetic.
 
-1. Retain the publisher’s ownership or assignment records for the project and promotional work, and verify authority to grant the distribution rights in the applicable developer agreement. Source code and file hashes alone cannot establish that authority.
-2. Both portraits identify ChatGPT in metadata. [OpenAI’s terms](https://openai.com/policies/terms-of-use/) assign the generating user OpenAI’s rights in the output where permitted by law. Keep existing originals and generation records. If the publisher generated these fictional characters from authorized inputs and the work does not imitate a real person, the absence of an actor release alone gives no reason to replace the images. A collaborator’s original work may need a separate grant. The [Kokoro publisher](https://huggingface.co/hexgrad/Kokoro-82M) supports commercial deployment. The [voice table](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) lists bm_george. No additional restriction on this preset was identified in the reviewed materials. No evidence establishes a specific performer’s consent, and no performer endorsement should be claimed.
-3. The previous 17 WebMs and earlier previews contain Lavf 62.4.101 and Lavc 62.13.101 identifiers consistent with the standalone FFmpeg executable found in the Ansys Student third-party folder. No build log proves the exact executable. The accompanying file and executable identify LGPLv3 or later. [FFmpeg licensing](https://ffmpeg.org/legal.html) and [GPLv3 section 2](https://gcc.gnu.org/onlinedocs/libstdc%2B%2B/manual/appendix_gpl.html) distinguish the tool from independently authored output. There is no evidence of a proprietary solver in the production path, and no encoder ships. The installation path by itself does not warrant replacing the films. The revised radio and new preview exports use separately sourced FFmpeg 9.0.2. Verify rights to source material and fonts independently.
-4. Review title, vehicle names and markings for brand conflicts. The [Poly Haven CC0 terms](https://polyhaven.com/license) support commercial use of the credited scans. The lack of cached rural inputs limits independent reproduction.
+## Artwork and production tools
+
+| Item | Findings and limits |
+|---|---|
+| Scenery | [Blender’s FAQ](https://www.blender.org/support/faq/) permits commercial work with the artist’s own output. [Poly Haven](https://polyhaven.com/license) permits selling games incorporating its CC0 scans. Its [API terms §2.5](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md) distinguish live API displays from downloaded assets. Only the texture preparation scripts call the API. The game uses local derivatives. |
+| Portraits | The [two original PNGs](../../assets/CREDITS.md#commercial-distribution-review) identify ChatGPT and gpt-image in C2PA metadata. They feed the opening and commander screen textures. No GitHub source was established for either portrait. Metadata does not reveal the account’s authority or establish rights to reference images. No signature verification was performed. [OpenAI’s individual terms](https://openai.com/policies/terms-of-use/) assign output rights to the user where permitted by law. Check the generating account’s terms. The [U.S. Copyright Office](https://www.copyright.gov/newsnet/2025/1060.html) explains limits on exclusive copyright. |
+| Fonts | [Microsoft’s FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) permits captions rendered into video pixels with Windows-supplied fonts, subject to authoring application terms. No font files are included. |
+| Video and audio | Sixteen campaign WebMs carry Lavf 62.4.101 and Lavc 62.13.101 audio tags. CityHQ, Command and Research have newer video streams. Hangar, Maintenance and both current listing videos use 63.1.102 throughout. These tags identify library versions, without proving the executable path. |
+| Historical encoder | The matching third-party FFmpeg executable under Ansys Student reports LGPLv3 or later and has its own license file. [Ansys Student](https://www.ansys.com/academic/students/ansys-student) limits student product use to education. No solver output or encoder ships. [FFmpeg licensing](https://ffmpeg.org/legal.html) and [GPLv3 §2](https://gcc.gnu.org/onlinedocs/libstdc%2B%2B/manual/appendix_gpl.html) support keeping independently authored output. Its installation folder alone gives no reason to re-encode the films. |
 
 ## Content suitability
 
-The city GLB contains a Pedestrian node. [Portal rendering](../../src/render/environment/city-view.ts) skips the pedestrian batch. See [content review](content-review.md) for the separate scout character, sampled films and remaining presentation risks.
+[CrazyGames requires PEGI 12 compatibility](https://docs.crazygames.com/requirements/gameplay/). [PEGI distinguishes non-realistic from realistic violence against human-like characters](https://pegi.info/what-do-the-labels-mean). The city GLB contains a Pedestrian node. [Portal rendering](../../src/render/environment/city-view.ts) skips the pedestrian batch. This does not resolve how the separate scout, commander objectives and finale appear. See the [content review](content-review.md). No external acceptance or rating has been issued.
 
 ## Changelog
+
+- 2026-12-19 — Verified the Release ZIP, all 63 hashed payloads, both game JPEGs, runtime notices and compiled Basic label. Reviewed the separate cover renders and decoded both current listing videos.
+
+- 2026-12-19 — Traced the reported GitHub discovery route against the lockfile, build scripts, portrait metadata and cached Kokoro model. Recorded the portal-only BGM-109 decision.
+
+- 2026-12-19 — Rechecked Airfield source payloads and license texts. Distinguished Navy trademark evidence from general brand review and listed publisher confirmations. Compared encoder metadata across all 18 films and both listing videos.
 
 - 2026-12-19 — Compared all 63 hashed Airfield assets with the previous audit. Matched both films and the decompressed course model to the project files.
 

@@ -179,6 +179,13 @@ export function suggestQualityTier(hints: DeviceHints): QualityTier {
   return cores && cores <= 6 ? 'medium' : 'high';
 }
 
+/** Only flag constrained devices. High is also the default when hints are missing. */
+export function suggestLowerPreset(current: QualityTier, hints: DeviceHints): QualityTier | null {
+  const suggested = suggestQualityTier(hints);
+  if (suggested === 'high' || QUALITY_TIERS.indexOf(current) <= QUALITY_TIERS.indexOf(suggested)) return null;
+  return suggested;
+}
+
 /** Bound the backing buffer of large screens. Fixed-resolution overrides stay exact. */
 export function bufferRatio(dpr: number, g: GraphicsQualitySettings, width: number, height: number) {
   const cap = resolvePixelRatio(dpr, g);

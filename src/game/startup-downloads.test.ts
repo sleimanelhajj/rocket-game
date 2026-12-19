@@ -5,6 +5,43 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it.each(['idle', 'batch'])(
+  'feeds bytes before EOF and handles %s cancellation during decode',
+  async (reason) => {
+    vi.useFakeTimers();
+    const report = vi.fn();
+    let abort!: AbortSignal;
+    vi.stubGlobal('fetch', async (_: string, { signal }: RequestInit) => {
+      abort = signal!;
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(Uint8Array.of(31, 139));
+            abort.addEventListener('abort', () => controller.error(abort.reason));
+          },
+        }),
+      );
+    });
+    const loader = createStartupDownloads(report);
+    const first = vi.fn();
+    const result = loader.stream('/contact.gzbin', async (response) => {
+      const reader = response.body!.getReader();
+      first((await reader.read()).value);
+      return reader.read();
+    });
+    const failure = expect(result).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(first).toHaveBeenCalledWith(Uint8Array.of(31, 139));
+    expect(report).toHaveBeenLastCalledWith(2, 0);
+    expect(abort.aborted).toBe(false);
+    if (reason === 'batch') loader.finish();
+    else await vi.advanceTimersByTimeAsync(15_000);
+    await failure;
+    loader.finish();
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
+
 it('reports actual streamed bytes and hands off the complete binary payload', async () => {
   const report = vi.fn();
   const stream = new ReadableStream({

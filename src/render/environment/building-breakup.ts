@@ -1,5 +1,6 @@
 /** Rigid fracture cells shared by the campaign kit and the settlement kit. See course-art.md §3.1. */
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Quaternion, Vector3 } from 'three/webgpu';
+import { cutLayout, type FractureLayout } from './fracture-layout';
 import { clamp, createRng } from '@/core';
 
 import { frontSpeed } from '@/sim/world/building-damage';
@@ -135,30 +136,6 @@ export function fractureBody(
   };
 }
 
-// Position, normal, colour and atlas coordinates. Cutting with planes, rather
-// than scattering individual faces, keeps window frames bonded to the walls.
-type Vertex = number[];
-function cut(poly: Vertex[], axis: number, plane: number) {
-  const left: Vertex[] = [],
-    right: Vertex[] = [];
-  let a = poly.at(-1)!;
-  for (const b of poly) {
-    const da = a[axis]! - plane,
-      db = b[axis]! - plane;
-    if (da * db < 0) {
-      const f = da / (da - db);
-      const v = a.map((n, i) => n + (b[i]! - n) * f);
-      v[axis] = plane;
-      left.push(v);
-      right.push(v);
-    }
-    if (db <= 0) left.push(b);
-    if (db >= 0) right.push(b);
-    a = b;
-  }
-  return [left, right];
-}
-
 export function* prepareBreakup(
   source: BufferGeometry,
   hangar: boolean,
@@ -167,107 +144,31 @@ export function* prepareBreakup(
   simulate = true,
   sequence?: CollapseSequence,
 ): Generator<void, BuildingBreakup> {
-  const vehicle = kind === 'vehicle',
-    civilian = kind === 'civilian';
-  if (!source.boundingBox) source.computeBoundingBox();
-  const bounds = source.boundingBox!;
-  const tall = civilian && bounds.max.y > 30;
-  const edge = vehicle
-    ? clamp(bounds.getSize(new Vector3()).length() / 9, 1.1, 3)
-    : hangar
-      ? 6
-      : headquarters
-        ? 4.4
-        : tall
-          ? 5.6
-          : 3.8;
-  const floor = sequence === 'headquarters' ? 4 : tall ? 4.1 : edge * 0.83;
-  const steps = [edge, floor, edge];
-  const pos = source.getAttribute('position'),
-    normal = source.getAttribute('normal');
-  const color = source.getAttribute('color'),
-    uv = source.getAttribute('uv');
-  const index = source.index;
-  const positions: number[] = [],
-    normals: number[] = [],
-    colors: number[] = [],
-    tex: number[] = [];
-  const cells = new Map<number, number[]>();
-  function read(i: number) {
-    const j = index?.getX(i) ?? i;
-    return [
-      pos.getX(j),
-      pos.getY(j),
-      pos.getZ(j),
-      normal.getX(j),
-      normal.getY(j),
-      normal.getZ(j),
-      color?.getX(j) ?? 1,
-      color?.getY(j) ?? 1,
-      color?.getZ(j) ?? 1,
-      uv?.getX(j) ?? 0,
-      uv?.getY(j) ?? 0,
-    ];
-  }
-  function emit(poly: Vertex[], moving: boolean, axis = 0) {
-    if (poly.length < 3) return;
-    if (moving) {
-      for (; axis < 3; axis++) {
-        const step = steps[axis]!;
-        let low = Infinity,
-          high = -Infinity;
-        for (const v of poly) {
-          low = Math.min(low, v[axis]!);
-          high = Math.max(high, v[axis]!);
-        }
-        // Keep short trim, sills and bolts whole even when crossing a cut.
-        if (high - low < step * 0.7) continue;
-        const plane = (Math.floor((low + 1e-4) / step) + 1) * step;
-        if (plane < high - 1e-4) {
-          const [left, right] = cut(poly, axis, plane);
-          emit(left!, true, axis + 1);
-          emit(right!, true, axis);
-          return;
-        }
-      }
-    }
-    let list: number[] | undefined;
-    if (moving) {
-      let x = 0,
-        y = 0,
-        z = 0;
-      for (const v of poly) {
-        x += v[0]!;
-        y += v[1]!;
-        z += v[2]!;
-      }
-      const n = poly.length;
-      const key =
-        Math.floor(x / (n * edge)) + Math.floor(z / (n * edge)) * 512 + Math.floor(y / (n * floor)) * 262144;
-      list = cells.get(key);
-      if (!list) cells.set(key, (list = []));
-    }
-    for (let i = 1; i < poly.length - 1; i++) {
-      for (const v of [poly[0]!, poly[i]!, poly[i + 1]!]) {
-        if (list) list.push(positions.length / 3);
-        positions.push(v[0]!, v[1]!, v[2]!);
-        normals.push(v[3]!, v[4]!, v[5]!);
-        colors.push(v[6]!, v[7]!, v[8]!);
-        if (uv) tex.push(v[9]!, v[10]!);
-      }
-    }
-  }
-  for (let i = 0; i < (index?.count ?? pos.count); i += 3) {
-    if (i && i % 768 === 0) yield;
-    const poly = [read(i), read(i + 1), read(i + 2)];
-    const high = Math.max(poly[0]![1]!, poly[1]![1]!, poly[2]![1]!);
-    // Every structure in the compound can fail. Leave runway paint and paved yards in place.
-    const moving = vehicle || high > (civilian ? 0.09 : 0.24);
-    if (civilian && moving && poly.some((v) => v[1]! < 0)) emit(cut(poly, 1, 0)[1]!, true);
-    else emit(poly, moving);
-  }
+  const layout = yield* cutLayout(source, hangar, headquarters, kind, sequence);
+  return instantiateBreakup(source, layout, simulate, sequence, kind === 'civilian');
+}
+
+export function instantiateBreakup(
+  source: BufferGeometry,
+  layout: FractureLayout,
+  simulate: boolean,
+  sequence?: CollapseSequence,
+  civilian = true,
+): BuildingBreakup {
+  const { positions, normals, colors, tex, edge, tall, bounds, vehicle, color, uv } = layout;
+  const pieces = layout.pieces.map(({ indices, centre, half, id }) => ({
+    indices,
+    centre,
+    half,
+    id,
+    body: undefined as ReturnType<typeof fractureBody> | undefined,
+  }));
   const geometry = new BufferGeometry();
-  const dynamic = (data: number[]) => new Float32BufferAttribute(data, 3).setUsage(DynamicDrawUsage);
+  // Three uploads DynamicDrawUsage every frame, even after a district has settled.
+  const dynamic = (data: number[] | Float64Array) => {
+    const attribute = new Float32BufferAttribute(data, 3);
+    return civilian ? attribute : attribute.setUsage(DynamicDrawUsage);
+  };
   const position = dynamic(positions),
     direction = dynamic(normals),
     paint = dynamic(colors);
@@ -285,23 +186,6 @@ export function* prepareBreakup(
   if (!source.boundingSphere) source.computeBoundingSphere();
   geometry.boundingSphere = source.boundingSphere!.clone();
   geometry.boundingSphere.radius += 35;
-  const pieces = Array.from(cells, ([id, indices]) => {
-    const min = new Vector3(Infinity, Infinity, Infinity),
-      max = new Vector3(-Infinity, -Infinity, -Infinity);
-    for (const i of indices) {
-      point.fromArray(positions, i * 3);
-      min.min(point);
-      max.max(point);
-    }
-    const centre = min.clone().lerp(max, 0.5);
-    return {
-      indices,
-      centre,
-      half: max.sub(min).multiplyScalar(0.5),
-      id,
-      body: undefined as ReturnType<typeof fractureBody> | undefined,
-    };
-  });
   const origin = new Vector3(Infinity, 0, Infinity);
   let world: ReturnType<typeof collapseWorld>;
   let previous = -1,
@@ -366,10 +250,19 @@ export function* prepareBreakup(
         if (p.body) world.add(p.body, p.half);
     }
     world?.advance(time);
+    let moved = false;
+    let painted = false;
     for (const { centre, body, indices } of pieces) {
       if (!body && !changed) continue;
+      // Directed storeys hold their initial pose until the floor above has released.
+      if (civilian && !changed && !world && body && time < body.delay) continue;
+      const shade = body?.shade;
       if (body && !world?.sample(body)) body.sample(time);
-      for (const i of indices) {
+      const repaint = color && (changed || shade !== body?.shade);
+      moved = true;
+      if (repaint) painted = true;
+      for (let k = 0; k < indices.length; k++) {
+        const i = indices[k]!;
         const j = i * 3;
         point.fromArray(positions, j);
         if (body) point.sub(centre).applyQuaternion(body.rotation).add(body.position);
@@ -377,13 +270,14 @@ export function* prepareBreakup(
         point.fromArray(normals, j);
         if (body) point.applyQuaternion(body.rotation);
         direction.setXYZ(i, point.x, point.y, point.z);
-        if (color) {
+        if (repaint) {
           const s = (body?.shade ?? 1) * (full && darkGlass?.[i] ? 0.3 : 1);
           paint.setXYZ(i, colors[j]! * s, colors[j + 1]! * s, colors[j + 2]! * s);
         }
       }
     }
-    position.needsUpdate = direction.needsUpdate = paint.needsUpdate = true;
+    if (moved) position.needsUpdate = direction.needsUpdate = true;
+    if (painted) paint.needsUpdate = true;
   }
   return {
     geometry,

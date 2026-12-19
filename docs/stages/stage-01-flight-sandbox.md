@@ -27,7 +27,7 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 | Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
 | Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
 | Replay | [Timeline](../specs/flight-presentation.md), [impact](../specs/replay-impact.md) | src/game/{app,flight-presentation,replay-impact}.ts, src/render/camera/replay-impact.ts, src/render/effects/{rocket-effects,ground-impact}.ts, src/ui/hud/flight-options.css |
-| Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md), [ads](../specs/portal-ads.md) | src/config/distribution.ts, scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
+| Browser delivery | [Startup hints](../specs/runtime-preload.md), [Performance](../specs/performance.md), [portal](../specs/portal.md), [ads](../specs/portal-ads.md) | src/config/distribution.ts, scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
 | Final missions and voice | [Endgame](../specs/endgame.md), [Voss](../specs/boss-radio.md) | src/game/{app,intro,endgame-session.test}.ts, assets-src/audio/boss_radio.py |
 | Submission | [Basic review](../specs/release-review.md), [assets](../specs/asset-review.md), [content](../specs/content-review.md) | scripts/runtime-delivery.ts, src/config/mission-media.ts, assets/CREDITS.md |
 
@@ -36,6 +36,12 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 2026-12-19 · Release performance and media
+
+The [desktop runs](../specs/performance.md#desktop-release-measurements) cover early Play, the full introduction and skipped story, village textures and [cached building fragments](../specs/city-view.md). Graphics settings can suggest a lower preset without changing saved choices. The skipped pad and airfield costs still need attention.
+
+Checked the [23-mission media and build](../specs/release-review.md), both [radio holds](../specs/boss-radio.md), replay sound and finale peak. Replaced the loading art, prepared three covers and two previews locally, and recorded [license evidence](../specs/asset-review.md) and [content risks](../specs/content-review.md). Use BGM-109 only on CrazyGames. The hosted Preview and any new chapter remain outside this pass.
 
 ### 2026-12-19 · Release cleanup
 

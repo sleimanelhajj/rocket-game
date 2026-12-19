@@ -18,6 +18,8 @@ Victory starts with a single one-second white wash and the game's largest blast.
 
 ## Checks
 
+Apply −2 dB to the victory film after master and effects volume to leave room for decoded peaks. Keep opening, mission films, radio voices and their backing levels unchanged. Check full and reduced volume, including recovery after muted autoplay.
+
 Verify blocked approaches, impact win conditions, locked equipment, practice isolation, clear and reset, master mute, cinematic asset durations, audio tracks, and loading art. Check actual rendered frames and browser handoffs.
 
 ## Boundary
@@ -29,6 +31,8 @@ End campaign and practice flights at a horizontal range of 12 km from the pad. C
 The Blender source builds the observation gallery and commander. With the local renderer dependencies available, run `node assets-src/broadcast/render.mjs <work> finale` and `python scripts/finale.py <work>` with FFMPEG pointing at the encoder. The renderer exports 312 frames at 24 fps. Only the 1280×720 VP9/Opus movie ships to players. Regenerate the other briefings with the mission sound script after rendering the silent shots.
 
 ## Changelog
+
+- 2026-12-19 — Reduced victory film playback by 2 dB to accommodate the measured +0.59 dBTP peak at full volume. Verified playback gain at full and reduced settings, including autoplay recovery.
 
 - 2026-12-19 — Renumbered the fortress mission to 23 after the airfield expansion. Purchase and victory conditions are unchanged.
 

@@ -176,15 +176,18 @@ it('switches native terrain fields in place, retaining material, water and veget
   expect(scene.children).toHaveLength(0);
 });
 
-it('covers a wide fog-free view and uses the actual raised vertex at the finest stride even on Low', () => {
+it.each([false, true])('streams a wide view and preserves contact peaks (direct course %s)', checkCourse);
+
+function checkCourse(direct: boolean) {
   const base = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 300, halfExtentM: 1500 });
   base.heightfield.heights.fill(8);
   const course = createDistanceWorld(base);
   const heights = base.heightfield.heights.slice();
   heights[151 * 301 + 151] = 380; // Odd indices would be skipped by stride 2.
   const wide = { ...course, heightfield: { ...course.heightfield, heights } };
-  const quality = getGraphicsSettings('low', { fog: false, clouds: false });
-  const env = createIslandEnvironment(new Scene(), base, quality);
+  const quality = getGraphicsSettings('low', { fog: false, clouds: false, vegetation: 'off' });
+  const water = vi.spyOn(materials, 'createWaterMaterial');
+  const env = createIslandEnvironment(new Scene(), direct ? wide : base, quality);
   const terrain = env.root.getObjectByName('terrain')!;
   const camera = new PerspectiveCamera(75, 5, 0.5, 1067);
   const focus = { x: 0, y: 9, z: 0 };
@@ -198,7 +201,11 @@ it('covers a wide fog-free view and uses the actual raised vertex at the finest 
       return false;
     });
   try {
-    env.setWorld(wide);
+    if (direct) expect(terrain.children).toHaveLength(0);
+    else env.setWorld(wide);
+    const pad = env.root.getObjectByName('launch-pad')!.children[0]!;
+    expect(pad.getWorldPosition(new Vector3()).z).toBe(wide.launchPad.z);
+    expect(water.mock.calls[0]![1]!.mapHalfExtentM).toMatchObject({ value: wide.halfExtent });
     env.update(focus, camera);
     expect(terrain.children.length).toBeGreaterThan(4);
     expect(terrain.children.length).toBeLessThan(36);
@@ -209,6 +216,7 @@ it('covers a wide fog-free view and uses the actual raised vertex at the finest 
     expect(terrain.children.length).toBe(16);
     env.setQuality(getGraphicsSettings('high', { vegetation: 'off' }));
     env.update(focus, camera);
+    expect(env.root.getObjectByName('sky')?.position.y).toBe(focus.y);
     expect(hasPeak()).toBe(true);
     env.setWorld(base);
     env.update(focus, camera);
@@ -217,4 +225,4 @@ it('covers a wide fog-free view and uses the actual raised vertex at the finest 
   } finally {
     env.dispose();
   }
-});
+}

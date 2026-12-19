@@ -3,9 +3,11 @@ import { InstancedMesh, Matrix4, LineSegments, Mesh, Vector3, type Scene } from 
 import { STRUCTURE_BOXES } from '@/config/civilian-sites';
 import { fullyBroken, frontSpeed } from '@/sim/world/building-damage';
 import { clamp } from '@/core';
+import { assetDetailsReady } from '@/core/runtime-assets';
 import type { FocusPoint } from './types';
 
-import { prepareBreakup, SETTLED as SETTLE } from './building-breakup';
+import { SETTLED as SETTLE } from './building-breakup';
+import { sceneryBreakup } from './city-fractures';
 import { rubbleLayer } from './rubble-layer';
 import { warmFracturePhysics } from './collapse-world';
 import { treeAnimation } from './tree-strikes';
@@ -113,7 +115,8 @@ function downedLines(lines: LineSegments, at: FocusPoint, radius: number, power:
 export function createSceneryImpact(scene: Scene) {
   const trees = treeAnimation(scene);
   const batches: Batch[] = [];
-  if (typeof window !== 'undefined') void warmFracturePhysics();
+  // Analytic fragments remain available while the pad loads or the player flies.
+  if (typeof window !== 'undefined') void assetDetailsReady(2, true).then(warmFracturePhysics);
   const debris: { mesh: Mesh; dispose: () => void; update: (time: number) => void }[] = [];
   let rubble: ReturnType<ReturnType<typeof rubbleLayer>['build']>;
   const wires: ((t: number) => void)[] = [];
@@ -202,20 +205,14 @@ export function createSceneryImpact(scene: Scene) {
       const cost = source.index?.count ?? source.getAttribute('position').count;
       let detailed = false;
       if (debris.length < MAX_FRAGMENTS && cost <= remaining) {
-        const task = prepareBreakup(
+        const breakup = sceneryBreakup(
           source,
-          false,
-          false,
-          'civilian',
           !headquarters && debris.length === 0,
-          headquarters ? 'headquarters' : undefined,
+          headquarters,
+          debris.length ? remaining : Infinity,
         );
-        let result = task.next();
-        while (!result.done) result = task.next();
-        const breakup = result.value;
-        const n = breakup.geometry.getAttribute('position').count;
-        if (n <= remaining || !debris.length) {
-          remaining -= n;
+        if (breakup) {
+          remaining -= breakup.geometry.getAttribute('position').count;
           const mesh = new Mesh(breakup.geometry, batch.mesh.material);
           mesh.name = 'impact-fragments';
           mesh.visible = item.fraction === 0;
@@ -239,7 +236,7 @@ export function createSceneryImpact(scene: Scene) {
             },
           });
           detailed = true;
-        } else breakup.dispose();
+        }
       }
       layer.add(frame, origin, w, h, d, power, detailed, full, radius);
       if (detailed || full) item.swapAt = (item.fraction * radius) / frontSpeed(radius);

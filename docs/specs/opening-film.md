@@ -6,6 +6,8 @@ Owner files: `scripts/intro.py`, `assets-src/blender/build_broadcast.py`, `asset
 
 ## Opening
 
+Offer Play and input choice as soon as the first interactive menu mounts. The film may play while shaders compile. The flyover waits for both the end or skip and the pad's first rendered frames. While waiting, preserve the progress display and block duplicate Play and early launches. The game must work if the player waits to start the opening. Do not fetch it before Play.
+
 Show Play and a Mouse or WASD selection on desktop when the film is due. The opening title marks the command center at 12 km. Bypass the workshop and proceed directly to the pad after the opening. Otherwise show the regular menu. Start the new voiced film on the player's first Play click, including returning players who only saw the previous short. Follow the film with a camera move from the command center to the launch pad, showing the distance before flight begins. Keep Retry immediate and omit a separate menu action for the opening. Respect the game volume and portal mute. Allow muting, skipping and Escape. The film has its own completion marker and an interruption watchdog longer than its duration. Never cut off an active film to start simulation. Release the video on exit. Start with gameplay paused.
 
 ## Story and art
@@ -19,6 +21,8 @@ Use the local [audio workflow](broadcast-audio.md) to prepare the score. Build `
 The 30-second watchdog restarts on playback progress. End and explicit skip set the v6 marker for this release. A new commit gets a fresh opening followed by the [return to the pad](opening-route.md). Codec or connection errors allow another attempt. When speech playback is blocked, retry muted with captions. The workshop and menu stay inert during playback.
 
 ## Changelog
+
+- 2026-12-19 — Made Play available during renderer warmup. The flyover waits for both the film and the ready pad. Checked a full opening and an immediate skip in Chrome.
 
 - Recut the original frames and score to 14 seconds. Decoded all 336 frames and checked both portrait shots, the four captions, the first flash at frame 132, the 12 km label and the final fade.
 

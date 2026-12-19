@@ -1,7 +1,51 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { runtimeDelivery, runtimeNotices } from '../../scripts/runtime-delivery';
+import { criticalPreloads, runtimeDelivery, runtimeNotices } from '../../scripts/runtime-delivery';
+import type { IndexHtmlTransformContext } from 'vite';
 import type { AssetManifest } from './runtime-assets';
+
+it('hints the startup app, shared static dependencies and styles exactly once', () => {
+  const chunk = (fileName: string, imports: string[] = [], css: string[] = []) => ({
+    type: 'chunk',
+    fileName,
+    imports,
+    viteMetadata: { importedCss: new Set(css) },
+  });
+  const context = {
+    chunk: { fileName: 'a/index.js', dynamicImports: ['a/game-hash.js', 'a/other.js'] },
+    bundle: {
+      'a/game-hash.js': {
+        ...chunk('a/game-hash.js', ['a/renderer.js', 'a/core.js', 'a/index.js'], ['a/ui.css']),
+        facadeModuleId: 'C:/work/src/game/app.ts',
+        dynamicImports: ['a/rapier.js'],
+      },
+      'a/renderer.js': chunk('a/renderer.js', ['a/core.js'], ['a/ui.css']),
+      'a/core.js': chunk('a/core.js'),
+      'a/rapier.js': chunk('a/rapier.js'),
+      'a/other.js': chunk('a/other.js'),
+      'a/index.js': chunk('a/index.js'),
+    },
+  } as unknown as IndexHtmlTransformContext;
+  const tags = criticalPreloads('', context, './');
+  const links = tags.map((tag) => tag.attrs);
+  expect(links).toHaveLength(4);
+  for (const href of ['./a/game-hash.js', './a/renderer.js', './a/core.js']) {
+    expect(links).toContainEqual(
+      expect.objectContaining({ href, rel: 'modulepreload', crossorigin: 'anonymous' }),
+    );
+  }
+  expect(links).toContainEqual(
+    expect.objectContaining({ href: './a/ui.css', rel: 'preload', as: 'style', crossorigin: 'anonymous' }),
+  );
+  const html =
+    '<link rel="modulepreload" href="/game/a/core.js"><link rel="stylesheet" href="/game/a/ui.css">';
+  expect(criticalPreloads(html, context, '/game/').map((tag) => tag.attrs?.href)).toEqual([
+    '/game/a/game-hash.js',
+    '/game/a/renderer.js',
+  ]);
+  expect(criticalPreloads('', { ...context, bundle: undefined }, './')).toEqual([]);
+  expect(criticalPreloads('', { ...context, chunk: undefined }, './')).toEqual([]);
+});
 
 it('delivers the campaign fleet and optional introduction without obsolete upgrades', async () => {
   const configure = runtimeDelivery().config;

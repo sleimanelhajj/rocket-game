@@ -74,6 +74,41 @@ it('runs the worker entry point, transfers the exact result and leaves Play usab
   }
 });
 
+it('starts one worker during transfer and starts its deadline only after the grid arrives', async () => {
+  let provide!: (world: typeof base) => void;
+  const source = new Promise<typeof base>((resolve) => {
+    provide = resolve;
+  });
+  const loading = loadDistanceWorld(source);
+  expect(Worker).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(worker.postMessage).not.toHaveBeenCalled();
+  expect(worker.terminate).not.toHaveBeenCalled();
+  provide(base);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(worker.postMessage).toHaveBeenCalledOnce();
+  const reply = heights.slice();
+  worker.onmessage!({ data: reply });
+  expect((await loading).heightfield.heights).toBe(reply);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('falls back without waiting for a timeout when the worker fails before the grid arrives', async () => {
+  const loading = loadDistanceWorld(Promise.resolve(base));
+  worker.onerror!({ preventDefault: vi.fn() });
+  expect((await loading).heightfield).toEqual(createDistanceWorld(base).heightfield);
+  expect(worker.postMessage).not.toHaveBeenCalled();
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('releases the waiting worker when terrain loading fails', async () => {
+  const source = Promise.reject(new Error('missing terrain'));
+  await expect(loadDistanceWorld(source)).rejects.toThrow('missing terrain');
+  expect(worker.terminate).toHaveBeenCalledOnce();
+});
+
 it('uses the same relief when worker construction is blocked', async () => {
   vi.stubGlobal(
     'Worker',

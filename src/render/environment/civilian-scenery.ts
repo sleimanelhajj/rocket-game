@@ -21,6 +21,7 @@ import { settledBuildings } from './settled-buildings';
 import { NO_DAMAGE, OUTBUILDINGS, type DamageMap } from '@/sim/world/building-damage';
 import { STRUCTURE_BOXES } from '@/config/civilian-sites';
 import { roadMaterial } from './road-surface';
+import { prepareRuralTexture } from './rural-texture';
 import { loadModel } from './packed-model';
 import type { IslandWorld } from '@/sim/world';
 import {
@@ -88,30 +89,30 @@ export function createCivilianScenery(scene: Scene, world: IslandWorld) {
     function apply(channel: 'map' | 'normalMap' | 'roughnessMap', suffix: string) {
       loader.load(
         import.meta.env.BASE_URL + 'assets/textures/rural/' + name + '-' + suffix + '.webp',
-        (texture) => {
-          if (disposed) {
-            texture.dispose();
-            return;
-          }
-          resources.add(texture);
-          texture.anisotropy = 2;
-          if (strip) texture.wrapT = RepeatWrapping;
-          else texture.flipY = false;
-          if (channel === 'map') {
-            texture.colorSpace = SRGBColorSpace;
-            material.color.set(0xffffff);
-          }
-          if (channel === 'roughnessMap') {
-            material.roughness = 1;
-            material.aoMap = texture;
-            if (!strip) {
-              material.metalness = 1;
-              material.metalnessMap = texture;
+        (image) =>
+          void prepareRuralTexture(image, strip, (texture) => {
+            if (disposed) {
+              texture.dispose();
+              return;
             }
-          }
-          material[channel] = texture;
-          material.needsUpdate = true;
-        },
+            resources.add(texture);
+            texture.anisotropy = 2;
+            if (strip) texture.wrapT = RepeatWrapping;
+            if (channel === 'map') {
+              texture.colorSpace = SRGBColorSpace;
+              material.color.set(0xffffff);
+            }
+            if (channel === 'roughnessMap') {
+              material.roughness = 1;
+              material.aoMap = texture;
+              if (!strip) {
+                material.metalness = 1;
+                material.metalnessMap = texture;
+              }
+            }
+            material[channel] = texture;
+            material.needsUpdate = true;
+          }),
       );
     }
     if (name !== 'lane') apply('map', 'color');

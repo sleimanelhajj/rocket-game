@@ -1,5 +1,6 @@
 import { BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Scene, Vector3 } from 'three/webgpu';
 import { DEFAULT_CAREER } from '@/config/career';
+import { TARGETS } from '@/config/target-course';
 import { EFFECTS_TIERS } from '@/config/effects';
 import { createRocketEffects } from '@/render/effects/rocket-effects';
 import { aftermathDuration, createReplayImpact } from './replay-impact';
@@ -16,6 +17,23 @@ const strike = {
   ageS: 2,
 };
 const eye = new Vector3(8, 7, 20);
+
+it('reports the secondary flash on its visual frame and clears it on rewind', () => {
+  const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium);
+  const replay = createReplayImpact(fx, []);
+  const hit = { ...TARGETS.find((t) => t.model === 'Tank')!, x: 8, y: 3, z: -4, range: 40 };
+  const frame = (age: number | null) => {
+    replay.update(age, { ...strike, hit }, 754, eye, vi.fn());
+    return replay.propBurst;
+  };
+  expect(frame(0)).toBe(false);
+  expect(frame(0.25)).toBe(false);
+  expect(frame(0.31)).toBe(true);
+  expect(frame(0.32)).toBe(false);
+  expect(frame(0.31)).toBe(true);
+  expect(frame(null)).toBe(false);
+  fx.dispose();
+});
 
 it('holds the strike without inventing an explosion when the flight leaves the map', () => {
   const causes = ['ground', 'water', 'shockwave', 'shield', 'outOfBounds'] as const;

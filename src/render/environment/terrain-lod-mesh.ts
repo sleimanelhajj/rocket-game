@@ -22,7 +22,7 @@ export interface TerrainLod {
   /** Whole field including unloaded chunks, never below sea level. */
   readonly maxHeightM: number;
   /** Select the active field. The next update attaches only its meshes. */
-  setField(field: Heightfield): void;
+  setField(field: Heightfield, streaming?: boolean): void;
   setCraters(craters: readonly Crater[]): void;
   update(focus: FocusPoint, clipRadiusM: number): void;
   /** Texture/detail change invalidates both caches and disposes the old material. */
@@ -73,6 +73,7 @@ export function createTerrainLod(
   initialFocus: FocusPoint,
   cfg: TerrainLodConfig = TERRAIN_LOD_CONFIG,
   progressive = false,
+  initialCourse = false,
 ): TerrainLod {
   const group = new Group();
   group.name = 'terrain';
@@ -81,10 +82,10 @@ export function createTerrainLod(
     overview?.dispose();
     overview = undefined;
   }
-  const prepare = (field: Heightfield) => {
+  const prepare = (field: Heightfield, streaming: boolean) => {
     // Group four course tiles per draw without changing the underlying 40 m grid.
     const layout =
-      progressive && field !== hf
+      progressive && streaming
         ? { ...cfg, chunkCells: field.cellsPerSide % 20 === 0 ? 20 : 10, strides: [1, 2, 5, 10] }
         : cfg;
     const bounds = buildTerrainChunks(field, layout, seaLevelM);
@@ -102,6 +103,7 @@ export function createTerrainLod(
     for (const s of chunks) grid[s.chunk.cj * side + s.chunk.ci] = s;
     return {
       field,
+      streaming,
       chunks,
       grid,
       side,
@@ -111,9 +113,9 @@ export function createTerrainLod(
       craters: new Map<ChunkState, Crater[]>(),
     };
   };
-  const play = prepare(hf);
-  let course: typeof play | undefined;
-  let active = play;
+  const initial = prepare(hf, initialCourse);
+  let alternate: typeof initial | undefined;
+  let active = initial;
   let refill = true;
   let settled = false;
   const previous = { x: 0, y: 0, z: 0, radius: 0 };
@@ -168,7 +170,7 @@ export function createTerrainLod(
     previous.y = y;
     previous.z = z;
     previous.radius = radius;
-    const streaming = active !== play;
+    const { streaming } = active;
     if (streaming) {
       for (const s of active.live) {
         if (distanceToChunk(s.chunk, x, y, z) <= radius + cfg.evictionM) continue;
@@ -236,13 +238,14 @@ export function createTerrainLod(
 
   function clearCaches() {
     closeOverview();
-    for (const set of [play, course]) {
+    for (const set of [initial, alternate]) {
       set?.live.forEach(release);
       set?.live.clear();
     }
   }
 
-  update(initialFocus, Infinity);
+  // The campaign waits for the first camera radius instead of surveying the whole grid.
+  if (!initialCourse) update(initialFocus, Infinity);
   return {
     group,
     get maxHeightM() {
@@ -291,17 +294,17 @@ export function createTerrainLod(
       }
       active.craters = next;
     },
-    setField(next) {
+    setField(next, streaming = true) {
       if (next === active.field) return;
       closeOverview();
       group.clear();
-      if (next === play.field) active = play;
+      if (next === initial.field) active = initial;
       else {
-        if (course?.field !== next) {
-          course?.live.forEach(release);
-          course = prepare(next);
+        if (alternate?.field !== next) {
+          alternate?.live.forEach(release);
+          alternate = prepare(next, streaming);
         }
-        active = course;
+        active = alternate;
       }
       refill = true;
     },
@@ -314,7 +317,7 @@ export function createTerrainLod(
       refill = true;
     },
     refreshSurface() {
-      for (const set of [play, course]) {
+      for (const set of [initial, alternate]) {
         if (set) for (const s of set.live) s.dirty = s.cache.size !== 0;
       }
       settled = false;

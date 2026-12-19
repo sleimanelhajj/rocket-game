@@ -3,11 +3,15 @@
 | Field | Value |
 |---|---|
 | Status | implemented |
-| Owner files | `scripts/build-runtime-assets.mjs`, `assets/runtime/models/course-01.glb`, `src/render/environment/packed-model.test.ts`, `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/loading.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts` |
+| Owner files | `scripts/build-runtime-assets.mjs`, `assets/runtime/models/course-01.glb`, `src/render/environment/packed-model.test.ts`, `scripts/runtime-delivery.ts`, `vite.config.ts`, `src/core/runtime-assets.ts`, `src/core/packed-asset.ts`, `src/config/graphics.ts`, `src/render/environment/scatter-placement.ts`, `src/render/environment/terrain-atlas.ts`, `src/render/environment/packed-model.ts`, `src/game/app.ts`, `src/game/loading.jpg`, `src/main.css`, `src/core/runtime-delivery.test.ts`, `index.html`, `src/game/{intro,mission-media.test,campaign-flight.test}.ts`, `src/render/environment/{scenery-impact,fracture-warmup.test,rural-texture,rural-texture.test}.ts` |
 
 ## Behaviour
 
-- Show a locally recorded campaign frame during shader preparation. Reuse the landscape cover documented in the [release review](release-review.md) and [asset register](../../assets/CREDITS.md).
+### Loading and impact measurements · verified locally
+
+Measure the same local production first visit and landmark contacts in a fresh Chrome profile per flight before and after. Keep the default input path, 1152 × 720 window, same GPU, browser, preset and scene. Log time to first launch controls after skipping the story and separate it from playing the story. Record impact frame gaps and outliers including the initial contact. Avoid starting optional physics, large buffers or redundant world setup on the path to the first interactive menu. Preserve cinematic timings, difficulty, visual settings, terrain collision and saved damage. Protect the analytic fallback, cancellation and replay. Do not run low-end device tests in this pass.
+
+- Render the first splash directly with the campaign fleet and a matching alpine setting. The JPEG must be under 200,000 bytes. Do not decode optional rigid-body physics at scene construction. Schedule one heavy background job through the existing details queue. Preserve the analytic debris fallback if priority work delays it.
 
 - Keep the production folder below 50,000,000 bytes. Resolve assets relative to the HTML. Emit only the Medium texture derivative where available, then High or the original. Ship binary geometry and fallback height data once in gzip form. Retry failed packs once and support missing native gzip with Three's bundled decoder. Preserve source exports for development.
 - On first launch select Low for touch, up to four logical processors or up to 4 GiB reported memory. Select Medium for five or six processors, otherwise High. Ignore missing hints and respect saved settings.
@@ -18,6 +22,28 @@
 - Include the runtime dependency notices in the distribution root. Track shipped media and source records in [the campaign register](../../assets/CREDITS.md).
 
 - During flight defer new optional terrain readbacks and civilian geometry jobs. Keep pending target models, effect sheets and other refinements moving. Resume on the pad or after the impact presentation.
+
+## Desktop release measurements
+
+On the same desktop, use headless Chrome 159 at 1152 × 720 and a fresh local profile for each production run. Compare the previous standalone build with the release branch, before the radio picture hold change. Record wall-clock times from navigation and frame intervals with requestAnimationFrame. The impact window starts 150 ms before the impact HUD and ends three seconds after. A long interval is at least 50 ms. These are browser frame intervals, including CPU and scheduling delays. They cannot isolate GPU execution.
+
+| First visit, opening and flyover skipped, three interleaved pairs | Previous median | Release median |
+|---|---:|---:|
+| Play available | 1,642 ms | 609 ms |
+| Pad controls available | 2,530 ms | 2,692 ms |
+| Encoded resources completed by the pad | 8.57 MB | 3.81 MB |
+| Worst first-flight frame | 215 ms | 194 ms |
+| Worst opening impact frame | 69 ms | 18 ms |
+| 95th percentile opening impact frame | 6 ms | 6 ms |
+| Long intervals per opening impact | 1 | 0 |
+
+Play samples were 1,708 / 1,606 / 1,642 ms and 609 / 665 / 535 ms. The corresponding worst impact gaps were 69 / 64 / 87 ms and 19 / 18 / 18 ms. Skipping immediately still exposes first-flight stalls up to 233 ms. It delayed the median pad by 162 ms. Film cancellation affects completed resource counts.
+
+With the full opening and flyover in one pair, Play arrived at 1.506 → 0.529 s, film playback at 2.11 → 1.00 s and the pad at 22.209 → 21.065 s. The first-flight peak was 26 → 28 ms and impact peak 51 → 14 ms. Completed resources were 22,225,659 → 21,909,523 bytes. Measure hosted traffic separately.
+
+For returning missions, restore separate career checkpoints on Medium at 100% resolution with adaptive scaling off. Bracken HQ peaks were 32 / 33 → 31 / 21 ms and 95th percentiles 7 / 9 → 7 / 7 ms. The airfield pair regressed from 27 to 33 ms peak and 8 to 15 ms at the 95th percentile. None of these contacts exceeded 50 ms. More airfield repetitions and profiling the immediate skip path are the remaining priorities. No low-end devices were tested.
+
+The [startup hints](runtime-preload.md), [streaming work](loading-stalls.md) and smaller 120,673-byte splash (formerly 437,833) let Play overlap pad preparation. Optional physics preparation and village texture delivery share the background work budget. [City fragments](city-view.md) reuse layouts and geometry. The ten-lot CPU probe measured 128.91 → 11.05 ms for first setup and 146.42 → 20.24 ms for rebuilding saved rubble, at up to 23.2 MiB of cached buffers in that probe.
 
 ## Earlier production sample
 
@@ -32,7 +58,7 @@ Owner files also include scripts/pack-terrain.py, src/render/environment/{terrai
 
 
 ## First launch readiness
-Prepare the campaign pad and course before shader compilation. Show Play and the locked Sandbox for a fresh player. Keep flight input disabled during the [opening](opening-film.md), which is fetched on Play only when the film is due. Allow Escape to skip the intro. A returning player can continue to use the menu during warmup. Owner files include src/game/intro.ts, src/game/player-input.ts and src/game/app.ts.
+Prepare the campaign pad and course before shader compilation. Show Play and the locked Sandbox for a fresh player before shader warmup. Overlap that warmup with the film when the player clicks early. Keep flight input disabled during the [opening](opening-film.md), which is fetched on Play only when the film is due. Allow Escape to skip the intro. A returning player can continue to use the menu during warmup. Owner files include src/game/intro.ts, src/game/player-input.ts and src/game/app.ts.
 
 
 The introductory video and Skip button mount alongside the loading panel above it. The fixed game container creates its own stacking context. Never nest the video there. Restore the loading layer on skip if initial preparation is still pending.
@@ -85,6 +111,8 @@ Counter checks also found one lane texture load instead of three, zero hidden di
 After the Blender export, run `node scripts/build-runtime-assets.mjs . --course-only` from the repository. The course has vertex colours and no embedded images. Use the installed meshoptimizer for this single export. Leave all texture files and unrelated model inputs unchanged. Compare every exported root, attribute and index with the runtime kit in `packed-model.test.ts` before building. The runway extension and maintenance building must both be present in the production pack.
 
 ## Changelog
+
+- 2026-12-19 — Measured menu, pad, flight and impact frame intervals separately. Documented the remaining immediate-skip and airfield costs.
 
 - 2026-12-19 — Rebuilt the runtime course only. Verified eleven roots against the Blender source. The 1,423,856-byte GLB is 515,310 bytes in its runtime pack.
 

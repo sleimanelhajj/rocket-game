@@ -4,10 +4,21 @@ import type { IslandWorld } from '@/sim/world/island-world';
 
 const TIMEOUT_MS = 5000;
 
-async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: IslandWorld) {
+type Terrain = IslandWorld | Promise<IslandWorld>;
+
+async function loadHeights(terrain: Terrain) {
   const worker = new Worker(new URL('./distance-relief.worker.ts', import.meta.url), { type: 'module' });
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
+    // Fetch the worker module while the contact stream is still decoding.
+    let failed = false;
+    worker.onerror = (event) => {
+      event.preventDefault();
+      failed = true;
+    };
+    const { heightfield, launchPad, seaLevel, seed, masks } =
+      terrain instanceof Promise ? await terrain : terrain;
+    if (failed) return undefined;
     return await new Promise<Float32Array>((resolve, reject) => {
       timeout = setTimeout(() => reject(new Error('Terrain worker timed out')), TIMEOUT_MS);
       worker.onerror = (event) => {
@@ -36,7 +47,7 @@ async function loadHeights({ heightfield, launchPad, seaLevel, seed, masks }: Is
 }
 
 /** Missing or failed worker jobs use the synchronous generator. Spec: terrain-authoring.md §2.1. */
-export async function loadDistanceWorld(world: IslandWorld): Promise<IslandWorld> {
+export async function loadDistanceWorld(world: Terrain): Promise<IslandWorld> {
   const heights = await loadHeights(world).catch(() => undefined);
-  return createDistanceWorld(world, heights);
+  return createDistanceWorld(await world, heights);
 }

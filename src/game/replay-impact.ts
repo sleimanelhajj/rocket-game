@@ -24,6 +24,7 @@ export function aftermathDuration(cause: Contact['cause']): number {
 
 export function createReplayImpact(fx: RocketEffects, districts: readonly District[]) {
   let previous: number | null = null;
+  let propBurst = false;
   const off = {
     engineOn: false,
     throttle: 0,
@@ -34,6 +35,7 @@ export function createReplayImpact(fx: RocketEffects, districts: readonly Distri
 
   function reset() {
     previous = null;
+    propBurst = false;
     fx.reset();
     for (const district of districts) district.reset();
   }
@@ -57,6 +59,9 @@ export function createReplayImpact(fx: RocketEffects, districts: readonly Distri
 
   return {
     reset,
+    get propBurst() {
+      return propBurst;
+    },
     live: (run: Contact) => ignite(run),
     update(
       age: number | null,
@@ -73,7 +78,7 @@ export function createReplayImpact(fx: RocketEffects, districts: readonly Distri
       if (first) ignite(run, seed);
       const dt = age - (previous ?? 0);
       previous = age;
-      fx.update(off, dt, eye);
+      propBurst = fx.update(off, dt, eye);
       drawSites(dt, true);
       return first;
     },

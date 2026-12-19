@@ -71,6 +71,18 @@ describe('SettingsScreen', () => {
     expect(settings.value.graphicsOverrides).toEqual({ renderScale: 1 });
   });
 
+  it('suggests a lower preset without writing settings and hides it when selected', () => {
+    const cpu = vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(6);
+    onTestFinished(() => cpu.mockRestore());
+    const { settings, onChange } = setup({ graphicsQuality: 'high' });
+    expect(screen.getByText(/for smoother play on this device, try medium/i)).toBeTruthy();
+    expect(settings.value.graphicsQuality).toBe('high');
+    expect(onChange).not.toHaveBeenCalled();
+    const preset = screen.getByRole('radiogroup', { name: /graphics preset/i });
+    fireEvent.click(within(preset).getByRole('radio', { name: 'Medium' }));
+    expect(screen.queryByText(/for smoother play/i)).toBeNull();
+  });
+
   it('changes graphics quality', () => {
     const { onChange, settings } = setup();
     const preset = screen.getByRole('radiogroup', { name: /graphics preset/i });

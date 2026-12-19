@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { Plugin } from 'vite';
+import type { HtmlTagDescriptor, IndexHtmlTransformContext, Plugin } from 'vite';
 import type { AssetManifest } from '../src/core/runtime-assets';
 
 /** Preserve the installed software notices alongside the minified JS. */
@@ -37,6 +37,42 @@ const preload = [
   'models/launcher-01.glb.pack',
 ];
 const models = ['campaign-fleet', 'launcher-01', 'range-apron', 'civilian-01', 'course-01', 'city', 'scout'];
+
+/** Hint the one import required by boot(). Vite still applies CSS and handles import failures. */
+export function criticalPreloads(html: string, { bundle, chunk }: IndexHtmlTransformContext, base: string) {
+  const tags: HtmlTagDescriptor[] = [];
+  if (!bundle || !chunk) return tags;
+  // The dynamic app can import Vite helpers from the existing landing script.
+  const seen = new Set([chunk.fileName]);
+  function hint(file: string, style = false) {
+    const href = base + file;
+    if (seen.has(file)) return false;
+    seen.add(file);
+    if (!html.includes(`href="${href}"`) && !html.includes(`href='${href}'`)) {
+      tags.push({
+        tag: 'link',
+        attrs: {
+          href,
+          crossorigin: 'anonymous',
+          ...(style ? { rel: 'preload', as: 'style' } : { rel: 'modulepreload' }),
+        },
+        injectTo: 'head',
+      });
+    }
+    return true;
+  }
+  function visit(file: string) {
+    const item = bundle![file];
+    if (item?.type !== 'chunk' || !hint(file)) return;
+    for (const dep of item.imports) visit(dep);
+    for (const css of item.viteMetadata?.importedCss ?? []) hint(css, true);
+  }
+  for (const file of chunk.dynamicImports) {
+    const item = bundle[file];
+    if (item?.type === 'chunk' && item.facadeModuleId?.endsWith('/src/game/app.ts')) visit(file);
+  }
+  return tags;
+}
 
 // A file's digest precedes its directory so existing capture tools can identify streamed layers by name.
 export function runtimeDelivery(): Plugin {
@@ -104,9 +140,9 @@ export function runtimeDelivery(): Plugin {
       if (files.size) this.emitFile({ type: 'asset', fileName: 'NOTICE.txt', source: runtimeNotices() });
       for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source });
     },
-    transformIndexHtml() {
+    transformIndexHtml(html, ctx) {
       if (!files.size) return;
-      return preload.map((key) => ({
+      const assets = preload.map((key) => ({
         tag: 'link',
         attrs: {
           rel: 'preload',
@@ -117,6 +153,7 @@ export function runtimeDelivery(): Plugin {
         },
         injectTo: 'head' as const,
       }));
+      return [...criticalPreloads(html, ctx, base), ...assets];
     },
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {

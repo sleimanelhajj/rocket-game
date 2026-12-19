@@ -26,6 +26,8 @@ import { roadGeometry, roadMaterial } from './road-surface';
 const SURFACE_Y = 0.12;
 const SIGN_LIFT = 0.04;
 const VISIBILITY_M = 2200;
+const COLUMN_REACTION_MPS = 200;
+const COLUMN_ORIGIN_SCALE = 1 / 24; // Keep the farthest reaction inside the tank mesh.
 const NONE: readonly number[] = [];
 
 function paintedSurface(positions: number[], colours: number[], indices: number[]) {
@@ -357,7 +359,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
             t.model === 'Hangar',
             t.model === 'Headquarters',
             structure || site.sequence ? 'course' : 'vehicle',
-            true,
+            t.id !== 42, // Sample the column analytically, including direct replay seeks.
             site.sequence,
           ));
           let batch = task.next();
@@ -398,10 +400,15 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
             breakup = site.repeat;
           }
           prop.geometry = breakup.geometry;
+          // The five tanks share one clear. Use the resolved tank pose, even for splash
+          // hits. Round away the sub-tick travel between collision and rendering.
+          const columnGap = t.id === 42 && struck && hit ? Math.round(hit.z - pose.z) : 0;
+          const delay = structure ? 0 : style.delay + Math.abs(columnGap) / COLUMN_REACTION_MPS;
+          const vehicleZ = columnGap * COLUMN_ORIGIN_SCALE;
           breakup.update(
-            struck || adjacent ? Math.max(0, age - (structure ? 0 : style.delay)) : Infinity,
+            struck || adjacent ? Math.max(0, age - delay) : Infinity,
             base ? focus.x - t.x : moving ? 0 : struck ? contactX : adjacent ? focus.x - pose.x : 0,
-            base ? focus.z - t.z : moving ? 0 : struck ? contactZ : adjacent ? focus.z - pose.z : 0,
+            base ? focus.z - t.z : moving ? vehicleZ : struck ? contactZ : adjacent ? focus.z - pose.z : 0,
             power,
             damageRadius || 10,
             cleared && !struck && !adjacent ? 0 : focus.y - pose.y,

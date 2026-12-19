@@ -1,6 +1,6 @@
 # Replay impact
 
-Status — implemented and tested locally
+Status — implemented and tested locally, including secondary flash and spatial replay audio
 
 Owners — `src/game/{app,flight-presentation,replay-impact}.ts`, `src/render/camera/{replay-impact,signature-impact,signature-impact.test}.ts`, `src/render/effects/{rocket-effects,ground-impact}.ts`, `src/render/environment/tree-clearance.ts`, `src/ui/hud/flight-options.css` and corresponding tests. See [flight presentation](flight-presentation.md) and [effects](rocket-effects.md).
 
@@ -8,7 +8,7 @@ Run the recorded scene through contact, then show six seconds of ground effects 
 
 Reset transient geometry on rewind and exit. Restore the settled world on exit. Playback must have no path to score, damage persistence or mission events. Use the completed run even if the player has since bought an upgrade.
 
-Replay the [approach sound](approach-sound.md) and play one impact and applicable building collapse on continuous playback across contact. Silence on pause, discontinuity, hidden document or exit. Recreate the [defence flyby](base-defence-view.md) from the recorded cues. Both ordinary interceptions and the shield produce an aerial burst, never ground rubble.
+Replay the [approach sound](approach-sound.md) and play one impact and applicable building collapse on continuous playback across contact. Forward the secondary flash from the effect clock to [flight audio](run-audio.md) for a single spatial debris sound. Track the replay camera for debris and collapse. Silence on pause, discontinuity, hidden document or exit. Recreate the [defence flyby](base-defence-view.md) from the recorded cues. Both ordinary interceptions and the shield produce an aerial burst, never ground rubble.
 
 ## Framing
 
@@ -27,6 +27,8 @@ Chase looks along the incoming horizontal velocity. Profile looks from the side.
 Derive every pose from replay time and the recorded inputs so that seeking and changing camera angles need no prior frames. Check framing, terrain clearance and seeking with `node node_modules/vitest/vitest.mjs run src/render/camera/replay-impact.test.ts`.
 
 ## Changelog
+
+- Forwarded the effect clock's secondary flash to the replay mixer. Verified the flash on forward playback and reconstruction, and reset it on rewind. Audio routing lives in `src/game/run-audio.ts` and `src/game/run-audio-mixer.ts`.
 
 - 2026-12-19 — Held each direct landmark hit for 0.75 s in Chase. Preserved alternate camera choices, preflight damage and blackout timing.
 

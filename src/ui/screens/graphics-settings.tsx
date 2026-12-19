@@ -6,6 +6,7 @@ import {
   GRAPHICS_OPTION_VALUES,
   resolveGraphics,
   sanitizeGraphicsOverrides,
+  suggestLowerPreset,
   type GraphicsOptionKey,
   type GraphicsOptions,
   type GraphicsOverrides,
@@ -48,6 +49,12 @@ export interface GraphicsSettingsProps {
 
 export function GraphicsSettings({ tier, overrides, onChange }: GraphicsSettingsProps) {
   const g = resolveGraphics(tier, overrides);
+  const suggested = suggestLowerPreset(tier, {
+    coarsePointer: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+  });
+  const recommendation = PRESET_OPTIONS.find((option) => option.value === suggested);
   const setOption = <K extends GraphicsOptionKey>(key: K, value: GraphicsOptions[K]): void =>
     onChange({ graphicsOverrides: sanitizeGraphicsOverrides(tier, { ...overrides, [key]: value }) });
 
@@ -59,6 +66,7 @@ export function GraphicsSettings({ tier, overrides, onChange }: GraphicsSettings
         value={tier}
         onChange={(graphicsQuality) => onChange({ graphicsQuality, graphicsOverrides: {} })}
       />
+      {recommendation && <small>For smoother play on this device, try {recommendation.label}.</small>}
       {TOGGLE_ROWS.map(({ key, label }) => (
         <Toggle key={key} label={label} checked={g[key]} onChange={(v) => setOption(key, v)} />
       ))}

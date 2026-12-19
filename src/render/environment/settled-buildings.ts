@@ -2,7 +2,8 @@
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three/webgpu';
 import { buildingKey, type DamageMap, type BuildingDamage } from '@/sim/world/building-damage';
 import { rubbleLayer } from './rubble-layer';
-import { prepareBreakup, SETTLED } from './building-breakup';
+import { SETTLED } from './building-breakup';
+import { sceneryBreakup } from './city-fractures';
 
 interface Lot {
   key: string;
@@ -94,11 +95,9 @@ export function settledBuildings(parent: Group) {
         .applyMatrix4(intact.clone().invert());
       // Distant facades retain the building silhouette without every window frame.
       const source = (saved.full && simple) || close;
-      const task = prepareBreakup(source.geometry, false, false, 'civilian', false);
-      let result = task.next();
-      while (!result.done) result = task.next();
-      result.value.update(SETTLED, local.x, local.z, saved.power, saved.radius, local.y, saved.full);
-      const geometry = result.value.geometry;
+      const result = sceneryBreakup(source.geometry, false)!;
+      result.update(SETTLED, local.x, local.z, saved.power, saved.radius, local.y, saved.full);
+      const geometry = result.geometry;
       geometry.computeBoundingSphere();
       const rubble = new InstancedMesh(geometry, source.material, 1);
       rubble.name = 'Settled masonry';

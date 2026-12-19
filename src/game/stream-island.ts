@@ -1,6 +1,7 @@
 import { createWorldFromHeightmap, parseHeightmapAsset, type HeightmapMeta, type IslandWorld } from '@/sim';
 import { loadTerrainWorld } from './load-terrain';
 import { assetUrl } from '@/core/runtime-assets';
+import type { createStartupDownloads } from './startup-downloads';
 
 const island = '/assets/terrain/island-01-';
 const radii = [-1, 80, 220, 420, Infinity] as const;
@@ -55,10 +56,10 @@ async function inflate(file: Response) {
   return new Uint8Array(await new Response(raw).arrayBuffer());
 }
 
-export async function loadIsland(request: (url: string) => Promise<Response>) {
+export async function loadIsland({ request, stream }: ReturnType<typeof createStartupDownloads>) {
   if (typeof DecompressionStream !== 'undefined') {
     try {
-      const world = unpackContact(await inflate(await request(island + 'contact.gzbin')));
+      const world = unpackContact(await stream(island + 'contact.gzbin', inflate));
       return { world, streamed: true };
     } catch (error) {
       console.warn('Using original island files', error);

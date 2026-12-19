@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseBurstFor } from '@/config/effects';
 import { TARGETS, type CourseTarget } from '@/config/target-course';
 import { DEFAULT_CAREER } from '@/config/career';
-import { courseSplash, targetPose } from '@/sim/world/target-course';
+import { coursePieces, courseSplash, targetPose } from '@/sim/world/target-course';
 import { attachTruckRoutes } from '@/sim/world/course-roads';
 import { damageAfter, NO_DAMAGE, readDamage } from '@/sim/world/building-damage';
 import { createCourseView } from './course-view';
@@ -742,6 +742,41 @@ it('shows temporary damage at a second objective without clearing it, including 
   expect(truck.geometry).toBe(intact);
   expect(truck.visible).toBe(true);
   view.dispose();
+});
+
+it.each([2, 4])('spreads column breakup from tank index %i and repeats it after a seek', async (index) => {
+  const gltf = await asset();
+  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+  const scene = new Scene();
+  const column = targets.find((t) => t.id === 42)!;
+  const view = createCourseView(scene, [column]);
+  onTestFinished(() => view.dispose());
+  const time = 6;
+  const tank = coursePieces([column])[index]!;
+  const hit = { ...tank, ...targetPose(tank, time) };
+  const restore = () => view.update(true, hit, time, null, [28]);
+  restore();
+  await Promise.resolve();
+  const tanks = scene.getObjectsByProperty('name', 'course-prop-42') as Mesh[];
+  const positions = () => tanks.map((m) => m.geometry.getAttribute('position').array);
+  const snapshot = () => positions().map((p) => p.slice());
+  const advance = (dt: number) => view.update(true, hit, time, hit, [28], dt, 12, 1);
+  advance(0);
+  const initial = snapshot();
+  const changed = () => positions().map((p, i) => p.some((x, j) => x !== initial[i]![j]));
+  const delay = courseBurstFor('Tank').delay;
+  advance(delay + 0.1);
+  expect(changed()).toEqual(tanks.map((_, i) => i === index));
+  advance(0.16);
+  expect(changed()).toEqual(tanks.map((_, i) => Math.abs(i - index) <= 1));
+  const early = snapshot();
+  if (index === 2) expect(early[1]!.some((x, j) => x !== early[3]![j])).toBe(true);
+  advance(0.6);
+  expect(changed()).toEqual([true, true, true, true, true]);
+  restore();
+  advance(delay + 0.26);
+  advance(0);
+  expect(positions().every((p, i) => p.every((x, j) => x === early[i]![j]))).toBe(true);
 });
 
 it('only sends out the five-tank column once Stonecross falls', async () => {
