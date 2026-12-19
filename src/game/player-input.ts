@@ -7,7 +7,7 @@ import type { UiStore } from './stores';
 import type { ControlState } from '@/core';
 
 export function createPlayerInput(
-  root: HTMLElement,
+  _root: HTMLElement,
   canvas: HTMLCanvasElement,
   ui: UiStore,
   settings: ReadonlySignal<Settings>,
@@ -18,26 +18,21 @@ export function createPlayerInput(
   let keyboard: KeyboardSource | undefined;
   let mouse: MouseSource | undefined;
   let manager: InputManager | undefined;
-  let touch: TouchSource | undefined;
-  let throttle = CONTROLS_CONFIG.initialThrottle;
   const stop = effect(() => {
     if (ready?.value === false || ui.screen.value !== 'flight') return;
     const s = settings.value;
-    touch = new TouchSource(root);
+    const touch = new TouchSource(canvas, { onPad });
     mouse = new MouseSource(canvas, {
       onPad,
       steer: s.steering === 'mouse',
       wheelRoll: s.mouseWheelRoll,
       sensitivity: s.mouseSensitivity,
-      repeat: s.throttleMode === 'hold',
     });
-    // Mouse holds generate timed steps. The touch slider always supplies an absolute value.
     manager = new InputManager([touch, mouse], {
       settings: {
         invertY: s.invertY,
         pitchSensitivity: s.pitchSensitivity,
         yawSensitivity: s.yawSensitivity,
-        throttleMode: 'steps',
       },
     });
     if (s.steering === 'wasd') {
@@ -46,11 +41,9 @@ export function createPlayerInput(
     }
     if (s.gyroEnabled && window.matchMedia?.('(pointer: coarse)').matches)
       manager.add(new GyroSource(window, { ...CONTROLS_CONFIG.gyro, enabled: true }));
-    manager.resetThrottle(throttle);
     return () => {
       manager?.dispose();
       manager = undefined;
-      touch = undefined;
       mouse = undefined;
       keyboard = undefined;
     };
@@ -58,17 +51,11 @@ export function createPlayerInput(
   return {
     sample(dt: number) {
       if (!manager) return null;
-      const controls = manager.sample(dt);
-      throttle = controls.throttle;
+      const controls = { ...manager.sample(dt), throttle: 1 };
       return (mouse?.steering || keyboard?.steering) && horizonControls
         ? horizonControls(controls)
         : controls;
     },
-    resetThrottle() {
-      throttle = CONTROLS_CONFIG.initialThrottle;
-      manager?.resetThrottle(throttle);
-    },
-    getVisual: () => touch?.getVisual() ?? { stick: null, throttleActive: false },
     dispose: stop,
   };
 }

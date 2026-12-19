@@ -2,9 +2,30 @@ import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { generateHeightfield, heightAtVertex, type Heightfield } from '@/sim/world/heightfield';
 import { TERRAIN_PALETTE } from '../materials/palette';
 import { buildTerrainGeometryData, classifyTerrainFace } from './terrain-geometry';
+import { createTerrainGeometry } from './terrain-mesh';
 
 const style = ENVIRONMENT_CONFIG.style;
 const hf = generateHeightfield(ENVIRONMENT_CONFIG, ENVIRONMENT_CONFIG.seed);
+
+it('shares Low vertices and preserves their normals and colours across LOD and skirts', () => {
+  const region = { i0: 10, j0: 10, cells: 4 };
+  const fine = createTerrainGeometry(hf, ENVIRONMENT_CONFIG, 1, region, 7);
+  const coarse = createTerrainGeometry(hf, ENVIRONMENT_CONFIG, 2, region, 7);
+  expect(fine.index?.count).toBe((16 + 16) * 6);
+  expect(fine.getAttribute('position').count).toBe(25 + 16);
+  expect(fine.hasAttribute('splat')).toBe(false);
+  expect(fine.hasAttribute('drainage')).toBe(false);
+  for (const name of ['color', 'normal']) {
+    const a = fine.getAttribute(name).array;
+    const b = coarse.getAttribute(name).array;
+    // Centre of each grid, then first perimeter vertex and its skirt copy.
+    expect(a.slice(36, 39)).toEqual(b.slice(12, 15));
+    expect(a.slice(0, 3)).toEqual(a.slice(75, 78));
+  }
+  fine.dispose();
+  coarse.dispose();
+});
+
 const build = (field: Heightfield, stride: number) =>
   buildTerrainGeometryData(field, {
     stride,

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { DEFAULT_CAREER } from '@/config/career';
-import type { UnitSystem } from '@/config/settings-defaults';
+import { DEFAULT_SETTINGS, type UnitSystem } from '@/config/settings-defaults';
 import type { CareerView } from '@/ui/app-shell/types';
 import { emptyCourseView } from '../course-view.fixture';
 import { Hud } from './hud';
@@ -88,7 +88,7 @@ describe('Distance Run practice HUD', () => {
     expect(meter.getAttribute('aria-valuenow')).toBe('100');
     expect(meter.getAttribute('aria-valuetext')).toBe('∞');
     expect(screen.queryByText('FUEL CRITICAL')).toBeNull();
-    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
+    expect(screen.queryByText('SPEED HOLD')).toBeNull();
     expect(readout('This flight')).toContain('2,576 m');
     act(() => {
       hud.phase.value = 'crashed';
@@ -128,7 +128,7 @@ describe('Hud', () => {
     expect(readout('Altitude')).toContain('m');
     expect(readout('G-load')).toContain('2.0');
     expect(screen.getByRole('meter', { name: 'Fuel' }).getAttribute('aria-valuenow')).toBe('50');
-    expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('75');
+    expect(screen.queryByRole('meter', { name: 'Throttle' })).toBeNull();
     expect(screen.getByText('CRUISE')).toBeTruthy();
   });
 
@@ -219,4 +219,27 @@ describe('Hud', () => {
     expect(onPause).toHaveBeenCalled();
     expect(screen.getByTestId('touch')).toBeTruthy();
   });
+});
+
+it('offers text-only steering on mobile with no additional buttons', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  try {
+    const { container } = render(
+      <Hud
+        active
+        settings={{ ...DEFAULT_SETTINGS, gyroEnabled: false }}
+        career={makeCareer()}
+        hud={makeHud()}
+        units={signal<UnitSystem>('metric')}
+        showFps={signal(false)}
+        onPause={() => undefined}
+      />,
+    );
+    expect(screen.getByText('Drag anywhere to steer')).toBeTruthy();
+    expect(container.querySelector('.touch, .touch__stick, .touch__throttle')).toBeNull();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByRole('button', { name: /steer|throttle|thrust|launch/i })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

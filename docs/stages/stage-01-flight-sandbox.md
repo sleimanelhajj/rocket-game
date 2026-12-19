@@ -13,7 +13,10 @@ Distance Run is the playable campaign. Practice uses reversible settings in its 
 | Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
 | 20 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
-| Preview, fuel coaching and finale | [Island offensive](../specs/island-offensive.md) | src/game/{arc-session,fuel-coach}.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
+| Regions, flight guidance and impact comparison | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/{flight-guidance.ts,impact-comparison.tsx} |
+| Persistent terrain deformation | [Impact craters](../specs/impact-craters.md) | src/sim/world/craters.ts, src/render/environment/{crater-geometry,terrain-lod-mesh}.ts, src/game/arc-session.ts |
+| Daily flights and destruction sandbox | [Play modes](../specs/play-modes.md) | src/config/scenarios.ts, src/game/{arc-session,scenarios}.ts, src/ui/screens/play-modes.tsx |
+| Mission previews and finale | [Island offensive](../specs/island-offensive.md) | src/game/arc-session.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
 | Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
 | Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
 | Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
@@ -23,6 +26,16 @@ Distance Run is the playable campaign. Practice uses reversible settings in its 
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 2026-12-19 — Compact workshop and extra flights
+
+The shop shows prices, progress and a highlighted recommendation. Results include an automatic, matched pair of site views. The regular impact animation and camera still play first. Daily flights rotate five loaners at UTC midnight and record local bests separately. Career victory unlocks an isolated sandbox with all five vehicles and session damage. Low uses smooth terrain shading and textured ground with improved vegetation colours.
+
+### 2026-12-19 — Regional missions and persistent craters
+
+Campaign and practice use automatic power and open-canvas touch steering. Five regions group the 20 objectives. Two missions require direct hits and two protect nearby buildings. Workshop guidance replaces periodic fuel advice. Compare significant impacts in 3D from the same viewpoint. The latest 64 qualifying ground strikes form bowls that affect rendering and later flights. Practice keeps separate damage.
+
+The [pacing model](../specs/campaign-pacing.md) estimates 30.24 minutes without videos and 24.75 with eight. It credits hits at range and omits the extra mission checks. Human timing remains open.
 
 ### Island offensive
 

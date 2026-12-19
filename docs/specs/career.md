@@ -89,12 +89,12 @@ Set prices per vehicle so even flights that miss their target fund upgrades. Dis
 | Track | First price | Cap | Old levels 0, 1, 2, 3 become |
 |---|---:|---:|---|
 | Fuel | $10 | 40 | 0, 13, 27, 40 |
-| Propulsion | $15 | 40 | 0, 13, 27, 40 |
-| Controls | $20 | 40 | 0, 1, 14, 40 |
+| Propulsion | $11 | 40 | 0, 13, 27, 40 |
+| Controls | $14 | 40 | 0, 1, 14, 40 |
 | Structure | $600 | 2 | 0, 2, 2, 2 |
-| Income | $25 | 40 | 0, 10, 20, 40 |
-| Warhead | $20 | 40 | 0 |
-| Radius | $20 | 40 | 0 |
+| Income | $12 | 40 | 0, 10, 20, 40 |
+| Warhead | $15 | 40 | 0 |
+| Radius | $15 | 40 | 0 |
 
 | Vehicle index | Label | Entry cost | Fuel, Propulsion, Controls, Income cap | Structure cap | Warhead and Radius cap |
 |---:|---|---:|---:|---:|---:|
@@ -105,16 +105,16 @@ Set prices per vehicle so even flights that miss their target fund upgrades. Dis
 | 4 | Sarmat | $6,500 | 40 | 2 | 40 |
 
 Each vehicle adds eight levels to both impact tracks. Split each track's tier budget
-($160, $240, $800, $2,400, $4,800) evenly into whole dollars, adding one dollar to
+($120, $360, $800, $13,600, $13,600) evenly into whole dollars, adding one dollar to
 the last purchases for any remainder. Warhead adds 0.025× per level from 1× to 2×.
 Except for the [scout](scout.md), Radius starts at direct contact only and interpolates linearly between 0, 12, 30,
 65, 125 and 240 game metres at levels 0, 8, 16, 24, 32 and 40.
 
-For Fuel, Propulsion, Controls and Income, use the first price multiplied by 1, 3, 9, 18
-or 40 in successive bands of eight levels. Within a band, multiply by 1.05 for each level
+Keep Fuel, Propulsion, Controls and Income at their listed first prices for all eight starter levels.
+For later tiers use bases of $10, $15, $20 and $25 respectively, multiplied by 3, 6, 22 and 80 in successive bands of eight levels. Within each later band, multiply by 1.05 for each level
 already owned in that band. Round once to the nearest dollar. The two Structure purchases are
 the Mach 1 shield at $600, then a 7 G to 9 G limit increase at $3,000. Only the second
-raises the arcade limit. The 242 levels cost $67,861 combined, plus $10,100 for four vehicles. The optional $5,000 Nuclear upgrade is permanent in this career. It requires Warhead 40 on Sarmat and triples the equipped radius. See [Last Stand](last-stand.md) for the victory requirements.
+raises the arcade limit. The 242 levels cost $135,134 combined, plus $10,100 for four vehicles. The optional $5,000 Nuclear upgrade is permanent in this career. It requires Warhead 40 on Sarmat and triples the equipped radius. See [Last Stand](last-stand.md) for the victory requirements.
 
 Each whole metre pays 10 cents plus 1 cent per Income level, up to 50 cents. Round down
 once on the running total for this attempt. Compute in integer cents before conversion to
@@ -170,7 +170,7 @@ to the optional portal save adapter. Local play survives unavailable portal serv
 - [x] Check both pacing scenarios, all prices and the combined total.
 - [x] Verify progress with insufficient funds, exact cash, multiple options, a partial shop and full ownership.
 - [x] Runs of 30 m, 40 m and 30 m yield $10. Buying fuel leaves $0.
-      Later runs of 90 m and 120 m yield $21. Buying controls leaves $1.
+      Later runs of 90 m and 120 m yield $21. Buying controls leaves $7.
 - [x] Pay the same for a single distance report and many small reports. Preserve personal best.
 - [x] Verify each price, income level, purchase guard and maximum level.
 - [x] Reload after completion or purchase, recover malformed data and survive blocked storage.
@@ -178,6 +178,8 @@ to the optional portal save adapter. Local play survives unavailable portal serv
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- Reduced starter prices and moved more spending to the last two vehicles. The full garage costs $145,234 before the separate $5,000 finale purchase.
 
 - Repriced the five upgrade bands for a 12 km course. A full garage costs $77,961 before the separate $5,000 finale purchase.
 

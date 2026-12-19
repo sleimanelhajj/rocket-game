@@ -26,7 +26,7 @@ so the Blender island reads as real terrain from the air. Shape and collision ar
    - A small deterministic per-vertex jitter (`edgeNoise`) breaks up straight boundaries.
 4. **Normals:** smooth vertex normals from the heightfield gradient (realistic shading) instead of flat faceted faces.
 5. **Texture mapping:** world-space planar UVs (x, z) / `tileSizeM`. Rock also uses **triplanar** mapping so cliffs don't smear. A second, larger-scale sample (`macroScale`) is multiplied in to hide tiling repetition; its brightness is divided by the texture's own mean luma (measured once at load on the CPU, `texture-stats.ts`, tested; 0.5 if unreadable) so it varies around 1 and never darkens the ground overall. Each layer is multiplied by a `tint`.
-6. **Quality tiers:** `low` keeps the existing vertex-colour material (phones); `medium`/`high` use textures.
+6. **Quality tiers**. Low and the atlas fallback use the indexed grid with smooth normals. Bake sand, meadow, stone and snow weights into linear vertex colours, preserving skirt colours and the crater channel. Sample one local 128² mipmapped monochrome tile at 12 m for grain and 157 m for warmer, drier patches. Medium and above use the full texture set when available.
 7. **Fallback:** if any texture fails to load, the vertex-colour material is used and the game still starts.
 8. **Detail normals (phase 2, render only — collision never changes):** each layer has a CC0 OpenGL-convention normal map sampled with the same UVs as its colour. Tangent-space normals are unpacked to [−1, 1], their XY scaled by the layer's `normalStrength`, and combined with the smooth geometric normal by a **UDN blend** in world space (pure CPU mirror `blendDetailNormal`, tested):
    planar layers: `n = normalize(N + (t.x, 0, t.y))` (texture U = +X, V = +Z); rock: triplanar UDN (Golus) with the same axis weights as its colour.
@@ -135,6 +135,8 @@ Roughness/AO maps, parallax, scattered vegetation (see [scatter](scatter.md)), t
 - [x] Test wetness boundaries, seamless relief, tier limits, deterministic river placement, terrain triangle contact and mask fallback.
 
 ## Changelog
+- 2026-12-19 — Switched Low to indexed terrain with baked layer colours in `terrain-mesh.ts`. Added fine and broad surface variation in `material-factory.ts`. Tested shared vertices, skirt colour and LOD continuity in `terrain-geometry.test.ts`.
+- 2026-12-19 — Add inexpensive surface grain on Low. Owner files include `src/render/materials/material-factory.ts` and `src/render/environment/crater-geometry.test.ts`.
 - 2026-12-15 — Implemented native gradients, normalized layer blending and upland tints. Checked the shared-vertex test and the flight view.
 - 2026-12-15 — Specified coherent LOD gradients and material transitions across uplands.
 

@@ -11,4 +11,3 @@ export {
   type Formatted,
 } from './format';
 export * from './hud-config';
-export { TouchControls, type TouchControlsProps, type TouchControlsVisual, type NormalizedRect } from './touch-controls';

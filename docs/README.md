@@ -38,6 +38,9 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
 | [Highlands campaign, defence and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,defence,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
+| [Campaign playability](specs/campaign-playability.md) | implemented | 1 | `src/config/campaign-regions.ts`, `src/game/{arc-session,player-input}.ts`, `src/ui/screens/{flight-guidance.ts,impact-comparison.tsx}` |
+| [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
+| [Destruction sandbox and daily flights](specs/play-modes.md) | implemented | 1 | `src/config/scenarios.ts`, `src/game/{arc-session,scenarios}.ts`, `src/ui/screens/play-modes.tsx` |
 | [Portable build, quality selection and streaming](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
 | [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/game/{portal,career}.ts` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
@@ -54,7 +57,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Command room briefing](specs/command-film.md) | implemented | 1 | `assets-src/blender/build_command.py`, `scripts/command.py` |
 | [Scout briefing](specs/scout-film.md) | implemented | 1 | `assets-src/broadcast/scout.mjs`, `scripts/command.py` |
 | [First Play and 12 km return flight](specs/opening-route.md) | implemented | 1 | `src/game/{app,intro,opening-route}.ts`, `src/render/camera/opening-route.ts` |
-| [Island offensive, mission previews, fuel coaching and fortress](specs/island-offensive.md) | implemented | 1 | `src/game/{app,arc-session,fuel-coach}.ts`, `src/render/environment/fortress.ts`, `src/ui/screens/{payload,garage,target-list}.tsx` |
+| [Island offensive, mission previews and fortress](specs/island-offensive.md) | implemented | 1 | `src/game/{app,arc-session}.ts`, `src/render/environment/fortress.ts`, `src/ui/screens/{payload,garage,target-list}.tsx` |
 | [Loading cover, mission soundtracks and Last Stand](specs/last-stand.md) | implemented | 1 | `index.html`, `src/game/{loading.jpg,app.ts,intro.ts,mission-media.test.ts}`, `src/config/finale.ts`, `src/render/environment/finale.ts`, `assets-src/broadcast/`, `scripts/mission-sound.py` |
 | [Campaign pacing, vehicle costs and reward simulations](specs/campaign-pacing.md) | implemented | 1 | `src/config/career.ts`, `src/game/campaign-pacing.test.ts` |
 | [Headquarters and research center films](specs/research-films.md) | implemented | 1 | `assets-src/broadcast/city-films.mjs`, `scripts/city-films.mjs` |
@@ -79,7 +82,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Flight sound, rising loudness across 15 fleet blasts, weather and mix controls](specs/run-audio.md) | implemented | 1 | `src/game/run-audio.ts` |
 | [Distance Run Mach crossing and sustained speed streaks](specs/speed-effects.md) | implemented | 1 | `src/render/effects/{speed-effects,speed-wake}.ts` |
 | [Release-specific campaign career (8–40 impact levels, distance income and $1,675 in first clears, reset and undo, five-rocket practice and migration)](specs/career.md) | implemented | 1 | `src/config/{career,target-course}.ts`, `src/game/career.ts`, `src/game/arc-session.ts` |
-| [Controls (Mouse or WASD steering, wheel roll, throttle and touch travel)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
+| [Controls (Mouse or WASD steering, wheel roll and touch steering)](specs/controls.md) | implemented | 1 | `src/config/bindings.ts`, `src/input`, `src/game/player-input.ts` |
 | [Camera (pad, chase, pullback and scaled impact shake)](specs/camera.md) | implemented | 1 | `src/render/camera` |
 | [UI kit](specs/ui-kit.md) | implemented | 1 | `src/ui/components`, `src/ui/theme` |
 | [HUD (View menu, cockpit gauges, touch feedback, markers and flight warnings)](specs/hud.md) | implemented | 1 | `src/ui/hud` |

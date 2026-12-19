@@ -44,7 +44,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('sets the launch angle, launches, steers, adjusts thrust and restarts by mouse', ({ onTestFinished }) => {
+it('sets the launch angle, launches, steers, keeps full power and restarts by mouse', ({ onTestFinished }) => {
   const { session, ui, hud } = setup();
   const canvas = document.createElement('canvas');
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 960, 540);
@@ -74,11 +74,11 @@ it('sets the launch angle, launches, steers, adjusts thrust and restarts by mous
   fireEvent.pointerUp(canvas, { button: 2, pointerType: 'mouse' });
   tick();
   expect(session.run.steering.yaw).toBeGreaterThan(0);
-  expect(session.run.throttle).toBeCloseTo(0.9);
+  expect(session.run.throttle).toBe(1);
   click('Pause');
   click('Resume');
   tick();
-  expect(session.run.throttle).toBeCloseTo(0.9);
+  expect(session.run.throttle).toBe(1);
   click('Pause');
   click('Restart');
   expect(session.run.phase).toBe('prelaunch');

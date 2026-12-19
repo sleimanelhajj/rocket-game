@@ -1,4 +1,5 @@
 import { Color, MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping } from 'three/webgpu';
 import {
   cameraPosition,
   cameraViewMatrix,
@@ -55,9 +56,33 @@ export function createFlatMaterial(
 const TERRAIN_ROUGHNESS = 0.95;
 const FLAT_WATER_ROUGHNESS = 0.35;
 
-/** Terrain: colours come from the per-vertex (per-face) colour attribute. */
+/** Low terrain and progressive fallback. */
 export function createTerrainMaterial(): MeshStandardNodeMaterial {
   const mat = new MeshStandardNodeMaterial();
+  // Two filtered samples of the same 16 KiB tile. Interpolate a periodic
+  // lattice so broad patches don't expose square edges on distant hills.
+  const size = 128;
+  let seed = 17;
+  const noise = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) >>> 24;
+  const patches = Uint8Array.from({ length: 16 * 16 }, noise);
+  const at = (x: number, y: number) => patches[(y % 16) * 16 + (x % 16)]!;
+  const grain = Uint8Array.from({ length: size * size }, (_, i) => {
+    const u = (i % size) / 8;
+    const v = Math.floor(i / size) / 8;
+    const x = Math.floor(u),
+      y = Math.floor(v);
+    const row = (j: number) => at(x, j) * (1 - (u - x)) + at(x + 1, j) * (u - x);
+    return noise() * 0.45 + 0.55 * (row(y) * (1 - (v - y)) + row(y + 1) * (v - y));
+  });
+  const tile = new DataTexture(grain, size, size, RedFormat);
+  tile.wrapS = tile.wrapT = RepeatWrapping;
+  tile.magFilter = LinearFilter;
+  tile.minFilter = LinearMipmapLinearFilter;
+  tile.generateMipmaps = tile.needsUpdate = true;
+  const fine = texture(tile, positionWorld.xz.div(12)).r.mul(0.85).add(0.575);
+  const dry = texture(tile, positionWorld.zx.div(157)).r;
+  mat.colorNode = mix(vec3(0.39, 0.59, 0.74), vec3(1.62, 1.25, 1.06), dry).mul(fine);
+  mat.addEventListener('dispose', () => tile.dispose());
   mat.vertexColors = true;
   mat.roughness = TERRAIN_ROUGHNESS;
   mat.metalness = 0;

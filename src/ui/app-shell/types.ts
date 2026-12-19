@@ -5,6 +5,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { Settings } from '@/config/settings-defaults';
 import type { Career, Track } from '@/config/career';
+import type { PlayMode, Scenario } from '@/config/scenarios';
 import type { DailyBoard } from '@/config/daily-challenges';
 import type { CourseTarget, TargetMarker } from '@/config/target-course';
 import type { FlightReport } from '@/core/flight-history';
@@ -36,7 +37,17 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   readonly hit: ReadonlySignal<CourseTarget | null>;
   readonly incomingMarker?: ReadonlySignal<TargetMarker | null>;
   readonly previewMission?: ReadonlySignal<number | null>;
-  readonly conserve?: ReadonlySignal<boolean>;
+  readonly outcome?: ReadonlySignal<string | null>;
+  readonly landmarkMarker?: ReadonlySignal<TargetMarker | null>;
+  readonly protecting?: ReadonlySignal<boolean>;
+  readonly canCompare?: ReadonlySignal<boolean>;
+  readonly mode?: ReadonlySignal<PlayMode>;
+  readonly sandboxUnlocked?: ReadonlySignal<boolean>;
+  readonly scenario?: ReadonlySignal<Scenario>;
+  readonly scenarioScoreM?: ReadonlySignal<number>;
+  startSandbox?(): boolean;
+  startScenario?(): boolean;
+  exitMode?(): boolean;
   readonly interception?: ReadonlySignal<boolean>;
   skipTo?(id: number): boolean;
   exitPreview?(): boolean;

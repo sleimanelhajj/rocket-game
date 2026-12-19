@@ -45,6 +45,24 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   const unlimitedFuel = signal(false);
   const view = {
     ...emptyCourseView(),
+    targets: [] as CourseTarget[],
+    canCompare: signal(false),
+    mode: signal<'daily' | 'sandbox' | null>(null),
+    sandboxUnlocked: signal(false),
+    scenario: signal({
+      day: 5,
+      vehicle: 0,
+      metric: 'distance' as const,
+      goalM: 750,
+      toleranceM: 0,
+      bestM: null,
+      complete: false,
+    }),
+    scenarioScoreM: signal(0),
+    startSandbox: vi.fn(() => true),
+    startScenario: vi.fn(() => true),
+    exitMode: vi.fn(() => true),
+    outcome: signal<string | null>(null),
     conserve: signal(false),
     interception: signal(false),
     hit: signal<CourseTarget | null>(null),
@@ -82,6 +100,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   };
   const rootPress = vi.fn();
   const replaying = signal(false);
+  const impactFrames = signal<readonly [HTMLCanvasElement, HTMLCanvasElement] | null>(null);
   const presentation = {
     replaying,
     options: signal({
@@ -108,6 +127,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   render(
     <div onPointerDown={rootPress}>
       <AppShell
+        impactFrames={impactFrames}
         firstPlay={firstPlay}
         presentation={presentation}
         ui={ui}
@@ -115,11 +135,11 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
         hud={hud}
         settings={settings}
         career={view}
-        controlsSlot={<div>Touch throttle</div>}
+        controlsSlot={<div>Touch steering</div>}
       />
     </div>,
   );
-  return { ui, actions, settings, hud, view, rootPress, replaying };
+  return { ui, actions, settings, hud, view, rootPress, replaying, impactFrames };
 }
 
 describe('Distance Run', () => {
@@ -145,6 +165,102 @@ describe('Distance Run', () => {
     expect(button(/^Settings$/)).toBeTruthy();
   });
 
+  it('keeps rocket requirements visible across workshop sections', () => {
+    setup('garage');
+    const progress = screen.getByRole('region', { name: 'Campaign progress' });
+    expect(progress.textContent).toContain('0/6 tracks maxed');
+    expect(progress.contains(button(/^Buy vehicle Tomahawk/))).toBe(true);
+    const categories = screen.getByRole('navigation', { name: 'Upgrade categories' });
+    for (const category of ['Flight', 'Impact', 'Income', 'Practice']) {
+      const shortcut = screen.getByRole('button', { name: category });
+      expect(categories.contains(shortcut)).toBe(true);
+      fireEvent.click(shortcut);
+      expect(document.activeElement?.id).toBe('category-' + category);
+    }
+    fireEvent.click(button(/^Daily/));
+    expect(screen.getByRole('region', { name: 'Campaign progress' })).toBe(progress);
+    expect(button(/^Buy vehicle Tomahawk/)).toBeTruthy();
+  });
+
+  it('shows a recorded site automatically with no action or screen change', () => {
+    const { view, impactFrames, replaying } = setup('crashed');
+    expect(screen.queryByRole('button', { name: 'Compare site' })).toBeNull();
+    act(() => {
+      view.targets.push({ ...TARGETS[1]!, x: 0, y: 0, z: 0, range: 250 });
+      view.outcome.value = 'ground';
+      view.distance.value = 126;
+      view.canCompare.value = true;
+      impactFrames.value = [document.createElement('canvas'), document.createElement('canvas')];
+      view.career.value = { ...DEFAULT_CAREER, cash: 20 };
+    });
+    expect(button(/^Preview Fuel$/).contains(screen.getByRole('img', { name: 'Recommended' }))).toBe(true);
+    expect(screen.getByText(/124 m short/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Compare site|Before|After/ })).toBeNull();
+    const pair = screen.getByRole('group', { name: 'Impact comparison' });
+    expect(pair.querySelectorAll('canvas')).toHaveLength(2);
+    act(() => {
+      replaying.value = true;
+    });
+    expect(screen.queryByRole('group', { name: 'Impact comparison' })).toBeNull();
+    act(() => {
+      replaying.value = false;
+    });
+    expect(screen.getByRole('group', { name: 'Impact comparison' })).toBeTruthy();
+    expect(view.buy).not.toHaveBeenCalled();
+  });
+
+  it('offers a loaner in Daily and reserves the sandbox for victory', () => {
+    const { view } = setup('garage');
+    expect(screen.queryByRole('button', { name: 'Sandbox' })).toBeNull();
+    fireEvent.click(button(/^Daily/));
+    fireEvent.click(button(/Fly daily/i));
+    expect(view.startScenario).toHaveBeenCalledOnce();
+    fireEvent.click(button(/^Garage/));
+    act(() => {
+      view.sandboxUnlocked.value = true;
+    });
+    fireEvent.click(button(/^Sandbox$/));
+    expect(view.startSandbox).toHaveBeenCalledOnce();
+  });
+  it('keeps extra modes separate from the shop and shows daily goals in flight', () => {
+    const { view, ui, actions } = setup('garage');
+    act(() => {
+      view.mode.value = 'daily';
+      view.runPractice.value = true;
+    });
+    expect(screen.queryByRole('button', { name: /Upgrade Fuel/ })).toBeNull();
+    fireEvent.click(button(/^Play$/));
+    expect(actions.play).toHaveBeenCalledOnce();
+    act(() => {
+      ui.screen.value = 'flight';
+    });
+    expect(screen.getByText(/Reach 750 m/)).toBeTruthy();
+    act(() => {
+      ui.screen.value = 'crashed';
+      view.mode.value = 'sandbox';
+    });
+    expect(screen.getAllByText('122mm')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Sandbox rocket'), { target: { value: '1' } });
+    expect(view.setPracticeVehicle).toHaveBeenCalledWith(1);
+    fireEvent.click(button(/^Clear island$/));
+    expect(view.startSandbox).not.toHaveBeenCalled();
+    fireEvent.click(button(/^Confirm clear$/));
+    expect(view.startSandbox).toHaveBeenCalledOnce();
+    fireEvent.click(button(/^Career$/));
+    expect(view.exitMode).toHaveBeenCalledOnce();
+  });
+
+  it('distinguishes missed targets from campaign wins and advances through restart', () => {
+    const { view, actions } = setup('crashed');
+    expect(screen.getByText('Target missed')).toBeTruthy();
+    act(() => {
+      view.hit.value = { ...TARGETS[0]!, x: 0, y: 0, z: 0, range: 60 };
+    });
+    expect(screen.getByText('Mission clear')).toBeTruthy();
+    fireEvent.click(button(/^Next launch$/));
+    expect(actions.restart).toHaveBeenCalledOnce();
+  });
+
   it('requires all available levels and cash to change vehicles', () => {
     const { view } = setup('crashed');
     const purchase = button(/^Buy vehicle Tomahawk/);
@@ -165,6 +281,7 @@ describe('Distance Run', () => {
     act(() => {
       view.career.value = { ...view.career.value, cash: 100 };
     });
+    expect(screen.getByText('6/6 tracks maxed')).toBeTruthy();
     view.buyVehicle.mockReturnValue(true);
     fireEvent.click(purchase);
     expect(view.buyVehicle).toHaveBeenCalledOnce();
@@ -208,16 +325,15 @@ describe('Distance Run', () => {
     });
     expect(screen.queryByText(/watch an ad/i)).toBeNull();
   });
-  it('guides launch, steering and fuel with mouse controls', () => {
+  it('guides launch and steering without manual power prompts', () => {
     const { settings, hud, view } = setup('flight');
     act(() => {
-      hud.throttle.value = 1;
       settings.settings.value = {
         ...DEFAULT_SETTINGS,
         keyboard: { ...DEFAULT_SETTINGS.keyboard, yawLeft: 'KeyL' },
       };
     });
-    expect(screen.getByText(/Set your angle/i)).toBeTruthy();
+    expect(button(/^Launch/i).hasAttribute('disabled')).toBe(false);
     act(() => {
       hud.phase.value = 'boost';
     });
@@ -226,7 +342,7 @@ describe('Distance Run', () => {
       settings.settings.value = { ...settings.settings.value, mouseEnabled: false };
     });
     expect(screen.getByText(/move mouse to steer/i)).toBeTruthy();
-    expect(screen.getByText(/left \+ .*right − thrust/i)).toBeTruthy();
+    expect(screen.queryByText(/right .*thrust/i)).toBeNull();
     act(() => {
       settings.settings.value = { ...settings.settings.value, steering: 'wasd' };
     });
@@ -239,7 +355,7 @@ describe('Distance Run', () => {
     act(() => {
       view.conserve.value = true;
     });
-    expect(screen.getByText(/Right click to 50% to save fuel/i)).toBeTruthy();
+    expect(screen.queryByText(/save fuel/i)).toBeNull();
     act(() => {
       view.interception.value = true;
       hud.fuelFraction.value = 0;
@@ -254,11 +370,11 @@ describe('Distance Run', () => {
     fireEvent.click(fuel);
     expect(fuel.getAttribute('aria-expanded')).toBe('true');
     const preview = (name: string) => screen.getByRole('region', { name: name + ' preview' });
-    expect(preview('Fuel').textContent).toMatch(/4 s.*4.2 s/);
+    expect(preview('Fuel').textContent).toMatch(/4 s.*4.3 s/);
     fireEvent.click(fuel);
     expect(screen.queryByRole('region', { name: 'Fuel preview' })).toBeNull();
     fireEvent.click(button(/^Preview Propulsion$/));
-    expect(preview('Propulsion').textContent).toMatch(/42 m\/s.*45 m\/s/);
+    expect(preview('Propulsion').textContent).toMatch(/42 m\/s.*46 m\/s/);
     fireEvent.click(button(/^Preview Income$/));
     expect(preview('Income').textContent).toContain('$0.11/m');
     fireEvent.click(button(/^Preview Controls$/));
@@ -336,14 +452,14 @@ describe('Distance Run', () => {
     const fuel = toggle('Unlimited fuel');
     expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(fuel.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('2 ready')).toBeTruthy();
+    expect(screen.getByText('6 ready')).toBeTruthy();
     fireEvent.click(fuel);
     expect(fuel.getAttribute('aria-checked')).toBe('true');
     expect(edit.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('Unlimited')).toBeTruthy();
     expect(screen.getByText('90 m')).toBeTruthy();
     expect(screen.getByText('$17')).toBeTruthy();
-    expect(screen.queryByText('2 ready')).toBeNull();
+    expect(screen.queryByText('6 ready')).toBeNull();
     expect(screen.queryByText(/\/m$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /reset/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^upgrade/i })).toBeNull();
@@ -363,7 +479,7 @@ describe('Distance Run', () => {
     expect(start === 'garage' ? actions.play : actions.restart).toHaveBeenCalledOnce();
 
     fireEvent.click(edit);
-    expect(screen.getByText('2 ready')).toBeTruthy();
+    expect(screen.getByText('6 ready')).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(false);
     if (start === 'garage') expect(button(/undo reset/i)).toBeTruthy();
     fireEvent.click(button(/main menu/i));
@@ -447,7 +563,7 @@ describe('Distance Run', () => {
     act(() => {
       view.career.value = { ...DEFAULT_CAREER, cash: 17 };
     });
-    expect(screen.getByText('2 ready')).toBeTruthy();
+    expect(screen.getByText('6 ready')).toBeTruthy();
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -503,7 +619,7 @@ describe('Distance Run', () => {
     expect(screen.getAllByLabelText('Level 0 of 8')).toHaveLength(6);
     expect(screen.getByText('$0.10/m')).toBeTruthy();
     expect(screen.getByText('$0.10 → $0.11/m')).toBeTruthy();
-    expect(screen.getByText('4 → 4.2 s')).toBeTruthy();
+    expect(screen.getByText('4 → 4.3 s')).toBeTruthy();
     expect(screen.getByText(/42 → \d+ m\/s/)).toBeTruthy();
     expect(button(/upgrade fuel/i).hasAttribute('disabled')).toBe(true);
     act(() => {
@@ -629,16 +745,13 @@ describe('Distance Run', () => {
     const { view, hud, ui, rootPress } = setup('flight');
     const angle = screen.getByRole('slider', { name: /angle/i }) as HTMLInputElement;
     expect([angle.min, angle.max, angle.step, angle.value]).toEqual(['0', '85', '1', '20']);
-    expect(screen.getByText('Touch throttle')).toBeTruthy();
+    expect(screen.getByText('Touch steering')).toBeTruthy();
     fireEvent.pointerDown(button(/pause/i));
     fireEvent.pointerDown(angle);
     expect(rootPress).not.toHaveBeenCalled();
     fireEvent.input(angle, { target: { value: '35' } });
     expect(view.setAngle).toHaveBeenCalledWith(35);
-    expect(button(/raise throttle/i).hasAttribute('disabled')).toBe(true);
-    act(() => {
-      hud.throttle.value = 1;
-    });
+    expect(button(/launch/i).hasAttribute('disabled')).toBe(false);
     fireEvent.click(button(/launch/i));
     expect(view.launch).toHaveBeenCalled();
     act(() => {
@@ -656,7 +769,7 @@ describe('Distance Run', () => {
     expect(screen.getByText('+$350')).toBeTruthy();
   });
 
-  it('keeps the near-Mach warning and speed hold consistent with the live build', () => {
+  it('keeps the near-Mach warning without speed-hold prompts', () => {
     const { hud, view } = setup('flight');
     act(() => {
       hud.phase.value = 'cruise';
@@ -666,14 +779,7 @@ describe('Distance Run', () => {
     });
     expect(screen.getByText('Mach 0.99')).toBeTruthy();
     expect(screen.getByText('NO SHIELD')).toBeTruthy();
-    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
-    act(() => {
-      hud.throttle.value = 1;
-    });
     expect(screen.queryByText(/SPEED HOLD|50% holds speed/)).toBeNull();
-    act(() => {
-      hud.throttle.value = 0.5;
-    });
     act(() => {
       view.career.value = {
         ...DEFAULT_CAREER,
@@ -690,36 +796,15 @@ describe('Distance Run', () => {
     expect(screen.getByText('Mach 1.00')).toBeTruthy();
   });
 
-  it('hides unavailable speed hold on tip loss, depletion and impact while keeping it after fin loss', () => {
-    const { hud, view } = setup('flight');
+  it.each(['damaged', 'boost', 'crashed'] as const)('omits throttle and speed hold in %s', (phase) => {
+    const { hud } = setup('flight');
     act(() => {
-      hud.phase.value = 'damaged';
+      hud.phase.value = phase;
       hud.throttle.value = 0.5;
-      hud.fuelFraction.value = 0.4;
       hud.speedMps.value = 200;
     });
-    const hint = () => screen.queryByText(/SPEED HOLD|50% holds speed/);
-    expect(hint()).toBeNull();
-    act(() => {
-      view.career.value = { ...DEFAULT_CAREER, levels: { ...DEFAULT_CAREER.levels, controls: 1 } };
-    });
-    expect(screen.getByText('SPEED HOLD')).toBeTruthy();
-    act(() => {
-      hud.throttle.value = 1;
-    });
     expect(screen.queryByText(/SPEED HOLD|50% holds speed/)).toBeNull();
-    act(() => {
-      hud.throttle.value = 0.5;
-    });
-    act(() => {
-      hud.fuelFraction.value = 0;
-    });
-    expect(hint()).toBeNull();
-    act(() => {
-      hud.fuelFraction.value = 0.5;
-      hud.phase.value = 'crashed';
-    });
-    expect(hint()).toBeNull();
+    expect(screen.queryByRole('meter', { name: 'Throttle' })).toBeNull();
   });
 
   it('warns only above the visible Structure limit and stays clear at maximum', () => {
@@ -763,12 +848,8 @@ describe('Distance Run', () => {
       hud.throttle.value = 0.75;
     });
     expect(screen.getByText(loss.toUpperCase())).toBeTruthy();
-    expect(screen.getByText('Touch throttle')).toBeTruthy();
-    expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('75');
-    act(() => {
-      hud.throttle.value = 0.6;
-    });
-    expect(screen.getByRole('meter', { name: 'Throttle' }).getAttribute('aria-valuenow')).toBe('60');
+    expect(screen.getByText('Touch steering')).toBeTruthy();
+    expect(screen.queryByRole('meter', { name: 'Throttle' })).toBeNull();
     act(() => {
       ui.crashCause.value = 'structure';
       ui.screen.value = 'crashed';
@@ -923,10 +1004,10 @@ describe('AppShell', () => {
     expect(actions.restart).not.toHaveBeenCalled();
   });
 
-  it('explains mouse steering and both thrust buttons on pause', () => {
+  it('explains automatic full power on pause', () => {
     setup('paused');
     const table = screen.getByRole('table', { name: /controls/i });
-    expect(table.textContent).toMatch(/left click.*right click/i);
+    expect(table.textContent).toMatch(/automatic full power/i);
     expect(table.textContent).not.toMatch(/keyboard|gamepad|Space/);
   });
   it('shows only the HUD in flight', () => {

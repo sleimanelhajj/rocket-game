@@ -3,23 +3,26 @@ import type { Settings } from '@/config/settings-defaults';
 import { assetUrl } from '@/core/runtime-assets';
 
 import type { CourseTarget } from '@/config/target-course';
+import { missionInstruction, regionFor } from '@/config/campaign-regions';
 import { releaseKey } from './release-key';
 import './briefing.css';
 
 const seen = releaseKey('missile-launcher:broadcast:v6');
 
-function objectiveCard(next: CourseTarget) {
+function objectiveCard(next: CourseTarget, hasLandmark: boolean) {
   const card = document.createElement('section');
   card.className = 'mission-film';
   const label = document.createElement('span');
   const title = document.createElement('strong');
   const detail = document.createElement('div');
-  label.textContent = next.plot ? 'Intercept   /   Eliminate commander' : 'Next objective';
+  label.textContent = regionFor(next.id);
   title.textContent = next.name;
   detail.textContent =
     next.id === 30
       ? 'Equip Nuclear · Hit the amber zone outside the shield'
-      : (next.plot ?? '$' + next.reward.toLocaleString('en-US') + ' reward');
+      : missionInstruction(next.id, hasLandmark) ||
+        next.plot ||
+        '$' + next.reward.toLocaleString('en-US') + ' reward';
   card.append(label, title, detail);
   return card;
 }
@@ -50,6 +53,7 @@ export function briefing(
   volume: number,
   next?: CourseTarget | null,
   wash?: HTMLElement,
+  hasLandmark = true,
 ) {
   const mission = next !== undefined;
   const panel = document.createElement('div');
@@ -82,7 +86,7 @@ export function briefing(
     film.onplaying = () => wash.remove();
   }
   panel.append(row);
-  if (next) panel.append(objectiveCard(next));
+  if (next) panel.append(objectiveCard(next, hasLandmark));
   // The fixed game root has its own stacking context below the loading screen.
   parent.ownerDocument.body.append(panel);
   return new Promise<void>((resolve) => {

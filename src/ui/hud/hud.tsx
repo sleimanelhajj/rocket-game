@@ -4,7 +4,6 @@
  */
 import type { ComponentChildren } from 'preact';
 import type { ReadonlySignal } from '@preact/signals';
-import { ARC, holdsSpeed } from '@/config/arc-run';
 import { CONTROLS_CONFIG } from '@/config/controls';
 import { controlStage, MACH_ONE } from '@/config/progression';
 import { hasMachShield, structureLimit } from '@/config/career';
@@ -110,21 +109,6 @@ function FuelGauge({ hud, career }: { hud: HudView; career: CareerView }) {
   return <Gauge label="Fuel" value={v} tone={fuelTone(v)} />;
 }
 
-function HoldHint({ hud, career }: { hud: HudView; career: CareerView }) {
-  const phase = hud.phase.value;
-  const tipLost = phase === 'damaged' && career.career.value.levels.controls === 0;
-  if (tipLost || remainingFuel(hud, career) <= 0 || phase === 'crashed') return null;
-  const holding =
-    holdsSpeed(hud.throttle.value) &&
-    hud.speedMps.value >= ARC.slowFallSpeed &&
-    (phase === 'cruise' || phase === 'damaged');
-  return holding ? <small class="hud__hold">SPEED HOLD</small> : null;
-}
-
-function ThrottleGauge({ hud }: { hud: HudView }) {
-  return <Gauge label="Throttle" value={hud.throttle.value} />;
-}
-
 function StatusLine({ hud, career }: { hud: HudView; career: CareerView }) {
   const phase = hud.phase.value;
   const hasPriority = phase === 'damaged' || phase === 'crashed';
@@ -212,14 +196,12 @@ export function Hud({
         <GLoadReadout hud={hud} limit={structureLimit(career.career.value.levels.structure)} />
       </div>
       <div class="hud__bottom-left">
-        <ThrottleGauge hud={hud} />
         {!onPad && active && settings && <FlightHint hud={hud} view={career} settings={settings} />}
-        <HoldHint hud={hud} career={career} />
       </div>
       <div class="hud__bottom-right">
         <FuelGauge hud={hud} career={career} />
       </div>
-      {onPad && <LaunchPanel view={career} powered={hud.throttle.value > 0} />}
+      {onPad && <LaunchPanel view={career} />}
     </div>
   );
 }

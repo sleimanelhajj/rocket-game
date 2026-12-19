@@ -48,7 +48,7 @@ it('keeps the impact milestones and revised budgets with eight distinct purchase
   expect(impactRadius(28)).toBe(95);
   for (const track of ['warhead', 'radius'] as const) {
     expect(VEHICLES.map(({ cap }) => PRICES[track].slice(cap - 8, cap).reduce((a, b) => a + b, 0))).toEqual([
-      160, 240, 800, 2400, 4800,
+      120, 360, 800, 13600, 13600,
     ]);
   }
 });
@@ -74,7 +74,7 @@ it.each([false, true])('migrates v3 Sejjil levels exactly once (undo %s)', (undo
 it('requires every vehicle cap in order, charges for each vehicle and keeps permanent levels', () => {
   const s = createCareerStore();
   s.begin();
-  s.advance(779_610);
+  s.advance(1_452_340);
   s.finish();
   expect(VEHICLES.map((v) => v.name)).toEqual(['122mm', 'Tomahawk', 'Khorramshahr', 'Sejjil', 'Sarmat']);
   expect(impactPower(0)).toBe(1);

@@ -35,7 +35,7 @@ example, keep High but switch clouds or fog off. Every render system reads one r
 | `terrainDetail` | low · medium · high · ultra | low | medium | high | ultra |
 | `shadowQuality` | off · low · high · ultra | off | low | high | ultra |
 | `water` | simple · medium · high · ultra | simple | medium | high | ultra |
-| `vegetation` (trees & grass) | off · low · medium · high · ultra | off | medium | high | ultra |
+| `vegetation` (trees & grass) | off · low · medium · high · ultra | low | medium | high | ultra |
 | `effects` | low · medium · high · ultra | low | medium | high | ultra |
 | `viewDistance` | near · medium · far · max | near | medium | far | max |
 | `clouds` | bool | off | on | on | on |
@@ -51,7 +51,7 @@ Segmented controls set Terrain detail, Water, Trees & grass, Shadows, Effects de
 | Derived | From | Values |
 |---|---|---|
 | terrain LOD level | terrainDetail | finest stride + error ratio per level ([terrain-lod](terrain-lod.md)) |
-| `terrainTextures` | terrainDetail | false only for low |
+| `terrainTextures` | terrainDetail | false only for Low, which uses smooth vertex colours and a generated 16 KiB base tile |
 | anti-tiling, grass colour patches | terrainDetail | medium+ ([terrain-material](terrain-material.md) rule 11) |
 | tree detail distance, grass/bush radius | vegetation | [vegetation](vegetation.md) §4 |
 | `shadows`, `shadowMapSize` | shadowQuality | off → false; 512 · 1024 · 2048 · 4096 |
@@ -280,6 +280,8 @@ The Graphics switch uses existing v3 overrides. Turning it off and the developer
 both use fixed resolution. Tests cover overload, stability, recovery, bounds, opt-out and resets.
 
 ## Changelog
+- 2026-12-19 — Low now shares the smooth grid, skips atlas requests and uses two samples of one local noise tile. The shadow, resolution and scatter budgets are unchanged.
+- 2026-12-19 — Low defaults to Low vegetation. terrainTextures controls the full terrain atlas only.
 
 - Added CPU and memory hints for the first-run preset. See [portable campaign build](performance.md).
 

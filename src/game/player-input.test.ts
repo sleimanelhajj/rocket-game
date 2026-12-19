@@ -61,7 +61,7 @@ it('isolates WASD from mouse aim and preserves thrust and roll', () => {
   press('KeyA');
   point('pointerdown', 500, 300, 2);
   canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
-  expect(tick()).toMatchObject({ pitch: 1, yaw: -1, roll: 1, throttle: 0.9 });
+  expect(tick()).toMatchObject({ pitch: 1, yaw: -1, roll: 1, throttle: 1 });
   press('KeyD');
   press('KeyS');
   expect(tick()).toMatchObject({ pitch: 0, yaw: 0 });
@@ -96,7 +96,7 @@ it('starts neutral, smooths steering, and recentres after a return or canvas exi
   point('pointerleave');
   expect(tick()?.pitch).toBe(0);
 });
-it.each(['hold', 'steps'] as const)('recognises both buttons, even between frames, in %s mode', (mode) => {
+it.each(['hold', 'steps'] as const)('ignores mouse thrust requests in legacy %s mode', (mode) => {
   const { ui, point, tick, settings, canvas } = fixture();
   settings.value = { ...settings.peek(), throttleMode: mode };
   ui.openGarage();
@@ -107,12 +107,12 @@ it.each(['hold', 'steps'] as const)('recognises both buttons, even between frame
     point('pointerup', 500, 300, button);
   };
   click(2);
-  expect(tick()?.throttle).toBeCloseTo(0.9);
+  expect(tick()?.throttle).toBe(1);
   click(0);
   expect(tick()?.throttle).toBe(1);
   point('pointerdown', 500, 300, 2);
   const held = tick(0.43)?.throttle;
-  expect(held).toBeCloseTo(mode === 'hold' ? 0.7 : 0.9);
+  expect(held).toBe(1);
   ui.pause();
   expect(point('contextmenu')).toBe(true);
   ui.resume();
@@ -120,26 +120,32 @@ it.each(['hold', 'steps'] as const)('recognises both buttons, even between frame
   expect(document.pointerLockElement).not.toBe(canvas);
 });
 
-it('leaves launch to the native button while retaining the stick and throttle', () => {
+it.each([150, 900])('steers from canvas x=%i, ignores UI and releases on cancel', (x) => {
   const { ui, canvas, tick } = fixture();
-  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 500);
-  const point = (type: string, pointerId: number, clientX: number, clientY: number) =>
-    canvas.dispatchEvent(
-      new PointerEvent(type, { pointerId, clientX, clientY, pointerType: 'touch', cancelable: true }),
+  const button = document.createElement('button');
+  canvas.append(button);
+  const point = (type: string, y: number, target: HTMLElement = canvas) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 1,
+        clientX: x,
+        clientY: y,
+        pointerType: 'touch',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
   ui.openGarage();
   ui.play();
-  expect(point('pointerdown', 1, 700, 430)).toBe(true);
-  point('pointerdown', 2, 900, 75);
-  point('pointerdown', 3, 150, 300);
-  point('pointermove', 3, 150, 240);
-  expect(tick()).toMatchObject({ launch: false, throttle: 1, pitch: 1 });
-  point('pointermove', 2, 900, 200);
-  expect(tick()?.throttle).toBeCloseTo(0.5);
-  point('pointermove', 2, 900, 325);
-  expect(tick()?.throttle).toBe(0);
+  expect(point('pointerdown', 300, button)).toBe(true);
+  point('pointermove', 220);
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0, launch: false, throttle: 1 });
+  expect(point('pointerdown', 300)).toBe(false);
+  point('pointermove', 220);
+  expect(tick()).toMatchObject({ pitch: 1, yaw: 0, launch: false, throttle: 1 });
+  point('pointercancel', 220);
+  expect(tick()?.pitch).toBe(0);
   ui.pause();
-  ui.toMenu();
   expect(tick()).toBeNull();
 });
 
@@ -174,7 +180,7 @@ it('isolates wheel roll to enabled airborne canvas input and cancels on reversal
   point('pointermove', 560);
   point('pointerdown', 560, 300, 2);
   expect(wheel(-3, 1)).toBe(false);
-  expect(tick()).toMatchObject({ roll: 1, throttle: 0.9 });
+  expect(tick()).toMatchObject({ roll: 1, throttle: 1 });
   expect(tick()?.yaw).toBeGreaterThan(0);
   wheel(100);
   expect(tick()?.roll).toBe(-1);

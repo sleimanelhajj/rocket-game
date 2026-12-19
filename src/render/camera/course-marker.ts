@@ -13,9 +13,18 @@ export function projectMarker(
 ): TargetMarker {
   const pose = targetPose(site, seconds);
   const y = pose.y + site.size[1] / 2;
-  const distance = Math.round(Math.hypot(from.x - pose.x, from.z - pose.z, from.y - y));
+  return projectPoint(camera, pose.x, y, pose.z, from);
+}
+export function projectPoint(
+  camera: PerspectiveCamera,
+  x: number,
+  y: number,
+  z: number,
+  from: { x: number; y: number; z: number },
+): TargetMarker {
+  const distance = Math.round(Math.hypot(from.x - x, from.z - z, from.y - y));
   camera.updateMatrixWorld();
-  viewPoint.set(pose.x, y, pose.z).applyMatrix4(camera.matrixWorldInverse);
+  viewPoint.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
   const behind = viewPoint.z >= 0;
   viewPoint.z = -Math.max(0.001, Math.abs(viewPoint.z));
   viewPoint.applyMatrix4(camera.projectionMatrix);

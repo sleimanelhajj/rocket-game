@@ -1,184 +1,75 @@
 import { CONTROLS_CONFIG, type ControlsConfig } from '@/config/controls';
-import {
-  hitTestTouchZone,
-  stickFromDrag,
-  throttleFromSlider,
-  type TouchZone,
-} from '../mapping/touch-mapping';
-import type { DeviceFrame, InputSource } from '../types';
-
+import { stickFromDrag } from '../mapping/touch-mapping';
+import { emptyFrame, type DeviceFrame, type InputSource } from '../types';
 export interface ViewportRect {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
-
 export interface TouchSourceOptions {
   readonly config?: ControlsConfig['touch'];
-  /** Rect the normalized zones refer to. Defaults to the target's bounding rect, else the window. */
   readonly getViewport?: () => ViewportRect;
-  /** Pointer types handled. Default touch + pen; add 'mouse' to test touch controls on desktop. */
   readonly pointerTypes?: readonly string[];
+  readonly onPad?: () => boolean;
 }
+const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const;
 
-/** What the UI needs to draw the on-screen controls (client px). */
-export interface TouchVisualState {
-  readonly stick: { originX: number; originY: number; knobX: number; knobY: number; radius: number } | null;
-  readonly throttleActive: boolean;
-}
-
-interface PointerLike {
-  readonly pointerId: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly pointerType?: string;
-  preventDefault(): void;
-}
-
-interface TrackedPointer {
-  readonly radius: number;
-  readonly zone: TouchZone;
-  readonly originX: number;
-  readonly originY: number;
-  x: number;
-  y: number;
-}
-
-const POINTER_EVENTS = [
-  'pointerdown',
-  'pointermove',
-  'pointerup',
-  'pointercancel',
-  'lostpointercapture',
-] as const;
-
-/** Custom multi-touch controls: floating stick and absolute throttle slider. */
+/** One drag on the flight canvas. HUD elements are outside this event path. */
 export class TouchSource implements InputSource {
   readonly id = 'touch';
+  private drag?: { id: number; x: number; y: number; scale: number };
+  private axes = { pitch: 0, yaw: 0 };
   private readonly config: ControlsConfig['touch'];
-  private readonly getViewport: () => ViewportRect;
-  private readonly pointerTypes: readonly string[];
-  private readonly pointers = new Map<number, TrackedPointer>();
-
   constructor(
     private readonly target: EventTarget,
-    opts: TouchSourceOptions = {},
+    private readonly opts: TouchSourceOptions = {},
   ) {
     this.config = opts.config ?? CONTROLS_CONFIG.touch;
-    this.getViewport = opts.getViewport ?? (() => defaultViewport(target));
-    this.pointerTypes = opts.pointerTypes ?? ['touch', 'pen'];
-    POINTER_EVENTS.forEach((t) => target.addEventListener(t, this.onPointer));
+    for (const event of events) target.addEventListener(event, this.pointer);
   }
-
-  read(): DeviceFrame {
-    let pitch = 0;
-    let yaw = 0;
-    let throttleSet: number | null = null;
-    for (const p of this.pointers.values()) {
-      if (p.zone === 'stick') {
-        const scale = this.config.stickRadiusPx / p.radius;
-        ({ pitch, yaw } = stickFromDrag((p.x - p.originX) * scale, (p.y - p.originY) * scale, this.config));
-      }
-      if (p.zone === 'throttle')
-        throttleSet = throttleFromSlider(this.normY(p.y), this.config.zones.throttle);
-    }
-    return {
-      pitch,
-      yaw,
-      roll: 0,
-      throttleRate: 0,
-      throttleSet,
-      launch: false,
-    };
-  }
-
-  getVisual(): TouchVisualState {
-    const all = [...this.pointers.values()];
-    const s = all.find((p) => p.zone === 'stick');
-    return {
-      stick: s ? { originX: s.originX, originY: s.originY, knobX: s.x, knobY: s.y, radius: s.radius } : null,
-      throttleActive: all.some((p) => p.zone === 'throttle'),
-    };
-  }
-
-  dispose(): void {
-    POINTER_EVENTS.forEach((t) => this.target.removeEventListener(t, this.onPointer));
-    this.pointers.clear();
-  }
-
-  private normY(clientY: number): number {
-    const v = this.getViewport();
-    return (clientY - v.top) / v.height;
-  }
-
-  private readonly onPointer = (e: Event): void => {
-    const p = e as unknown as PointerLike;
-    if (p.pointerType !== undefined && !this.pointerTypes.includes(p.pointerType)) return;
-    if (e.type === 'pointerdown') this.down(p);
-    else if (e.type === 'pointermove') this.move(p);
-    else this.up(p);
-  };
-
-  private down(p: PointerLike): void {
-    const v = this.getViewport();
-    const zone = hitTestTouchZone(
-      (p.clientX - v.left) / v.width,
-      (p.clientY - v.top) / v.height,
-      this.config.zones,
-    );
-    if (!zone) return;
-    p.preventDefault();
-    // One stick at a time: a second finger in the stick zone is ignored.
-    if (zone === 'stick' && [...this.pointers.values()].some((t) => t.zone === 'stick')) return;
-    const radius = Math.min(this.config.stickRadiusPx, Math.max(36, Math.min(v.width, v.height) / 8));
-    this.pointers.set(p.pointerId, {
-      zone,
-      radius,
-      originX: p.clientX,
-      originY: p.clientY,
-      x: p.clientX,
-      y: p.clientY,
-    });
-    if (
-      typeof Element !== 'undefined' &&
-      this.target instanceof Element &&
-      this.target.hasPointerCapture?.(p.pointerId) === false
-    ) {
+  private readonly pointer = (event: Event) => {
+    const p = event as PointerEvent;
+    if (event.type === 'pointerdown') {
+      if (
+        this.drag ||
+        event.target !== this.target ||
+        this.opts.onPad?.() ||
+        !(this.opts.pointerTypes ?? ['touch', 'pen']).includes(p.pointerType)
+      )
+        return;
+      const el = this.target as Partial<Element>;
+      const rect = this.opts.getViewport?.() ?? el.getBoundingClientRect?.();
+      const max = this.config.stickRadiusPx;
+      const radius = rect ? Math.min(max, Math.max(36, Math.min(rect.width, rect.height) / 8)) : max;
+      p.preventDefault();
+      this.drag = { id: p.pointerId, x: p.clientX, y: p.clientY, scale: max / radius };
       try {
-        this.target.setPointerCapture(p.pointerId);
+        el.setPointerCapture?.(p.pointerId);
       } catch {
         /* Contact already ended. */
       }
+      return;
     }
+    const drag = this.drag;
+    if (!drag || p.pointerId !== drag.id) return;
+    if (event.type === 'pointermove') {
+      this.axes = stickFromDrag(
+        (p.clientX - drag.x) * drag.scale,
+        (p.clientY - drag.y) * drag.scale,
+        this.config,
+      );
+    } else this.reset();
+  };
+  private reset() {
+    delete this.drag;
+    this.axes = { pitch: 0, yaw: 0 };
   }
-
-  private move(p: PointerLike): void {
-    const t = this.pointers.get(p.pointerId);
-    if (!t) return;
-    t.x = p.clientX;
-    t.y = p.clientY;
-    if (t.zone === 'stick') {
-      const dx = t.x - t.originX;
-      const dy = t.y - t.originY;
-      const length = Math.hypot(dx, dy);
-      if (length > t.radius) {
-        t.x = t.originX + (dx * t.radius) / length;
-        t.y = t.originY + (dy * t.radius) / length;
-      }
-    }
+  read(): DeviceFrame {
+    return { ...emptyFrame(), ...this.axes };
   }
-
-  private up(p: PointerLike): void {
-    const t = this.pointers.get(p.pointerId);
-    if (!t) return;
-    this.pointers.delete(p.pointerId);
+  dispose() {
+    for (const event of events) this.target.removeEventListener(event, this.pointer);
+    this.reset();
   }
 }
-
-const defaultViewport = (target: EventTarget): ViewportRect => {
-  const el = target as Partial<Pick<Element, 'getBoundingClientRect'>>;
-  if (typeof el.getBoundingClientRect === 'function') return el.getBoundingClientRect();
-  const w = typeof window !== 'undefined' ? window : undefined;
-  return { left: 0, top: 0, width: w?.innerWidth ?? 1, height: w?.innerHeight ?? 1 };
-};

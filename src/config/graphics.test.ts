@@ -113,10 +113,10 @@ describe('graphics presets and overrides', () => {
     expect(sanitizeGraphicsOverrides('high', { ambientOcclusion: 'yes' })).toEqual({});
   });
 
-  it('low stays cheap: no clouds, bloom, shadows, vegetation or textures', () => {
+  it('low stays cheap: no clouds, bloom, shadows or terrain atlas', () => {
     const l = GRAPHICS_TIERS.low;
     expect([l.clouds, l.bloom, l.shadows, l.terrainTextures]).toEqual([false, false, false, false]);
-    expect(l.vegetation).toBe('off');
+    expect(l.vegetation).toBe('low');
     expect(l.waterQuality).toBe('flat');
   });
 

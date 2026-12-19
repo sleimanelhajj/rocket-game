@@ -4,13 +4,13 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `assets-src/audio/impact.mjs`, `assets-src/audio/narrator.py`, `assets-src/audio/broadcast.ps1`, `assets-src/audio/broadcast.py`, `assets-src/audio/test_broadcast.py` |
+| Owner files | `scripts/intro.py`, `public/assets/intro.webm`, `assets-src/audio/impact.mjs`, `assets-src/audio/narrator.py`, `assets-src/audio/broadcast.ps1`, `assets-src/audio/broadcast.py`, `assets-src/audio/test_broadcast.py` |
 
 ## Delivery
 
-Produce an original 18-second soundtrack for the island opening. Render five English lines as a mature male Marshal Voss using local Kokoro. Give bm_george a lower register with audible, uneven tremor in pitch and intensity. Let the threat build on sustained words, especially in the final line. Keep the consonants clear and the voice centred over an original stereo score. Lower the instrumental bed during speech. Keep the harmony unresolved. Use low pulses, bowed harmonics, percussion and transitions to mark the cuts. Avoid external samples, network requests and recorded performances.
+Deliver a 14-second edit from the original 18-second soundtrack for the island opening. Retain the final four lines at their original pitch and pace. For the source master, render five English lines as a mature male Marshal Voss using local Kokoro. Give bm_george a lower register with audible, uneven tremor in pitch and intensity. Let the threat build on sustained words, especially in the final line. Keep the consonants clear and the voice centred over an original stereo score. Lower the instrumental bed during speech. Keep the harmony unresolved. Use low pulses, bowed harmonics, percussion and transitions to mark the cuts. Avoid external samples, network requests and recorded performances.
 
-| Seconds | Line |
+| Source seconds | Line |
 |---|---|
 | 0.4–4.36 | This island belongs to me. |
 | 4.8–8.58 | My guns are trained on your last launch site. |
@@ -18,7 +18,9 @@ Produce an original 18-second soundtrack for the island opening. Render five Eng
 | 11.4–14.8 | my buildings, my command centers! |
 | 15.0–17.61 | You won’t stop me! |
 
-Mix the stereo gameplay blast at 9.5 seconds under the dialogue. Deliver `broadcast-score.wav` outside the repository as stereo 48 kHz 16-bit PCM, exactly 864,000 frames. Video assembly belongs to the intro renderer.
+The game edit drops the first 192,000 stereo frames, fades in for 0.35 seconds and retains the four remaining lines at 0.8, 5.0, 7.4 and 11 seconds. The radar blast lands at 5.5 seconds. The output contains 672,000 stereo frames.
+
+For the source master, mix the stereo gameplay blast at 9.5 seconds under the dialogue. Deliver `broadcast-score.wav` outside the repository as stereo 48 kHz 16-bit PCM, exactly 864,000 frames. Video assembly belongs to the intro renderer.
 
 ## Test plan
 
@@ -35,6 +37,8 @@ python scripts/intro.py $work
 ```
 
 ## Changelog
+
+- Verified the 14-second WebM from the original stereo master. FFmpeg decoded 672,000 stereo frames at 48 kHz with a −2.0 dB peak. The local FFmpeg build reports the same Opus packet header warning at end of stream as on the earlier master.
 
 - Re-recorded the final three cues with the same Kokoro voice. Speech ends at 11.18, 14.39 and 16.85 seconds. Mixed the starter rocket blast at frame 228 and heard it between “Go on” and “destroy” in the decoded WebM. All three audio tests passed. The WebM and MP4 peak at −2.0 and −1.4 dB.
 

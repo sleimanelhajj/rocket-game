@@ -264,7 +264,7 @@ describe('career', () => {
     expect(reloaded.buy('controls')).toBe(true);
     expect(createCareerStore().career.value).toEqual({
       vehicle: 0,
-      cash: 1,
+      cash: 7,
       best: 120,
       levels: { ...DEFAULT_CAREER.levels, fuel: 1, controls: 1, propulsion: 0, structure: 0, income: 0 },
     });
@@ -309,7 +309,7 @@ describe('career', () => {
     const s = createCareerStore();
     expect(s.buy('income')).toBe(false);
     expect(rate(s.career.value)).toBe(0.1);
-    run(s, 678_610);
+    run(s, 1_351_340);
     for (const track of TRACKS) {
       const count = track === 'structure' ? 2 : 40;
       expect(PRICES[track]).toHaveLength(count);
@@ -319,12 +319,14 @@ describe('career', () => {
           track === 'structure'
             ? [600, 3000][index]!
             : track === 'warhead' || track === 'radius'
-              ? [20, 30, 100, 300, 600][tier]!
-              : Math.round(
-                  { fuel: 10, propulsion: 15, controls: 20, income: 25 }[track] *
-                    [1, 3, 9, 18, 40][tier]! *
-                    1.05 ** (index % 8),
-                );
+              ? [15, 45, 100, 1700, 1700][tier]!
+              : tier === 0
+                ? { fuel: 10, propulsion: 11, controls: 14, income: 12 }[track]
+                : Math.round(
+                    { fuel: 10, propulsion: 15, controls: 20, income: 25 }[track] *
+                      [3, 6, 22, 80][tier - 1]! *
+                      1.05 ** (index % 8),
+                  );
         const before = s.career.value.cash;
         expect(nextCost(s.career.value, track)).toBe(cost);
         expect(s.buy(track)).toBe(true);
@@ -349,10 +351,10 @@ describe('career', () => {
     run(s, 30);
     expect(progress()).toEqual({ remaining: 48, ready: 0, next: 'fuel', shortfall: 4 });
     run(s, 140);
-    expect(progress()).toEqual({ remaining: 48, ready: 5, next: 'fuel', shortfall: 0 });
+    expect(progress()).toEqual({ remaining: 48, ready: 6, next: 'fuel', shortfall: 0 });
     expect(s.career.value.cash).toBe(20);
     expect(s.buy('fuel')).toBe(true);
-    expect(progress()).toEqual({ remaining: 47, ready: 0, next: 'fuel', shortfall: 1 });
+    expect(progress()).toEqual({ remaining: 47, ready: 1, next: 'fuel', shortfall: 0 });
   });
   it('skips completed tracks and reports full ownership after the last purchase', () => {
     const levels = {

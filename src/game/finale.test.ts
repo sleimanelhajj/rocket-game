@@ -154,15 +154,3 @@ it('jumps to the last mission without granting a career clear or keeping the loa
   expect(s.view.earned.value).toBe(0);
   s.dispose();
 });
-
-it('shows conservation advice once every five launches and only at full throttle on a plateau', async () => {
-  const { createFuelCoach } = await import('./fuel-coach');
-  const coach = createFuelCoach();
-  for (let i = 0; i < 7; i++) {
-    coach.launch();
-    expect(coach.update(0.2, 1, 38, 42)).toBe(false);
-    expect(coach.update(0.4, 1, 42, 42)).toBe(false);
-    expect(coach.update(0.4, 1, 42, 42)).toBe(i % 5 === 0);
-    expect(coach.update(0.1, 0.5, 42, 42)).toBe(false);
-  }
-});

@@ -5,9 +5,12 @@ import '@/ui/theme';
 import { Hud, type HudView } from '@/ui/hud';
 import { Garage, MainMenu, PauseMenu, SettingsScreen } from '@/ui/screens';
 import type { CareerView, ScreenId, SettingsView, UiActions, UiStateView, PresentationView } from './types';
+import { ImpactComparison, type ImpactFrames } from '@/ui/screens/impact-comparison';
+import { PlayModePanel } from '@/ui/screens/play-modes';
 import { ReplayBar } from '@/ui/hud/flight-options';
 
 export interface AppShellProps {
+  readonly impactFrames?: ReadonlySignal<ImpactFrames | null>;
   readonly firstPlay?: ReadonlySignal<boolean>;
   readonly presentation?: PresentationView;
   readonly ui: UiStateView;
@@ -22,6 +25,7 @@ export interface AppShellProps {
 const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused']);
 
 export function AppShell({
+  impactFrames,
   firstPlay,
   ui,
   actions,
@@ -46,18 +50,31 @@ export function AppShell({
   const replay =
     screen === 'crashed' && presentation?.replaying.value ? <ReplayBar view={presentation} /> : null;
   if (screen === 'garage' || screen === 'crashed') {
+    const frames = screen === 'crashed' && career.canCompare?.value && impactFrames?.value;
+    const impact = frames ? <ImpactComparison frames={frames} /> : null;
     return (
       <>
         <div hidden={!!replay}>
-          <Garage
-            view={career}
-            units={units.value}
-            actions={actions}
-            results={screen === 'crashed'}
-            overloaded={ui.crashCause.value === 'structure'}
-            platform={ui.crashCause.value === 'platform'}
-            shockwave={ui.crashCause.value === 'shockwave'}
-          />
+          {career.mode?.value ? (
+            <PlayModePanel
+              view={career}
+              actions={actions}
+              units={units.value}
+              results={screen === 'crashed'}
+              impact={impact}
+            />
+          ) : (
+            <Garage
+              impact={impact}
+              view={career}
+              units={units.value}
+              actions={actions}
+              results={screen === 'crashed'}
+              overloaded={ui.crashCause.value === 'structure'}
+              platform={ui.crashCause.value === 'platform'}
+              shockwave={ui.crashCause.value === 'shockwave'}
+            />
+          )}
         </div>
         {replay}
       </>

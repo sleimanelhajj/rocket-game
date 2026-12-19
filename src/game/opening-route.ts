@@ -42,7 +42,11 @@ export function showRoute(units: UnitSystem, reduced: boolean, onEnd: () => void
     update(seconds: number, remaining: number, total: number) {
       if (seconds >= duration) return finish();
       const heading =
-        seconds < 2.3 ? 'Voss’s command center' : remaining < 100 ? 'Launch site' : 'Return to base';
+        reduced || seconds < 1.25
+          ? 'Voss’s command center'
+          : remaining < 100
+            ? 'Launch site'
+            : 'Return to base';
       if (caption.textContent !== heading) caption.textContent = heading;
       const text =
         units === 'imperial'

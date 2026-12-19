@@ -71,6 +71,7 @@ export function createSmoothTerrainGeometry(
   g.setAttribute('normal', new BufferAttribute(d.normals, 3));
   g.setAttribute('splat', new BufferAttribute(d.splat, 4));
   g.setAttribute('drainage', new BufferAttribute(d.drainage, 2));
+  g.setAttribute('burn', new BufferAttribute(new Float32Array(d.vertexCount), 1));
   if (masks) depositSource.set(g, { deposit: masks.deposit, seaLevelM, layers });
   g.setIndex(new BufferAttribute(d.indices, 1));
   g.computeBoundingSphere();
@@ -488,6 +489,7 @@ export function createTexturedTerrainMaterial(
   const exposure = folded.a.mul(0.71).add(0.45).mul(veins.a.mul(0.55).add(0.57));
   const ao = surface.detail.z.mul(0.76).add(0.24);
   material.colorNode = surface.tint.rgb
+    .mul(float(1).sub(attribute('burn', 'float')))
     .mul(ao)
     .mul(clouds)
     .mul(exposure)

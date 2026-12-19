@@ -1,7 +1,7 @@
 import { CONTROLS_CONFIG } from '@/config/controls';
 import { mapKeyboard } from './keyboard-mapping';
 import { gamepadLaunchHeld, mapGamepad, type GamepadLike } from './gamepad-mapping';
-import { hitTestTouchZone, stickFromDrag, throttleFromSlider } from './touch-mapping';
+import { stickFromDrag } from './touch-mapping';
 import { mouseAim, stepMouseStick } from './mouse-mapping';
 import { mapGyro } from './gyro-mapping';
 
@@ -71,13 +71,6 @@ describe('mapGamepad', () => {
 const TOUCH = CONTROLS_CONFIG.touch;
 
 describe('touch mapping', () => {
-  it('hit-tests zones in normalized coordinates', () => {
-    expect(hitTestTouchZone(0.2, 0.8, TOUCH.zones)).toBe('stick');
-    expect(hitTestTouchZone(0.9, 0.4, TOUCH.zones)).toBe('throttle');
-    expect(hitTestTouchZone(0.7, 0.9, TOUCH.zones)).toBeNull();
-    expect(hitTestTouchZone(0.6, 0.1, TOUCH.zones)).toBeNull();
-  });
-
   it('maps a drag up to nose up and right to yaw right, full at stick radius', () => {
     const up = stickFromDrag(0, -TOUCH.stickRadiusPx, TOUCH);
     expect(up.pitch).toBeCloseTo(1);
@@ -89,14 +82,6 @@ describe('touch mapping', () => {
   it('applies the touch dead zone', () => {
     const s = stickFromDrag(TOUCH.stickRadiusPx * 0.05, 0, TOUCH);
     expect(s.yaw).toBe(0);
-  });
-
-  it('maps slider position to throttle: top 1, bottom 0, clamped', () => {
-    const z = TOUCH.zones.throttle;
-    expect(throttleFromSlider(z.y0, z)).toBeCloseTo(1);
-    expect(throttleFromSlider(z.y1, z)).toBeCloseTo(0);
-    expect(throttleFromSlider((z.y0 + z.y1) / 2, z)).toBeCloseTo(0.5);
-    expect(throttleFromSlider(2, z)).toBe(0);
   });
 });
 

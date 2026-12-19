@@ -197,12 +197,13 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
   const defence = createDefence(world);
   let distancePay = 0,
     basePay = 0;
-  let seconds = 18 + ROUTE_SECONDS,
+  let seconds = 14 + ROUTE_SECONDS,
     inReach = 0,
     claims = 0,
     breaches = 0,
     attempts = 0;
   const entries: number[] = [];
+  const clears: number[] = [];
   const hitSlots = [2, 3, 5, 6, 8, 9, 0];
   for (const [index, site] of course.entries()) {
     const goal = site.id === 30 ? outerZone(site, world.groundHeightAt) : site;
@@ -256,6 +257,7 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
       basePay += wallet.earned.peek();
       seconds += run.ageS + (hit && goal.id === 30 ? VICTORY_HOLD_S : GAME_CONFIG.distanceImpact.durationS);
       if (hit) {
+        clears.push(attempts);
         const next = course[index + 1];
         seconds += !next ? 13 : next.plot ? 5 : next.model === 'Command' ? 4.5 : 3;
       }
@@ -270,9 +272,13 @@ it.each([0, 8])('times all 20 objectives with up to %i videos at 70% accuracy', 
       if (wallet.career.value.vehicle !== profile.vehicle) entries.push(attempts);
     }
   }
+  const gaps = clears.map((at, i) => at - (clears[i - 1] ?? 0));
   const minutes = seconds / 60;
   if (process.env.CAMPAIGN_REPORT)
-    console.log('Island', { attempts, minutes, entries, claims, breaches, distancePay, basePay });
+    console.log('Island', { gaps, attempts, minutes, entries, claims, breaches, distancePay, basePay });
+  expect(gaps[2]).toBeLessThanOrEqual(3);
+  expect(Math.max(...gaps)).toBeLessThanOrEqual(limit ? 4 : 6);
+  expect(attempts - clears[12]!).toBeGreaterThanOrEqual(limit ? 14 : 18);
   expect(distancePay / basePay).toBeGreaterThanOrEqual(0.9);
   expect(entries).toHaveLength(4);
   expect(wallet.career.value.nuclearOwned).toBe(true);

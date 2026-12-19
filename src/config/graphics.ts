@@ -58,7 +58,7 @@ export const GRAPHICS_PRESETS: Readonly<Record<QualityTier, GraphicsOptions>> = 
   low: {
     adaptiveResolution: true,
     renderScale: 1, antialias: false, terrainDetail: 'low', shadowQuality: 'off', water: 'simple',
-    vegetation: 'off', effects: 'low', viewDistance: 'near', clouds: false, fog: true, bloom: false,
+    vegetation: 'low', effects: 'low', viewDistance: 'near', clouds: false, fog: true, bloom: false,
     ambientOcclusion: false,
   },
   medium: {

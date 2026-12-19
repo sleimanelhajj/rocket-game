@@ -66,54 +66,42 @@ describe('TouchSource', () => {
     fire(t, type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch' });
   const R = CONTROLS_CONFIG.touch.stickRadiusPx;
 
-  it('bounds visible travel on compact screens and drops lost touches independently', () => {
+  it('bounds travel on compact screens and drops lost touches independently', () => {
     const t = new EventTarget();
     const src = new TouchSource(t, { getViewport: () => ({ left: 0, top: 0, width: 320, height: 740 }) });
     ptr(t, 'pointerdown', 1, 80, 400);
     ptr(t, 'pointerdown', 2, 302, 195);
     ptr(t, 'pointermove', 1, 240, 400);
-    expect(src.getVisual().stick).toMatchObject({ knobX: 120, radius: 40 });
+
     ptr(t, 'pointermove', 1, 120, 400);
     expect(src.read().yaw).toBeCloseTo(1);
     ptr(t, 'lostpointercapture', 1, 120, 400);
     expect(src.read().yaw).toBe(0);
-    expect(src.getVisual().throttleActive).toBe(true);
+
     src.dispose();
   });
 
-  it('creates a floating stick where the finger lands and steers by drag', () => {
+  it('steers from the first contact', () => {
     const { t, src } = make();
     ptr(t, 'pointerdown', 1, 200, 400);
     ptr(t, 'pointermove', 1, 200 + R, 400 - R * 0.0001);
     const f = src.read();
     expect(f.yaw).toBeCloseTo(1, 2);
-    expect(src.getVisual().stick).toMatchObject({ originX: 200, originY: 400 });
+
     ptr(t, 'pointerup', 1, 200 + R, 400);
     expect(src.read().yaw).toBe(0);
-    expect(src.getVisual().stick).toBeNull();
   });
 
-  it('sets throttle absolutely from the slider zone, holding after release', () => {
+  it('ignores a second finger and leaves throttle untouched', () => {
     const { t, src } = make();
-    const z = CONTROLS_CONFIG.touch.zones.throttle;
-    ptr(t, 'pointerdown', 2, 0.9 * W, z.y1 * H);
-    expect(src.read().throttleSet).toBeCloseTo(0);
-    ptr(t, 'pointermove', 2, 0.9 * W, z.y0 * H);
-    expect(src.read().throttleSet).toBeCloseTo(1);
-    ptr(t, 'pointerup', 2, 0.9 * W, z.y0 * H);
-    expect(src.read().throttleSet).toBeNull();
+    ptr(t, 'pointerdown', 1, 900, 250);
+    ptr(t, 'pointerdown', 2, 200, 400);
+    ptr(t, 'pointermove', 2, 130, 400);
+    ptr(t, 'pointermove', 1, 900, 150);
+    expect(src.read()).toMatchObject({ pitch: 1, yaw: 0, launch: false, throttleSet: null });
   });
 
-  it('reads the stick and throttle simultaneously without claiming launch', () => {
-    const { t, src } = make();
-    ptr(t, 'pointerdown', 1, 100, 300);
-    ptr(t, 'pointermove', 1, 100, 300 - R);
-    ptr(t, 'pointerdown', 3, 0.9 * W, CONTROLS_CONFIG.touch.zones.throttle.y0 * H);
-    expect(src.read()).toMatchObject({ pitch: 1, throttleSet: 1, launch: false });
-    expect(src.getVisual().throttleActive).toBe(true);
-  });
-
-  it('ignores pointers outside all zones and detaches on dispose', () => {
+  it('starts neutral and detaches on dispose', () => {
     const { t, src } = make();
     ptr(t, 'pointerdown', 4, 0.6 * W, 0.05 * H);
     expect(src.read()).toMatchObject({ pitch: 0, yaw: 0, launch: false, throttleSet: null });

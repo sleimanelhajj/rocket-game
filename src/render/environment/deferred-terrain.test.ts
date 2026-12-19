@@ -13,13 +13,13 @@ function setup() {
   const load = vi.fn(async (): Promise<terrain.TerrainTextures | null> => textures);
   const material = vi.spyOn(terrain, 'createTexturedTerrainMaterial').mockReturnValue(new MeshStandardNodeMaterial());
   const dispose = vi.spyOn(terrain, 'disposeTerrainTextures').mockImplementation(() => {});
-  const low = getGraphicsSettings('low');
-  const high = getGraphicsSettings('low', { terrainDetail: 'high' });
+  const low = getGraphicsSettings('low', { vegetation: 'off' });
+  const high = getGraphicsSettings('low', { terrainDetail: 'high', vegetation: 'off' });
   const env = createIslandEnvironment(new Scene(), world, low, undefined, { terrainTextures: load });
   return { env, load, dispose, material, textures, low, high };
 }
 
-it('skips Low textures, shares a pending request and respects the latest detail level', async () => {
+it('skips the terrain atlas on Low, shares a pending request and respects the latest detail level', async () => {
   const { env, load, dispose, material, textures, low, high } = setup();
   await env.ready();
   expect(load).not.toHaveBeenCalled();

@@ -93,9 +93,15 @@ secondary alias requires confirmation (Move). Its owner retains the primary, whi
 ## 9. Distance Run garage and results (implemented)
 ### Workshop
 
+Keep the rocket visible between two compact readouts. Lead with the hit or miss, distance, earnings and any upgrade delta. Expand the result to inspect peaks and payout sources. Keep failure guidance visible. Group cash with the category shortcuts. Use icons, names, level meters and prices in the list. Reserve solid amber for the recommended affordable upgrade and primary launch action. Open the row to compare benefits. Keep the ready count, region, fleet index and track requirement accessible without repeating them as headings. Show the site comparison automatically when available.
+
+Pin an upgrade count and meter beside the next rocket. Count each level above the previous rocket’s cap up to the current cap for each track. The first purchase shows 1/48 upgrades even with 0/6 tracks maxed. Structure adds one step on Khorramshahr and none on Sejjil. Hide the meter in practice and on the final rocket. Keep the price visible and expose the full track requirement to assistive technology.
+
+Stage 20B owners include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/distance-goals.test.tsx`, `src/ui/screens/flight-guidance.ts` and `src/ui/screens/impact-comparison.tsx`. Pin campaign guidance, current and next rocket, maxed track requirement and full price outside the scrolling shop. Leave the animated model visible between the report and the campaign brief. Stack the shop beneath the preview on phones. Provide direct navigation to Flight, Impact, Income and practice. Highlight affordable rows, mark the recommended upgrade with a star and offer an impact comparison when a site was recorded. Keep the mission selector and finale shortcut on Targets.
+
 Highlight the next vehicle once the current tracks are full. Show locked, available and equipped states for the Sarmat purchase. Preview any mission from Targets, including a direct jump to the finale. Use a loaner, hide level editing during the preview and offer Return to career. See [Island offensive](island-offensive.md).
 Keep the Garage, Targets and Daily navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
-strip, a row per upgrade with its level, benefit and price, then the practice
+strip, a row per upgrade with its level, expandable benefit and price, then the practice
 controls. Keep Play or Retry accessible while scrolling the workshop.
 
 The name of each career upgrade opens a comparison without spending cash. Show the
@@ -107,8 +113,8 @@ reduced motion. The price button stays separate and is the only way to purchase.
 
 - [x] Test previews before purchase, across a level change, at maximum and in practice.
 
-Display the nearest purchase and its remaining cost beside Upgrades with a progress bar.
-When the balance covers at least one item, show how many upgrades are ready. Show
+Display the nearest purchase and its remaining cost with a progress bar.
+When the balance covers at least one item, announce how many upgrades are ready. Show
 completion when all tracks are full. Refresh immediately on purchases and reset.
 
 In both the garage and post-flight workshop offer Reset whenever career progress exists. The inline
@@ -122,16 +128,15 @@ leaving 56% of the width clear on desktop. At widths ≤940 px or heights ≤620
 In portrait at widths ≤760 CSS px, use a scrollable bottom sheet up to 62% of the viewport height for the garage and 78% for results. Keep the main action within reach while scrolling.
 Retain 44 px tap targets and allow the list to scroll.
 The garage shows Distance Run, Main menu and Play. Results show last distance and earnings, Retry (restart)
-and Main menu. Hide the flight HUD on results. Both workshop views show cash, best distance, income per metre,
-and a visible warning if progress cannot persist. Display distances in the selected units, retaining
+and Main menu. Hide the flight HUD on results. Both workshop views show cash and a visible warning if progress cannot persist. Expand the balance to see best distance and income per metre. Display distances in the selected units, retaining
 the per-metre rate used by the economy.
 
-The seven tracks use [career](career.md) prices. Show their current level, the benefit of the next level
+The seven tracks use [career](career.md) prices. Show their current level, the benefit of the next level on expansion
 and a disabled price when funds are insufficient. Maximum level shows Max. Use the same shop on both
 screens and report successful upgrades accessibly. Use a compact numeric level counter per track.
 Show current and next Fuel in seconds, Propulsion in m/s, and Income to two decimals per metre.
 For Controls, highlight horizontal fins at 1, vertical fins at 14 and the wing at 28.
-Between milestones show steering improvement and the next unlock level where applicable.
+Preview quicker turns for Controls levels 2, 4, 6, 8, 10 and 12. Between milestones show the next improvement level where applicable.
 Preview purchases in the garage or on the next pad if bought on the results screen.
 Structure offers the Mach 1 shield, then a 7 G → 9 G increase. After both purchases show
 both benefits and disable the Max button. Use the same row on results and in the garage.
@@ -164,14 +169,15 @@ After takeoff, Pause offers Resume, Restart, Settings and Main menu. Leaving a r
 keeps purchases and releases flight controls.
 
 ## 11. Post-animation Distance Run results (implemented)
+
+Show **Threat stopped** for a hit with a negative ID. Keep Retry available and reserve **Mission clear** for successful campaign hits with positive IDs.
 Show the results only when the game transitions to `crashed` after the end animation.
 Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, double daily bonus or up to four permanent levels on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
-On the pad, guide launch with the active input. After launch, introduce steering then fuel management. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
+On the pad, guide launch angle. Start with automatic full power. After launch, introduce steering for the active input. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
 Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
-“Structure limit” on overload, otherwise “Flight complete”. Pin a non-interactive summary at the
-top of the panel above the scrollable shop. Label the career values “Distance” and “Earned (USD)”.
+“Structure limit” on overload, otherwise “Flight complete”. Distinguish misses from wins with Retry or Next launch respectively. Pin the report independently of the shop. Label the career values “Distance” and “Earned (USD)”.
 Practice uses the labels in §9.1.
-Below distance and earnings, display peak speed and peak altitude as plain text in the
+In the expandable flight result, display peak speed and peak altitude as plain text in the
 selected units (m/s and m, or mph and ft). Distance already shows the furthest whole metre
 reached. Remove the graphs, fuel history, chart heading and flight time slider. Preserve
 the bonus breakdown and focus on the summary.
@@ -191,6 +197,12 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 - [x] Test the direct workshop, optional replay and return to results.
 
 ## Changelog
+
+- Compact workshop — Combined the balance and shortcuts. Made flight details and earnings sources expandable. Verified the result disclosure and purchase progress in the distance goals suite.
+
+- 2026-12-18 — Implemented per-rocket upgrade progress, early Controls turn previews and the Threat stopped result. Verified purchases, tier limits and results in the distance goals and app shell suites.
+
+- 2026-12-18 — Implemented Stage 20B workshop shortcuts, pinned progression, recommended upgrades, comparison access and distinct launch actions. Checked purchase and navigation tests and isolated Chrome layouts at 319 × 780, 390 × 844, 640 × 360, 821 × 462 and 1280 × 720.
 
 - Added the preview and paid equipment controls in `src/ui/screens/{garage.tsx,garage.css,payload.tsx,target-list.tsx}` and `src/game/mission-workshop.test.tsx`.
 

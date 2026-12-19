@@ -72,7 +72,7 @@ export const VEGETATION_CONFIG: VegetationConfig = Object.freeze({
 
 export const VEGETATION_LEVELS: Readonly<Record<VegetationLevel, VegetationLevelSettings>> = {
   off: { lodDistanceM: 0, radiusM: { grass: 0, bush: 0 } },
-  low: { lodDistanceM: 40, radiusM: { grass: 0, bush: 0 } },
+  low: { lodDistanceM: 40, radiusM: { grass: 38, bush: 55 } },
   medium: { lodDistanceM: 54, radiusM: { grass: 45, bush: 90 } },
   high: { lodDistanceM: 72, radiusM: { grass: 70, bush: 130 } },
   ultra: { lodDistanceM: 118, radiusM: { grass: 100, bush: 180 } },

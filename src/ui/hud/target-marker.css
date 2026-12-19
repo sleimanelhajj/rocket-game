@@ -147,3 +147,5 @@
   background: #7e211bee;
   border-radius: 3px;
 }
+.course-protect{position:absolute;transform:translate(-50%,-100%);color:#e5fbff;background:#064780ee;border:1px solid #6ddcff;padding:3px 7px;border-radius:4px;font:700 11px/1.2 var(--font-ui);pointer-events:none}
+.course-protect::after{position:absolute;content:'';border:6px solid transparent;border-top-color:#6ddcff;top:100%;left:calc(50% - 6px)}

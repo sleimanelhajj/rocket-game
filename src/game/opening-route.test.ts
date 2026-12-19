@@ -6,7 +6,10 @@ it('counts down in player units and hands off exactly once', () => {
   const tour = showRoute('imperial', false, done);
   tour.update(0, 30000, 30000);
   expect(document.body.textContent).toContain('18.6 mi');
-  tour.update(4, 15000, 30000);
+  expect(tour.duration).toBe(6);
+  tour.update(1.5, 29900, 30000);
+  expect(document.body.textContent).toContain('Return to base');
+  tour.update(3, 15000, 30000);
   expect(document.body.textContent).toContain('9.3 mi');
   tour.update(ROUTE_SECONDS, 0, 30000);
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

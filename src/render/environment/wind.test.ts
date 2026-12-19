@@ -3,12 +3,38 @@ import {
   MeshLambertNodeMaterial,
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
+  Texture,
   Vector3,
 } from 'three/webgpu';
 import { createVegetationMaterial, windOffset } from './wind';
 
 // Spec: docs/specs/vegetation.md §3.3 (CPU mirror of the shader formula)
 const w = VEGETATION_CONFIG.wind;
+
+it.each([
+  ['veg_tree_pine_far', 43],
+  ['veg_tree_broadleaf_far', 61],
+  ['veg_grass', 84],
+  ['veg_needles', 55],
+] as const)('recovers midtones from the baked green channel of %s', (name, median) => {
+  const source = new MeshStandardMaterial({ name, map: new Texture(), alphaTest: 0.4 });
+  const leaves = createVegetationMaterial(source, {
+    wind: w,
+    ampM: 0.35,
+    sunDir: new Vector3(1, 0, 0),
+    translucency: 0.35,
+    swayItemSize: 4,
+    standIn: name.endsWith('_far'),
+    grass: name === 'veg_grass',
+  });
+  const linear = ((median / 255 + 0.055) / 1.055) ** 2.4;
+  expect(linear * leaves.color.g).toBeGreaterThan(0.11);
+  expect(linear * leaves.color.g).toBeLessThan(0.32);
+  expect(source.color.g).toBe(1);
+  leaves.dispose();
+  source.map?.dispose();
+  source.dispose();
+});
 
 it('lights cutout foliage diffusely while retaining roughness on bark and rock', () => {
   const source = new MeshStandardMaterial({ roughness: 0.87 });

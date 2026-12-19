@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { signal } from '@preact/signals';
 import { createArcSession } from './arc-session';
 import { createFlightPresentation } from './flight-presentation';
 import { createHudStore, createUiStateStore } from './stores';
@@ -77,6 +78,13 @@ it.each([true, false])(
     expect(screen.getByText(/Tank/)).toBeTruthy();
     expect(screen.queryByText('Target +$15') !== null).toBe(!practice);
     const summary = screen.getByRole('region', { name: 'Flight complete' });
+    const details = summary.querySelector('details')!;
+    expect(details).toBeTruthy();
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent).toContain('Distance');
+    expect(details.querySelector('summary')?.textContent).not.toContain('Top speed');
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(true);
     expect(summary.textContent).toContain('Top speed');
     expect(summary.textContent).toContain('Peak altitude');
     expect(summary.querySelector('svg')).toBeNull();
@@ -189,7 +197,7 @@ it('places the active city marker at rubble height after collateral damage and i
 
 it('blocks later sites in career and makes the whole course playable in practice', () => {
   const ui = createUiStateStore();
-  const targets = TARGETS.slice(0,-1).map((target, i) => ({ ...site, ...target, x: i * 200 }));
+  const targets = TARGETS.slice(0, -1).map((target, i) => ({ ...site, ...target, x: i * 200 }));
   const s = createArcSession({ ...world, targets }, ui);
   ui.openGarage();
   const contact = (index: number) => {
@@ -287,6 +295,77 @@ it.each([
   s.dispose();
 });
 
+it('distinguishes stopping an incoming threat from clearing or missing the mission', () => {
+  const ui = createUiStateStore();
+  const session = createArcSession(world, ui);
+  const view = { ...session.view, hit: signal({ ...site, id: -1 }) };
+  render(<Garage view={view} units="metric" actions={ui} results overloaded={false} />);
+  expect(screen.getByText('Threat stopped')).toBeTruthy();
+  expect(screen.queryByText(/Mission clear|Target missed/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  session.dispose();
+});
+
+function openWorkshop(vehicle: number, level: number, structure = 0) {
+  const levels = {
+    fuel: level,
+    propulsion: level,
+    controls: level,
+    income: level,
+    warhead: level,
+    radius: level,
+    structure,
+  };
+  localStorage.setItem(
+    'missile-launcher:career:v1',
+    JSON.stringify({ version: 4, vehicle, cash: 10000, levels }),
+  );
+  const ui = createUiStateStore();
+  const session = createArcSession(world, ui);
+  ui.openGarage();
+  render(<Garage view={session.view} units="metric" actions={ui} results={false} overloaded={false} />);
+  return session;
+}
+
+it('moves the next rocket meter on the first purchase before any track is maxed', () => {
+  const session = openWorkshop(0, 0);
+  const meter = screen.getByRole('meter', { name: 'Upgrades for Tomahawk' });
+  expect(
+    screen
+      .getByRole('button', { name: 'Preview Fuel' })
+      .querySelector('small')
+      ?.classList.contains('ui-visually-hidden'),
+  ).toBe(true);
+  expect(screen.getByRole('navigation', { name: 'Upgrade categories' }).parentElement?.textContent).toContain(
+    'Cash',
+  );
+  expect(screen.getByText('0/48 upgrades')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Upgrade Fuel/ }));
+  expect(screen.getByText('1/48 upgrades')).toBeTruthy();
+  expect(screen.getByText('0/6 tracks maxed')).toBeTruthy();
+  expect(meter.getAttribute('aria-valuenow')).toBe('1');
+  expect(meter.getAttribute('aria-valuemax')).toBe('48');
+  session.dispose();
+});
+
+it.each([
+  [1, 8, 0, '0/48 upgrades'],
+  [2, 16, 1, '1/49 upgrades'],
+  [3, 24, 1, '0/48 upgrades'],
+  [4, 32, 1, null],
+] as const)('counts only new levels on vehicle %i', (vehicle, level, structure, count) => {
+  const session = openWorkshop(vehicle, level, structure);
+  if (count) expect(screen.getByText(count)).toBeTruthy();
+  else expect(screen.queryByRole('meter', { name: /^Upgrades for/ })).toBeNull();
+  session.dispose();
+});
+
+it.each([2, 4, 6, 8, 10, 12])('previews quicker turns at Controls level %i', (level) => {
+  const session = openWorkshop(level > 8 ? 1 : 0, level - 1);
+  expect(screen.getByText(/Quicker turns/)).toBeTruthy();
+  session.dispose();
+});
+
 it('offers targets and daily challenges while preserving the garage controls', () => {
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
@@ -296,7 +375,7 @@ it('offers targets and daily challenges while preserving the garage controls', (
   );
   const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   click(/^Targets/i);
-  expect(screen.getByText('Tank')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Tank/ })).toBeTruthy();
   expect(screen.getByText('$15')).toBeTruthy();
   click(/^Daily/i);
   expect(screen.getByText(/Daily challenges/i)).toBeTruthy();

@@ -14,6 +14,7 @@ Keep existing v4 saves valid. Ignore malformed entries, retain the old fallback 
 Verify partial and complete damage, missed impacts, another visit after reloading the save, reset and undo, new practice flights, both detail levels and contact over the remains of a previously tall building.
 
 ## Changelog
+- 2026-12-19 — Preserve the optional terrainContact boolean for [craters](impact-craters.md). Tree damage from a building strike must not suppress subsequent terrain damage within the same area.
 
 - Delayed live swaps until the front reaches the wall. Limited total collapse to the inner 36% of blast reach and made partial damage depend on distance from the facing surface.
 

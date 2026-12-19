@@ -73,6 +73,8 @@ export class ArcRun {
   throttle = 1;
   cause: Result = 'ground';
   hit: CourseTarget | null = null;
+  directHit = false;
+  terrainContact = false;
   interceptProgress = 0;
   get nuclear() {
     return this.world.nuclear ?? false;
@@ -116,8 +118,9 @@ export class ArcRun {
     this.wing = vehicle === 1 || stage === 3;
     const progress = levels.controls / MAX_LEVEL;
     this.pitchShare = stage === 0 ? ARC.starterPitch : lerp(0.64, 1, progress);
-    this.yawShare = stage < 2 ? ARC.starterYaw : lerp(0.58, 1, progress);
-    this.rollShare = stage < 2 ? ARC.starterRoll : lerp(0.58, 1, progress);
+    const tuningPairs = Math.floor(levels.controls / 2);
+    this.yawShare = stage < 2 ? ARC.starterYaw + 0.035 * tuningPairs : lerp(0.58, 1, progress);
+    this.rollShare = stage < 2 ? ARC.starterRoll + 0.04 * tuningPairs : lerp(0.58, 1, progress);
     this.aim(Number.isFinite(angle) ? angle : ARC.startAngle);
   }
 
@@ -461,6 +464,7 @@ export class ArcRun {
     p.y = this.ground;
     const goal = this.finale;
     if (height > sea && goal?.active && goal.armed && inZone(goal.zone, p)) this.hit = goal.base;
+    this.terrainContact = height > sea;
     return this.finish(height <= sea ? 'water' : 'ground');
   }
 
@@ -534,6 +538,7 @@ export class ArcRun {
         this.position.lerp(this.prior, 1 - hit.at);
         this.ground = this.world.groundHeightAt(this.position.x, this.position.z);
         // Place the road dust at the terrain height under the point of contact.
+        this.directHit = true;
         this.hit = hit.target.road ? { ...hit.target, y: this.ground } : hit.target;
         return this.finish('ground');
       }

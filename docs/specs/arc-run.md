@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/player-input.ts`, `src/sim/world/craters.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -13,7 +13,7 @@ Distance Run scales the horizontal course and adds a dedicated camera, sound and
 Use game motion in fictional units. No real vehicle parameters.
 
 ## 2. Run
-Play or retry resets the throttle and prepares the current hull. The angle persists between runs in
+Play or retry prepares the current hull. Campaign and practice supply full power automatically on launch and every flight tick. Ignore saved manual throttle settings. The angle persists between runs in
 this session (0–85° relative to the horizon, whole degrees, default 27). Angle editing is locked after
 departure. Both the launch button and the mapped launch action start a run. Flight controls affect
 the current run only. Record peak horizontal displacement from spawn, never path length. Award on every
@@ -24,7 +24,7 @@ distance and USD earned in the workshop. Results and purchases preserve the reco
 run id and totals. Only a deliberate retry returns to the pad. Preserve paid upgrades across reloads.
 Freeze simulation and pending results while paused or in settings. Show the current vehicle in the workshop.
 On pagehide, bank only a partial career run. From flight, return via pause to the menu so a cached page cannot resume a closed run.
-Expose the existing nonnegative height above the current surface as `ArcRun.altitudeM`.
+Use the latest 64 qualifying [impact craters](impact-craters.md) from the active history for subsequent ground contact. Expose the nonnegative height above the current surface as `ArcRun.altitudeM`.
 Share this value between the HUD and [peak summary](flight-history.md) so collecting
 statistics requires no extra HUD snapshots during simulation.
 
@@ -38,9 +38,8 @@ At full power Sejjil doubles launch acceleration until 4.5 s. Sarmat uses 2.5×
 until 3.8 s then 2× until 9.2 s. Allow temporary overspeed and lengthen
 the flame while boosting. The 2× stage permits 1.65× cruise speed and
 the 2.5× stage permits 1.8×. After burnout both staged vehicles lose
-horizontal momentum with additional exponential damping of 0.18/s. After separation bleed excess speed smoothly,
-including at half throttle. A full tank should expire within the course
-while leaving enough momentum to reach 12 km at maximum levels. In a finite campaign run, taper the available powered reserve over the last part of the course so a player who alternates full thrust and speed hold coasts before the boundary. Idle never consumes fuel. Unlimited practice is exempt. The final 500 m are unpowered.
+horizontal momentum with additional exponential damping of 0.18/s. After separation bleed excess speed smoothly. A full tank should expire within the course
+while leaving enough momentum to reach 12 km at maximum levels. In a finite campaign run, taper the available powered reserve over the last part of the course so the final 500 m are unpowered. Unlimited practice is exempt.
 
 Use a 60 Hz arcade speed controller and interpolate the rendered pose. This is a fictional
 game with a fixed score threshold of 340 m/s per Mach.
@@ -50,13 +49,12 @@ a contact segment with 10 bisections and keep both snapshots on the final pose.
 
 | Parameter | Value |
 |---|---|
-| Fuel | 4 seconds plus 0.2 per level through 20 and 0.1 thereafter, 10 at level 40 |
-| Speed cap | Round `42 × (1020 / 42) ^ (level / 40)` to a whole m/s |
-| Controls unlocks | Pitch at 1, yaw and roll at 14, improved glide at 28, full command response at 40 |
+| Fuel | 4 seconds plus 0.3 per level through 8, 0.2 through 12 and 0.1 thereafter, 10 at level 40 |
+| Speed cap | Round `42 × (1020 / 42) ^ (level / 40) + max(0, 8 − abs(8 − level))` to a whole m/s |
+| Controls unlocks | Pitch at 1, quicker turns every two levels through 12, vertical fins at 14, improved glide at 28, full command response at 40 |
 | Structure | Base 7 G, first purchase permits Mach 1, second raises the game limit to 9 G |
 | Turn warning | Scale from 1 to 9 with actual steering and speed from 180 to 600 m/s. One break after 0.8 s continuously above limit |
-| Full throttle | Smoothly approach the current speed cap from rest. Response goes from 0.85 to 0.22 per second with level. Ease ignition over 0.5 s |
-| Balance | Hold 50% to keep current speed above a small departure speed. Below that setting slow down. Staged vehicles shed extra momentum when empty |
+| Automatic power | Smoothly approach the current speed cap from rest. Response goes from 0.85 to 0.22 per second with level. Ease ignition over 0.5 s |
 | Coast | Retain heading and vertical movement. Ease speed toward a low falling pace. Never snap to a downward pose or stop in the air |
 | Long descent | In an extended unpowered fall, settle at 120–420 game m/s downward regardless of the speed at cutoff |
 
@@ -64,16 +62,16 @@ Keep the launch angle as the starting direction. Each tick starts with the previ
 Bias the direction downward gradually according to the vertical and horizontal components.
 Avoid large rotations near zero speed. No instant loss of climb on power cut or exhaustion.
 At the crest an intact wing eases toward level under power and descends slowly on coast.
-Fade the wing benefit over time to ensure contact. Releasing throttle saves charge and
-reapplying it works while fuel remains. Empty tanks cannot restart. Use existing
+Fade the wing benefit over time to ensure contact. Empty tanks cannot restart. Use existing
 command smoothing and ceilings, progressive authority at every purchase and matching local
 input response at the final level. Preserve the heading after a turn. On the first sustained overload
 keep the existing temporary cosmetic loss, reduce steering to 20% for a surface or 80%
 for the tip and suppress the wing bonus. Tip loss also cuts speed. Clear damage on retry.
 
+The following partial-power cases apply only to low-level simulation tests. The [player controls](controls.md) expose no speed hold or engine cut.
+
 With low inputs, ease toward a departure speed of up to 6 m/s at a rate of 0.18 per second.
 From 6 m/s, hold speed at 48–52% throttle with fuel available and an intact tip.
-This gives keyboard and touch players room to reach the middle setting.
 A level wing holds height under balanced power.
 Above the hold band, response scales with the excess over half. On initial release ease at 0.125/s toward
 45% of the speed at release. Let a near-stationary descent pick up up to 6 m/s of falling
@@ -95,9 +93,9 @@ purchase has no effect on the pace. Limit any increase in downward speed in this
 10 game m/s per second. After tip loss retain 40% of the usual pace, giving a
 48–168 m/s downward pace. These are game pacing choices. Preserve heading, align the
 movement orientation to the blended motion and keep the HUD speed and actual motion in sync.
-Reapplying power must use the current speed. Releasing it again starts a new coast.
+In simulation tests, reapplying power uses the current speed and releasing it starts a new coast.
 
-Starter pitch, roll and yaw shares are 31%, 30% and 36%. From the first unlock pitch interpolates from 64% to full over the 40 levels. From the second unlock
+Starter pitch, roll and yaw shares are 31%, 30% and 36%. Each pair of levels through 12 adds four percentage points of roll and 3.5 of yaw. From the first unlock pitch interpolates from 64% to full over the 40 levels. From the second hardware unlock
 yaw and roll use the same rule starting at 58%. A visible player-caused turn at 86% of
 the stronger intact pitch or yaw rate fills the turning component. Multiply by the
 speed fraction and square to compute the share of the eight points above baseline.
@@ -113,7 +111,7 @@ feedback once. The second purchase covers the full meter. See [speed cues](speed
 For background see [NASA on balanced forces](https://www.grc.nasa.gov/WWW/K-12/BGP/motion.html)
 and the [FAA on turn loads](https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/11_afh_ch10.pdf#page=2).
 A real turn's load depends on how the path changes. Speed alone does not require more load.
-The 50% hold, fixed Mach threshold and destructive crossing are game rules.
+The fixed Mach threshold and destructive crossing are game rules.
 
 ### 3.1 Local pitch and yaw
 
@@ -126,17 +124,14 @@ original local commands for the fin animations. Avoid a sudden flip at vertical.
 ### 3.2 Practice fuel
 
 Each new run takes an optional sixth constructor argument `unlimitedFuel`, default false.
-When enabled the tank stays full, including in the HUD. The throttle still controls
-power, speed hold and coast. Zero throttle cannot launch and can still cut the engine.
-Restoring throttle works after the ordinary tank duration. The option grants no other
-benefits. The session owns the practice controls and isolates the save.
+When enabled the tank stays full, including in the HUD. Automatic power continues past the ordinary tank duration. The option grants no other benefits. The session owns the practice controls and isolates the save.
 
 ### 3.3 Empty-tank descent pose
 
 During a long fall with an empty tank the model should tip down more gently, particularly
 with an intact wing. Apply a visual pitch offset to the interpolated display pose only.
 Keep movement, heading, player roll, HUD speed, scoring, contact and camera rules unchanged.
-Powered travel, manual idle with fuel left, climbing and unlimited fuel retain the ordinary pose.
+Powered travel, climbing and unlimited fuel retain the ordinary pose.
 
 Ease the offset in over three seconds of empty-tank descent with a cubic smoothstep.
 Multiply it by the squared fraction of the current downward angle from level to vertical.
@@ -149,19 +144,21 @@ and start each retry without an offset.
 
 ## 4. Acceptance
 - [x] Verify a smooth empty-tank pose across all four stages, bank, damage, interpolation,
-      pause, impact and retry. Verify that manual idle and powered travel remain unchanged.
+      pause, impact and retry. Verify that powered travel remains unchanged.
 - [x] Check local banked pitch, yaw and mixed inputs in both roll directions and inverted.
 - [x] Verify unrolled controls, roll alone, held input near vertical and release after rolling.
-- [x] Verify practice fuel, manual throttle cuts and restarts, and unchanged ordinary depletion.
+- [x] Verify automatic power, unlimited practice fuel and ordinary depletion.
 - [x] Verify smooth convergence from above and below the terminal pace, including an idle drop,
       an empty tank, a winged glide and restored power. Preserve the short-run behaviour.
-- [x] Check all 40 upgrade steps, partial power, a steady-speed setting, restarts and exhaustion.
+- [x] Check all 40 upgrade steps and exhaustion. Exercise partial power, speed hold and restarts only in simulation tests.
 - [x] Show a gradual arc following power cuts while climbing or level and a longer winged glide.
 - [x] Confirm the highest unboosted speed approaches Mach 3 and straight movement stays at 1 G.
 - [x] Test protected and unprotected crossings, including delayed results, payment and retry.
 - [x] Verify slow, gentle, sustained and interrupted turns, damage recovery and command parity.
 - [x] Keep camera framing, pad artwork, explicit retry and menu exit.
 - [x] Exercise the 4× island with real level data and measure career pacing.
+
+The following verification notes record earlier builds. References to manual power controls and previous course lengths are historical.
 
 ## Verification of high-speed steering
 
@@ -261,6 +258,12 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- Early Controls pairs increase yaw and roll. Existing fin, wing and maximum response milestones remain in place.
+
+- 2026-12-19 — Distinguished automatic session power from simulation inputs and documented crater contact.
+
+- Increased early Fuel gains and Propulsion speed for the opening objectives. Speed rejoins the original curve at level 16 and Fuel at 20.
 
 - Implemented and verified staged acceleration and a shorter tank for the 12 km island.
 

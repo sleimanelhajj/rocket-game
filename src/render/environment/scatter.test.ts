@@ -115,8 +115,8 @@ it('skips missing outer tiles only when their nearest possible roots cannot disp
     ...SCATTER_CONFIG, kinds: SCATTER_CONFIG.kinds.filter((k) => k.kind === 'rock'),
   });
   try {
-    // The Low graphics preset disables plants. Exercise the Low vegetation option explicitly.
-    layer.setQuality(getGraphicsSettings('low', { vegetation: 'low' }));
+    // Exercise the default Low vegetation budget.
+    layer.setQuality(getGraphicsSettings('low'));
     await models;
     layer.update(focus);
     expect(layer.instanceCount()).toBe(SCATTER_LEVELS.low.maxInstances);

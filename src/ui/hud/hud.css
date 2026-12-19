@@ -54,8 +54,7 @@
     padding-block: 0;
   }
 }
-.hud__pace,
-.hud__hold {
+.hud__pace {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -65,17 +64,11 @@
 .hud__pace strong:not(.hud__warning--warning) {
   color: #9de6ec;
 }
-.hud__hold {
-  font-size: var(--font-size-xs);
-}
 @media (max-width: 580px) {
   .hud__pace {
     flex-direction: column;
     gap: 0;
     font-size: var(--font-size-xs);
-  }
-  .hud__hold {
-    font-size: 10px;
   }
 }
 .hud__top-right {
@@ -110,6 +103,9 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-3);
+}
+.hud__bottom-left:empty {
+  display: none;
 }
 .hud__bottom-left {
   bottom: calc(var(--space-4) + var(--safe-bottom));
@@ -220,11 +216,6 @@
   }
   .hud:not(.hud--distance) :is(.hud__bottom-right, .hud__bottom-left) {
     --gauge-length: 35vw;
-  }
-  .hud:has(.touch__launch) .touch__launch {
-    background: linear-gradient(transparent 0% 32%, #071a24d6 43% 57%, transparent 68%);
-    border-color: #ffb00070;
-    text-shadow: 0 1px 3px black;
   }
 }
 .hud__run strong {
@@ -378,23 +369,10 @@
   .hud--distance:has(.instrument) .instrument {
     width: clamp(76px, 21vw, 95px);
   }
-  .hud:has(.touch) .hud__bottom-right {
-    right: calc(8px + var(--safe-right));
-  }
-  .hud:has(.touch) .hud__bottom-left {
-    left: calc(8px + var(--safe-left));
-  }
 }
 @media (max-height: 460px) {
   .hud:has(.instrument) .instrument {
     width: 76px;
-  }
-  .hud:has(.touch) :is(.hud__bottom-left, .hud__bottom-right) {
-    --gauge-length: min(130px, 23vw);
-  }
-  .hud:not(.hud--distance):has(.touch__launch) .hud__bottom-right {
-    --gauge-length: 13vw;
-    right: 4px;
   }
 }
 
@@ -421,7 +399,7 @@
   text-wrap: balance;
 }
 .hud__bottom-left .hud__coach {
-  max-width: var(--gauge-length);
+  max-width: min(42vw, 210px);
 }
 .hud__launch .hud__coach {
   position: absolute;

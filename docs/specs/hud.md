@@ -1,5 +1,7 @@
 # HUD (in-flight heads-up display)
 
+> [Campaign playability](campaign-playability.md) supersedes earlier touch and thrust sections. Keep fuel, launch angle guidance, Launch and steering text. Remove the throttle meter, speed hold and touch graphics.
+
 > 2026-12-18 · Implemented the desktop neutral ring in src/ui/hud/hud.tsx with a diameter matching the configured mouse dead zone. When enabled, wheel roll appears in the steering hint in src/ui/hud/career-hud.tsx.
 
 > **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. Show the current objective, optional approaching unit and remaining hull. Show overload effects by handling consequence.
@@ -11,10 +13,10 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [ui-kit](ui-kit.md), [settings](settings.md), [architecture](architecture.md) |
-| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit), `src/ui/hud/target-marker.{tsx,css,test.tsx}`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/sim/world/{course-roads,target-course}.ts`, `src/ui/hud/{flight-options.tsx,flight-options.css,flight-options.test.tsx,touch-controls.tsx,touch-controls.test.tsx,touch-controls.css}` |
+| Owner files | `src/config/progression.ts`, `src/config/arc-run.ts`, `src/ui/hud/**` including `career-hud.tsx`, `format.ts`, `format.test.ts`, `hud-config.ts`, `hud.tsx`, `hud.test.tsx` and `hud.css`, `src/ui/app-shell/types.ts`, `src/ui/app-shell/app-shell.tsx`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/mode-navigation.test.tsx`, `src/config/game.ts`, `src/game/app.ts`, `src/config/career.ts` (Structure limit), `src/ui/hud/target-marker.{tsx,css,test.tsx}`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/sim/world/{course-roads,target-course}.ts`, `src/ui/hud/{flight-options.tsx,flight-options.css,flight-options.test.tsx}` |
 
 ## 1. Purpose
-Shows the pilot the minimum flight information — speed, altitude, fuel, throttle, g-load, flight phase/status —
+Shows the pilot the minimum flight information — speed, altitude, fuel, g-load, flight phase/status —
 over the 3D view, cheaply and readably on phones. Built only from ui-kit components.
 
 ## 2. Behaviour
@@ -28,7 +30,7 @@ so the prior impact state cannot suppress the next marker until the next HUD tic
    via `createHudPublisher(store).maybePublish(nowMs, snapshot)`. All fields of one snapshot are set in one `batch()`.
 2. Each readout is its own small component that subscribes to only its signal(s) → a change re-renders one readout.
 3. **Units** (from settings `units`): metric → speed **km/h**, altitude **m**; imperial → speed **mph**, altitude **ft**.
-   Values are rounded to integers; g-load shows 1 decimal + unit `G`; fuel/throttle show integer percent.
+   Values are rounded to integers; g-load shows 1 decimal + unit `G`; fuel shows integer percent.
    Non-finite input renders `—`.
 4. **Fuel gauge** tone: `danger` when fuel ≤ `CRITICAL_FUEL_FRACTION`, `warning` when ≤ `LOW_FUEL_FRACTION`, else normal.
 5. **G-load** tone `warning` when |g| ≥ `HIGH_G_WARNING`.
@@ -84,17 +86,16 @@ factor. Group thousands with commas. Reuse this format for the [results and gara
 The economy always pays per whole metre, independent of display units. Retain the signed dollar
 amount for both settings.
 Before launch (`prelaunch` in flight), show an angle slider 0–85° above the horizon, 1° steps, starting
-at 20°, and a Launch button. Use the [mouse and touch controls](controls.md#campaign-controls) and show mouse thrust directions in flight.
-Keep the touch throttle accessible. Stop pointer presses at the launch panel so they do not also
+at 20°, and a Launch button. Use the [mouse and touch controls](controls.md#campaign-controls) and show a short steering reminder in flight. Stop pointer presses at the launch panel so they do not also
 activate touch flight controls. Remove the panel during pause, in flight after launch, and on results.
 Show the current arcade G reading and
 Structure limit. The [career](career.md) starts at 7 G and the second upgrade covers the full
 9 G arcade scale. Show OVER LIMIT only when the displayed tenth exceeds the current limit.
 Equality, including 7.0 / 7 G and 9.0 / 9 G, has a normal tone. Reserve space below the top bar for side
-readouts on narrow devices, isolate the Pause button from touch, and show full throttle immediately on retry.
+readouts on narrow devices, and isolate the Pause button from steering.
 After sustained overload, replace the phase text with one compact warning describing the effect.
 Controls ranges 0, 1–13, 14–27 and 28–40 show “THRUST REDUCED”, “STEERING DAMAGED”, “STEERING DAMAGED” and “GLIDE DAMAGED”
-respectively. Continue showing the live throttle and fuel gauges and touch controls during
+respectively. Continue showing the live fuel gauge during
 the `damaged` phase. Damage does not imply loss of power or controls.
 Use “IMPACT” when the run reaches `crashed`. Suppress the secondary fuel message for those two
 Distance Run phases, keeping the primary status visible within two lines on phones.
@@ -103,8 +104,7 @@ Distance Run phases, keeping the primary status visible within two lines on phon
 
 Keep km/h or mph and show m/s as a second value in both modes. In Distance Run add
 the game Mach fraction to two decimals, a pre-crossing warning from Mach 0.85 without
-the first Structure upgrade, and brief fuel coaching on the first launch and every five launches thereafter, once full throttle reaches a plateau. Show the appropriate control for slowing to 50%. Show SPEED HOLD at 48–52% from 6 m/s with fuel and an intact tip.
-Hide the hold hint on tip loss, empty fuel and impact. A lost fin still permits speed hold. Do not round a subsonic reading up to Mach 1.00. Distinguish
+the first Structure upgrade. Do not round a subsonic reading up to Mach 1.00. Distinguish
 Mach loss in results. Use controlStage for temporary damage labels at levels 1, 14 and 28.
 
 ## 9. Pad navigation (implemented)
@@ -113,17 +113,19 @@ Only show it on the active flight screen during prelaunch. Stop pointer presses 
 touch steering. Retain Pause and the distance readout. Keep the button reachable on phone screens
 with a minimum height of 44 CSS pixels. Hide it after takeoff and behind menus and dialogs.
 
-In Distance Run prelaunch, show “Raise throttle” at zero throttle and disable Launch until it is raised.
+In Distance Run prelaunch, show a launch angle suggestion and allow Launch at every angle.
 
 - [x] Test live unit changes, rounding and grouping for the Distance Run HUD.
-- [x] Show the lost part by Controls level, keep throttle and controls live, then show impact.
+- [x] Show the lost part by Controls level, keep controls live, then show impact.
 
 ## 10. Distance Run practice (implemented)
+
+In [extra modes](play-modes.md), `src/ui/hud/career-hud.tsx` replaces the Practice label with Sandbox or the current daily goal in the selected units.
 
 For a practice attempt, keep the live distance in the selected units and replace the signed
 earnings with **Practice** from the pad through impact. Read `runPractice` for that attempt.
 When Unlimited fuel is active, show a full meter named **Unlimited fuel** with the value ∞.
-Suppress low-fuel warnings and keep the hold hint available even during a stale HUD sample.
+Suppress low-fuel warnings even during a stale HUD sample.
 With Test upgrades alone, keep the normal percentage and low-fuel warnings. Use the same
 gauge and readout positions on phones. Returning to a paid run restores the regular readouts.
 
@@ -132,9 +134,11 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 
 ## 11. Flight options and touch feedback
 
-Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the available drag area at rest, the actual bounded travel while held, and an easy-to-read throttle percentage and midpoint.
+Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the drag reminder. Keep the canvas clear for steering.
 
 ## Changelog
+- 2026-12-19 — Show sandbox status or the daily objective instead of practice income.
+- 2026-12-19 — Replace touch graphics with steering text and remove manual power feedback.
 
 - Added the red raid marker, offscreen direction, approach warning and periodic fuel hint. Owners include `src/game/fuel-coach.ts`, `src/ui/hud/{hud,career-hud,target-marker}.tsx`, `src/ui/hud/target-marker.css`, `src/game/finale.test.ts` and `src/ui/app-shell/app-shell.test.tsx`.
 

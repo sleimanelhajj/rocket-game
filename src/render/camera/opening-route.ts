@@ -1,7 +1,7 @@
 /** Live pullback from the campaign finale. See docs/specs/opening-route.md. */
 import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 
-export const ROUTE_SECONDS = 11;
+export const ROUTE_SECONDS = 6;
 const { smootherstep, lerp } = MathUtils;
 
 export function routeCamera(base: Vector3, pad: Vector3, ground: (x: number, z: number) => number) {
@@ -23,11 +23,12 @@ export function routeCamera(base: Vector3, pad: Vector3, ground: (x: number, z: 
     end.copy(launch.position);
     rotation.copy(launch.quaternion);
     const fov = launch.fov;
-    const t = Math.min(ROUTE_SECONDS, Math.max(0, seconds));
+    // Keep all camera cues proportional to the original 11-second timeline.
+    const t = MathUtils.clamp(seconds / ROUTE_SECONDS, 0, 1) * 11;
     const progress = smootherstep(t, 1.35, 10.55);
     const rise = smootherstep(t, 0.7, 3.85);
     const descent = smootherstep(t, 7.1, 10.4);
-    const settle = smootherstep(t, 9.55, ROUTE_SECONDS);
+    const settle = smootherstep(t, 9.55, 11);
     const altitude = rise * (1 - descent);
     const sample = progress * cells;
     const i = Math.min(cells - 1, Math.floor(sample));

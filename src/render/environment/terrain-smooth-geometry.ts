@@ -1,6 +1,6 @@
 /**
- * Pure builder for the textured terrain: indexed grid, smooth gradient normals, per-vertex splat weights.
- * Spec: docs/specs/terrain-material.md §2. (The flat, vertex-coloured builder in terrain-geometry.ts serves 'low'.)
+ * Shared indexed grid, smooth gradient normals, per-vertex splat weights.
+ * Low bakes the weights into colours. Spec: docs/specs/terrain-material.md §2.
  */
 import type { TerrainMaterialConfig } from '@/config/terrain-material';
 import { heightAtVertex, type Heightfield } from '@/sim/world/heightfield';

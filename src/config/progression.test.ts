@@ -8,6 +8,8 @@ it('gives every level a distinct benefit and reaches the three-Mach arcade cap',
     expect(speedLimit(i)).toBeGreaterThan(speedLimit(i - 1));
     expect(fuelSeconds(i)).toBeGreaterThan(fuelSeconds(i - 1));
   }
+  expect(speedLimit(8)).toBe(87);
+  expect(fuelSeconds(8)).toBeCloseTo(6.4);
   expect(fuelSeconds(40)).toBe(10);
   expect(MACH_ONE).toBe(340);
   expect(speedLimit(40)).toBe(3 * MACH_ONE);

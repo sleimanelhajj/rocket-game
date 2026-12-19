@@ -1,4 +1,6 @@
 /** Spec: hud.md §8. Isolate per-frame updates from the garage and flight readouts. */
+import { angleHint } from '@/ui/screens/flight-guidance';
+import { goalLabel } from '@/ui/screens/play-modes';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { HudView } from './types';
 import type { Settings, UnitSystem } from '@/config/settings-defaults';
@@ -13,7 +15,13 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
         {formatDistance(view.distance.value, units)}
       </span>
       {view.runPractice.value ? (
-        <strong class="hud__practice">Practice</strong>
+        <strong class="hud__practice">
+          {view.mode?.value === 'sandbox'
+            ? 'Sandbox'
+            : view.mode?.value === 'daily' && view.scenario?.value
+              ? goalLabel(view.scenario.value, units)
+              : 'Practice'}
+        </strong>
       ) : (
         <strong>
           <small>Earned</small>+{cash(view.earned.value)}
@@ -36,43 +44,29 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
     );
   if (hud.phase.value === 'damaged' || hud.fuelFraction.value <= 0) return null;
   const touch = touchScreen();
-  const slow = touch ? 'Slide THR down' : 'Right click';
   const steer = touch
     ? settings.gyroEnabled
-      ? 'Tilt to steer'
-      : 'Drag to steer'
+      ? 'Tilt or drag to steer'
+      : 'Drag anywhere to steer'
     : settings.steering === 'wasd'
       ? 'WASD to steer'
       : 'Move mouse to steer';
-  const save = !!view.conserve?.value && !view.unlimitedFuel.value;
   return (
     <small class="hud__coach">
-      {save ? 'Top speed · ' + slow + ' to 50% to save fuel' : steer}
-      {!touch && !save && (
+      {steer}
+      {!touch && settings.mouseWheelRoll && (
         <>
           <br />
-          Left + / Right − thrust
-          {settings.mouseWheelRoll && (
-            <>
-              <br />
-              Scroll to roll
-            </>
-          )}
+          Scroll to roll
         </>
       )}
     </small>
   );
 }
-
-export function LaunchPanel({ view, powered }: { view: CareerView; powered: boolean }) {
-  const throttle = touchScreen() ? 'Slide THR up' : 'Left click the scene';
+export function LaunchPanel({ view }: { view: CareerView }) {
   return (
     <section class="hud__launch" aria-label="Launch controls" onPointerDown={(e) => e.stopPropagation()}>
-      {(!powered || view.career.value.best <= 500) && (
-        <small class="hud__coach">
-          {powered ? 'Set your angle, then launch' : throttle + ' to power up'}
-        </small>
-      )}
+      <small class="hud__coach">{angleHint(view)}</small>
       <Slider
         label="Launch angle"
         min={0}
@@ -82,13 +76,8 @@ export function LaunchPanel({ view, powered }: { view: CareerView; powered: bool
         formatValue={(deg) => `${deg}°`}
         onChange={(angle) => view.setAngle(angle)}
       />
-      <Button
-        disabled={!powered}
-        icon={powered ? <IconPlay /> : undefined}
-        size="lg"
-        onClick={() => view.launch()}
-      >
-        {powered ? 'Launch' : 'Raise throttle'}
+      <Button icon={<IconPlay />} size="lg" onClick={() => view.launch()}>
+        Launch
       </Button>
     </section>
   );

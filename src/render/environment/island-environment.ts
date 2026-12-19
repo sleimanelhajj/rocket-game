@@ -38,6 +38,8 @@ import type { OceanMaterialOptions } from '../materials/material-factory';
 import { createAtmosphereFog } from './atmosphere';
 import { atmosphereDetail, sunColorForElevation } from './atmosphere-math';
 import { registerVillagePlants } from './civilian-scenery';
+import { cratersFor } from '@/sim/world/craters';
+import type { TreeStrike } from '@/sim/world/building-damage';
 import { createHighlandRange } from './highland-sky-range';
 import { createVerge } from './verge';
 import { createScatterLayer } from './scatter';
@@ -73,6 +75,7 @@ export interface IslandEnvironment {
   update(focus: FocusPoint, camera?: PerspectiveCamera): void;
   /** Switch between native island grids while reusing the scene and assets. */
   setWorld(world: IslandWorld): void;
+  setCraters(strikes: readonly TreeStrike[]): void;
   setQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
 }
@@ -119,6 +122,7 @@ export function createIslandEnvironment(
   let textures = typeof source === 'function' ? undefined : (source ?? null);
   let pending: Promise<void> | undefined;
   let disposed = false;
+  let history: readonly TreeStrike[] | undefined;
   // Chunked LOD terrain (terrain-lod.md): textured builder on medium+, vertex colours on low.
   const terrainLook = (g: GraphicsQualitySettings): { build: ChunkGeometryBuilder; material: Material } => {
     if (g.terrainTextures && textures) {
@@ -352,6 +356,11 @@ export function createIslandEnvironment(
       pebbles.update(focus, current, vegModels);
       verge.update(activeWorld, focus, current.vegetation !== 'off', camera);
     },
+    setCraters(strikes) {
+      if (history === strikes) return;
+      history = strikes;
+      terrain.setCraters(cratersFor(activeWorld, strikes));
+    },
     setWorld(next) {
       if (next === activeWorld) return;
       if (
@@ -362,6 +371,7 @@ export function createIslandEnvironment(
         throw new Error('Island changes require matching grid, mask and sea data');
       }
       terrain.setField(next.heightfield);
+      history = undefined;
       depthTexture.image.data = buildWaterDepthData(next.heightfield, next.seaLevel, OCEAN_CONFIG.deepAtM);
       depthTexture.needsUpdate = true;
       activeWorld = next;

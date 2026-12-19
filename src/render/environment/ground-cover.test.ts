@@ -12,41 +12,44 @@ it('eases the meadow into the apron without a hard wall of tall grass', () => {
   expect(meadowEdge(44)).toBeLessThan(0.75);
   expect(meadowEdge(57)).toBe(1);
 });
-it('grows grass in the flat meadow visible on Medium while keeping the service margin clear', async () => {
-  const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
-  world.heightfield.heights.fill(12);
-  const geometry = new BufferGeometry();
-  const material = new MeshBasicMaterial();
-  const parts = [{ geometry, material }];
-  const models = Promise.resolve(
-    new Map([
-      ['Grass_A', parts],
-      ['Bush_A', parts],
-    ]),
-  );
-  const layer = createGroundCoverLayer(world, () => models);
-  try {
-    layer.setQuality(getGraphicsSettings('medium'));
-    await models;
-    for (let i = 0; i < 12; i++) layer.update({ x: 0, y: 12, z: 0 });
-    const grass = layer.group.children[0] as InstancedMesh;
-    expect(grass.count).toBeGreaterThan(200);
-    expect(grass.count).toBeLessThan(1800);
-    const m = new Matrix4();
-    for (let i = 0; i < grass.count; i++) {
-      grass.getMatrixAt(i, m);
-      expect(Math.hypot(m.elements[12], m.elements[14])).toBeGreaterThanOrEqual(32);
+it.each(['low', 'medium'] as const)(
+  'grows grass on %s while keeping the service margin clear',
+  async (tier) => {
+    const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
+    world.heightfield.heights.fill(12);
+    const geometry = new BufferGeometry();
+    const material = new MeshBasicMaterial();
+    const parts = [{ geometry, material }];
+    const models = Promise.resolve(
+      new Map([
+        ['Grass_A', parts],
+        ['Bush_A', parts],
+      ]),
+    );
+    const layer = createGroundCoverLayer(world, () => models);
+    try {
+      layer.setQuality(getGraphicsSettings(tier));
+      await models;
+      for (let i = 0; i < 12; i++) layer.update({ x: 0, y: 12, z: 0 });
+      const grass = layer.group.children[0] as InstancedMesh;
+      expect(grass.count).toBeGreaterThan(tier === 'low' ? 0 : 200);
+      expect(grass.count).toBeLessThan(1800);
+      const m = new Matrix4();
+      for (let i = 0; i < grass.count; i++) {
+        grass.getMatrixAt(i, m);
+        expect(Math.hypot(m.elements[12], m.elements[14])).toBeGreaterThanOrEqual(32);
+      }
+      const bush = layer.group.children[1] as InstancedMesh;
+      expect(bush.count).toBeGreaterThan(0);
+      bush.getMatrixAt(0, m);
+      expect(m.elements[13]).toBeLessThan(12);
+    } finally {
+      layer.dispose();
+      geometry.dispose();
+      material.dispose();
     }
-    const bush = layer.group.children[1] as InstancedMesh;
-    expect(bush.count).toBeGreaterThan(0);
-    bush.getMatrixAt(0, m);
-    expect(m.elements[13]).toBeLessThan(12);
-  } finally {
-    layer.dispose();
-    geometry.dispose();
-    material.dispose();
-  }
-});
+  },
+);
 
 it('avoids height and cell queries in high flight and resumes over an elevated meadow', async () => {
   const world = createIslandWorld({
@@ -203,7 +206,7 @@ it('keeps streamed grass correct with a mutable focus and skips stationary scans
     focus.y = 35;
     layer.update(focus);
     expect(layer.instanceCount()).toBe(settled);
-    layer.setQuality(getGraphicsSettings('low'));
+    layer.setQuality(getGraphicsSettings('low', { vegetation: 'off' }));
     expect(layer.instanceCount()).toBe(0);
     layer.setQuality(settings);
     expect(layer.instanceCount()).toBe(settled);
@@ -215,14 +218,15 @@ it('keeps streamed grass correct with a mutable focus and skips stationary scans
   }
 });
 
-
 it('culls dense swards in reusable 3 by 3 batches with conservative animated bounds', async () => {
   const world = createIslandWorld({ ...ENVIRONMENT_CONFIG, cellsPerSide: 50 });
   world.heightfield.heights.fill(28);
   const geometry = new BoxGeometry(0.8, 1.25, 0.75);
   const material = new MeshBasicMaterial();
   const parts = [{ geometry, material }];
-  const models = Promise.resolve(new Map(['Grass_A', 'Grass_B', 'Grass_C', 'Grass_D'].map((name) => [name, parts])));
+  const models = Promise.resolve(
+    new Map(['Grass_A', 'Grass_B', 'Grass_C', 'Grass_D'].map((name) => [name, parts])),
+  );
   const layer = createGroundCoverLayer(world, () => models);
   try {
     layer.setQuality(getGraphicsSettings('high'));

@@ -9,19 +9,21 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [architecture](architecture.md), [core](core.md) (`ControlState` contract), [camera](camera.md) |
-| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters), `src/input/devices/{touch-source,dom-sources.test}.ts`, `src/ui/hud/touch-controls.tsx` |
+| Owner files | `src/config/bindings.ts`, `src/config/controls.ts`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/mode-navigation.test.tsx`, `src/input/**` (`input-manager.ts`, `types.ts`, `mapping/*` pure logic, `mapping/merge.test.ts`, `devices/*` DOM adapters), `src/input/devices/{touch-source,dom-sources.test}.ts` |
 
 ## Campaign controls
 
-Select Mouse (default) or WASD on desktop before first Play or in Controls. In WASD mode ignore cursor movement, use W/S to pitch up/down and A/D to turn left/right relative to the horizon. Opposite keys cancel. Accept fresh presses only after launch. Clear held keys on blur, pause, retry and mode changes. Both modes retain mouse thrust and wheel roll. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Leave other keys alone and never poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
+Select Mouse (default) or WASD on desktop before first Play or in Controls. In WASD mode ignore cursor movement, use W/S to pitch up/down and A/D to turn left/right relative to the horizon. Opposite keys cancel. Accept fresh presses only after launch. Clear held keys on blur, pause, retry and mode changes. Both modes retain optional wheel roll. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Leave other keys alone and never poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
 
-After launch move the pointer relative to the canvas centre. At default sensitivity 0.004 use 21% of the shorter side for full deflection and a radial neutral zone of 8% of that radius. Apply 12% cubic response and exponential smoothing at 32/s. Snap to neutral in the centre ring. Map cursor steering to the horizon even when banked. Clear input on exit, pause, blur, cancellation or retry. Touch and pen retain the floating stick and absolute slider.
+After launch move the pointer relative to the canvas centre. At default sensitivity 0.004 use 21% of the shorter side for full deflection and a radial neutral zone of 8% of that radius. Apply 12% cubic response and exponential smoothing at 32/s. Snap to neutral in the centre ring. Map cursor steering to the horizon even when banked. Clear input on exit, pause, blur, cancellation or retry. Touch and pen drag from anywhere on the open canvas after launch. Capture the first pointer only. Use full deflection at one eighth of the short side, clamped to 36–60 CSS px. Release, cancellation and lost capture zero the command. Ignore UI touches.
 
 Offer Mouse wheel roll in desktop Controls, disabled by default. Scroll up to roll right, down to roll left. Scale by wheel travel, cap pending roll at 0.35 seconds and reverse immediately. Leave modified scrolling, menus and launch alone. Show directions in Controls and a reminder in the flight hint when enabled.
 
-Left click on the canvas raises thrust by 10 percentage points. Right click lowers it by 10. Hold mode repeats every 0.2 s and Steps mode acts once per press. Retain short taps between frames. Both buttons cancel held input. Block context menus only on the flight canvas. Menus, targets, launch controls and pause do not feed steering or thrust.
+Campaign and practice use automatic full power. Ignore mouse buttons and legacy throttle modes. Block context menus on the canvas.
 
 ### Changelog
+
+- 2026-12-19 — Automatic power and canvas drag replace manual thrust. Owners include `src/ui/screens/{binding-table,controls-settings,controls-settings.test}.tsx`.
 
 - 2026-12-18 — Implemented and tested horizon-relative steering and optional wheel roll. Owners include src/game/arc-mouse.test.ts, src/sim/arc-run.ts and src/game/app.ts.
 

@@ -2,6 +2,15 @@
 import { signal } from '@preact/signals';
 import { briefing, victoryWash, missionVolume } from './intro';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
+import { TARGETS } from '@/config/target-course';
+
+it('omits the protection order when the district has no surviving landmark', async () => {
+  const next = { ...TARGETS.find((t) => t.id === 12)!, x: 0, y: 0, z: -1000, range: 1000 };
+  const done = briefing(document.body, signal(false), 1, next, undefined, false);
+  expect(document.querySelector('.mission-film')?.textContent).not.toContain('blue building');
+  document.querySelector('video')!.dispatchEvent(new Event('ended'));
+  await done;
+});
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});

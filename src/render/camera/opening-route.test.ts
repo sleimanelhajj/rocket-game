@@ -12,6 +12,8 @@ it.each([0.48, 1, 1.33, 1.8])(
     launch.position.set(-5, 54, 26019);
     launch.lookAt(pad);
     const route = routeCamera(destination, pad, ground);
+    expect(route(camera, launch, 3).remaining).toBeGreaterThan(15000);
+    expect(route(camera, launch, 3).remaining).toBeLessThan(19000);
     let distance = Infinity;
     for (let i = 0; i <= 240; i++) {
       const frame = route(camera, launch, (i * ROUTE_SECONDS) / 240);

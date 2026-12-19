@@ -40,6 +40,17 @@ it('rewards fuel, starting angle, steering and propulsion on the new curve', () 
   expect(play(45, { propulsion: 1 }).distance).toBeGreaterThan(basic);
 });
 
+it('improves turns and roll every two early control levels before vertical fins unlock', () => {
+  const response = (controls: number) => play(35, { controls }, { yaw: 1, roll: 1 }, 90);
+  let previous = response(1);
+  for (let level = 2; level <= 14; level += 2) {
+    const current = response(level);
+    expect(current.yawRate).toBeGreaterThan(previous.yawRate);
+    expect(current.rollRate).toBeGreaterThan(previous.rollRate);
+    previous = current;
+  }
+});
+
 it('builds speed, holds at half throttle and loses speed on release without snapping down', () => {
   const r = play(20, { fuel: 40, propulsion: 40, controls: 40, structure: 2 }, {}, 1);
   let speed = 0;

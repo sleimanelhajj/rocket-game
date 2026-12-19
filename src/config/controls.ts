@@ -4,14 +4,6 @@
 import { DEFAULT_GAMEPAD, DEFAULT_KEYBOARD, keyboardCodes, type GamepadMap } from './bindings';
 import { DEFAULT_SETTINGS, SENSITIVITY_LIMITS, type Settings } from './settings-defaults';
 
-/** Rectangle in normalized viewport coordinates (0..1, y measured from the top). */
-export interface NormalizedRect {
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-}
-
 export type KeyBindings = ReturnType<typeof keyboardCodes>;
 
 export const WASD_STEERING: KeyBindings = {
@@ -52,10 +44,6 @@ export interface ControlsConfig {
     readonly stickRadiusPx: number;
     readonly stickDeadZone: number;
     readonly expo: number;
-    readonly zones: {
-      readonly stick: NormalizedRect;
-      readonly throttle: NormalizedRect;
-    };
   };
   readonly mouse: {
     readonly sensitivity: number;
@@ -91,10 +79,6 @@ export const CONTROLS_CONFIG: ControlsConfig = {
     stickRadiusPx: 60,
     stickDeadZone: 0.1,
     expo: 0.2,
-    zones: {
-      stick: { x0: 0, y0: 0.25, x1: 0.5, y1: 1 },
-      throttle: { x0: 0.85, y0: 0.15, x1: 1, y1: 0.65 },
-    },
   },
   mouse: {
     sensitivity: DEFAULT_SETTINGS.mouseSensitivity,

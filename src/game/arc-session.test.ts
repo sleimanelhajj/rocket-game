@@ -329,7 +329,7 @@ it('keeps distance rewards after a Structure failure', () => {
   const s = createArcSession(world, ui);
   ui.openGarage();
   ui.play();
-  // Leave room to turn, then coast to a landing within the shorter course.
+  // Leave room to turn, then dive before reaching the island limit.
   s.view.setAngle(8);
   s.view.launch();
   for (let i = 0; i < 265; i++) s.step(NEUTRAL_CONTROLS, 1 / 60);
@@ -337,7 +337,7 @@ it('keeps distance rewards after a Structure failure', () => {
   expect(s.run.hud().phase).toBe('damaged');
   const atLimit = s.view.distance.value;
   for (let i = 0; i < 30000 && s.run.phase !== 'crashed'; i++)
-    s.step({ ...NEUTRAL_CONTROLS, throttle: 0 }, 1 / 60);
+    s.step({ ...NEUTRAL_CONTROLS, pitch: s.run.velocity.y > -200 ? -1 : 0 }, 1 / 60);
   expect(s.run.phase).toBe('crashed');
   expect(s.run.cause).toBe('ground');
   expect(s.view.distance.value).toBeGreaterThan(atLimit);
@@ -524,4 +524,23 @@ it('credits only a completed reward from the same results screen and blocks repe
   ui.restart();
   expect(session.run.levels.propulsion).toBe(1);
   expect(session.run.levels.radius).toBe(1);
+});
+
+it('flies at automatic full power regardless of legacy throttle inputs and compares settled ground impacts', () => {
+  const ui = createUiStateStore();
+  const s = createArcSession(world, ui);
+  ui.openGarage();
+  ui.play();
+  s.view.launch();
+  const controls = { ...NEUTRAL_CONTROLS, throttle: 0 };
+  s.step(controls, 1 / 60);
+  expect(s.run.phase).not.toBe('prelaunch');
+  expect(s.run.throttle).toBe(1);
+  for (let i = 0; i < 1800 && s.run.phase !== 'crashed'; i++) s.step(controls, 1 / 60);
+  expect(s.view.canCompare?.value).toBe(true);
+  for (let i = 0; i < 100; i++) s.presentationDelta(0.05, true);
+  expect(s.view.canCompare?.value).toBe(true);
+  ui.restart();
+  expect(s.view.canCompare?.value).toBe(false);
+  s.dispose();
 });

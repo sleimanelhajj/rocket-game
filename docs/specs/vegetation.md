@@ -68,7 +68,7 @@ motion and reset.
    are in world space. CPU mirror `windOffset` (tested). Rocks do not sway.
 4. **Leaf translucency** (needles, leaves, bush, grass). Use diffuse Lambert lighting on
    alpha-tested foliage to avoid broad specular highlights on flat cards. Retain the PBR
-   material on rocks and bark. Keep a small diffuse fill on the cutouts and add
+   material on rocks and bark. Compensate for the dark baked albedo of the local pine, leaf and grass textures in linear light before canopy exposure and weather. Apply the same correction at all vegetation levels to avoid a colour jump on settings changes. Keep a small diffuse fill on the cutouts and add
    `emissive += albedo · translucency · max(0, dot(viewDir, sunDir))⁴`
    — foliage glows when the sun is behind it. A uniform follows the live sun vector as [daylight](sky-weather.md) changes.
 5. **Ground cover** (`grass`, `bush`): its own layer, camera-centred 32 m cells placed lazily (only cells entering the
@@ -102,8 +102,8 @@ On slopes, use the [active surface](terrain-authoring.md#31-height-sampling) for
 | Name | low | medium | high | ultra | Notes |
 |---|---|---|---|---|---|
 | lodDistanceM (full tree → stand-in) | 90 | 140 | 148 | 260 | per `graphics.vegetation` |
-| grass radius m | 0 | 45 | 70 | 100 | 0 = off |
-| bush radius m | 0 | 90 | 130 | 180 | |
+| grass radius m | 38 | 45 | 70 | 100 | 0 = off |
+| bush radius m | 55 | 90 | 130 | 180 | |
 
 | Name | Value | Notes |
 |---|---|---|
@@ -159,6 +159,8 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 Feather detail from 32 to 57 m off the centre of the working pad. Avoid an obvious ring of matching cutouts. Grass at the nearest limit keeps 35% height, reaching full variation at 57 m. Blend normals 68% toward the sky on grass only. Use a 50% distance fade on grass and keep shrub falloff unchanged. High uses full trees within 148 m.
 
 ## Changelog
+- 2026-12-19 — Calibrated the foliage shader against the bundled pine, broadleaf and grass midtones. Increased diffuse fill for open meadow plants. Added regression checks in `wind.test.ts`.
+- 2026-12-19 — Enable nearby cover on Low with 38 m grass and 55 m bushes.
 
 - 2026-12-15 · Tuned meadow edges and near foliage budget from the flight review.
 - 2026-12-15 — Implemented the visible meadow, presentation-clock wind and diffuse leaves.

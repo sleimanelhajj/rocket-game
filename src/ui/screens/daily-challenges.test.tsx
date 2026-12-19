@@ -37,6 +37,15 @@ it('distinguishes a completed board and retains the exact payouts on screen', ()
   expect(screen.getAllByText(/^Paid \$/)).toHaveLength(3);
 });
 
+it('also refreshes the daily flight when UTC rolls over in an open workshop', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-19T23:59:58Z'));
+  const refresh = vi.fn();
+  const unmount = watchDate(refresh);
+  vi.advanceTimersByTime(2000);
+  unmount();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
 it('explains practice, updates at midnight and removes its timer when hidden', () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 13, 23, 59, 58));

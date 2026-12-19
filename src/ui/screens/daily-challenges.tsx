@@ -18,7 +18,8 @@ export function watchDate(refresh: () => void) {
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     window.clearTimeout(timer);
-    timer = window.setTimeout(schedule, midnight.getTime() - now.getTime());
+    const utcMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    timer = window.setTimeout(schedule, Math.min(midnight.getTime(), utcMidnight) - now.getTime());
   }
   schedule();
   window.addEventListener('focus', schedule);

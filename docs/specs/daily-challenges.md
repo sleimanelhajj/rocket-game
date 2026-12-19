@@ -14,6 +14,8 @@ and advanced players receive goals worth pursuing with their existing upgrades.
 
 ## 2. Behaviour
 
+The [daily flight](play-modes.md) appears above the three goals. Its loaner and best score rotate at UTC midnight. The common refresh timer wakes at the next local or UTC boundary. The career board retains its own local day.
+
 1. Rotate at local midnight. Use the local calendar date converted to an ordinal day.
    Refresh the visible board on mount, at midnight and on returning to the page.
    Assign a flight to the day it ends. Keep the latest recorded board if the device date
@@ -98,6 +100,7 @@ Cross-device synchronization, anti-cheat services, multiplayer and leaderboards.
 - [x] Verify accessible progress, imperial units, practice status and timer cleanup.
 
 ## Changelog
+- 2026-12-19 — Added an independent daily flight card and verified both midnight boundaries.
 - 2026-12-13 — Preserved the current three-flight goal across career reset and reload.
   Verified that undo after midnight keeps the day's goals achievable.
 - 2026-12-13 — Verified the final target and subsequent three-flight slot retain

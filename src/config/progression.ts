@@ -8,5 +8,6 @@ export function controlStage(level: number): 0 | 1 | 2 | 3 {
   return level >= wing ? 3 : level >= vertical ? 2 : level >= horizontal ? 1 : 0;
 }
 
-export const fuelSeconds = (level: number) => 4 + 0.1 * (level + Math.min(20, level));
-export const speedLimit = (level: number) => Math.round(42 * ((3 * MACH_ONE) / 42) ** (level / MAX_LEVEL));
+export const fuelSeconds = (level: number) => 4 + (level + Math.min(8, level) + Math.min(12, level)) / 10;
+export const speedLimit = (level: number) =>
+  Math.round(42 * ((3 * MACH_ONE) / 42) ** (level / MAX_LEVEL) + Math.max(0, 8 - Math.abs(8 - level)));

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { MOUSE_SENSITIVITY_LIMITS, SENSITIVITY_LIMITS, type Settings } from '@/config/settings-defaults';
-import { SegmentedControl, Slider, Toggle } from '@/ui/components';
+import { Slider, Toggle } from '@/ui/components';
 import { SteeringChoice } from './steering-choice';
 import { BindingTable } from './binding-table';
 
@@ -72,28 +72,12 @@ export function ControlsSettings({ settings, onChange, requestGyro }: ControlsPr
         </span>
       )}
       {!touch && (
-        <>
-          <Toggle
-            label="Mouse wheel roll"
-            checked={settings.mouseWheelRoll}
-            onChange={(mouseWheelRoll) => onChange({ mouseWheelRoll })}
-            description="Scroll up to roll right or down to roll left. Steering stays level with the horizon."
-          />
-          <SegmentedControl
-            label="Throttle mode"
-            value={settings.throttleMode}
-            options={[
-              { value: 'hold', label: 'Hold' },
-              { value: 'steps', label: 'Steps' },
-            ]}
-            onChange={(throttleMode) => onChange({ throttleMode })}
-          />
-          <p class="screen-text">
-            {settings.throttleMode === 'steps'
-              ? 'Each press changes throttle by 10%.'
-              : 'Click for 10% or hold a mouse button to repeat.'}
-          </p>
-        </>
+        <Toggle
+          label="Mouse wheel roll"
+          checked={settings.mouseWheelRoll}
+          onChange={(mouseWheelRoll) => onChange({ mouseWheelRoll })}
+          description="Scroll up to roll right or down to roll left. Steering stays level with the horizon."
+        />
       )}
     </>
   );

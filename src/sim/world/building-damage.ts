@@ -7,7 +7,7 @@ import type { WorldQuery } from './types';
 
 type Point = { x: number; y: number; z: number };
 type Dimensions = readonly [number, number, number];
-export type TreeStrike = Readonly<Point & { radius: number; power: number }>;
+export type TreeStrike = Readonly<Point & { radius: number; power: number; terrainContact?: boolean }>;
 export type BuildingDamage = TreeStrike & { readonly full: boolean };
 export type DamageMap = ReadonlyMap<string, BuildingDamage>;
 export const NO_DAMAGE: DamageMap = new Map();
@@ -36,7 +36,8 @@ export function readStrikes(raw: unknown): readonly TreeStrike[] {
   for (const hit of raw.slice(0, MAX_STRIKES)) {
     if (!hit || !validStrike(hit)) continue;
     const { x, y, z, radius, power } = hit;
-    out.push({ x, y, z, radius, power });
+    const contact = typeof hit.terrainContact === 'boolean' ? { terrainContact: hit.terrainContact } : {};
+    out.push({ x, y, z, radius, power, ...contact });
   }
   return out.length ? out : NO_STRIKES;
 }
@@ -45,15 +46,24 @@ export function recordStrike(
   at: Point,
   radius: number,
   power: number,
+  terrainContact?: boolean,
 ): readonly TreeStrike[] {
   const { x, y, z } = at;
   // A previously cleared footprint keeps its original fall directions.
   if (
     previous.length >= MAX_STRIKES ||
-    previous.some((s) => s.radius >= radius && Math.hypot(s.x - x, s.y - y, s.z - z) <= s.radius - radius)
+    previous.some(
+      (s) =>
+        (!terrainContact || (s.terrainContact && x === s.x && z === s.z)) &&
+        s.radius >= radius &&
+        Math.hypot(s.x - x, s.y - y, s.z - z) <= s.radius - radius,
+    )
   )
     return previous;
-  return [...previous, { x, y, z, radius, power }];
+  return [
+    ...previous,
+    { x, y, z, radius, power, ...(terrainContact === undefined ? {} : { terrainContact }) },
+  ];
 }
 
 export function readDamage(raw: unknown): DamageMap {

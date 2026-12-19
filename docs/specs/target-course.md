@@ -5,12 +5,14 @@
 | Status | implemented |
 | Stage | 1 |
 | Depends on | [Course art](course-art.md), [Career](career.md), [Distance Run](arc-run.md), [HUD](hud.md) |
-| Owner files | `src/game/{campaign-save,map-migration.test}.ts`, `src/sim/world/{command-posts,city-sites}.test.ts`, `src/config/target-course.ts`, `src/game/campaign-pacing.test.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,island-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
+| Owner files | `src/game/{campaign-save,map-migration.test}.ts`, `src/sim/world/{command-posts,city-sites}.test.ts`, `src/config/{target-course,campaign-regions,campaign-regions.test}.ts`, `src/game/campaign-pacing.test.ts`, `src/sim/world/{course-roads,target-course,target-course.test,distance-world,island-world}.ts`, `src/sim/arc-run.ts`, `src/render/environment/{course-view,road-surface,course-view.test}.ts`, `src/render/camera/{course-marker,course-marker.test}.ts`, `src/game/{arc-session,app,career,career.test,island-01.asset.test}.ts`, `src/render/environment/building-breakup.ts`, `src/render/effects/course-impact.test.ts`, `src/game/distance-goals.test.tsx`, `src/ui/app-shell/types.ts`, `src/ui/screens/garage.tsx`, `src/ui/course-view.fixture.ts`, `src/ui/screens/target-list.{tsx,css}`, `src/ui/hud/target-marker.{tsx,css,test.tsx}` |
 
 ## Course
 
 One active objective at a time. The next uncleared entry in the following order
 becomes active. Keep all active IDs stable. Drop retired IDs when reading old saves. Map revision 4 translates known building damage and tree strikes on earlier maps, including reset backups.
+
+Group consecutive rows in fours by course order, independent of save ID. The five regions are Launch valley, Western approaches, Highland cities, Northern airfield and Fortress coast.
 
 Lead with the scout, tank, radar and valley truck. Follow with larger sites and commanders directing the army’s attack on our launch site.
 The final base requires the fifth vehicle in career play and uses a dedicated Headquarters model with a 78 × 26 × 48 m game box. See [Last stand](last-stand.md) for its special completion rules. The 20 first-clear awards total $1,675.
@@ -65,9 +67,10 @@ Results and replay never reactivate an impact. Render only the completed list on
 Show the active objective, its range and reward. Show a projected marker, an arrow for
 off-screen locations and a live distance in the selected units. Use game hitboxes swept over each step so fast motion cannot skip
 small props. Leave the hangar bays open.
-End the run on the first contact. Except in the finale, a baseline direct contact clears the prop.
+End the run on the first contact. Direct contact normally clears the prop, subject to the finale and [regional rules](campaign-playability.md).
 On ground contact, the Radius track also accepts the closest active target whose
 current centre is within the unlocked game radius, measured in three dimensions.
+Bracken (20) and Alderwick (40) require direct contact. At Westburn (12) and Northgate (24), mark the nearest eligible standing building in blue if available. A new collapse of that building denies the clear and target bonus. Keep career distance pay and damage, then select a surviving landmark on retry. Practice uses its own history.
 Impact upgrades are specified in [Career](career.md). Play the existing impact sequence before showing
 the item name, distance pay, target pay, daily rewards, total and plain-text flight peaks.
 Limit the target bonus to one per completed flight. Misses and interrupted flights
@@ -103,6 +106,8 @@ The simulation includes [the five commander sites](ground-campaign.md). A human 
 Use the 4× island, a 10,400 m launch Z and 20 distinct objectives in strictly increasing launch range. Follow the scout, tank and radar with one delivery truck, its barracks, Rusk’s village tower and a more distant radar. Visit each of eleven cities once. Expand the districts with staggered outer blocks and link their avenues by paved roads. Keep the last kilometre around the fortress clear and level its inner 900 m. Move compatible revision 3 scars to revision 4.
 
 ## Changelog
+
+- 2026-12-19 — Grouped missions by region and recorded exceptions to direct and area credit.
 
 - 2026-12-18 — Verified 20 ascending ranges, one objective per city, 14 road links and revision 4 migration.
 

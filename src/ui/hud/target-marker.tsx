@@ -1,3 +1,4 @@
+import { missionInstruction } from '@/config/campaign-regions';
 import { TARGETS } from '@/config/target-course';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
@@ -10,6 +11,8 @@ type MarkerView = Pick<
   | 'nuclear'
   | 'incoming'
   | 'incomingMarker'
+  | 'landmarkMarker'
+  | 'protecting'
   | 'previewMission'
   | 'trackingIncoming'
   | 'trackIncoming'
@@ -44,6 +47,8 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
     else view.selectTarget(next);
   };
   const arrow = marker?.direction;
+  const instruction = 'id' in t ? missionInstruction(t.id, view.protecting?.value) : '';
+  const landmark = !tracking && view.landmarkMarker?.value;
   const scout = 'model' in t && t.model === 'Scout';
   return (
     <>
@@ -69,6 +74,7 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
               : 'Incoming'}
             {!view.runPractice.value && <b> +{cash(t.reward)}</b>}
           </small>
+          {instruction && <small class="course-alert">{instruction}</small>}
           {'id' in t && t.id === 30 && <small class="course-alert">{finaleHint(view)}</small>}
           {threat && (
             <small class="course-alert">
@@ -86,6 +92,11 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
           ›
         </button>
       </div>
+      {landmark && landmark.direction === null && (
+        <span class="course-protect" style={{ left: landmark.x + '%', top: landmark.y + '%' }}>
+          Protect
+        </span>
+      )}
       {raid && (
         <span
           class={'course-pin course-pin--raid' + (raid.direction != null ? ' course-pin--edge' : '')}

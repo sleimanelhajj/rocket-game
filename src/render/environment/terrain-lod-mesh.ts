@@ -5,8 +5,10 @@ import type { Heightfield } from '@/sim/world/heightfield';
 import { buildTerrainChunks, chooseLodStride, distanceToChunk, type TerrainChunk } from './terrain-lod';
 import type { TerrainRegion } from './terrain-smooth-geometry';
 import { buildOverview } from './terrain-overview';
-import { refreshDeposit } from './terrain-surface';
+import { depositSource, refreshDeposit } from './terrain-surface';
 import type { FocusPoint } from './types';
+import type { Crater } from '@/sim/world/craters';
+import { carve } from './crater-geometry';
 
 export type ChunkGeometryBuilder = (
   region: TerrainRegion,
@@ -21,6 +23,7 @@ export interface TerrainLod {
   readonly maxHeightM: number;
   /** Select the active field. The next update attaches only its meshes. */
   setField(field: Heightfield): void;
+  setCraters(craters: readonly Crater[]): void;
   update(focus: FocusPoint, clipRadiusM: number): void;
   /** Texture/detail change invalidates both caches and disposes the old material. */
   setLook(build: ChunkGeometryBuilder, material: Material, level: TerrainLodLevel): void;
@@ -82,7 +85,16 @@ export function createTerrainLod(
     const side = field.cellsPerSide / layout.chunkCells;
     const grid = new Array<ChunkState | undefined>(side * side);
     for (const s of chunks) grid[s.chunk.cj * side + s.chunk.ci] = s;
-    return { field, chunks, grid, side, live: new Set<ChunkState>(), maxHeightM, layout };
+    return {
+      field,
+      chunks,
+      grid,
+      side,
+      live: new Set<ChunkState>(),
+      maxHeightM,
+      layout,
+      craters: new Map<ChunkState, Crater[]>(),
+    };
   };
   const play = prepare(hf);
   let course: typeof play | undefined;
@@ -105,6 +117,8 @@ export function createTerrainLod(
     if (!geometry) {
       const c = s.chunk;
       geometry = build({ i0: c.i0, j0: c.j0, cells: c.cells }, stride, c.skirtM, active.field);
+      const bowls = active.craters.get(s);
+      if (bowls) carve(geometry, bowls);
       s.cache.set(stride, geometry);
     }
     if (!s.mesh) {
@@ -221,6 +235,48 @@ export function createTerrainLod(
       return active.maxHeightM;
     },
     update,
+    setCraters(craters) {
+      const { field, layout, grid, side } = active;
+      const next = new Map<ChunkState, Crater[]>();
+      const bin = field.cellSizeM * layout.chunkCells;
+      const cell = (v: number) => Math.floor((v + field.halfExtentM) / bin);
+      for (const hit of craters) {
+        for (
+          let j = Math.max(0, cell(hit.z - hit.radius));
+          j <= Math.min(side - 1, cell(hit.z + hit.radius));
+          j++
+        ) {
+          for (
+            let i = Math.max(0, cell(hit.x - hit.radius));
+            i <= Math.min(side - 1, cell(hit.x + hit.radius));
+            i++
+          ) {
+            const s = grid[j * side + i];
+            if (!s) continue;
+            const list = next.get(s) ?? [];
+            list.push(hit);
+            next.set(s, list);
+          }
+        }
+      }
+      for (const s of new Set([...active.craters.keys(), ...next.keys()])) {
+        const before = active.craters.get(s),
+          after = next.get(s);
+        if (
+          before &&
+          after &&
+          before.length === after.length &&
+          before.every((a, i) => a.x === after[i]!.x && a.z === after[i]!.z && a.radius === after[i]!.radius)
+        )
+          continue;
+        // Keep distant tiles visible while they queue. The old rectangular
+        // grid can no longer be refreshed in place after a topology change.
+        for (const g of s.cache.values()) depositSource.delete(g);
+        s.dirty = s.cache.size !== 0;
+        settled = false;
+      }
+      active.craters = next;
+    },
     setField(next) {
       if (next === active.field) return;
       closeOverview();

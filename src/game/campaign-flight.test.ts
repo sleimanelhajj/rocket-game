@@ -230,10 +230,12 @@ it('starts a new narrated story for previous saves, keeps the film playing after
     localStorage.clear();
   }
 });
-it('ships a narrated story with at least 18 seconds of picture and sound', () => {
+it('ships a narrated story with 14 seconds of picture and sound', () => {
   const data = readFileSync('public/assets/intro.webm');
   const d = data.indexOf(Buffer.from([0x44, 0x89, 0x88]));
   expect(d).toBeGreaterThan(0);
-  expect(data.readDoubleBE(d + 3)).toBeGreaterThanOrEqual(18000);
+  expect(data.readDoubleBE(d + 3)).toBeGreaterThanOrEqual(14000);
+  expect(data.readDoubleBE(d + 3)).toBeLessThan(14042);
+  expect(data.includes(Buffer.from('V_VP9'))).toBe(true);
   expect(data.includes(Buffer.from('A_OPUS'))).toBe(true);
 });

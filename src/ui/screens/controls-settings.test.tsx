@@ -30,13 +30,13 @@ function setup(requestGyro?: () => Promise<boolean>) {
 const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 it('shows only pointer flight controls and retained sensitivity on desktop', () => {
   const { settings } = setup();
-  expect(screen.getByText('Left click')).toBeTruthy();
-  expect(screen.getByText('Right click')).toBeTruthy();
+  expect(screen.queryByText(/left click|right click|throttle mode/i)).toBeNull();
+  expect(screen.getByText('Automatic full power')).toBeTruthy();
   expect(screen.queryByText(/keyboard|gamepad|gyro|mouse steering|roll sensitivity/i)).toBeNull();
   fireEvent.input(screen.getByLabelText(/mouse sensitivity/i), { target: { value: '0.009' } });
   fireEvent.input(screen.getByLabelText(/yaw sensitivity/i), { target: { value: '2' } });
-  fireEvent.click(screen.getByRole('radio', { name: /steps/i }));
-  expect(settings.value).toMatchObject({ mouseSensitivity: 0.009, yawSensitivity: 2, throttleMode: 'steps' });
+  expect(screen.queryByRole('radio', { name: /steps/i })).toBeNull();
+  expect(settings.value).toMatchObject({ mouseSensitivity: 0.009, yawSensitivity: 2 });
 });
 
 it('switches steering without hiding shared mouse controls', () => {
@@ -45,7 +45,7 @@ it('switches steering without hiding shared mouse controls', () => {
   expect(settings.value.steering).toBe('wasd');
   expect(screen.queryByLabelText(/mouse sensitivity/i)).toBeNull();
   expect(screen.getByText(/W.*S.*pitch/i)).toBeTruthy();
-  expect(screen.getByText('Right click')).toBeTruthy();
+  expect(screen.getByText('Automatic full power')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: 'Mouse' }));
   expect(screen.getByLabelText(/mouse sensitivity/i)).toBeTruthy();
 });
@@ -54,6 +54,7 @@ it('requests gyro access only for enabling, and honours a later disable', async 
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   const request = vi.fn(async () => true);
   const { settings } = setup(request);
+  expect(screen.getByText('Drag anywhere to steer')).toBeTruthy();
   const toggle = screen.getByRole('switch', { name: /gyro/i });
   await act(async () => {
     fireEvent.click(toggle);

@@ -91,6 +91,11 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
   m.side = s.side;
   if (foliage) {
     m.alphaTest = s.alphaTest;
+    // The baked pine cards have a median green of 43/255 sRGB (0.024 linear).
+    // Match them to live needles before applying exposure and the root gradient.
+    const pine = s.name.includes('pine') || s.name.includes('needles');
+    const gain = pine ? (o.standIn ? 7.2 : 4.6) : o.grass ? 3.4 : 3.6;
+    m.color.multiplyScalar(gain);
     if (o.standIn && m.map) {
       // Each orthographic bake fills its own image. Repeating the bottom
       // texels across the transparent upper edge leaves dots over the trees.
@@ -146,7 +151,8 @@ export function createVegetationMaterial(src: Material, o: VegetationMaterialOpt
     const direct = o.weather ? float(1).sub(o.weather.y.pow(2).mul(0.87)) : float(1);
     // Interpolate the broad backlight across the distant crown instead of
     // normalising the viewing vector for each layer of overlapping leaves.
-    const fill = o.weather ? direct.mul(0.073).add(0.063) : float(0.13);
+    // Open grass picks up more bounced daylight than the shaded canopy.
+    const fill = direct.mul(o.grass ? 0.23 : 0.11).add(o.grass ? 0.18 : 0.095);
     const backlight = back.mul(o.translucency).mul(direct).add(fill);
     m.emissiveNode = albedo.mul(o.standIn ? vertexStage(backlight) : backlight);
   }

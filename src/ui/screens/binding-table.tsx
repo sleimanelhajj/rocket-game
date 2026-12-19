@@ -9,15 +9,14 @@ export function BindingTable({ settings }: { settings: Settings }) {
       'Steer',
       touch
         ? settings.gyroEnabled
-          ? 'Tilt or drag the stick'
-          : 'Drag the left stick'
+          ? 'Tilt or drag anywhere'
+          : 'Drag anywhere to steer'
         : keys
           ? 'W/S pitch · A/D turn'
           : 'Move the mouse away from centre',
     ],
-    ['Stop steering', touch ? 'Release the stick' : keys ? 'Release the keys' : 'Return to the centre ring'],
-    ['More thrust', touch ? 'Slide THR up' : 'Left click'],
-    ['Less thrust', touch ? 'Slide THR down' : 'Right click'],
+    ['Stop steering', touch ? 'Lift your finger' : keys ? 'Release the keys' : 'Return to the centre ring'],
+    ['Engine', 'Automatic full power'],
   ];
   return (
     <table class="bindings" aria-label="Controls">
