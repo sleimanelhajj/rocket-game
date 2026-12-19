@@ -3,6 +3,11 @@ import { nextCost, nextVehicle, upgradeProgress } from '@/config/career';
 import type { CareerView } from '../app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { formatDistance } from '../hud/format';
+import { DEFENCE_BAND } from '@/sim/base-defence';
+
+export function safeBands(units: UnitSystem) {
+  return `Below ${formatDistance(DEFENCE_BAND.low, units)} or above ${formatDistance(DEFENCE_BAND.high, units)}`;
+}
 
 export function angleHint(view: CareerView) {
   const angle = view.angle.value;
@@ -31,6 +36,7 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
     won,
     message,
   });
+  if (outcome === 'defence') return result(safeBands(units));
   if (view.practice.value) return result(rule || 'Practice · Career progress is safe');
   if (!target)
     return result(

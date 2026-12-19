@@ -525,7 +525,7 @@ it('credits only a completed reward from the same results screen and blocks repe
   expect(session.run.levels.radius).toBe(1);
 });
 
-it('flies at automatic full power regardless of legacy throttle inputs and compares settled ground impacts', () => {
+it('flies at automatic full power regardless of legacy throttle inputs and keeps ground damage through results and restart', () => {
   const ui = createUiStateStore();
   const s = createArcSession(world, ui);
   ui.openGarage();
@@ -536,10 +536,12 @@ it('flies at automatic full power regardless of legacy throttle inputs and compa
   expect(s.run.phase).not.toBe('prelaunch');
   expect(s.run.throttle).toBe(1);
   for (let i = 0; i < 1800 && s.run.phase !== 'crashed'; i++) s.step(controls, 1 / 60);
-  expect(s.view.canCompare?.value).toBe(true);
+  expect(s.run.cause).toBe('ground');
+  const strikes = s.treeStrikes.peek();
+  expect(strikes.length).toBeGreaterThan(0);
   for (let i = 0; i < 100; i++) s.presentationDelta(0.05, true);
-  expect(s.view.canCompare?.value).toBe(true);
+  expect(s.treeStrikes.peek()).toEqual(strikes);
   ui.restart();
-  expect(s.view.canCompare?.value).toBe(false);
+  expect(s.treeStrikes.peek()).toEqual(strikes);
   s.dispose();
 });

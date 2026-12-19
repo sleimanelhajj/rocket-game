@@ -1,6 +1,7 @@
 /** Career lifecycle and gate controls. Spec: arc-run.md §2. */
-import { batch, computed, effect, signal, type Signal } from '@preact/signals';
+import { batch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { citySites, type CitySite } from '@/config/city-sites';
+import { isPortalBuild } from '@/config/distribution';
 import { assessMission, protectSite } from '@/config/campaign-regions';
 import { canEquip, finaleReady, outerZone, VICTORY_HOLD_S, COURSE_RANGE } from '@/config/finale';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
@@ -22,6 +23,8 @@ import {
 } from '@/sim/world/building-damage';
 import { impactStyle } from '@/config/effects';
 import { ArcRun } from '@/sim/arc-run';
+import { createSkyRoute, createRingCrossings, type SkyRoute } from '@/sim/sky-rings';
+import { isDefended, type DefencePhase } from '@/sim/base-defence';
 import type { WorldQuery } from '@/sim/world/types';
 import { craterGround } from '@/sim/world/craters';
 import type { CareerView } from '@/ui/app-shell/types';
@@ -51,8 +54,9 @@ export function createArcSession(
   publishHud?: HudStore['publish'],
   presentation = createFlightPresentation(),
   rewarded?: () => Promise<boolean>,
+  rewardReady?: ReadonlySignal<boolean>,
 ) {
-  const reviewTools = !['basic', 'full'].includes(import.meta.env.VITE_CRAZYGAMES);
+  const reviewTools = !isPortalBuild();
   const wallet = createCareerStore();
   const preview = signal<{ track: Track | 'vehicle' | null }>({ track: null });
   let adPending = false;
@@ -65,14 +69,13 @@ export function createArcSession(
   const mode = signal<PlayMode>(null);
   const layout = signal(loadLayout());
   const sandboxUnlocked = computed(() => wallet.completedIds.value.includes(30));
-  const canCompare = signal(false);
   const landmarkMarker = signal<TargetMarker | null>(null);
   function clearResultView() {
-    canCompare.value = false;
     outcome.value = null;
     landmarkMarker.value = null;
   }
   const interception = signal(false);
+  const defence = signal<DefencePhase>('idle');
   const previewMission = signal<number | null>(null);
   const blocked = signal(false);
   const hit = signal<CourseTarget | null>(null);
@@ -148,10 +151,22 @@ export function createArcSession(
     const custom = sandboxSite(layout.value, world);
     return { ...world, cities: [...cities, ...custom.cities], targets: [...targets, ...custom.targets] };
   });
+  let rings: SkyRoute | undefined;
+  let replayRings: SkyRoute | undefined;
+  let crossRings: ReturnType<typeof createRingCrossings> | undefined;
+  const beforeStep = start.position.clone();
   const fresh = () => {
+    defence.value = 'idle';
     const contacts: CourseTarget[] = [];
     const c = career.peek();
     const open = remaining.peek();
+    const objective = open[selected.peek()];
+    rings =
+      objective && ui.screen.peek() === 'flight'
+        ? createSkyRoute(start.position, objective, world, c.vehicle)
+        : undefined;
+    crossRings = rings && !practice.peek() ? createRingCrossings(rings) : undefined;
+    const defendedSite = isDefended(objective?.id) ? objective : undefined;
     const finale =
       !mode.peek() && base && zone && !completedIds.peek().includes(base.id)
         ? {
@@ -172,6 +187,7 @@ export function createArcSession(
         groundHeightAt: craterGround(world, treeStrikes.peek()),
         nuclear: nuclear.peek() && canEquip(c) && (practice.peek() || !!c.nuclearOwned),
         rangeLimit: COURSE_RANGE,
+        defendedSite,
         finale,
         targets: coursePieces(contacts),
         wrecks,
@@ -272,11 +288,11 @@ export function createArcSession(
     ...history.view,
     nuclear,
     previewMission,
-    canCompare,
     outcome,
     landmarkMarker,
     protecting: computed(() => !!landmark.value),
     interception,
+    defence,
     buyNuclear() {
       if (!inGarage() || practice.peek() || !wallet.buyNuclear()) return false;
       return view.setNuclear!(true);
@@ -338,6 +354,7 @@ export function createArcSession(
       ? async (kind, track) => {
           if (
             adPending ||
+            rewardReady?.peek() === false ||
             !wallet.rewardAvailable.peek() ||
             practice.peek() ||
             runPractice.peek() ||
@@ -371,11 +388,15 @@ export function createArcSession(
     selectTarget(index) {
       if (!remaining.peek()[index]) return;
       selected.value = index;
+      if (run.phase === 'prelaunch') run = fresh();
       landmarkMarker.value = null;
       marker.value = null;
     },
     rewardBonus: computed(() => (runPractice.value ? 0 : wallet.rewardBonus.value)),
-    rewardAvailable: computed(() => !runPractice.value && wallet.rewardAvailable.value),
+    ringBonus: computed(() => (runPractice.value ? 0 : wallet.ringBonus.value)),
+    rewardAvailable: computed(
+      () => !runPractice.value && wallet.rewardAvailable.value && rewardReady?.value !== false,
+    ),
     targetBonus: computed(() => (runPractice.value ? 0 : wallet.targetBonus.value)),
     career,
     testUpgrades,
@@ -429,6 +450,7 @@ export function createArcSession(
     const id = ui.runId.value;
     if (!inGarage()) cityPreview.value = null;
     if (!ui.inSession.value) {
+      defence.value = 'idle';
       runId = id;
       clearResultView();
       impactTime = null;
@@ -446,6 +468,7 @@ export function createArcSession(
       return;
     }
     if (id !== runId) {
+      replayRings = undefined;
       runId = id;
       impactTime = null;
       closeAttempt();
@@ -512,8 +535,8 @@ export function createArcSession(
       impactTime += dt;
       if (impactTime >= (showEnding() ? VICTORY_HOLD_S : impact.durationS) - 1e-9) {
         ui.crash(
-          run.cause === 'shield'
-            ? 'shield'
+          run.cause === 'shield' || run.cause === 'defence'
+            ? run.cause
             : run.cause === 'shockwave'
               ? 'shockwave'
               : run.damaged
@@ -522,6 +545,12 @@ export function createArcSession(
         );
       }
       return dt * impact.playbackRate;
+    },
+    get replayRings() {
+      return replayRings;
+    },
+    get rings() {
+      return rings;
     },
     get run() {
       return run;
@@ -537,7 +566,9 @@ export function createArcSession(
         !queued && controls.throttle === 1
           ? controls
           : { ...controls, throttle: 1, launch: queued || controls.launch };
+      if (crossRings) beforeStep.copy(run.position);
       const event = run.step(powered, dt);
+      defence.value = run.defence.phase;
       if (run.phase !== 'prelaunch') interception.value = run.interceptProgress > 0 && !run.intercepted;
       queued = false;
 
@@ -545,8 +576,13 @@ export function createArcSession(
         practiceDistance.value = Math.max(practiceDistance.peek(), Math.floor(run.distance));
       } else {
         wallet.advance(run.distance);
+        if (crossRings && run.phase !== 'prelaunch') {
+          const hits = crossRings(beforeStep, run.position);
+          for (let i = 0; i < hits; i++) wallet.collectRing();
+        }
       }
       if (event === 'finished') {
+        replayRings = rings;
         const target = run.hit;
         const style = impactStyle(run.levels, run.nuclear);
         const trees =
@@ -583,13 +619,11 @@ export function createArcSession(
         const creditedTarget = failed || (target?.id === 43 && baseIntegrity(after) > 0) ? null : target;
         batch(() => {
           outcome.value =
-            target?.id === 43 && !creditedTarget
-              ? 'base'
-              : (failed ?? (run.damaged && !target ? 'structure' : run.cause));
-          canCompare.value =
-            run.cause === 'ground' &&
-            !run.wonFinale &&
-            (trees !== treeStrikes.peek() || after !== prior || !!target);
+            run.cause === 'defence'
+              ? run.cause
+              : target?.id === 43 && !creditedTarget
+                ? 'base'
+                : (failed ?? (run.damaged && !target ? 'structure' : run.cause));
           blocked.value = run.intercepted;
           hit.value = mode.peek() ? null : creditedTarget;
           if (!runPractice.peek()) {

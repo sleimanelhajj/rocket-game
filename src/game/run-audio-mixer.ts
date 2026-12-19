@@ -1,5 +1,6 @@
 /** Cached source routing and performance controls. Spec: docs/specs/run-audio.md */
 import type { Camera } from 'three';
+import { createApproachSound } from './approach-sound';
 import { renderSounds, ROLL, type Samples } from './run-audio-buffers';
 import { mixBus, outdoorMix, stage, type Point } from './run-audio-stage';
 const ENGINE = { rumbleHz: 110, bass: 1.35, hiss: 0.35, lowHz: 350, highHz: 1850, smoothS: 0.04 };
@@ -39,6 +40,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   const effects = ctx.createGain();
   const ambience = ctx.createGain();
   effects.connect(mix);
+  const approach = createApproachSound(ctx, effects);
   ambience.connect(mix);
   const scene = stage(ctx, effects);
   const sounds = renderSounds(ctx, samples);
@@ -107,6 +109,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   }
 
   function stopEffects(keepVictory = false) {
+    approach.silence();
     for (const node of playing) {
       if (keepVictory && node === victoryBoom) continue;
       playing.delete(node);
@@ -125,6 +128,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
 
   return {
     ctx,
+    approach,
     levels(master: number, fx: number, weather: number) {
       output.gain.value = master;
       effects.gain.value = fx;
@@ -165,6 +169,8 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),
     collapse: (rate: number) => start(sounds.collapse, scene.contact.input, rate),
+    // The listener still holds the live camera's last position during playback.
+    replayCue: (cue: 'water' | 'collapse', rate: number) => start(sounds[cue], effects, rate),
     endFilm() {
       if (!victoryBoom) return;
       playing.delete(victoryBoom);

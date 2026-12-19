@@ -23,7 +23,7 @@ Nine columns, seven rows, 44 m spacing. The centre column aligns with the launch
 CareerView exposes mode, sandboxUnlocked, layout, setLayout, startSandbox and exitMode. The layout module stores validated model and lot pairs and derives world coordinates.
 
 ## 5. Rendering / Assets
-Reuse city buildings, tanks, radar and barracks. Match the editor to the flight direction with the launcher below the grid. Keep flight and return controls accessible.
+Reuse city buildings, tanks, radar and barracks. Match the editor to the flight direction with the launcher below the grid. Keep flight and return controls accessible. Leave the launch pad free of site thumbnails.
 
 ## 6. Out of scope
 Online sharing and persistent sandbox damage.
@@ -36,6 +36,8 @@ Online sharing and persistent sandbox damage.
 None.
 
 ## Changelog
+
+- 2026-12-19 — Removed the sandbox thumbnail slot and aligned the controls to the end of the layout.
 - 2026-12-22 — Replaced daily scenarios with a home menu sandbox and locally saved city editor.
 - 2026-12-19 — Added the daily card, sandbox controls, mode HUD and matched site views. Verified mode selection, flight, reset and career return in isolated Chrome profiles.
 - 2026-12-19 — created.

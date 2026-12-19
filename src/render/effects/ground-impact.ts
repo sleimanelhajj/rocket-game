@@ -186,6 +186,7 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
   let group: ReturnType<typeof createBillows> | undefined;
   let quality: EffectsLevel = 'high';
   const localEye = new Vector3();
+  const lastEye = new Vector3();
   const slope = new Vector3();
   function reset() {
     mesh.visible = false;
@@ -219,11 +220,13 @@ export function createGroundImpact(lighting: ImpactLight, lightDirection: Vector
       group = createBillows(rng, pulse, scale, floor, incoming, collapse);
     },
     update(dt: number, eye: Point3 | undefined, level: EffectsLevel, groundPlane: GroundPlane) {
-      if (!group || (mesh.visible && dt <= 0 && level === quality)) return;
-      quality = level;
-      age += Math.max(0, dt);
+      if (!group) return;
       if (eye) localEye.set(eye.x, eye.y, eye.z).sub(mesh.position);
       else localEye.set(0, 1, 0);
+      if (mesh.visible && dt <= 0 && level === quality && lastEye.equals(localEye)) return;
+      lastEye.copy(localEye);
+      quality = level;
+      age += Math.max(0, dt);
       const upY = Math.hypot(localEye.x, localEye.z) / Math.max(1e-6, localEye.length());
       sampleBillows(group, age, localEye, lighting.wind);
       let i = 0;

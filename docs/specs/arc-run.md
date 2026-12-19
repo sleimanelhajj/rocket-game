@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `src/game/new-vehicle-range.test.ts`, `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/player-input.ts`, `src/sim/world/craters.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
+| Owner files | `src/game/arc-defence.test.ts`, `src/game/new-vehicle-range.test.ts`, `src/render/missile/fleet.ts`, `src/config/arc-run.ts` (starter response, terminal pace and empty-tank pose), `src/sim/arc-run.ts` and `src/sim/arc-run.test.ts` (local controls, unlimited fuel, movement and display interpolation on long drops), `src/config/progression.ts`, `src/config/progression.test.ts`, `src/config/career.ts`, `src/game/player-input.ts`, `src/sim/world/craters.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/arc-mouse.test.ts`, `src/game/app.ts`, `src/game/mode-navigation.test.tsx`, `src/game/island-01.asset.test.ts`, `src/sim/world/{target-course,target-course.test}.ts`, `src/game/distance-goals.test.tsx`, `src/game/flight-history.test.ts`, `src/sim/world/course-roads.ts` |
 | Depends on | [career](career.md), [controls](controls.md), [camera](camera.md), [screens](screens.md) |
 
 ## 1. Scope
@@ -13,6 +13,13 @@ Distance Run scales the horizontal course and adds a dedicated camera, sound and
 Use game motion in fictional units. No real vehicle parameters.
 
 ## 2. Run
+
+Campaign runs collect [optional route rings](sky-rings.md) independently of distance. Interceptions keep earned ring cash and distance. The session retains the route separately from the next vehicle preview.
+
+Read the [defence](base-defence.md) dodge as a share of the current control upgrade's full stick travel. Starter controls can dodge without changing their turn speed.
+
+Bind the arcade defence challenge to the objective selected at launch. Only the airfield (7) and Iron Gate (43) qualify in campaign, preview or practice. Sandbox and other objectives never trigger it. Keep the chosen site for the flight even if the player changes markers. Advance the challenge on airborne simulation ticks, publish its phase to the HUD, freeze on pause and start idle on each retry. A defence catch ends the flight in the air with cause `defence`. Pay normal career distance earnings, with no ground damage, target credit or finale shield result.
+
 Play or retry prepares the current hull. Campaign and practice supply full power automatically on launch and every flight tick. Ignore saved manual throttle settings. The angle persists between runs in
 this session (0–85° relative to the horizon, whole degrees, default 27). Angle editing is locked after
 departure. Both the launch button and the mapped launch action start a run. Flight controls affect
@@ -258,6 +265,10 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- 2026-12-19 — Verified optional [ring](sky-rings.md) pay through mission clear, miss and replay.
+
+- 2026-12-19 — Added the airfield and Iron Gate defence challenge to eligible flights. Verified starter evasion, airborne failure, distance payout, practice selection, previews, sandbox exclusion, pause and retry.
 
 - Preserved glide on later vehicles and scaled coast drag with Propulsion. Verified all 344 matched launches and the 12 km ceiling. Removed the nose-up animation on empty so the model and replay follow the flight direction.
 

@@ -23,6 +23,9 @@
   text-transform: uppercase;
   color: #88e5df;
 }
+.garage.play-mode {
+  justify-content: flex-end;
+}
 .play-mode .mode-sheet {
   height: auto;
   max-height: 100%;

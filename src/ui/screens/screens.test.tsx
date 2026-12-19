@@ -10,6 +10,19 @@ afterEach(cleanup);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('MainMenu', () => {
+  it.each(['basic', 'full', 'standalone'])('respects the %s startup focus policy', (mode) => {
+    vi.stubEnv('VITE_CRAZYGAMES', mode);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const play = vi.fn();
+    render(<MainMenu firstPlay={play} onDistance={vi.fn()} onSettings={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Play' });
+    expect(button.hasAttribute('autofocus')).toBe(mode === 'standalone');
+    fireEvent.click(button);
+    expect(play).toHaveBeenCalledOnce();
+  });
+
   it('fires Distance Run and settings', () => {
     const onDistance = vi.fn();
     const onSettings = vi.fn();

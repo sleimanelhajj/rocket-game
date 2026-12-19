@@ -20,6 +20,18 @@ Shows the pilot the minimum flight information — speed, altitude, fuel, g-load
 over the 3D view, cheaply and readably on phones. Built only from ui-kit components.
 
 ## 2. Behaviour
+### Ring cash
+
+The optional `CareerView.ringBonus` signal is the cumulative ring cash included in Earned. Show a compact gold hoop and the gain (+$10 per pickup) for 0.9 seconds at the earnings readout on increases only. Keep the cue outside the live total, beside it in landscape and below it on phones. Restart the cue on another pickup. Preserve the existing layout, inputs and hints. With reduced motion keep a static cue for the same duration. No cue on mount, reset, practice, sandbox or missing data.
+### Arcade defence encounters
+
+Only the selected Airfield hangar (7) and Iron Gate army base (43) show the arcade defence hint above Launch. Use the simulation's safe bands below 250 m or above 1,800 m above ground, converted to the active units. Endpoints are inside the scan band. During the scan, repeat both bands. During incoming, replace them with an urgent instruction to steer hard and hold one direction. Keep the cue above the bottom readouts, clear of the steering centre, with no pointer capture or flashing. Give clear and evaded feedback without a persistent urgent alert. Hide the warning when paused or crashed.
+
+On a defence loss show a compact retry hint explaining the hard turn and safe bands, including at Iron Gate where base integrity normally takes priority. Keep final shield and amber zone messaging separate. The final shield alert takes priority over passive clearance or evasion feedback.
+
+Owner files include `src/ui/hud/{career-hud.tsx,hud.tsx,hud.css}`, `src/ui/screens/{flight-guidance.ts,garage.tsx}` and `src/ui/app-shell/{types.ts,app-shell.test.tsx}`.
+
+### General flight
 Use the [remaining course IDs](target-course.md) for the Distance Run marker.
 For road traffic project the current elevation as well as the moving map position.
 On a clear, discard the old projection. With no targets left hide the picker and pin.
@@ -137,6 +149,12 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the drag reminder. Keep the canvas clear for steering.
 
 ## Changelog
+
+- 2026-12-19 — Verified the ring reward beside the total at 1160 × 680 and 821 × 462 and below it at 390 × 844 and 320 × 568 in Chrome.
+
+- 2026-12-18 — Specified the ring pickup cue in `src/ui/hud/career-hud.tsx` and `src/ui/hud/hud.css`, covered by `src/ui/app-shell/app-shell.test.tsx`.
+
+- 2026-12-18 — Specified launch, scan, dodge and retry guidance for the two arcade defence encounters.
 - 2026-12-19 — Show sandbox status or the daily objective instead of practice income.
 - 2026-12-19 — Replace touch graphics with steering text and remove manual power feedback.
 

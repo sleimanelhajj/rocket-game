@@ -1,5 +1,5 @@
 import { DEFAULT_CAREER } from '@/config/career';
-import { Scene, Vector3 } from 'three/webgpu';
+import { type InstancedMesh, type Mesh, Scene, Vector3 } from 'three/webgpu';
 import { EFFECTS_CONFIG, EFFECTS_TIERS } from '@/config/effects';
 import { createRocketEffects, type RocketEffectsState } from './rocket-effects';
 
@@ -12,6 +12,96 @@ const burning = (z: number): RocketEffectsState => ({
 });
 
 describe('rocket effects', () => {
+  it('recreates the incoming fragment sweep on reset, pause and a one-second seek', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.ultra);
+    const off = { ...burning(300), engineOn: false };
+    const velocity = new Vector3(-150, -30, 75);
+    const debris = fx.root.getObjectByName('impact-fragments') as InstancedMesh;
+    const sample = (dt: number) => {
+      fx.update(off, dt);
+      expect(debris.count).toBeGreaterThan(0);
+      return debris.instanceMatrix.array.slice(0, debris.count * 16);
+    };
+    fx.update(off, 0.01);
+    fx.crashed('ground', off.nozzle, null, undefined, false, { velocity });
+    const seed = fx.impactSeed;
+    const start = sample(0);
+    const early = sample(1 / 128);
+    expect(early).not.toEqual(start);
+    expect(sample(0)).toEqual(early);
+    const late = sample(127 / 128);
+    fx.reset();
+    fx.crashed('ground', off.nozzle, null, undefined, false, { velocity, seed });
+    expect(sample(0)).toEqual(start);
+    expect(sample(1)).toEqual(late);
+    expect(velocity.length()).toBeGreaterThan(100);
+    fx.reset();
+    fx.crashed('ground', off.nozzle, null, undefined, false, { velocity: velocity.negate(), seed });
+    expect(sample(1)).not.toEqual(late);
+    fx.dispose();
+  });
+
+  it('extends the debris spray and restores each live budget after a replay', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.medium);
+    const off = { ...burning(100), engineOn: false };
+    const debris = fx.root.getObjectByName('impact-fragments') as InstancedMesh;
+    function burst(seed?: number) {
+      fx.reset();
+      fx.crashed('ground', off.nozzle, null, undefined, false, { velocity: off.velocity, seed });
+      fx.update(off, 0.25);
+      return debris.count;
+    }
+    const live = burst();
+    const seed = fx.impactSeed;
+    const original = debris.instanceMatrix.array.slice(0, live * 16);
+    expect(burst(seed)).toBeGreaterThan(live);
+    expect(debris.instanceMatrix.array.slice(0, live * 16)).toEqual(original);
+    fx.setTier(EFFECTS_TIERS.low);
+    expect(burst()).toBe(0);
+    expect(burst(seed)).toBeGreaterThan(0);
+    expect(burst(seed)).toBeLessThanOrEqual(80);
+    fx.setTier(EFFECTS_TIERS.medium);
+    expect(burst()).toBe(live);
+    fx.dispose();
+  });
+
+  it('shows the next smoke detail during replay and keeps the live budget after reset', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.low);
+    const off = { ...burning(100), engineOn: false };
+    const layer = fx.root.getObjectByName('ground-impact') as Mesh;
+    function count(seed?: number) {
+      fx.reset();
+      fx.crashed('ground', off.nozzle, null, undefined, false, { velocity: off.velocity, seed });
+      fx.update(off, 0.3);
+      return layer.count;
+    }
+    const live = count();
+    expect(count(fx.impactSeed)).toBeGreaterThan(live);
+    expect(count()).toBe(live);
+    fx.dispose();
+  });
+
+  it('repeats the seeded aerial plume without consuming another live impact seed', () => {
+    const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
+    const off = { ...burning(100), engineOn: false };
+    const smoke = fx.root.getObjectByName('particles_smoke') as Mesh;
+    function burst(seed?: number) {
+      fx.reset();
+      fx.crashed('intercept', off.nozzle, null, undefined, false, { velocity: off.velocity, seed });
+      fx.update(off, 0.2);
+      expect(smoke.count).toBeGreaterThan(0);
+      return smoke.geometry.getAttribute('puffBounds').array.slice(0, smoke.count * 4);
+    }
+    const first = burst();
+    const seed = fx.impactSeed;
+    expect(Number.isInteger(seed)).toBe(true);
+    expect(burst(seed)).toEqual(first);
+    expect(burst(seed)).toEqual(first);
+    expect(burst()).not.toEqual(first);
+    expect(fx.impactSeed).toBe(seed + 1);
+    fx.dispose();
+  });
+
   it('leaves a continuous trail while the engine burns, none when off', () => {
     const fx = createRocketEffects(new Scene(), EFFECTS_TIERS.high);
     for (let i = 0; i < 30; i++) fx.update(burning(i * (200 / 60)), 1 / 60);

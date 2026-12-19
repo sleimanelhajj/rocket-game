@@ -54,7 +54,8 @@ mask tree fragments that block the camera's line of sight. Use a per-camera sphe
 halfway to the subject, extending three game units past either end. Other cameras, including
 shadow passes, have no mask. Disable the cutaway immediately on mode exit, in the garage or
 on the pad. Never edit tree placements or the Blender assets. Test camera isolation, bounds,
-motion and reset.
+motion and reset. During a replay blast shorten the visibility cutaway by a small
+margin near contact so fallen trees on the ground stay visible.
 
 1. **Detail levels.** Full trees use a 3D radius `lodDistanceM` from focus to the placed tree origin, including the boundary.
    More distant trees use stand-ins. Radius zero forces stand-ins. Refill and batching follow [scatter](scatter.md) §2.
@@ -159,6 +160,8 @@ Octahedral (view-dependent) impostors, tree collision, seasonal variation, per-l
 Feather detail from 32 to 57 m off the centre of the working pad. Avoid an obvious ring of matching cutouts. Grass at the nearest limit keeps 35% height, reaching full variation at 57 m. Blend normals 68% toward the sky on grass only. Use a 50% distance fade on grass and keep shrub falloff unchanged. High uses full trees within 148 m.
 
 ## Changelog
+
+- 2026-12-19 — Kept the camera sightline clear in replay without masking fallen trees around the contact point.
 - 2026-12-19 — Calibrated the foliage shader against the bundled pine, broadleaf and grass midtones. Increased diffuse fill for open meadow plants. Added regression checks in `wind.test.ts`.
 - 2026-12-19 — Enable nearby cover on Low with 38 m grass and 55 m bushes.
 

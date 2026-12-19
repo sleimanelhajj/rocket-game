@@ -16,6 +16,8 @@ The menus around a flight (main menu, pause, crash, settings) and the root overl
 right one based on the `uiState` store. All screens are compositions of ui-kit components.
 
 ## 2. Behaviour
+
+On the portal home screen, avoid requesting browser autofocus inside the cross-origin frame. Keep keyboard navigation through Tab and the initial focus for standalone play.
 The [course picker](target-course.md) shows the current objective. Count active sites in the Targets tab,
 show “All targets cleared” when empty and keep the last hit in the flight summary.
 
@@ -93,11 +95,11 @@ secondary alias requires confirmation (Move). Its owner retains the primary, whi
 ## 9. Distance Run garage and results (implemented)
 ### Workshop
 
-Keep the rocket visible between two compact readouts. Lead with the hit or miss, distance, earnings and any upgrade delta. Expand the result to inspect peaks and payout sources. Keep failure guidance visible. Group cash with the category shortcuts. Use icons, names, level meters and prices in the list. Reserve solid amber for the recommended affordable upgrade and primary launch action. Open the row to compare benefits. Keep the ready count, region, fleet index and track requirement accessible without repeating them as headings. Show the site comparison automatically when available.
+Keep the rocket visible between two compact readouts. Lead with the hit or miss, distance, earnings and any upgrade delta. Expand the result to inspect peaks and payout sources. Keep failure guidance visible. Group cash with the category shortcuts. Use icons, names, level meters and prices in the list. Reserve solid amber for the recommended affordable upgrade and primary launch action. Open the row to compare benefits. Keep the ready count, region, fleet index and track requirement accessible without repeating them as headings. Leave the launch pad clear of impact thumbnails, including on return from replay.
 
 Pin an upgrade count and meter beside the next rocket. Count each level above the previous rocket’s cap up to the current cap for each track. The first purchase shows 1/48 upgrades even with 0/6 tracks maxed. Structure adds one step on Khorramshahr and none on Sejjil. Hide the meter in practice and on the final rocket. Keep the price visible and expose the full track requirement to assistive technology.
 
-Stage 20B owners include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/distance-goals.test.tsx`, `src/ui/screens/flight-guidance.ts` and `src/ui/screens/impact-comparison.tsx`. Pin campaign guidance, current and next rocket, maxed track requirement and full price outside the scrolling shop. Leave the animated model visible between the report and the campaign brief. Stack the shop beneath the preview on phones. Provide direct navigation to Flight, Impact, Income and practice. Give every affordable choice a yellow price button and offer an impact comparison when a site was recorded. Limit practice and mission preview to standalone builds.
+Stage 20B owners include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/app-shell/app-shell.test.tsx`, `src/game/distance-goals.test.tsx` and `src/ui/screens/flight-guidance.ts`. Pin campaign guidance, current and next rocket, maxed track requirement and full price outside the scrolling shop. Leave the animated model visible between the report and the campaign brief. Stack the shop beneath the preview on phones. Provide direct navigation to Flight, Impact, Income and practice. Give every affordable choice a yellow price button. Limit practice and mission preview to standalone builds.
 
 Highlight the next vehicle once the current tracks are full. Show locked, available and equipped states for the Sarmat purchase. In standalone builds preview any mission from Targets, including a direct jump to the finale. Use a loaner, hide level editing during the preview and offer Return to career. See [Island offensive](island-offensive.md).
 Keep the Garage and Targets navigation. Label the Garage tab Workshop on results. Give the workshop a clear title, a balance
@@ -172,6 +174,7 @@ keeps purchases and releases flight controls.
 
 Show **Threat stopped** for a hit with a negative ID. Keep Retry available and reserve **Mission clear** for successful campaign hits with positive IDs.
 Show the results only when the game transitions to `crashed` after the end animation.
+In paid results, itemize ring cash as Rings +$N whenever positive, even without a target hit. Distance pay excludes rings, target cash and video bonuses. Only distance pay counts toward video multipliers. Preserve the existing breakdown when ring cash is zero or absent. Practice and sandbox never show ring rewards.
 Show the workshop immediately alongside the 3D preview. Keep Retry prominent, Main menu available and replay optional. Show the signed distance change after upgrades, spendable balance, next vehicle and progress toward maxing every current track. Buying the next vehicle requires all tracks at their vehicle caps and sufficient cash. Preview and purchase actions trigger renderer feedback. Only offer optional rewarded video after a paid run if available. Offer a choice of 2.5× distance pay, or one permanent level on each open track plus double distance pay. Show the current vehicle cap limit and allow only one claim, with no automatic playback.
 On the pad, guide launch angle. Start with automatic full power. After launch, introduce steering for the active input. Show the active campaign site and an incoming threat with arrival time and platform health. Cycle between the two without changing campaign progress. Show a distinct launcher damage warning below full hull. Label the locked final objective with its required vehicle outside practice. After clearing the final site in career, announce victory over Marshal Voss and offer another flight. Explain launcher loss on platform destruction and that retry restores it.
 Show “Mach 1 shockwave” with the Structure shield requirement on unprotected crossing,
@@ -198,6 +201,11 @@ pointer and touch actions. Buying an upgrade leaves the summary intact.
 
 ## Changelog
 
+- 2026-12-18 — Specified ring earnings and reward exclusions in `src/ui/screens/garage.tsx`, covered by `src/ui/app-shell/app-shell.test.tsx`.
+
+- Removed the initial portal Play autofocus request rejected by Chrome in framed games.
+
+- 2026-12-19 — Removed the site thumbnails and arrow. Tested unobstructed results before and after replay.
 - Added the home builder lock, Sarmat gate and compound health. Removed Daily and approaching attackers. All affordable upgrades share the same yellow button.
 
 - Compact workshop — Combined the balance and shortcuts. Made flight details and earnings sources expandable. Verified the result disclosure and purchase progress in the distance goals suite.

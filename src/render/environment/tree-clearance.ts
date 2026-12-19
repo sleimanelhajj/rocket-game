@@ -9,7 +9,7 @@ export function treeClearance(camera: Camera | null) {
   return (camera && byCamera.get(camera)) ?? disabled;
 }
 
-export function setTreeClearance(camera: Camera, target: Vector3 | null) {
+export function setTreeClearance(camera: Camera, target: Vector3 | null, margin = 3) {
   if (!target) {
     byCamera.delete(camera);
     return;
@@ -20,7 +20,7 @@ export function setTreeClearance(camera: Camera, target: Vector3 | null) {
     byCamera.set(camera, sphere);
   }
   const eye = camera.position;
-  const radius = eye.distanceTo(target) * 0.5 + 3;
+  const radius = Math.max(0, eye.distanceTo(target) * 0.5 + margin);
   sphere.set((eye.x + target.x) / 2, (eye.y + target.y) / 2, (eye.z + target.z) / 2, radius * radius);
 }
 

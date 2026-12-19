@@ -1,10 +1,26 @@
 /** Spec: hud.md §8. Isolate per-frame updates from the garage and flight readouts. */
-import { angleHint } from '@/ui/screens/flight-guidance';
+import { angleHint, safeBands } from '@/ui/screens/flight-guidance';
+import { isDefended } from '@/sim/base-defence';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { HudView } from './types';
 import type { Settings, UnitSystem } from '@/config/settings-defaults';
 import { Button, IconPlay, Slider } from '@/ui/components';
 import { cash, formatDistance } from './format';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+
+function RingGain({ total }: { total: number }) {
+  const previous = useRef(total);
+  const [gain, setGain] = useState(0);
+  useLayoutEffect(() => {
+    setGain(Math.max(0, total - previous.current));
+    previous.current = total;
+  }, [total]);
+  return gain > 0 ? (
+    <span key={total} class="hud__ring" aria-hidden="true" onAnimationEnd={() => setGain(0)}>
+      +{cash(gain)}
+    </span>
+  ) : null;
+}
 
 export function RunReadout({ view, units }: { view: CareerView; units: UnitSystem }) {
   return (
@@ -16,8 +32,9 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
       {view.runPractice.value ? (
         <strong class="hud__practice">{view.mode?.value === 'sandbox' ? 'Sandbox' : 'Practice'}</strong>
       ) : (
-        <strong>
+        <strong class="hud__earnings">
           <small>Earned</small>+{cash(view.earned.value)}
+          <RingGain total={view.ringBonus?.value ?? 0} />
         </strong>
       )}
     </div>
@@ -29,10 +46,18 @@ function touchScreen() {
 }
 export function FlightHint({ hud, view, settings }: { hud: HudView; view: CareerView; settings: Settings }) {
   if (hud.phase.value === 'crashed') return null;
+  const phase = view.defence?.value;
+  if (phase === 'scan' || phase === 'incoming' || phase === 'hit') return null;
   if (view.interception?.value)
     return (
       <small role="alert" class="hud__coach">
         Interceptor inbound!
+      </small>
+    );
+  if (phase === 'clear' || phase === 'evaded')
+    return (
+      <small role="status" class="hud__coach">
+        {phase === 'clear' ? 'Scan clear' : 'Defence evaded'}
       </small>
     );
   if (hud.phase.value === 'damaged' || hud.fuelFraction.value <= 0) return null;
@@ -56,10 +81,21 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
     </small>
   );
 }
-export function LaunchPanel({ view }: { view: CareerView }) {
+export function DefenceAlert({ view, units }: { view: CareerView; units: UnitSystem }) {
+  const phase = view.defence?.value;
+  if (phase !== 'scan' && phase !== 'incoming') return null;
+  return (
+    <div class={`hud__defence hud__defence--${phase}`} role="alert">
+      <strong>{phase === 'incoming' ? 'Incoming!' : 'Scanning'}</strong>
+      <span>{phase === 'incoming' ? 'Steer hard · Hold one direction' : safeBands(units)}</span>
+    </div>
+  );
+}
+export function LaunchPanel({ view, units }: { view: CareerView; units: UnitSystem }) {
+  const defended = isDefended(view.targets[view.selected.value]?.id);
   return (
     <section class="hud__launch" aria-label="Launch controls" onPointerDown={(e) => e.stopPropagation()}>
-      <small class="hud__coach">{angleHint(view)}</small>
+      <small class="hud__coach">{defended ? 'Defence · ' + safeBands(units) : angleHint(view)}</small>
       <Slider
         label="Launch angle"
         min={0}

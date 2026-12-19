@@ -1,6 +1,9 @@
 # District rendering and street life
 
-Status: Implemented
+Status implemented · Stage 1
+
+The pedestrian rules apply only to standalone play. Use `src/config/distribution.ts` to omit city walkers and their impact reactions in both CrazyGames builds, including replay and Sandbox. Keep buildings and street scenery.
+
 Owner files: `src/render/environment/city-view.ts`, `src/render/environment/city-walkers.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/ui/screens/target-list.tsx`, `src/ui/screens/target-list.css`, `src/ui/app-shell/types.ts`, `scripts/runtime-delivery.ts` and adjacent tests.
 
 ## Acceptance
@@ -23,6 +26,8 @@ Render the staggered blocks with their own kerbs and crossings. Draw a textured,
 Draw the pavement and parks only in occupied blocks. Follow the individual street spans to avoid floating markings.
 
 ## Changelog
+
+- 2026-12-19 — Verified the portal-only omission in Basic and Full. Retained street life in standalone.
 
 - 2026-12-18 — Specified cutbacks for corner blocks and their surface batches.
 

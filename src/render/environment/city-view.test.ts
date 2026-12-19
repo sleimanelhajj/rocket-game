@@ -66,6 +66,30 @@ it('defers loading outside streaming range, swaps tiers, freezes the damaged cit
   expect(dispose).toHaveBeenCalledOnce();
   expect(scene.children).toHaveLength(0);
 });
+it.each(['basic', 'full'])('keeps streets and buildings without pedestrian instances on %s', async (mode) => {
+  vi.stubEnv('VITE_CRAZYGAMES', mode);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  const { scene: kit } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(readFileSync('public/assets/models/city.glb')).buffer,
+    '',
+  );
+  const scene = new Scene();
+  const view = createCityView(scene, [site], async () => kit as Group);
+  onTestFinished(view.dispose);
+  const focus = { x: 0, y: 0, z: 0 };
+  await vi.waitFor(() => {
+    view.update(true, focus, 1, 0);
+    expect(scene.getObjectByName('Tower')).toBeDefined();
+  });
+  expect(scene.getObjectByName('Streets')).toBeDefined();
+  expect(scene.getObjectByName('Pedestrian')).toBeUndefined();
+  view.impact(focus, 150, 1);
+  view.update(true, focus, 2, 1);
+  expect(scene.getObjectByName('Pedestrian')).toBeUndefined();
+});
+
 it('uses position at impact, keeps fleeing people on the pavement and resets casualties', () => {
   const p = walkerPose(path, 0, 12);
   const hit = { x: p.x, z: 0, y: 0, reach: 10, time: 12, elapsed: 0.3 };

@@ -13,13 +13,17 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 | Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
 | 22 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
-| Regions, flight guidance and impact comparison | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/{flight-guidance.ts,impact-comparison.tsx} |
+| Regions and flight guidance | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/flight-guidance.ts |
+| Optional gold routes | [Rewards](../specs/sky-rings.md), [hoops](../specs/ring-view.md) | src/sim/sky-rings.ts, src/render/environment/sky-rings.ts, src/game/{arc-session,career}.ts, src/ui/hud/career-hud.tsx |
+| Airfield and Iron Gate | [Challenge](../specs/base-defence.md), [flyby](../specs/base-defence-view.md) | src/sim/{arc-run,base-defence}.ts, src/render/environment/base-defence-view.ts, src/ui/screens/flight-guidance.ts |
+| Approach and contact sound | [Whistle](../specs/approach-sound.md), [mixer](../specs/run-audio.md) | src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts |
 | Persistent terrain deformation | [Impact craters](../specs/impact-craters.md) | src/sim/world/craters.ts, src/render/environment/{crater-geometry,terrain-lod-mesh}.ts, src/game/arc-session.ts |
 | City builder and destruction sandbox | [Play modes](../specs/play-modes.md) | src/config/sandbox-layout.ts, src/game/arc-session.ts, src/render/environment/sandbox-view.ts, src/ui/screens/play-modes.tsx |
 | Mission previews and finale | [Island offensive](../specs/island-offensive.md) | src/game/arc-session.ts, src/render/environment/fortress.ts, src/ui/screens/{payload,target-list}.tsx |
 | Loading art, mission soundtracks and finale | [Last Stand](../specs/last-stand.md) | index.html, src/game/{loading.jpg,intro.ts,mission-media.test.ts}, src/config/finale.ts, src/render/environment/finale.ts, assets-src/broadcast/, scripts/mission-sound.py |
 | Impact | [Effects](../specs/rocket-effects.md), [surroundings](../specs/civilian-scenery.md) | src/render/effects/ground-shockwave.ts, src/render/environment/scenery-impact.ts, src/sim/world/structure-contact.ts |
-| Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md) | scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
+| Replay | [Timeline](../specs/flight-presentation.md), [impact](../specs/replay-impact.md) | src/game/{app,flight-presentation,replay-impact}.ts, src/render/camera/replay-impact.ts, src/render/effects/{rocket-effects,ground-impact}.ts, src/ui/hud/flight-options.css |
+| Browser delivery | [Performance](../specs/performance.md), [portal](../specs/portal.md), [ads](../specs/portal-ads.md) | src/config/distribution.ts, scripts/runtime-delivery.ts, scripts/pack-terrain.py, src/game/{starter-surface,portal}.ts |
 | Final missions and voice | [Endgame](../specs/endgame.md), [Voss](../specs/boss-radio.md) | src/game/{app,intro,endgame-session.test}.ts, assets-src/audio/boss_radio.py |
 | Submission | [Basic review](../specs/release-review.md) | scripts/runtime-delivery.ts, src/config/mission-media.ts |
 
@@ -28,6 +32,14 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 2026-12-19 · Flight routes, interception and approach sound
+
+Each of the 22 objectives has 2–12 optional gold rings. Each forward crossing earns $10 once per flight. The first Chrome flight earned $50 including two rings. Three simulated campaigns finished all objectives in 39, 36 and 36 launches with independent pickup counts. The low, high, intercepted and evaded outcomes were exercised in Chrome. The same descent whistle and impact play during continuous replay. Scrubbing remains silent. See the [local review](../specs/release-review.md) for the current build, measurements and test limits.
+
+### 2026-12-19 · Replay, radio and portal checks
+
+Watch replay follows the strike through the explosion and settling rubble. The split comparison and its capture passes have been removed. Rebuilt both Voss calls using the opening mix. Basic and Full omit city pedestrians. Full isolates account saves and spaces optional rewards. The [release review](../specs/release-review.md) records the campaign run, physical device gaps, SDK checks, rights review and local package. Hosted testing is on hold.
 
 ### 22 missions and Basic candidate
 

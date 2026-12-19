@@ -2,6 +2,7 @@
 import { signal, batch } from '@preact/signals';
 import { Quaternion, Vector3 } from 'three';
 import type { KinematicSnapshot } from '@/core';
+import type { DefencePhase } from '@/sim/base-defence';
 import { sanitizeOptions, type CameraChoice, type FlightOptionsState } from '@/config/flight-options';
 
 const KEY = 'flight.presentation.v1';
@@ -14,7 +15,13 @@ function load() {
     return sanitizeOptions(null);
   }
 }
-interface Sample extends KinematicSnapshot {
+interface ReplayCues {
+  approach: number;
+  defence: DefencePhase;
+  progress: number;
+  evadedProgress: number;
+}
+interface Sample extends KinematicSnapshot, ReplayCues {
   steering: { pitch: number; yaw: number; roll: number };
   t: number;
   boosterAttached: boolean;
@@ -29,6 +36,10 @@ function pose(): Sample {
     t: 0,
     boosterAttached: false,
     throttle: 0,
+    approach: 0,
+    defence: 'idle',
+    progress: 0,
+    evadedProgress: 0,
     steering: { pitch: 0, yaw: 0, roll: 0 },
   };
 }
@@ -41,12 +52,18 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
   const cursor = signal(0);
   const duration = signal(0);
   const frames: Sample[] = [];
-  const result = pose();
+  const result: Sample & { impactAgeS: number | null; continuous: boolean } = {
+    ...pose(),
+    impactAgeS: null,
+    continuous: false,
+  };
   let interval = SAMPLE_INTERVAL;
   let elapsed = 0;
   let index = 0;
+  let discontinuity = true;
   function seek(time: number) {
     if (!Number.isFinite(time)) return;
+    discontinuity = true;
     cursor.value = Math.min(duration.peek(), Math.max(0, time));
   }
   function startReplay() {
@@ -57,7 +74,7 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
           reduceMotion() || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
             ? 'wide'
             : 'orbit';
-      cursor.value = 0;
+      seek(0);
       replaying.value = true;
       paused.value = false;
     });
@@ -93,6 +110,8 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
       throttle = 0,
       damageAgeS?: number,
       steering?: Sample['steering'],
+      aftermathS = 0,
+      cues?: ReplayCues,
     ) {
       if (replayAvailable.peek()) return;
       if (frames.length) elapsed += dt;
@@ -111,10 +130,16 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
       sample.boosterAttached = boosterAttached;
       sample.throttle = throttle;
       sample.damageAgeS = damageAgeS;
+      if (cues) {
+        sample.approach = cues.approach;
+        sample.defence = cues.defence;
+        sample.progress = cues.progress;
+        sample.evadedProgress = cues.evadedProgress;
+      }
       if (steering) Object.assign(sample.steering, steering);
       frames.push(sample);
       if (finished) {
-        duration.value = elapsed;
+        duration.value = elapsed + (Number.isFinite(aftermathS) ? Math.max(0, aftermathS) : 0);
         replayAvailable.value = frames.length > 1;
       }
     },
@@ -130,9 +155,15 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
     },
     advance(dt: number) {
       if (!replaying.peek()) return null;
-      if (!paused.peek()) seek(cursor.peek() + Math.min(0.1, dt));
-      const t = cursor.peek();
-      if (t >= duration.peek()) paused.value = true;
+      const previous = cursor.peek();
+      if (!paused.peek() && dt > 0) cursor.value = Math.min(duration.peek(), previous + Math.min(0.1, dt));
+      const time = cursor.peek();
+      result.continuous = !discontinuity && time > previous;
+      discontinuity = false;
+      if (time >= duration.peek()) paused.value = true;
+      // The replay clock continues through impact while the recorded flight pose stays fixed.
+      const t = Math.min(time, elapsed);
+      result.impactAgeS = duration.peek() > elapsed && time >= elapsed ? time - elapsed : null;
       while (index > 0 && frames[index]!.t > t) index--;
       while (index < frames.length - 2 && frames[index + 1]!.t < t) index++;
       const a = frames[index]!,
@@ -146,6 +177,11 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
         result.steering[axis] = a.steering[axis] + (b.steering[axis] - a.steering[axis]) * f;
       }
       const current = f < 1 ? a : b;
+      result.approach = a.approach + (b.approach - a.approach) * f;
+      result.defence = current.defence;
+      for (const key of ['progress', 'evadedProgress'] as const) {
+        result[key] = a.defence === b.defence ? a[key] + (b[key] - a[key]) * f : current[key];
+      }
       result.boosterAttached = current.boosterAttached;
       result.damageAgeS = current.damageAgeS;
       result.throttle = current.throttle;

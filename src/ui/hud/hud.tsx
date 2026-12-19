@@ -13,7 +13,7 @@ import { formatAltitude, formatGLoad, formatSpeed, fuelTone, phaseLabel } from '
 import type { HudView } from './types';
 import type { CareerView, PresentationView } from '@/ui/app-shell/types';
 import { FlightOptions, Instrument } from './flight-options';
-import { LaunchPanel, RunReadout, FlightHint } from './career-hud';
+import { DefenceAlert, LaunchPanel, RunReadout, FlightHint } from './career-hud';
 import { TargetMarker } from './target-marker';
 import './hud.css';
 
@@ -201,7 +201,10 @@ export function Hud({
       <div class="hud__bottom-right">
         <FuelGauge hud={hud} career={career} />
       </div>
-      {onPad && <LaunchPanel view={career} />}
+      {active && !onPad && hud.phase.value !== 'crashed' && (
+        <DefenceAlert view={career} units={units.value} />
+      )}
+      {onPad && <LaunchPanel view={career} units={units.value} />}
     </div>
   );
 }

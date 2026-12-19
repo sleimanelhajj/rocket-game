@@ -23,7 +23,7 @@ def verify(path, expected):
         raise ValueError(f"Unexpected SHA-256 for {path.name}")
 
 
-def render(model, voices, output):
+def load_voice(model, voices):
     verify(model,'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478')
     style = voices/'bm_george.bin'
     verify(style,'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc')
@@ -35,15 +35,22 @@ def render(model, voices, output):
     settings = ort.SessionOptions()
     settings.intra_op_num_threads = 4
     model = ort.InferenceSession(str(model),settings,providers=['CPUExecutionProvider'])
-    takes = []
-    for phrase, speed in LINES:
+
+    def speak(phrase, speed):
         ids = [vocab[ch] for ch in phrase]
         clip = model.run(None, {
             'input_ids': np.array([[0,*ids,0]],dtype=np.int64),
             'style': bank[[len(ids)-1]],
             'speed': np.array([speed],dtype=np.float32),
         })[0].flatten()
-        takes.append((24000,clip))
+        return 24000, clip
+
+    return speak
+
+
+def render(model, voices, output):
+    speak = load_voice(model, voices)
+    takes = [speak(*line) for line in LINES]
     write(output/'broadcast-score.wav',master(dialogue(takes)))
 
 

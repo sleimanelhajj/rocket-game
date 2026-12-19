@@ -2,7 +2,7 @@
 
 > **2026-12-18 · Implemented** · [Campaign contract](campaign-flight.md) takes precedence over earlier behaviour below. First entry shows a title screen with Play as the only action. The first Play click starts the [voiced opening](opening-film.md) before the launch pad. After visible impact, switch to the workshop. The portal build is opt-in.
 >
-> Owner files include `src/game/{app,arc-session,defence,intro,portal,starter-surface}.ts`.
+> Owner files include `src/game/{app,arc-session,approach-cue,intro,portal,starter-surface}.ts`, `src/sim/{base-defence,sky-rings}.ts` and `src/render/environment/{base-defence-view,sky-rings}.ts`.
 
 | Field | Value |
 |---|---|
@@ -12,6 +12,10 @@
 | Owner files | `vite.config.ts`, `src/game/load-distance-world.ts`, `src/game/distance-relief.worker.ts`, `src/render/environment/{island-environment.ts,deferred-terrain.test.ts}`, `src/config/progression.ts`, `src/ui/app-shell/types.ts`, `src/game/mode-navigation.test.tsx`, `src/game/player-input.ts`, `src/game/player-input.test.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/arc-session.test.ts`, `src/game/stores/ui-state.ts`, `src/game/stores/hud-store.ts`, `src/game/stores/hud-store.test.ts`, `src/game/session/**`, `src/game/loop/raf-driver.ts`, `src/config/game.ts`, `src/config/launcher.ts`, `src/main.ts`, `src/main.css`, `src/game/{distance-goals.test.tsx,flight-history.ts}`, `src/render/environment/course-view.ts`, `index.html`, `src/game/{flight-presentation,flight-presentation.test}.ts`, `src/render/environment/{sky-weather,civilian-scenery}.ts` |
 
 ## Distance Run
+
+Bind the [gold ring route](sky-rings.md) to the objective on launch. Advance crossings only from live fixed steps. Reconstruct visuals from the same route in replay. Store the completed route separately so a later workshop preview can never replace it.
+
+Play the [approach whistle](approach-sound.md) from live descent and record its intensity in the same samples as the [base encounter](base-defence.md). The [interceptor view](base-defence-view.md) uses the same scripted state on replay. Handle a lost encounter as an airborne detonation with its own results reason. See [replay impact](replay-impact.md) for the shared presentation and separate replay sounds.
 
 Forward the second burst event from the effects update to [run audio](run-audio.md)
 once at the presentation time of the flash. Do not schedule a second wall timer.
@@ -145,6 +149,8 @@ The production entry always uses normal startup.
 Display a static accessible loading panel immediately, update the real startup phase and fade to the first rendered scene. Respect reduced motion and expose startup failures. Wire [flight options and replay](flight-presentation.md), [sky](sky-weather.md) and Distance Run [civilian scenery](civilian-scenery.md) with cleanup.
 
 ## Changelog
+
+- 2026-12-19 — Integrated the recorded approach, two arcade encounters, airborne impact and launch-specific ring route.
 - 2026-12-15 - Made Distance Run the sole playable route and retained workshop, replay, practice and settings.
 
 - 2026-12-14 - Added [sky rings](sky-rings.md) to Distance Run.

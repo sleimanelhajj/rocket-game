@@ -4,7 +4,7 @@
 |---|---|
 | Status | implemented |
 | Stage | 1 |
-| Owner files | `scripts/intro.py`, `public/assets/intro.webm`, `assets-src/audio/impact.mjs`, `assets-src/audio/narrator.py`, `assets-src/audio/broadcast.ps1`, `assets-src/audio/broadcast.py`, `assets-src/audio/test_broadcast.py` |
+| Owner files | `scripts/intro.py`, `public/assets/intro.webm`, `assets-src/audio/impact.mjs`, `assets-src/audio/narrator.py`, `assets-src/audio/broadcast.ps1`, `assets-src/audio/broadcast.py`, `assets-src/audio/test_broadcast.py`, `assets-src/audio/{boss_radio,test_boss_radio}.py` |
 
 ## Delivery
 
@@ -37,6 +37,8 @@ python scripts/intro.py $work
 ```
 
 ## Changelog
+
+- 2026-12-19 — Shared the verified voice renderer, speech treatment and stereo room mix with [Voss’s calls](boss-radio.md). Five audio tests passed. The game still ships the same opening edit.
 
 - Verified the 14-second WebM from the original stereo master. FFmpeg decoded 672,000 stereo frames at 48 kHz with a −2.0 dB peak. The local FFmpeg build reports the same Opus packet header warning at end of stream as on the earlier master.
 

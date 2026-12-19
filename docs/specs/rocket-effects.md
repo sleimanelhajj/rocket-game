@@ -227,7 +227,7 @@ Resolve `ready` on successful decode or failure so tests can wait for a stable c
 | tier features | low: no bloom, no light, no shock diamonds | | |
 
 ## 4. Interfaces
-- `createRocketEffects(scene, tier, cfg?, groundHeightAt?)` → `{ ready, heat, update(state, dtS, eye?), launched(pose), crashed(cause, at, hit?), reset(), setTier(tier), dispose() }`
+- `createRocketEffects(scene, tier, cfg?, groundHeightAt?)` → `{ ready, heat, impactSeed, update(state, dtS, eye?), launched(pose), crashed(cause, at, hit?, levels?, nuclear?, impact?), reset(), setTier(tier), dispose() }`
   - Pass the original cause including shockwave
     and the optional course hit. Update with the camera eye for sorting.
   - `state`: nozzle world position, exhaust direction, missile velocity, throttle, engineOn.
@@ -330,6 +330,8 @@ Water, airborne effects and out-of-bounds play are unchanged.
 
 ## Changelog
 
+- 2026-12-19 — Reused the airborne burst for [base interceptions](base-defence.md) in live play and replay.
+
 - Extended the front to 2.1 seconds of uninterrupted movement and added a threefold equipped footprint. The front and masonry share travel timing in src/sim/world/building-damage.ts.
 
 - 2026-12-18 — Preserved roof strike altitude and raised the fitted mark above village lanes. Added fissures using the existing noise samples. Verified slope fitting, pause and reset.
@@ -419,3 +421,15 @@ Triple reach and visual scale with the nuclear upgrade. Continue the white crest
 Show a separate airborne burst on interception using the particle budget of an ordinary impact. Keep the smoke and flash at the collision and leave the ground intact. Additional owners include `src/render/effects/emitters{,.test}.ts`.
 
 Changelog — Added the continuing white front, upgraded radius and larger aerial burst.
+
+## Impact replay
+
+Owners — `src/render/effects/rocket-effects.ts` and `src/render/effects/rocket-effects.test.ts`.
+
+Pass `{ velocity }` at live contact and record the returned effects object's `impactSeed` after the call. After `reset()`, replay the same contact with `{ velocity, seed }`. Use the original terminal velocity. The effects copy and normalize it. A separate random stream keeps each burst independent of trail emission and replay count. Sample at zero for the first frame, then advance by elapsed effect time. A zero delta holds the current frame.
+
+Replay extends the original chip and spark trajectories with more fragments from the same instanced buffer. Low uses up to 80 fragments, Medium 176, and High and Ultra 288. Reuse the next preset's billow detail up to Ultra. Damage rules and live effects budgets stay unchanged. Re-sort the billows when the paused replay camera changes.
+
+### Changelog
+
+- Added seeded impact playback and denser replay debris. Tests cover the first frame, pause, small steps, a one-second seek, replay seed reuse, debris positions and quality changes.

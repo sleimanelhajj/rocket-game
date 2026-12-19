@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type Settings } from '@/config/settings-defaults';
 import { TARGETS, type CourseTarget } from '@/config/target-course';
 import { DEFAULT_CAREER, PRICES, type Career } from '@/config/career';
 import type { HudView } from '@/ui/hud';
+import type { DefencePhase } from '@/sim/base-defence';
 import { AppShell } from './app-shell';
 import type { CrashCause, ScreenId, SettingsView, UiActions, UiStateView } from './types';
 
@@ -46,7 +47,6 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   const view = {
     ...emptyCourseView(),
     targets: [] as CourseTarget[],
-    canCompare: signal(false),
     mode: signal<'sandbox' | null>(null),
     sandboxUnlocked: signal(false),
     startSandbox: vi.fn(() => true),
@@ -54,6 +54,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     outcome: signal<string | null>(null),
     conserve: signal(false),
     interception: signal(false),
+    defence: signal<DefencePhase>('idle'),
     hit: signal<CourseTarget | null>(null),
     rewardAvailable: signal(false),
     requestReward: vi.fn(async () => true),
@@ -75,6 +76,8 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     career: signal<Career>(DEFAULT_CAREER),
     distance: signal(0),
     earned: signal(0),
+    ringBonus: signal(0),
+    rewardBonus: signal(0),
     persistent: signal(true),
     angle: signal(20),
     setAngle: vi.fn(),
@@ -89,7 +92,6 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   };
   const rootPress = vi.fn();
   const replaying = signal(false);
-  const impactFrames = signal<readonly [HTMLCanvasElement, HTMLCanvasElement] | null>(null);
   const presentation = {
     replaying,
     options: signal({
@@ -116,7 +118,6 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   render(
     <div onPointerDown={rootPress}>
       <AppShell
-        impactFrames={impactFrames}
         firstPlay={firstPlay}
         presentation={presentation}
         ui={ui}
@@ -128,7 +129,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
       />
     </div>,
   );
-  return { ui, actions, settings, hud, view, rootPress, replaying, impactFrames };
+  return { ui, actions, settings, hud, view, rootPress, replaying };
 }
 
 describe('Distance Run', () => {
@@ -177,15 +178,13 @@ describe('Distance Run', () => {
     expect(button(/^Buy vehicle Tomahawk/)).toBeTruthy();
   });
 
-  it('shows a recorded site automatically with no action or screen change', () => {
-    const { view, impactFrames, replaying } = setup('crashed');
+  it('keeps ground results free of site thumbnails before and after replay', () => {
+    const { view, replaying } = setup('crashed');
     expect(screen.queryByRole('button', { name: 'Compare site' })).toBeNull();
     act(() => {
       view.targets.push({ ...TARGETS[1]!, x: 0, y: 0, z: 0, range: 250 });
       view.outcome.value = 'ground';
       view.distance.value = 126;
-      view.canCompare.value = true;
-      impactFrames.value = [document.createElement('canvas'), document.createElement('canvas')];
       view.career.value = { ...DEFAULT_CAREER, cash: 20 };
     });
     expect(screen.queryByRole('img', { name: 'Recommended' })).toBeNull();
@@ -195,8 +194,7 @@ describe('Distance Run', () => {
       expect(!!button.closest('.garage__upgrade--ready')).toBe(!button.disabled);
     expect(screen.getByText(/124 m short/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Compare site|Before|After/ })).toBeNull();
-    const pair = screen.getByRole('group', { name: 'Impact comparison' });
-    expect(pair.querySelectorAll('canvas')).toHaveLength(2);
+    expect(screen.getByRole('main', { name: 'Flight results' }).querySelector('canvas')).toBeNull();
     act(() => {
       replaying.value = true;
     });
@@ -204,7 +202,7 @@ describe('Distance Run', () => {
     act(() => {
       replaying.value = false;
     });
-    expect(screen.getByRole('group', { name: 'Impact comparison' })).toBeTruthy();
+    expect(screen.getByRole('main', { name: 'Flight results' }).querySelector('canvas')).toBeNull();
     expect(view.buy).not.toHaveBeenCalled();
   });
 
@@ -282,6 +280,66 @@ describe('Distance Run', () => {
     fireEvent.click(button(/fly again/i));
     expect(actions.restart).toHaveBeenCalledOnce();
   });
+  it('pulses once per ring without replaying the cue for normal income or practice', () => {
+    const { view, hud } = setup('flight');
+    const pulse = () => document.querySelector('.hud__ring');
+    expect(pulse()).toBeNull();
+    act(() => {
+      hud.phase.value = 'cruise';
+      view.earned.value = 30;
+      view.ringBonus.value = 10;
+    });
+    const first = pulse();
+    expect(first?.textContent).toBe('+$10');
+    act(() => {
+      view.earned.value = 32;
+    });
+    expect(pulse()).toBe(first);
+    act(() => {
+      view.ringBonus.value = 20;
+    });
+    expect(pulse()).not.toBe(first);
+    expect(pulse()?.textContent).toBe('+$10');
+    fireEvent.animationEnd(pulse()!);
+    expect(pulse()).toBeNull();
+    act(() => {
+      view.ringBonus.value = 30;
+    });
+    expect(pulse()?.textContent).toBe('+$10');
+    act(() => {
+      view.ringBonus.value = 0;
+    });
+    expect(pulse()).toBeNull();
+    act(() => {
+      view.runPractice.value = true;
+      view.ringBonus.value = 10;
+    });
+    expect(pulse()).toBeNull();
+  });
+  it('separates rings from distance pay and the optional multiplier', () => {
+    const { view } = setup('crashed');
+    act(() => {
+      view.rewardAvailable.value = true;
+      view.ringBonus.value = 20;
+      view.earned.value = 20;
+    });
+    expect(screen.getByText('Rings +$20')).toBeTruthy();
+    expect(screen.getByText('Distance $0')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '2.5× distance pay' })).toBeNull();
+    act(() => {
+      view.rewardAvailable.value = false;
+      view.targetBonus.value = 50;
+      view.rewardBonus.value = 15;
+      view.earned.value = 95;
+    });
+    expect(screen.getByText('Distance $10')).toBeTruthy();
+    expect(screen.getByText('Target +$50')).toBeTruthy();
+    expect(screen.getByText('Video +$15')).toBeTruthy();
+    act(() => {
+      view.runPractice.value = true;
+    });
+    expect(screen.queryByText('Rings +$20')).toBeNull();
+  });
   it('offers one optional reward only on paid results and uses the selected track', () => {
     const { view, ui } = setup('flight');
     act(() => {
@@ -337,6 +395,60 @@ describe('Distance Run', () => {
       hud.fuelFraction.value = 0;
     });
     expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
+  });
+  it.each([7, 43])('shows defence cues only for selected mission %i and distinguishes shield loss', (id) => {
+    const { hud, settings, ui, view } = setup('flight');
+    view.targets.push(
+      ...[30, id].map((key) => ({ ...TARGETS.find((t) => t.id === key)!, x: 0, y: 0, z: 0, range: 8000 })),
+    );
+    act(() => {
+      view.selected.value = 1;
+    });
+    expect(screen.getByText(/below 250 m or above 1,800 m/i)).toBeTruthy();
+    act(() => {
+      view.selected.value = 0;
+    });
+    expect(screen.queryByText(/below 250 m/i)).toBeNull();
+    act(() => {
+      view.selected.value = 1;
+      hud.phase.value = 'cruise';
+      settings.settings.value = { ...DEFAULT_SETTINGS, units: 'imperial' };
+      view.defence.value = 'scan';
+    });
+    expect(screen.getByRole('alert').textContent).toMatch(/below 820 ft or above 5,906 ft/i);
+    act(() => {
+      view.defence.value = 'incoming';
+      hud.fuelFraction.value = 0;
+    });
+    expect(screen.getByRole('alert').textContent).toMatch(/incoming.*steer hard.*hold/i);
+    act(() => {
+      ui.screen.value = 'paused';
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => {
+      ui.screen.value = 'flight';
+      view.defence.value = 'evaded';
+    });
+    expect(screen.getByText(/evaded/i)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => {
+      view.defence.value = 'clear';
+    });
+    expect(screen.getByText('Scan clear')).toBeTruthy();
+    act(() => {
+      view.interception.value = true;
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
+    act(() => {
+      view.interception.value = false;
+      view.defence.value = 'hit';
+      view.outcome.value = 'defence';
+      ui.screen.value = 'crashed';
+    });
+    expect(screen.getByRole('heading', { name: 'Base defence hit' })).toBeTruthy();
+    expect(screen.getByText(/steer hard/i)).toBeTruthy();
+    expect(screen.getByText(/below 820 ft or above 5,906 ft/i)).toBeTruthy();
+    expect(screen.queryByText(/amber zone/i)).toBeNull();
   });
   it('compares equipment without buying and updates a single preview through the final purchase', () => {
     const { view } = setup('garage');

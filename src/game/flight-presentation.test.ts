@@ -61,6 +61,89 @@ it('preserves endpoints on short flights, pauses and seeks independently of live
   expect(v.replayAvailable.value || v.replaying.value).toBe(false);
 });
 
+it.each([3, 6])('seeks and pauses through a %i s impact while holding the final flight pose', (seconds) => {
+  const v = createFlightPresentation();
+  v.record(frame(0), 0, false);
+  v.record(frame(50), 0.5, false);
+  v.record(frame(100), 0.5, true, false, 0, undefined, undefined, seconds);
+  expect(v.count).toBe(3);
+  expect(v.duration.value).toBe(1 + seconds);
+  v.startReplay();
+  v.seek(0.95);
+  expect(v.advance(0)?.impactAgeS).toBeNull();
+  v.seek(1);
+  expect(v.advance(0)?.impactAgeS).toBe(0);
+  expect(v.advance(0.1)?.impactAgeS).toBeCloseTo(0.1);
+  v.togglePause();
+  v.seek(2);
+  expect(v.advance(0.1)).toMatchObject({ t: 1, position: { x: 100 }, impactAgeS: 1 });
+  expect(v.cursor.value).toBe(2);
+  v.seek(0.25);
+  expect(v.advance(0.1)).toMatchObject({ t: 0.25, position: { x: 25 }, impactAgeS: null });
+  v.seek(100);
+  expect(v.advance(0)).toMatchObject({ t: 1, position: { x: 100 }, impactAgeS: seconds });
+  v.togglePause();
+  expect(v.advance(0)).toMatchObject({ t: 0, impactAgeS: null });
+  v.reset();
+  v.record(frame(0), 0, false, false, 0, undefined, undefined, seconds);
+  v.record(frame(50), 0.5, true);
+  v.startReplay();
+  v.seek(10);
+  expect(v.duration.value).toBe(0.5);
+  expect(v.advance(0)).toMatchObject({ t: 0.5, impactAgeS: null });
+});
+
+it('copies approach and defence cues and interpolates only within a defence phase', () => {
+  const v = createFlightPresentation();
+  v.record(frame(0), 0, false);
+  const cues = { approach: 0.25, defence: 'incoming' as const, progress: 0.2, evadedProgress: 0 };
+  v.record(frame(10), 1, false, false, 0, undefined, undefined, 0, cues);
+  cues.approach = 0.75;
+  cues.progress = 0.8;
+  v.record(frame(20), 1, false, false, 0, undefined, undefined, 0, cues);
+  const evaded = { ...cues, defence: 'evaded' as const, progress: 1 };
+  v.record(frame(30), 1, false, false, 0, undefined, undefined, 0, evaded);
+  evaded.evadedProgress = 1;
+  v.record(frame(36), 0.6, true, false, 0, undefined, undefined, 3, evaded);
+  v.startReplay();
+  expect(v.advance(0)).toMatchObject({ approach: 0, defence: 'idle', progress: 0, evadedProgress: 0 });
+  v.seek(1.5);
+  expect(v.advance(0)).toMatchObject({ approach: 0.5, defence: 'incoming', progress: 0.5 });
+  v.seek(3.3);
+  expect(v.advance(0)?.evadedProgress).toBeCloseTo(0.5);
+  v.seek(4);
+  expect(v.advance(0)).toMatchObject(evaded);
+  v.seek(2.99);
+  expect(v.advance(0)).toMatchObject(cues);
+});
+
+it('marks only normal forward replay updates as continuous', () => {
+  const v = createFlightPresentation();
+  v.record(frame(0), 0, false);
+  v.record(frame(10), 1, true, false, 0, undefined, undefined, 3);
+  v.startReplay();
+  const moving = () => v.advance(0.05)?.continuous;
+  expect(moving()).toBe(false);
+  expect(moving()).toBe(true);
+  expect(v.advance(0)?.continuous).toBe(false);
+  v.seek(0.99);
+  expect(moving()).toBe(false);
+  expect(moving()).toBe(true);
+  v.togglePause();
+  expect(moving()).toBe(false);
+  v.seek(0.25);
+  expect(moving()).toBe(false);
+  v.togglePause();
+  expect(moving()).toBe(true);
+  v.startReplay();
+  expect(moving()).toBe(false);
+  v.seek(4);
+  expect(moving()).toBe(false);
+  expect(moving()).toBe(false);
+  v.togglePause();
+  expect(moving()).toBe(false);
+});
+
 it('records independent cosmetic poses and interpolates them when scrubbing', () => {
   const v = createFlightPresentation();
   const controls = { pitch: 0, yaw: 0.4, roll: 0 };

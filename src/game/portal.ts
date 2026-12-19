@@ -2,6 +2,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { STORAGE_KEY as KEY, supportsVehicles } from './campaign-save';
 import { VEHICLES } from '@/config/career';
+import { isPortalBuild } from '@/config/distribution';
 
 type Settings = { muteAudio: boolean };
 type Listener = (settings: Settings) => void;
@@ -28,6 +29,10 @@ interface SDK {
       },
     ): void;
   };
+  user?: {
+    addAuthListener(listener: () => void): void;
+    removeAuthListener(listener: () => void): void;
+  };
   data: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
@@ -37,25 +42,38 @@ interface Portal {
   gameplay(active: boolean): void;
   between(): Promise<void>;
   rewarded?: () => Promise<boolean>;
+  rewardReady?: ReadonlySignal<boolean>;
   dispose(): void;
 }
 
-const STAMP = KEY + ':saved-at';
-let cloud: SDK['data'] | undefined;
-
-// The game store owns the local save. A failed write can be retried on the next connection.
-function upload(raw: string, time: number) {
-  cloud?.setItem(KEY, JSON.stringify({ career: raw, time }));
+interface CloudSession {
+  data: SDK['data'];
+  raw: string | null;
+  career: string | null;
 }
-export function savePortalCareer(raw: string) {
-  if (import.meta.env.VITE_CRAZYGAMES !== 'full') return;
-  try {
-    const time = Date.now();
-    localStorage.setItem(STAMP, String(time));
-    upload(raw, time);
-  } catch {
-    // Local play remains available when Progress Save is disabled.
+let cloud: CloudSession | undefined;
+
+function currentSession() {
+  if (!cloud) throw Error('Career storage unavailable');
+  return cloud;
+}
+
+export function loadPortalCareer() {
+  return import.meta.env.VITE_CRAZYGAMES === 'full' ? currentSession().career : localStorage.getItem(KEY);
+}
+
+export function savePortalCareer(career: string) {
+  if (import.meta.env.VITE_CRAZYGAMES !== 'full') {
+    localStorage.setItem(KEY, career);
+    return;
   }
+  const session = currentSession();
+  // Never write a stale wallet after an account change or a competing save.
+  if (session.data.getItem(KEY) !== session.raw) throw Error('Career changed');
+  const raw = JSON.stringify({ career, time: Date.now() });
+  session.data.setItem(KEY, raw);
+  session.raw = raw;
+  session.career = career;
 }
 
 function valid(raw: string) {
@@ -80,25 +98,31 @@ function valid(raw: string) {
 }
 
 function restore(data: SDK['data']) {
-  const local = localStorage.getItem(KEY);
-  const time = Number(localStorage.getItem(STAMP)) || 0;
   const raw = data.getItem(KEY);
-  cloud = data;
-  if (!raw) {
-    if (local && valid(local)) savePortalCareer(local);
-    return;
+  const career = raw === null ? null : (JSON.parse(raw)?.career ?? raw);
+  if (raw !== null && (typeof career !== 'string' || !valid(career))) return;
+
+  // Only an unstamped Basic career is eligible for one-time migration.
+  // The backup marks this browser as migrated across guest/account switches.
+  const backup = KEY + ':before-cloud';
+  let basic: string | null = null;
+  optional(() => {
+    if (localStorage.getItem(backup) !== null || localStorage.getItem(KEY + ':saved-at') !== null) return;
+    const local = localStorage.getItem(KEY);
+    if (!local || !valid(local)) return;
+    localStorage.setItem(backup, local);
+    basic = local;
+  });
+  cloud = { data, raw, career };
+  if (raw === null && basic) {
+    cloud.career = basic;
+    try {
+      savePortalCareer(basic);
+    } catch {
+      cloud = undefined;
+      localStorage.removeItem(backup);
+    }
   }
-  const remote = JSON.parse(raw);
-  const career = remote?.career ?? raw;
-  if (typeof career !== 'string' || !valid(career)) return;
-  const stamp = Number.isSafeInteger(remote.time) ? remote.time : 0;
-  if (local && valid(local) && time > stamp) {
-    upload(local, time);
-    return;
-  }
-  if (local && local !== career) localStorage.setItem(KEY + ':before-cloud', local);
-  localStorage.setItem(KEY, career);
-  localStorage.setItem(STAMP, String(stamp));
 }
 
 async function initialize() {
@@ -127,11 +151,13 @@ function optional(action: () => void) {
 }
 
 const INTERVAL = 180_000;
+const REWARD_COOLDOWN = 60_000;
 export async function connectPortal(): Promise<Portal> {
   const mode = import.meta.env.VITE_CRAZYGAMES;
+  cloud = undefined;
   const muted = signal(false);
   const offline: Portal = { muted, loadingDone() {}, gameplay() {}, async between() {}, dispose() {} };
-  if ((mode !== 'basic' && mode !== 'full') || typeof window === 'undefined') return offline;
+  if (!isPortalBuild() || typeof window === 'undefined') return offline;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const sdk = await Promise.race([
     initialize().catch(() => undefined),
@@ -142,6 +168,8 @@ export async function connectPortal(): Promise<Portal> {
   clearTimeout(timer);
   if (!sdk) return offline;
   const full = mode === 'full';
+  const rewardReady = signal(full && typeof sdk.ad?.requestAd === 'function');
+  let cooldown: ReturnType<typeof setTimeout> | undefined;
   const game = sdk.game;
   let playing = false;
   let active = false;
@@ -161,7 +189,15 @@ export async function connectPortal(): Promise<Portal> {
   optional(() => game.loadingStart());
   optional(() => settings(game.settings));
   optional(() => game.addSettingsChangeListener(settings));
-  if (full) optional(() => restore(sdk.data));
+  function signedIn() {
+    if (disposed) return;
+    cloud = undefined;
+    location.reload();
+  }
+  if (full) {
+    optional(() => restore(sdk.data));
+    optional(() => sdk.user?.addAuthListener(signedIn));
+  }
 
   function gameplay(requested: boolean) {
     if (disposed || cancel) return;
@@ -185,7 +221,9 @@ export async function connectPortal(): Promise<Portal> {
   }
 
   function request(type: Ad) {
-    if (!full || disposed || active || cancel) return Promise.resolve(false);
+    if (!full || disposed || playing || document.hidden || cancel || typeof sdk?.ad?.requestAd !== 'function')
+      return Promise.resolve(false);
+    if (type === 'rewarded' && !rewardReady.peek()) return Promise.resolve(false);
     nextBreak = Date.now() + INTERVAL;
     return new Promise<boolean>((resolve) => {
       const root = document.getElementById('app');
@@ -222,6 +260,13 @@ export async function connectPortal(): Promise<Portal> {
         blocker.remove();
         if (root) root.inert = inert;
         adPlaying = false;
+        if (success) {
+          rewardReady.value = false;
+          clearTimeout(cooldown);
+          cooldown = setTimeout(() => {
+            rewardReady.value = true;
+          }, REWARD_COOLDOWN);
+        }
         updateMute();
         resolve(success);
       }
@@ -246,18 +291,21 @@ export async function connectPortal(): Promise<Portal> {
     muted,
     loadingDone,
     gameplay,
-    rewarded: full && sdk.ad ? () => request('rewarded') : undefined,
+    rewardReady,
+    rewarded: rewardReady.peek() ? () => request('rewarded') : undefined,
     async between() {
       if (Date.now() >= nextBreak) await request('midgame');
     },
     dispose() {
       if (disposed) return;
       cancel?.();
+      clearTimeout(cooldown);
       gameplay(false);
       loadingDone();
       disposed = true;
       document.removeEventListener('visibilitychange', visibilityChanged);
       cloud = undefined;
+      if (full) optional(() => sdk.user?.removeAuthListener(signedIn));
       optional(() => game.removeSettingsChangeListener(settings));
     },
   };

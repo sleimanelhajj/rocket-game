@@ -12,10 +12,11 @@ import type { CourseTarget } from '@/config/target-course';
 import type { DamageMap } from './world/building-damage';
 import { createStructureContact } from './world/structure-contact';
 import { courseHit, courseSplash } from './world/target-course';
+import { createBaseDefence } from './base-defence';
 
 type Pad = { x: number; z: number; heightM: number };
 type Phase = 'prelaunch' | 'cruise' | 'coast' | 'crashed';
-type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'shield';
+type Result = 'ground' | 'water' | 'outOfBounds' | 'shockwave' | 'shield' | 'defence';
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** Same eased stick response as Play, with a per-upgrade ceiling. */
@@ -24,6 +25,8 @@ function command(previous: number, axis: number, limit: number, blend: number) {
 }
 
 export class ArcRun {
+  readonly defence: ReturnType<typeof createBaseDefence>;
+  private readonly defenceStick = { pitch: 0, yaw: 0 };
   readonly position = new Vector3();
   readonly orientation = new Quaternion();
   readonly velocity = new Vector3();
@@ -92,6 +95,7 @@ export class ArcRun {
   constructor(
     private readonly world: WorldQuery & {
       readonly targets?: readonly CourseTarget[];
+      readonly defendedSite?: CourseTarget;
       readonly finale?: Finale;
       readonly nuclear?: boolean;
       readonly rangeLimit?: number;
@@ -106,6 +110,7 @@ export class ArcRun {
     readonly vehicle = 0,
   ) {
     this.ground = pad.heightM;
+    this.defence = createBaseDefence(world.defendedSite);
     this.structure = createStructureContact(world);
     this.position.copy(start.position);
     this.prior.copy(this.position);
@@ -531,6 +536,13 @@ export class ArcRun {
     this.ground = Math.max(terrain, this.world.seaLevel);
     if (y <= this.ground) return this.contact();
     if (Math.max(Math.abs(x), Math.abs(z)) >= this.world.halfExtent) return this.finish('outOfBounds');
+    if (this.defence.target) {
+      // A full stick counts even when starter upgrades limit the turn rate.
+      this.defenceStick.pitch = this.steering.pitch / this.pitchShare;
+      this.defenceStick.yaw = this.steering.yaw / this.yawShare;
+      if (this.defence.step(this.position, this.altitudeM, this.defenceStick, dt))
+        return this.finish('defence');
+    }
     if (!this.crossedMach && speed >= MACH_ONE) {
       this.crossedMach = true;
       if (!hasMachShield(this.levels.structure)) return this.finish('shockwave');

@@ -22,9 +22,7 @@ it('builds, replaces, erases and restores saved lots', () => {
       return true;
     },
   } as unknown as CareerView;
-  render(
-    <PlayModePanel view={view} units="metric" actions={{} as UiActions} results={false} impact={null} />,
-  );
+  render(<PlayModePanel view={view} units="metric" actions={{} as UiActions} results={false} />);
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
   click('Build city');
   click('Tank');

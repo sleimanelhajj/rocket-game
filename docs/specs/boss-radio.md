@@ -1,30 +1,23 @@
 # Marshal Voss radio calls
 
-Implemented. Owner files include `assets-src/audio/boss_radio.py`, `public/assets/audio/`, `src/game/{intro,app,boss-radio.test,campaign-flight.test}.ts` and `scripts/runtime-delivery.ts`.
+Status — implemented and checked in Chrome. Owner files include `assets-src/audio/{boss_radio,broadcast,narrator,test_boss_radio}.py`, `public/assets/audio/`, `src/game/{intro,app,boss-radio.test,campaign-flight.test}.ts` and `scripts/runtime-delivery.ts`.
 
-After Stonecross HQ falls, Voss orders his tanks forward. “Tank column! March on the launch site. Crush it!”
+## Direction
 
-After the army base falls, Voss loses his temper. “My base! You’ll die at the gates of my fortress!”
+Preserve the [opening](broadcast-audio.md), including its final edit. Use the same verified voice, bass response, pitch tremor, compression, stereo room reflections and ducked score. Do not give the radio a thinner telephone voice. Preserve the attack of consonants and vary phrasing, pauses and loudness within each call. Use the measured register of the opening as the reference. No change to the opening film, targets or progression.
 
-Use the opening broadcast’s offline Kokoro voice, pitch tremor and score. Keep the voice clear above the music. Each stand-alone call should last between four and seven seconds and fit in 90 KB as a mono MP3 at 48 kHz and 96 kbps. Ship only the encoded calls.
+* After Stonecross HQ falls, Voss turns on his officers and snaps an order. “What are you waiting for? Send in the tanks! I want that launcher gone!”
+* After Iron Gate falls, he goes from disbelief to fury and a quiet personal threat. “They took Iron Gate? Enough! I’ll deal with you myself.”
 
-## Render and verification
+## Delivery and verification
 
-Use the local Python environment, model and voice directory described in [Broadcast audio](broadcast-audio.md). Pass the FFmpeg executable as the last argument. The renderer checks the model and voice hashes, synthesizes each phrase separately and mixes excerpts of the original score with short room echoes.
+Ship two 48 kHz stereo MP3s at 128 kbps, each 4–8 seconds and below 130 KB. Keep dialog centered. Leave a short decay after the last word. Pre-mix the music with the voice offline. Retain the low briefing sound bed and original skip, mute, volume and hold behavior. Verify the same dialogue path with synthetic fixtures, check decoded duration and stereo, compare the two performances with the shipped intro and check both calls in browser. No synthesis dependencies in the game.
 
-```powershell
-python assets-src/audio/boss_radio.py $model $voices $ffmpeg
-node node_modules/vitest/vitest.mjs run src/game/boss-radio.test.ts
-```
-
-| File under `public/assets/audio` | Decoded length | Speech intervals in seconds | Bytes | Peak |
-| --- | ---: | --- | ---: | ---: |
-| column-order.mp3 | 6.113 s | 0.24–1.69, 2.00–4.03, 4.39–5.56 | 74,016 | −3.4 dBFS |
-| base-fallen.mp3 | 5.761 s | 0.24–1.62, 2.04–5.18 | 69,984 | −2.8 dBFS |
-
-Both tests failed on missing files before rendering and passed afterward. Listened to the decoded calls and measured an average level of −15.3 dBFS for each with FFmpeg.
-
+Run `python -B assets-src/audio/boss_radio.py $model $voiceDir $ffmpeg` with the [opening voice inputs](broadcast-audio.md) and FFmpeg. Use `python -B -m unittest discover -s assets-src/audio` for offline checks.
 
 ## Changelog
 
+- 2026-12-19 — Rebuilt both calls from the opening voice and mix. Verified the stereo files at 105,984 and 111,360 bytes. The dialogue measured approximately 140 and 132 Hz respectively. Confirmed full playback over the next briefing in Chrome after missions 19 and 21. The original intro remains unchanged.
+
+- Reopened for voice continuity and emotional delivery after comparing the original two mono cues with the opening. The short commands reached 151–155 Hz versus 133–145 Hz in the opening, with reduced bass.
 - Mix the two calls over the next briefing. Respect master and platform mute, pause on skip, and hold the last frame until the voice finishes.

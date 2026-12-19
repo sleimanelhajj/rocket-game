@@ -38,11 +38,17 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
 | [Highlands campaign and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
-| [Campaign playability](specs/campaign-playability.md) | implemented | 1 | `src/config/campaign-regions.ts`, `src/game/{arc-session,player-input}.ts`, `src/ui/screens/{flight-guidance.ts,impact-comparison.tsx}` |
+| [Campaign playability](specs/campaign-playability.md) | implemented | 1 | `src/config/campaign-regions.ts`, `src/game/{arc-session,player-input}.ts`, `src/ui/screens/flight-guidance.ts` |
+| [Optional $10 route rings](specs/sky-rings.md) | verified locally | 1 | `src/sim/sky-rings.ts`, `src/game/{arc-session,career}.ts`, `src/ui/hud/career-hud.tsx`, `src/ui/screens/garage.tsx` |
+| [Gold hoop rendering](specs/ring-view.md) | verified locally | 1 | `src/render/environment/sky-rings.ts` |
+| [Airfield and Iron Gate encounters](specs/base-defence.md) | verified locally | 1 | `src/sim/{base-defence,arc-run}.ts`, `src/game/arc-session.ts`, `src/ui/hud/career-hud.tsx` |
+| [Interceptor flyby](specs/base-defence-view.md) | verified locally | 1 | `src/render/environment/base-defence-view.ts`, `src/game/app.ts` |
+| [Pre-impact whistle](specs/approach-sound.md) | verified locally | 1 | `src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts` |
 | [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
 | [Sandbox and city editor](specs/play-modes.md) | implemented | 1 | `src/config/{scenarios,sandbox-layout}.ts`, `src/game/arc-session.ts`, `src/ui/screens/play-modes.tsx` |
 | [Portable build, quality selection and streaming](specs/performance.md) | implemented | 1 | `scripts/runtime-delivery.ts`, `scripts/pack-terrain.py`, `src/core/runtime-assets.ts`, `src/game/starter-surface.ts` |
-| [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/game/{portal,career}.ts` |
+| [CrazyGames, cloud saves and rewards](specs/portal.md) | implemented locally | 1 | `src/config/distribution.ts`, `src/game/{portal,career}.ts` |
+| [CrazyGames video ad eligibility](specs/portal-ads.md) | verified locally | 1 | `src/game/{app,arc-session,portal}.ts`, `src/ui/screens/garage.tsx` |
 | [Tech stack](specs/tech-stack.md) | approved | 0 | — |
 | [Art & 3D asset pipeline](specs/asset-pipeline.md) | approved | 0 | — |
 | [Architecture](specs/architecture.md) | approved | 1 | — |
@@ -74,7 +80,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Course roads, scenery, building breakup and Blender export](specs/course-art.md) | implemented | 1 | `assets-src/blender/build_course_01.py`, `assets-src/blender/course_*.py`, `public/assets/models/course-01.glb`, `src/render/environment/{course-view,road-surface,building-breakup}.ts` |
 | [Post-flight peaks](specs/flight-history.md) | implemented | 1 | `src/game/flight-history.ts`, `src/ui/screens/garage.tsx` |
 | [Final three missions](specs/endgame.md) | implemented | 1 | `src/game/{arc-session,app,endgame-session.test}.ts`, `src/sim/world/building-damage.ts` |
-| [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/boss_radio.py`, `src/game/intro.ts` |
+| [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/{boss_radio,broadcast,narrator}.py`, `src/game/intro.ts` |
 | [Sandbox terrain and rendering](specs/sandbox-site.md) | implemented | 1 | `src/sim/world/sandbox-site.ts`, `src/render/environment/sandbox-view.ts` |
 | [CrazyGames Basic review](specs/release-review.md) | packaged locally, review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |
@@ -92,6 +98,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Screens (upgrade workshop, previews, results, reset, replay and settings)](specs/screens.md) | implemented | 1 | `src/ui/screens` |
 | [Settings (v6 migration, steering selection, wheel roll and graphics overrides)](specs/settings.md) | implemented | 1 | `src/game/settings` |
 | [Game composition (loading, run flow, scenery, replay and practice)](specs/game-composition.md) | implemented | 1 | `vite.config.ts`, `src/game/app.ts`, `src/game/arc-session.ts`, `src/game/session` |
+| [Impact replay and rubble](specs/replay-impact.md) | implemented | 1 | `src/game/{app,flight-presentation,replay-impact}.ts`, `src/render/camera/replay-impact.ts`, `src/render/effects/rocket-effects.ts` |
 | [Flight presentation, camera options and cinematic replay](specs/flight-presentation.md) | implemented | 1 | `src/game/flight-presentation.ts`, `src/config/flight-options.ts`, `src/render/camera/flight-views.ts`, `src/ui/hud/flight-options.tsx` |
 | [Persistent fallen trees, building damage and rubble](specs/building-damage.md) | implemented | 1 | `src/sim/world/building-damage.ts`, `src/render/environment/{settled-buildings,tree-strikes}.ts`, `src/game/campaign-save.ts` |
 | [Civilian scenery, winding roads and landmarks](specs/civilian-scenery.md) | implemented | 1 | `assets-src/blender/build_civilian_01.py`, `public/assets/models/civilian-01.glb`, `src/render/environment/civilian-*.ts` |

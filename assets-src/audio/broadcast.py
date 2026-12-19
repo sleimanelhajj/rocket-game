@@ -46,20 +46,26 @@ def threat(sr,x,intensity):
     return y*(1+depth[:n]*(.29*np.cos(pulse[:n])+.23*np.sin(175*t[:n]+pulse[:n])))
 
 
+def voice_take(sr, x, intensity):
+    """The opening and both mission calls use one vocal treatment."""
+    active = np.flatnonzero(abs(x)>.002)
+    x = x[max(0,active[0]-int(.03*sr)):active[-1]+int(.07*sr)]
+    y = threat(sr,x,intensity)
+    y = shape(y,[(0,0),(42,0),(93,1.15),(220,1.08),(510,.94),(1300,1),
+                 (2500,1.12),(4100,1.08),(6500,.89),(11000,0)])
+    y = np.tanh(y/(rms(y)*2.9))
+    y *= .163/rms(y)
+    y[:240] *= np.linspace(0,1,240)
+    y[-900:] *= np.linspace(1,0,900)
+    return y
+
+
 def dialogue(takes):
     track = np.zeros(N)
     for (start,stop),(sr,x),intensity in zip(CUES,takes,[1,.82,.9,.8,1.14],strict=True):
-        active = np.flatnonzero(abs(x)>.002)
-        x = x[max(0,active[0]-int(.03*sr)):active[-1]+int(.07*sr)]
-        y = threat(sr,x,intensity)
+        y = voice_take(sr, x, intensity)
         if len(y) > round((stop-start)*SR):
             raise ValueError(f"Line {start:.2f} exceeds its cue by {len(y)/SR-(stop-start):.3f} s")
-        y = shape(y,[(0,0),(42,0),(93,1.15),(220,1.08),(510,.94),(1300,1),
-                     (2500,1.12),(4100,1.08),(6500,.89),(11000,0)])
-        y = np.tanh(y/(rms(y)*2.9))
-        y *= .163/rms(y)
-        y[:240] *= np.linspace(0,1,240)
-        y[-900:] *= np.linspace(1,0,900)
         first = round(SR*start)
         track[first:first+len(y)] = y
         print(f"Voice {start:.2f} to {start+len(y)/SR:.2f} s")
@@ -131,17 +137,11 @@ def add_impact(mix):
     mix[start:start+len(blast)] += blast*3.5
 
 
-def master(voice):
-    bed = music()
-    t = timebase(18)
-    gain = np.ones(N)
-    for a,b in [CUES[0], CUES[1], (9,14.8), CUES[-1]]:
-        gain -= .42*ramp((t-a+.20)/.18)*ramp((b-t+.10)/.24)
-    mix = bed*gain[:,None]+voice[:,None]
+def add_room(mix, voice):
     # Let a dark, diffuse echo of the command room linger between lines.
     rng = np.random.default_rng(64)
     tail = timebase(.85)
-    length = 1 << (N+len(tail)-2).bit_length()
+    length = 1 << (len(voice)+len(tail)-2).bit_length()
     source = np.fft.rfft(voice,length)
     for channel,ms in enumerate([63,79]):
         delay = round(SR*ms/1000)
@@ -149,7 +149,17 @@ def master(voice):
         room = rng.normal(size=len(tail))*ramp((tail-.055)/.04)*np.exp(-6*tail)
         room = shape(room,[(0,0),(105,1),(1700,.7),(4500,0)])
         room *= .055/np.linalg.norm(room)
-        mix[:,channel] += np.fft.irfft(source*np.fft.rfft(room,length),length)[:N]
+        mix[:,channel] += np.fft.irfft(source*np.fft.rfft(room,length),length)[:len(voice)]
+
+
+def master(voice):
+    bed = music()
+    t = timebase(18)
+    gain = np.ones(N)
+    for a,b in [CUES[0], CUES[1], (9,14.8), CUES[-1]]:
+        gain -= .42*ramp((t-a+.20)/.18)*ramp((b-t+.10)/.24)
+    mix = bed*gain[:,None]+voice[:,None]
+    add_room(mix, voice)
     add_impact(mix)
     mix = .885*np.tanh(1.38*mix)
     mix *= (ramp(t/.025)*ramp((t[-1]-t)/.76))[:,None]

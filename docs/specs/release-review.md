@@ -11,7 +11,7 @@
 
 **Tactical Missile Launcher** · English · Single player · 3D arcade action · Suggested tags include flight, upgrades and physics.
 
-Choose a launch angle and steer a missile through mountain valleys toward a marked objective. When the fuel runs out, glide the rest of the way. Upgrade your missile in the workshop and take on 22 missions against the fictional Marshal Voss. Fly the Sarmat for the final three missions, then build your own targets in Sandbox.
+Choose a launch angle and steer through mountain valleys. Earn $10 for each gold ring, dodge interceptors and reach the marked objective. When the fuel runs out, glide the rest of the way. Upgrade your missile in the workshop and take on 22 missions against the fictional Marshal Voss. Fly the Sarmat for the final three missions, then build your own targets in Sandbox.
 
 **Controls** — Set the angle with the slider and select Launch. Power is automatic. Move the mouse away from the center to steer, or select WASD in Controls. W and S pitch up and down. A and D turn left and right. On touchscreens, drag to steer and release to center. Use Pause to resume, restart or open settings.
 
@@ -35,17 +35,32 @@ The [cover and video specifications](https://docs.crazygames.com/requirements/ga
 
 ## Rights and suitability
 
-The [endgame](endgame.md) includes a purchasable nuclear upgrade for the fortress. Disclose this to QA alongside the fictional setting, protected building objective and destructible city scenery. Check the ending for civilian harm and real-world references before submission.
+The [endgame](endgame.md) includes a nuclear upgrade bought with game currency. Disclose this to QA alongside the fictional conflict, armed scout, commander objectives, air defences and destructible city scenery. Both portal builds omit city pedestrians. Review the ending and briefing films for depictions of harm and real-world references before submission.
 
 - [x] Update the [asset register](../../assets/CREDITS.md) for eight packed models, 16 mission films including the ending, 14-second intro, two Voss calls, loading art and runtime notices.
 - [ ] Retain authorship and commercial distribution records for Blender models, generated portraits, cover captures, video edits, music, embedded fonts and [synthetic voice](broadcast-audio.md). Verify the applicable tool and voice terms and any branding permissions. The [Poly Haven license](https://polyhaven.com/license) covers its CC0 scans. The project ledger alone cannot establish clearance for every asset.
-- [ ] Review city impacts, pedestrians, building collapse, dialogue, finale, Sandbox and marketing together against [CrazyGames gameplay rules](https://docs.crazygames.com/requirements/gameplay/) and [QA guidance](https://docs.crazygames.com/faq/). The portal requires PEGI 12 compatibility and targets ages 13+. Military strikes near inhabited scenery and recognizable weapon names warrant review even in a fictional conflict. Check for visible injuries, civilian targeting incentives and imagery resembling current conflicts. Keep previews focused on flight and military objectives. No external rating or acceptance is implied.
+- [ ] Review city impacts, the portal pedestrian exclusion, building collapse, dialogue, finale, Sandbox and marketing together against [CrazyGames gameplay rules](https://docs.crazygames.com/requirements/gameplay/) and [QA guidance](https://docs.crazygames.com/faq/). The portal requires PEGI 12 compatibility and targets ages 13+. Military strikes near inhabited scenery and recognizable weapon names warrant review even in a fictional conflict. Check for visible injuries, civilian targeting incentives and imagery resembling current conflicts. Keep previews focused on flight and military objectives. No external rating or acceptance is implied.
 
 ## Local checks
 
-The Basic ZIP contains 75 files, 44,134,041 bytes raw and 41,693,350 bytes compressed. The root contains index.html and NOTICE.txt. All entries were decompressed successfully. SHA-256 `DCF427B4AB0CC732164C3408FFE19ED3A12FFCCA231D00D8B28BC5FF4F4A1585`.
+The local Basic candidate `Tactical-Missile-Launcher-Basic-Replay.zip` contains 75 files, 44,219,387 bytes raw and 41,746,805 bytes compressed. The root contains `index.html` and `NOTICE.txt`. All entries passed decompression and CRC verification. SHA-256 `9A7818F8DB81AF7B157E66C169FA3C08EDCEDFC106241D61D4F897BBF043759B`. The candidate includes changes after main revision `44ea2ea`. No draft, upload or submission has been made.
 
-Cold local Chrome under WebGL with an SDK test double, including full intro and flyover, reported 18,156,175 encoded resource bytes when gameplay started at 24.21 seconds. Before delaying terrain details it reported 22,173,111 bytes at 24.33 seconds. This measures completed resource entries, excluding HTML, the remote SDK and network overhead. The first playable time includes the skippable opening. Check the portal's own transfer report.
+### Browser and campaign checks
+
+- The baseline automated Chrome campaign used the rendered HUD, ordinary input and 242 purchases. It completed 22 missions in 68 launches and reached the victory film in about 23 min 16 s including roughly 50 s of test pauses. The final balance was $56,600. Sandbox unlocked on reload. The largest retry clusters were missions 11 and 12 with 7 and 20 misses. This run preceded the gold routes and two defence encounters.
+- After both additions three simulated campaigns finished all 22 missions and unlocked Sandbox in 39, 36 and 36 launches. Independent segment checks matched every ring payout on the 111 attempts. Ring openings cleared authored terrain and structures. The routes leave the last approach to the player, including a ridge by mission 11 and buildings by mission 13. Automating controls cannot measure player enjoyment. Check missions 11–12 again with new players before changing the economy.
+- Chrome verified the first 104 m flight paid $10 distance, $20 for two rings and $20 for the objective. A full replay, restart and exit preserved the serialized save. Checked a building impact with smoke, fragments and collapse audio, pause, camera changes and backwards seeking. Confirmed evasion and interception, both altitude exemptions and the radio calls after missions 19 and 21. The final film played through to results.
+- 1,316 Vitest tests in 180 files and five offline narration tests passed. TypeScript, ESLint and standalone, Basic and Full production builds passed. Vite still warns about large chunks, including the separate Rapier bundle.
+
+### SDK and performance
+
+The official v3.8.2 SDK ran in its local environment inside an isolated browser iframe. Verified both builds with fullscreen, platform mute, gameplay start and stop. Basic has no rewarded offers. Full's simulated upgrade video advanced all six open tracks by one, increased $50 to $60 and restored an identical save after reload. Platform accounts, account switching on the live service, cross-device saves, ad delivery and revenue remain unverified.
+
+The final Basic iframe recorded 15,503,644 encoded bytes in completed resource entries at gameplay start after skipping the intro and flyover. Full recorded 15,504,452. The remote SDK has opaque resource sizes. These measurements omit later requests and cannot establish portal transfer or mobile eligibility.
+
+Chrome 159 with a 4× CPU slowdown, four reported threads and 4 GB of reported memory selected Low. The RTX 5060 Laptop GPU remained active. On the first WebGPU flight, 1280 × 720 averaged 60.8 frames/s with a 32.3 ms 95th percentile frame interval. A 390 × 844 touch viewport averaged 108.6 frames/s with a 14.8 ms 95th percentile. Earlier WebGL tests dropped to 24.6 frames/s in flight. These short CPU-throttled runs cannot predict physical phone or Chromebook performance.
+
+An earlier cold local Chrome run under WebGL with an SDK test double, including full intro and flyover, reported 18,156,175 encoded resource bytes when gameplay started at 24.21 seconds. Before delaying terrain details it reported 22,173,111 bytes at 24.33 seconds. This measures completed resource entries, excluding HTML, the remote SDK and network overhead. The first playable time includes the skippable opening. Check the portal's own transfer report.
 
 Workshop controls fit the tested 1216×684, 1077×606, 907×510, 821×462, 800×450 and 390×844 Chrome viewports. All six affordable choices used identical yellow buttons. Verified the Sarmat purchase of Nuclear at fuel and propulsion 32, persistence through reload, pause events, Sandbox editor and launch. Test saves were confined to isolated browser profiles. Automated checks cover collision, mission ordering and save recovery. A continuous human campaign, actual portal embedding and mobile hardware remain outstanding.
 
@@ -58,5 +73,7 @@ Workshop controls fit the tested 1216×684, 1077×606, 907×510, 821×462, 800×
 - [ ] Validate the listing and five media fields in Preview. Record unresolved QA warnings and resolve blockers before submission. After launch monitor [playtime, retention, gameplay conversion and click-through](https://docs.crazygames.com/resources/basic-launch-metrics/).
 
 ## Changelog
+
+- 2026-12-19 — Packaged the ring and defence build. Updated local browser, campaign, media, rights and SDK findings. Hosted Preview remains on hold.
 
 - 2026-12-19 — Reviewed the 22-mission listing, official Basic requirements, local submission assets and remaining clearance checks. No upload or live portal test performed.

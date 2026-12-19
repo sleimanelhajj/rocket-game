@@ -1,73 +1,86 @@
-"""Render Marshal Voss's two radio cuts from the opening's local voice bank."""
-import json
+"""Direct the two Voss performances with the original opening voice and score."""
+from dataclasses import dataclass
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 
-from broadcast import SR, music, ramp, rms, shape, threat
-from narrator import verify
+from broadcast import SR, add_room, music, ramp, timebase, voice_take
+from narrator import load_voice
 
 
-# Phrases are individually paced. Leave a beat after each barked command.
+@dataclass(frozen=True)
+class Line:
+    phonemes: str
+    pace: float
+    tremor: float
+    gain: float
+    rest: float
+    # Rubato in semitones at evenly spaced beats within the take.
+    inflection: tuple[float, ...]
+
+
 CALLS = {
+    # What are you waiting for? Send in the tanks! I want that launcher GONE.
     "column-order": [
-        ("tˈæŋk kˈɒləm!", .87, .31),
-        ("mˈɑːʧ ɒn ðə lˈɔːnʧ sˈIt.", .96, .36),
-        ("kɹˈʌʃ ɪt!", .81, .55),
+        Line("wˈɒt ɑː ju wˈAtɪŋ fɔː?!", 1, .85, .92, .04, (.5, 1, 1.1, 0, -1)),
+        Line("sˈɛnd ɪn ðə tˈæŋks!", 1.02, 1, 1.13, .22, (.4, 0, -.4, .5, -1.5)),
+        Line("I wˈɒnt ðæt lˈɔːnʧə, ɡˈɒn!", 1.02, 1.16, 1.19, .67, (-1, 1, -.3, -.5, 0, 1.1, -1.5)),
     ],
+    # Disbelief. A snapped “Enough!” Then a much quieter personal threat.
     "base-fallen": [
-        ("mI bˈAs!", .77, .42),
-        ("juːl dˈI ət ðə ɡˈAts əv mI fˈɔːtɹəs!", .88, .58),
+        Line("ðˈA tʊk ˈIən ɡˈAt?!", .95, .79, .82, .46, (-1.4, -1.1, -.5, .3, 2.5)),
+        Line("ɪnˈʌf!", .9, 1.35, 1.33, .39, (-.5, 1.6, 2, .9, -2)),
+        Line("Il dˈiːl wɪð juː, mIsˈɛlf.", .97, .83, .91, .70, (-1, 0, -.8, -1.1, -.8, -2)),
     ],
 }
 
 
+def inflect(audio, beats):
+    # Integrate rate to keep phase continuous across the changing emphasis.
+    bend = np.interp(np.arange(len(audio)), np.linspace(0, len(audio), len(beats)), beats)
+    times = np.cumsum(2 ** (-bend / 12))
+    return np.interp(np.arange(round(times[-1])), times, audio)
+
+
+def mix_call(name, takes, score):
+    parts = [np.zeros(round(.22 * SR))]
+    for line, (sr, audio) in zip(CALLS[name], takes, strict=True):
+        # A tiny model noise floor can outlast a word by half a second.
+        # Leave room after sibilants without stacking these tails on each rest.
+        active = np.flatnonzero(np.abs(audio) > .009)
+        take = audio[max(0, active[0]-round(.04*sr)):active[-1]+round(.10*sr)]
+        performance = voice_take(sr, inflect(take, line.inflection), line.tremor)
+        parts.extend((line.gain * performance, np.zeros(round(line.rest * SR))))
+    voice = np.concatenate(parts)
+    # The second answer grows out of the most dissonant part of the opening.
+    offset = (10 if name == "base-fallen" else 4) * SR
+    t = timebase(len(voice) / SR)
+    if offset + len(voice) > len(score):
+        raise ValueError("Dialogue exceeds its music cue")
+    bed = score[offset:offset + len(voice)]
+    gain = 1 - .42 * ramp(t / .18) * ramp((t[-1] - t) / .47)
+    mix = voice[:, None] + bed * gain[:, None]
+    add_room(mix, voice)
+    mix = .885 * np.tanh(1.38 * mix)
+    mix *= (ramp(t / .025) * ramp((t[-1] - t) / .52))[:, None]
+    return voice, mix
+
+
 def render(model, voices, ffmpeg):
-    verify(model, "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478")
-    style = voices / "bm_george.bin"
-    verify(style, "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc")
-    bank = np.fromfile(style, dtype="<f4").reshape(-1, 256)
-    vocab = json.loads((voices / "tokenizer.json").read_bytes())["model"]["vocab"]
-    settings = ort.SessionOptions()
-    settings.intra_op_num_threads = 4
-    session = ort.InferenceSession(str(model), settings, providers=["CPUExecutionProvider"])
-    bed = music().mean(axis=1)
+    speak = load_voice(model, voices)
+    score = music()
     output = Path(__file__).resolve().parents[2] / "public/assets/audio"
     output.mkdir(parents=True, exist_ok=True)
     for name, lines in CALLS.items():
-        angry = name == "base-fallen"
-        voice = np.zeros(round(.24 * SR))
-        for phrase, speed, pause in lines:
-            ids = [vocab[c] for c in phrase]
-            take = session.run(None, {
-                "input_ids": np.array([[0, *ids, 0]], dtype=np.int64),
-                "style": bank[[len(ids) - 1]],
-                "speed": np.array([speed], dtype=np.float32),
-            })[0].flatten()
-            active = np.flatnonzero(abs(take) > .002)
-            take = take[max(0, active[0] - 720):active[-1] + 1680]
-            line = threat(24000, take, 1.23 if angry else .95)
-            line = shape(line, [(0, 0), (65, 0), (130, 1), (500, .87),
-                                (2400, 1.27), (5400, .97), (8800, 0)])
-            line = np.tanh(line / (2.6 * rms(line)))
-            line *= .169 / rms(line)
-            line[:240] *= np.linspace(0, 1, 240)
-            line[-900:] *= np.linspace(1, 0, 900)
-            print(name, f"{len(voice)/SR:.2f} to {(len(voice)+len(line))/SR:.2f}")
-            voice = np.concatenate([voice, line, np.zeros(round(pause * SR))])
-
-        offset = 11 * SR if angry else 0
-        mix = voice + .72 * bed[offset:offset + len(voice)]
-        for ms, gain in [(69, .09), (128, .043)]:
-            delay = round(SR * ms / 1000)
-            mix[delay:] += gain * voice[:-delay]
-        t = np.arange(len(mix)) / SR
-        mix = .86 * np.tanh(1.38 * mix) * ramp(t / .024) * ramp((t[-1] - t) / .44)
+        takes = [speak(line.phonemes, line.pace) for line in lines]
+        _, mix = mix_call(name, takes, score)
+        print(name, f"{len(mix)/SR:.3f} seconds, peak {np.max(abs(mix)):.3f}")
+        if not 4 * SR < len(mix) < 7.92 * SR:
+            raise ValueError("Recording would not fit the mission briefing")
         subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "f32le", "-ar", str(SR),
-                        "-ac", "1", "-i", "-", "-c:a", "libmp3lame", "-b:a", "96k",
+                        "-ac", "2", "-i", "-", "-c:a", "libmp3lame", "-b:a", "128k",
                         "-id3v2_version", "0", output / f"{name}.mp3"],
                        input=mix.astype("<f4").tobytes(), check=True)
 

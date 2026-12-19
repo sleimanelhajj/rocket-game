@@ -301,15 +301,22 @@ function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
   );
 }
 
+function distancePay(view: CareerView) {
+  return (
+    view.earned.value - view.targetBonus.value - (view.ringBonus?.value ?? 0) - (view.rewardBonus?.value ?? 0)
+  );
+}
+
 function RewardOffers({ view, selected }: { view: CareerView; selected: Track | null }) {
+  const [declined, setDeclined] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const distance = view.earned.value - view.targetBonus.value;
+  const distance = distancePay(view);
   const upgrade =
     selected && nextCost(view.career.value, selected) !== null
       ? selected
       : upgradeProgress(view.career.value).next;
-  if (!upgrade && !distance) return null;
+  if (declined || (!upgrade && !distance)) return null;
   async function claim(kind: 'distance' | 'upgrade', track?: Track) {
     if (busy) return;
     setBusy(true);
@@ -325,7 +332,10 @@ function RewardOffers({ view, selected }: { view: CareerView; selected: Track | 
   }
   return (
     <div class="garage__offers">
-      <small>Watch an ad for one bonus</small>
+      <small>Optional · Watch an ad for one bonus</small>
+      <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDeclined(true)}>
+        No thanks
+      </Button>
       {distance > 0 && (
         <Button variant="secondary" size="sm" disabled={busy} onClick={() => claim('distance')}>
           2.5× distance pay
@@ -376,7 +386,6 @@ interface GarageProps {
   actions: UiActions;
   results: boolean;
   overloaded: boolean;
-  impact?: import('preact').ComponentChildren;
   shockwave?: boolean;
 }
 
@@ -405,24 +414,29 @@ function RunSummary({
       : { value: Math.round(report.peakSpeedMps), unit: 'm/s' });
   // Purchases in this panel apply to the next run only.
   const [loss] = useState(() => lossLabel(controlStage(view.career.peek().levels.controls)));
-  const heading = view.intercepted?.value
-    ? 'Intercepted by the shield'
-    : victory(view)
-      ? 'Victory · Marshal Voss defeated'
+  const defenceHit = view.outcome?.value === 'defence';
+  const heading = defenceHit
+    ? 'Base defence hit'
+    : view.intercepted?.value
+      ? 'Intercepted by the shield'
+      : victory(view)
+        ? 'Victory · Marshal Voss defeated'
+        : shockwave
+          ? 'Mach 1 shockwave'
+          : overloaded
+            ? 'Structure limit'
+            : view.distance.value >= COURSE_RANGE
+              ? 'Map boundary reached'
+              : 'Flight complete';
+  const detail = defenceHit
+    ? 'Incoming? Steer hard and hold one direction.'
+    : view.intercepted?.value
+      ? 'The base is sealed. Follow the amber marker.'
       : shockwave
-        ? 'Mach 1 shockwave'
+        ? 'Structure · Mach 1 shield required'
         : overloaded
-          ? 'Structure limit'
-          : view.distance.value >= COURSE_RANGE
-            ? 'Map boundary reached'
-            : 'Flight complete';
-  const detail = view.intercepted?.value
-    ? 'The base is sealed. Follow the amber marker.'
-    : shockwave
-      ? 'Structure · Mach 1 shield required'
-      : overloaded
-        ? loss
-        : null;
+          ? loss
+          : null;
   // Keep held launch keys off the buttons, and announce the result before the shop.
   useLayoutEffect(() => summary.current?.focus({ preventScroll: true }), []);
   return (
@@ -501,11 +515,13 @@ function FlightRewards({ view }: { view: CareerView }) {
   const hit = view.hit.value;
   const target = view.targetBonus.value;
   const bonus = view.rewardBonus?.value ?? 0;
-  if (view.runPractice.value || (!hit && !bonus)) return null;
+  const rings = view.ringBonus?.value ?? 0;
+  if (view.runPractice.value || (!hit && !bonus && !rings)) return null;
   return (
     <div class="garage__rewards">
       <div>
-        <span>Distance {cash(view.earned.value - target - bonus)}</span>
+        <span>Distance {cash(distancePay(view))}</span>
+        {rings > 0 && <span>Rings +{cash(rings)}</span>}
         {target > 0 && <span>Target +{cash(target)}</span>}
         {bonus > 0 && <span>Video +{cash(bonus)}</span>}
       </div>
@@ -618,7 +634,7 @@ function RocketProgress({ profile, name }: { profile: Career; name: string }) {
   );
 }
 
-export function Garage({ view, actions, units, results, overloaded, shockwave, impact }: GarageProps) {
+export function Garage({ view, actions, units, results, overloaded, shockwave }: GarageProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
   const guidance = workshopGuidance(view, units);
@@ -650,7 +666,6 @@ export function Garage({ view, actions, units, results, overloaded, shockwave, i
     >
       <div class="garage__stage">
         {results && <RunSummary view={view} units={units} overloaded={overloaded} shockwave={shockwave} />}
-        {impact}
         {!results && (
           <h1 class="garage__brand" aria-label="Distance Run">
             <svg viewBox="0 0 66 48" aria-hidden="true" fill="currentColor">

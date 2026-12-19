@@ -45,6 +45,8 @@ export interface RocketEffects {
   readonly ready: Promise<void>;
   readonly sheet: Texture;
   readonly buildingDamaged: boolean;
+  /** Seed of the last accepted impact. Capture it after crashed() for playback. */
+  readonly impactSeed: number;
   readonly heat: HeatState | undefined;
   /** True only on the frame when a course prop's secondary burst starts. */
   update(state: RocketEffectsState, dtS: number, eye?: Point3): boolean;
@@ -55,6 +57,7 @@ export interface RocketEffects {
     hit?: CourseTarget | null,
     levels?: Career['levels'],
     nuclear?: boolean,
+    impact?: { velocity: Vector3; seed?: number },
   ): void;
   reset(): void;
   setWeather(state: SkyState): void;
@@ -95,6 +98,9 @@ interface Layers {
 }
 
 type Flash = Pick<EffectsConfig['light'], 'flashIntensity' | 'flashDecayS' | 'flashRangeM'>;
+
+// The existing buffers hold the full plume and fragment spray even on smaller presets.
+const replayDetail = { low: 'medium', medium: 'high', high: 'ultra', ultra: 'ultra' } as const;
 
 export function createRocketEffects(
   scene: Scene,
@@ -146,6 +152,8 @@ export function createRocketEffects(
   let flashStyle: Flash = cfg.light;
   let rng: Rng = createRng(1);
   let seed = 1;
+  let impactSeed = 0;
+  let replayingImpact = false;
   let launched = false,
     ended = false;
   const lastEye = new Vector3();
@@ -188,6 +196,9 @@ export function createRocketEffects(
 
   return {
     root,
+    get impactSeed() {
+      return impactSeed;
+    },
     ready: groundImpact.ready,
     get buildingDamaged() {
       return scenery.buildingDamaged;
@@ -205,8 +216,9 @@ export function createRocketEffects(
       if (eye) lastEye.copy(eye);
       if (sun instanceof DirectionalLight)
         lightDirection.subVectors(sun.position, sun.target.position).normalize();
-      groundImpact.update(dt, eye, level, detail.groundPlane);
-      detail.update(dt, level);
+      const impactLevel = replayingImpact ? replayDetail[level] : level;
+      groundImpact.update(dt, eye, impactLevel, detail.groundPlane);
+      detail.update(dt, impactLevel);
       wave.update(dt);
       scenery.update(dt);
       stepParticles(layers.smokePool, dt, wind);
@@ -229,9 +241,14 @@ export function createRocketEffects(
       for (const p of padDust(rng, at, tier.dustPuffs, cfg.dust)) spawnParticle(layers.smokePool, p);
       startFlash(at, cfg.ignition);
     },
-    crashed(cause, at, hit, levels, nuclear) {
+    crashed(cause, at, hit, levels, nuclear, impact) {
       if (ended) return;
       ended = true;
+      // Trail emission varies with the frame history. Give each impact its own stream.
+      impactSeed = impact?.seed ?? ++seed;
+      replayingImpact = impact?.seed !== undefined;
+      const impactRng = createRng(impactSeed);
+      if (impact) incoming.copy(impact.velocity).normalize();
       heat.strength = flash.intensity = 0;
       flashT = Infinity;
       radiance.reset();
@@ -255,17 +272,18 @@ export function createRocketEffects(
         });
         flash.color.setHex(0xff3515);
         flash.position.y += 1.25 * (scale - 1);
-        groundImpact.start(at, rng, pulse, scale, floor, incoming, scenery.buildingDamaged);
+        groundImpact.start(at, impactRng, pulse, scale, floor, incoming, scenery.buildingDamaged);
         return;
       } else if (cause === 'water') {
         detail.start(at, true);
       }
-      const burst = explosionParticles(rng, cause === 'shockwave' ? 'ground' : cause, at, cfg);
+      const burst = explosionParticles(impactRng, cause === 'shockwave' ? 'ground' : cause, at, cfg);
       addBurst(burst);
       if (burst.flash) startFlash(at, cfg.light);
     },
     reset() {
       incoming.set(0, 0, 0);
+      replayingImpact = false;
       launched = ended = false;
       flash.color.setHex(cfg.light.color);
       groundImpact.reset();

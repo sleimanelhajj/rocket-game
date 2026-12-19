@@ -148,6 +148,26 @@
 .replay-scrub button {
   min-width: 64px;
 }
+@media (min-width: 580px) {
+  .replay-bar {
+    width: min(690px, 96vw);
+    display: grid;
+    grid-template-columns: minmax(220px, 0.8fr) 1fr;
+    gap: 5px 16px;
+    padding: 7px 10px;
+    bottom: calc(6px + var(--safe-bottom));
+  }
+  .replay-bar .view-choices {
+    grid-area: 1 / 2;
+  }
+  .replay-scrub {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .replay-bar header {
+    gap: 4px;
+  }
+}
 .instrument {
   width: clamp(86px, 19vmin, 138px);
   aspect-ratio: 1;

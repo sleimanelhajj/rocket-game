@@ -226,6 +226,8 @@ The full mix peaked at 0.752 and teardown produced silence.
 
 ## Changelog
 
+- 2026-12-19 — Verified the [whistle](approach-sound.md) against the engine in Chrome and heard both impact and building collapse on a replay.
+
 - Added a two-second stereo echo loop after the 2.35-second burst for vehicles three through five. They stop when the garage shows results. Let only the single low victory layer carry into the final film. Stop it on skip, mute, tab hide or retry.
 
 - 2026-12-18 — Implemented the fleet-wide gain progression and individual
@@ -287,3 +289,26 @@ Keep the primary fleet blast on a stereo effects path independent of camera tran
 ## Impact update
 
 Stronger vehicles carry stereo ground echoes through the camera hold. Garage, restart, mute and pause silence them.
+
+## Approach and replay
+
+Drive the synthesized whistle from normalized approach progress in live flight and
+in a playing replay. Route it through effects and the master limiter. Zero progress
+or contact releases the whistle. Leave the opening film and menu silent on this path.
+
+During replay on the results screen, use the contact frame supplied by playback
+to trigger the same vehicle, upgrade and water sounds as live flight, plus one
+collapse when requested. Send replay water and collapse directly to the effects
+bus so the final live camera position cannot attenuate them. Keep live cues
+spatial. Leaving the course stays silent. Playback owns its
+contact timing and never changes live flight flags. Silence playback on pause,
+seek, rewind, exit, mute, hidden tab, interrupted context, restart and teardown.
+Resuming after a skipped contact must not start a delayed explosion.
+
+Pass the replay playing signal through a reader to `createRunAudio`. Call
+`update(run, practice, approach)` during flight, `replay(approach, contact, collapse)`
+during playback, and `stopReplaySound()` before changing the replay position.
+
+- [x] Verify shared whistle pitch and buffers, effects and platform mute,
+      replay-only contact and collapse, and immediate heavy echo cutoff on
+      seek and pause in the Web Audio graph tests.

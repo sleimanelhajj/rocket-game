@@ -9,6 +9,8 @@
 
 ## Layout
 
+Omit pedestrian instances and their updates from Basic and Full CrazyGames builds, including replays and Sandbox. Preserve standalone walking, city geometry, mission actors and scoring. Check the same district both before and after a blast in all three builds.
+
 Use the compact course positions for authored Distance Run. Preserve these five original district seeds. Keep the streets, shops and other scenery after a clear. Retain rural settlements and the valley truck. Leave procedural terrain alone.
 
 | Name | ID | Character |
@@ -56,6 +58,8 @@ The 11 districts have 2,714 buildings, an increase of 492. Two columns of cities
 Give all eleven towns distinct street outlines with corner cutbacks and varied neighbourhood widths. Add winding east–west links, a village spur and an airfield approach. Road grading must preserve the airport, building foundations and village contacts.
 
 ## Changelog
+
+- Restrict pedestrian rendering to standalone play for the portal suitability review.
 
 - 2026-12-19 — Blended the edges of the actual occupied blocks into the hills across up to 12 grid cells. Verified road kerbs, building footprints, rural edges and selective full detail on the course.
 

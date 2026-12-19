@@ -37,6 +37,74 @@ function run(store: ReturnType<typeof createCareerStore>, metres: number) {
   store.finish();
 }
 
+describe('career ring bonuses', () => {
+  it.each(['distance', 'upgrade'] as const)('keeps fixed ring cash separate from the %s video', (kind) => {
+    const levels = { ...DEFAULT_CAREER.levels, income: 6 };
+    values.set(key, JSON.stringify({ ...DEFAULT_CAREER, version: 4, levels }));
+    const store = createCareerStore();
+    const distance = payout(250, store.career.value);
+    store.collectRing();
+    expect(store.career.value.cash).toBe(0);
+    store.begin();
+    store.collectRing();
+    expect(store.earned.value).toBe(10);
+    store.advance(110);
+    store.collectRing();
+    store.advance(250);
+    store.advance(100);
+    expect(store.earned.value).toBe(distance + 20);
+    expect(store.career.value.cash).toBe(distance + 20);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    store.finish({ targetId: 1 });
+    store.collectRing();
+    expect(store.ringBonus.value).toBe(20);
+    expect(store.earned.value).toBe(distance + 20 + 15);
+    expect(store.grantReward(kind)).toBe(true);
+    const video = kind === 'distance' ? Math.floor(1.5 * distance) : distance;
+    expect(store.rewardBonus.value).toBe(video);
+    expect(store.earned.value).toBe(distance + 35 + video);
+    const saved = createCareerStore();
+    expect(saved.career.value.cash).toBe(distance + 35 + video);
+    expect(saved.ringBonus.value).toBe(0);
+    store.begin();
+    expect(store.ringBonus.value).toBe(0);
+  });
+
+  it('banks rings on partial finish and clears the run total on reset', () => {
+    const store = createCareerStore();
+    store.begin();
+    store.collectRing();
+    store.finish();
+    expect(createCareerStore().career.value.cash).toBe(10);
+    expect(store.resetProgress()).toBe(true);
+    expect(store.ringBonus.value).toBe(0);
+    expect(store.undoReset()).toBe(true);
+    expect(store.career.value.cash).toBe(10);
+  });
+
+  it('cannot turn ring earnings alone into video cash', () => {
+    const store = createCareerStore();
+    store.begin();
+    store.collectRing();
+    store.finish({});
+    expect(store.grantReward('distance')).toBe(false);
+    expect(store.grantReward('upgrade')).toBe(true);
+    expect(store.rewardBonus.value).toBe(0);
+    expect(store.career.value.cash).toBe(10);
+  });
+
+  it('rejects a ring payout that would overflow the saved balance', () => {
+    const cash = Number.MAX_SAFE_INTEGER - 1;
+    values.set(key, JSON.stringify({ ...DEFAULT_CAREER, version: 4, cash }));
+    const store = createCareerStore();
+    store.begin();
+    store.collectRing();
+    expect(store.ringBonus.value).toBe(0);
+    expect(store.earned.value).toBe(0);
+    expect(store.career.value.cash).toBe(cash);
+  });
+});
+
 describe('career completion bonuses', () => {
   afterEach(() => vi.useRealTimers());
   beforeEach(() => {

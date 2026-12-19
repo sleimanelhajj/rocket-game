@@ -56,6 +56,7 @@ export function createRunAudio(
   settings: ReadonlySignal<Settings>,
   ambient: () => boolean = () => false,
   muted?: ReadonlySignal<boolean>,
+  playingReplay: () => boolean = () => false,
 ) {
   let mixer: ReturnType<typeof createMixer> | undefined;
   const prepared = warmup(settings.peek().masterVolume > 0);
@@ -67,6 +68,7 @@ export function createRunAudio(
   let masonry = false;
   let collapsed = false;
   let audible = false;
+  let replayAudible = false;
   const output = () => (audible && mixer?.ctx.state === 'running' ? mixer : undefined);
   const effects = () => (settings.peek().effectsVolume > 0 ? output() : undefined);
   const variation = () => 1 + 0.015 * (((runId * 3) % 5) - 2);
@@ -76,11 +78,13 @@ export function createRunAudio(
     const { masterVolume, effectsVolume, ambienceVolume } = settings.value;
     const weather = ambient() ? ambienceVolume : 0;
     const blocked = muted?.value;
-    audible = !blocked && ui.screen.value === 'flight' && !document.hidden && masterVolume > 0;
-    if (!audible || next !== runId)
-      mixer?.silence(
-        !blocked && ui.screen.value === 'crashed' && next === runId && !document.hidden && masterVolume > 0,
-      );
+    const screen = ui.screen.value;
+    const enabled = !blocked && !document.hidden && masterVolume > 0;
+    const wasReplay = replayAudible;
+    audible = enabled && screen === 'flight';
+    replayAudible = enabled && screen === 'crashed' && playingReplay();
+    if ((!audible && !replayAudible) || replayAudible !== wasReplay || next !== runId)
+      mixer?.silence(enabled && screen === 'crashed' && !wasReplay && !replayAudible && next === runId);
     if (next !== runId) {
       runId = next;
       crossed = crashed = launched = burst = masonry = collapsed = false;
@@ -96,7 +100,7 @@ export function createRunAudio(
     const screen = ui.screen.peek();
     const s = settings.peek();
     if (
-      (screen !== 'flight' && screen !== 'garage') ||
+      (screen !== 'flight' && screen !== 'garage' && !(screen === 'crashed' && playingReplay())) ||
       document.hidden ||
       muted?.peek() ||
       !s.masterVolume ||
@@ -121,18 +125,20 @@ export function createRunAudio(
     if (mixer.ctx.state !== 'running') void mixer.ctx.resume().catch(() => undefined);
   }
 
-  function impact({ position, cause, levels, vehicle = 0, wonFinale }: SoundFrame, practice: boolean) {
-    if (crashed) return;
-    crashed = true;
+  function impact(
+    fx: ReturnType<typeof createMixer>,
+    { position, cause, levels, vehicle = 0, wonFinale }: SoundFrame,
+    practice: boolean,
+  ) {
     const floor = VEHICLES[vehicle - 1]?.cap ?? 0;
     const cap = VEHICLES[vehicle]?.cap ?? VEHICLES[0].cap;
     const progress = (level: number) => Math.min(1, Math.max(0, (level - floor) / (cap - floor)));
     const size = levels ? 0.6 * progress(levels.warhead) + 0.4 * progress(levels.radius) : 0;
     if (wonFinale && !practice) {
-      effects()?.impact(position ?? ORIGIN, false, variation(), 1, VEHICLES.length - 1, true);
+      fx.impact(position ?? ORIGIN, false, variation(), 1, VEHICLES.length - 1, true);
     } else if (cause !== 'outOfBounds')
-      effects()?.impact(position ?? ORIGIN, cause === 'water', variation(), size, vehicle);
-    else effects()?.engine(0);
+      fx.impact(position ?? ORIGIN, cause === 'water', variation(), size, vehicle);
+    else fx.engine(0);
   }
 
   function collapse() {
@@ -168,8 +174,20 @@ export function createRunAudio(
       effects()?.propBurst(masonry);
       if (masonry) collapse();
     },
-    update(run: SoundFrame, practice = false) {
+    replay(approach: number, contact?: SoundFrame, buildingCollapse = false) {
+      if (!replayAudible || mixer?.ctx.state !== 'running' || !settings.peek().effectsVolume) return;
+      mixer.approach.update(contact ? 0 : approach);
+      if (!contact || contact.cause === 'outOfBounds') return;
+      if (contact.cause === 'water') mixer.replayCue('water', variation());
+      else impact(mixer, contact, false);
+      if (buildingCollapse) mixer.replayCue('collapse', variation());
+    },
+    stopReplaySound() {
+      if (replayAudible) mixer?.silence();
+    },
+    update(run: SoundFrame, practice = false, approach = 0) {
       const fx = effects();
+      fx?.approach.update(run.phase === 'crashed' ? 0 : approach);
       fx?.engine(run.engineOn ? run.throttle : 0);
       if (run.crossedMach && !crossed) {
         crossed = true;
@@ -177,7 +195,8 @@ export function createRunAudio(
       }
 
       if (run.phase === 'crashed' && !crashed) {
-        impact(run, practice);
+        crashed = true;
+        if (fx) impact(fx, run, practice);
         if (run.hit) {
           masonry = !!courseBurstFor(run.hit.model).masonry;
         }
@@ -191,6 +210,7 @@ export function createRunAudio(
       document.removeEventListener('visibilitychange', sync);
       mixer?.ctx.removeEventListener('statechange', stateChange);
       mixer?.silence();
+      mixer?.approach.dispose();
       if (mixer) void mixer.ctx.close().catch(() => undefined);
       mixer = undefined;
     },

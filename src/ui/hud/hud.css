@@ -221,6 +221,57 @@
 .hud__run strong {
   color: var(--color-hud);
 }
+.hud__earnings {
+  position: relative;
+}
+.hud__ring {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 49px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  min-width: 54px;
+  padding: 2px 6px;
+  background: #201907;
+  border-radius: 4px;
+  color: #ffdc68;
+  font-size: 13px;
+  line-height: 18px;
+  animation: ring-gain 0.9s ease-out forwards;
+  pointer-events: none;
+}
+@media (max-width: 540px) and (min-height: 461px) {
+  .hud__ring {
+    left: 50%;
+    bottom: auto;
+    top: calc(100% + 10px);
+  }
+}
+.hud__ring::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 2px solid;
+  border-radius: 50%;
+  box-shadow: 0 0 5px #ffd25788;
+}
+@keyframes ring-gain {
+  15% { transform: translateX(-50%) scale(1.12); }
+  35%, 75% { transform: translateX(-50%); opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud__ring {
+    animation: ring-static 0s 0.9s forwards;
+  }
+}
+@keyframes ring-static {
+  to { opacity: 0; }
+}
 
 .hud__run .hud__practice {
   font-family: var(--font-ui);
@@ -417,5 +468,47 @@
   .hud__launch .hud__coach {
     padding: 2px 6px;
     font-size: 11px;
+  }
+}
+
+.hud__defence {
+  position: absolute;
+  z-index: calc(var(--z-controls) + 2);
+  bottom: calc(var(--safe-bottom) + clamp(78px, 19vh, 180px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 90vw;
+  gap: 2px;
+  padding: 7px 18px;
+  border: 1px solid currentColor;
+  border-inline-width: 5px;
+  border-radius: 8px;
+  background: #201806f5;
+  color: #ffcf66;
+  box-shadow: 0 4px 18px #0007;
+  font: 700 clamp(13px, 2.1vh, 18px)/1.2 var(--font-ui);
+  text-align: center;
+  pointer-events: none;
+}
+.hud__defence strong {
+  font-size: 1.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.hud__defence span {
+  color: white;
+}
+.hud__defence--incoming {
+  background: #730e1bf7;
+  color: #fff;
+  border-color: #ff8377;
+}
+@media (max-height: 410px) {
+  .hud__defence {
+    bottom: calc(var(--safe-bottom) + 60px);
+    padding: 4px 10px;
   }
 }

@@ -15,7 +15,7 @@ Award game currency for exploring farther from the starting point. Let players s
 2. Begin clears the current distance and earnings. Advance accepts displacement in metres, rounds down,
    and awards only the difference above this run's previous maximum. Backtracking and repeated reports
    pay nothing. Ignore nonfinite, negative or unsafe values. Update distance, earnings, cash and personal best together.
-3. Finishing closes a run exactly once, preserves results and writes the career to local storage.
+3. Finishing closes a run exactly once, preserves results and writes the career locally in Basic and standalone builds. Full writes to the active SDK slot, with memory-only play when unavailable.
    Composition calls finish on normal completion, before retry or quit, and on pagehide.
    Starting again clears the current results and keeps all career values.
 4. Allow purchases only outside runs and with enough cash. Use the vehicle caps below.
@@ -64,7 +64,9 @@ launch records earnings as usual.
 
 ### 2.2 Completion bonuses
 
-Use `finish({ targetId })` for an optional first-clear bonus on top of distance earnings. Ignore duplicate, unknown or locked IDs. Combine both amounts once and save the damage, contact history and wallet together. Plain `finish()` banks only distance. No daily or raid awards. Map revision 5 translates the earlier barracks and nearby strikes on load for both the main and reset saves.
+During an open career flight, each ring pass adds exactly $10 to cash, earnings and the run's ring total. Further distance reports preserve ring cash. Income upgrades and both video rewards apply only to distance pay. Ignore ring calls outside a run. Clear the ring total on begin and reset. Practice and preview leave the wallet untouched.
+
+Use `finish({ targetId })` for an optional first-clear bonus on top of distance and ring earnings. Ignore duplicate, unknown or locked IDs. Combine all amounts once and save the damage, contact history and wallet together. Plain `finish()` banks distance and collected rings. No daily or raid awards. Map revision 5 translates the earlier barracks and nearby strikes on load for both the main and reset saves.
 Completion after one or more purchases reports the signed whole-metre difference
 from the previous completed paid attempt this session. Never compare against practice.
 Clear run-specific signals on next launch or reset.
@@ -138,7 +140,7 @@ Keep each run's levels immutable and reuse the current selection across retries.
 
 The garage uses `canReset`, `resetProgress()`, `canUndoReset` and `undoReset()` through the active session.
 `createCareerStore()` returns read-only signals for `career`, `distance`, `earned`, `persistent`,
-`targetBonus` and `completedIds`. Use `begin()`, `advance(metres)`, `finish()`,
+`targetBonus`, `ringBonus` and `completedIds`. Use `begin()`, `advance(metres)`, `collectRing()`, `finish()`,
 `finish({ targetId })`, and `buy(track)` for changes. A purchase returns a success flag.
 `buyVehicle()` spends the next entry price. `grantReward(kind, track?)` returns success.
 The wallet exposes `rewardAvailable`, `rewardBonus`, `distanceDelta`.
@@ -151,10 +153,10 @@ returns true at Structure levels 1 and 2.
 The HUD and menus read the signals. No assets required.
 
 ## 6. Out of scope
-Multi-tab coordination. On a successful local write, forward the same serialized record
-to the optional portal save adapter. Local play survives unavailable portal services.
+Multi-tab merging. Reject conflicting Full writes and preserve the existing SDK slot. See [Portal](portal.md) for migration, backups and sign-in behavior.
 
 ## 7. Acceptance criteria
+- [x] Bank $10 per ring in career play. Keep ring earnings fixed across distance updates, Income upgrades and video rewards. Persist cash on finish and clear the displayed total on retry or reset.
 - [x] Start fresh on a new release and preserve the active save on reload.
 - [x] Verify all 22 first-clear bonuses separately from distance earnings.
 - [x] Exercise each vehicle gate and reset/undo with permanent upgrades.
@@ -174,6 +176,10 @@ to the optional portal save adapter. Local play survives unavailable portal serv
       compatibility and conversion of prior purchases in both the active profile and undo.
 
 ## Changelog
+
+- 2026-12-19 — Added fixed $10 ring passes to career earnings. Covered both video grants, partial saves, reset and undo, and the safe balance limit.
+
+- Full now reads and writes career progress through the SDK. Basic and standalone retain their local stores.
 
 - Repriced Sejjil and Sarmat, removed daily and wave pay and kept Warhead 40 independent of other tracks.
 

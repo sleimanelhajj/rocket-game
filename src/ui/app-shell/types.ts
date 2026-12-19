@@ -4,6 +4,7 @@ import type { SandboxPiece } from '@/config/sandbox-layout';
  * Spec: docs/specs/screens.md
  */
 import type { ReadonlySignal } from '@preact/signals';
+import type { DefencePhase } from '@/sim/base-defence';
 import type { Settings } from '@/config/settings-defaults';
 import type { Career, Track } from '@/config/career';
 import type { PlayMode } from '@/config/scenarios';
@@ -39,7 +40,6 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   readonly outcome?: ReadonlySignal<string | null>;
   readonly landmarkMarker?: ReadonlySignal<TargetMarker | null>;
   readonly protecting?: ReadonlySignal<boolean>;
-  readonly canCompare?: ReadonlySignal<boolean>;
   readonly mode?: ReadonlySignal<PlayMode>;
   readonly sandboxUnlocked?: ReadonlySignal<boolean>;
   readonly layout?: ReadonlySignal<readonly SandboxPiece[]>;
@@ -47,6 +47,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   startSandbox?(): boolean;
   exitMode?(): boolean;
   readonly interception?: ReadonlySignal<boolean>;
+  readonly defence?: ReadonlySignal<DefencePhase>;
   readonly reviewTools?: boolean;
   skipTo?(id: number): boolean;
   exitPreview?(): boolean;
@@ -60,6 +61,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   buyVehicle(): boolean;
   previewUpgrade?(track: Track | 'vehicle' | null): void;
   readonly targetBonus: ReadonlySignal<number>;
+  readonly ringBonus?: ReadonlySignal<number>;
   readonly report: ReadonlySignal<FlightReport | null>;
   openGarage(): void;
   /** Effective equipment for the next run. The wallet always retains the owned levels. */
@@ -92,7 +94,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
 export type ScreenId = 'garage' | 'menu' | 'flight' | 'paused' | 'crashed' | 'settings';
 
 /** Known causes get dedicated text; any other string shows a generic message. */
-export type CrashCause = 'terrain' | 'water' | 'fuel' | 'bounds' | (string & {});
+export type CrashCause = 'terrain' | 'water' | 'fuel' | 'bounds' | 'defence' | (string & {});
 
 export interface UiStateView {
   readonly screen: ReadonlySignal<ScreenId>;

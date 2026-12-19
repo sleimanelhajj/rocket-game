@@ -18,6 +18,7 @@ import { roadGeometry, roadMaterial, roadTexture } from './road-surface';
 import { addCityGardens } from './city-gardens';
 import { loadModel } from './packed-model';
 import { walkerPose, type StreetImpact } from './city-walkers';
+import { isPortalBuild } from '@/config/distribution';
 import type { FocusPoint } from './types';
 
 export function districtFrame(aspect: number, portrait: boolean) {
@@ -177,8 +178,8 @@ function buildDistrict(
       });
     }
   }
-  const people = batch(near, 'Pedestrian', site.walkers.length);
-  people.frustumCulled = false;
+  const people = isPortalBuild() ? null : batch(near, 'Pedestrian', site.walkers.length);
+  if (people) people.frustumCulled = false;
   function update(
     focus: FocusPoint,
     distance: number,
@@ -191,6 +192,7 @@ function buildDistrict(
     far.visible = !near.visible;
     if (near.visible) for (const select of facades) select(focus, blast?.reach ?? 0);
     if (!blast) ruins.update(damage, completed);
+    if (!people) return;
     people.visible = distance < 720;
     if (!people.visible) return;
     site.walkers.forEach((path, i) => {

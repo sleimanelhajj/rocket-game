@@ -35,7 +35,7 @@ it('isolates the entire wallet and undo history while keeping progress on reload
   expect((await load('b')).career.value.best).toBe(50);
 });
 
-it('shares progress across Basic and Full upgrades and scopes both mirror metadata keys', async () => {
+it('uses the same portal key across builds and keeps Basic progress separate from account data', async () => {
   vi.stubEnv('VITE_CRAZYGAMES', 'basic');
   const first = await load('a');
   first.begin();
@@ -43,21 +43,23 @@ it('shares progress across Basic and Full upgrades and scopes both mirror metada
   first.finish();
   expect((await load('b')).career.value.best).toBe(125);
   vi.stubEnv('VITE_CRAZYGAMES', 'full');
-  expect((await load('c')).career.value.best).toBe(125);
+  vi.resetModules();
+  vi.stubEnv('CAREER_RELEASE', 'c');
   const raw = JSON.stringify({ version: 4, vehicle: 0, levels: {}, cash: 25, best: 250 });
   const other = raw.replace('"cash":25', '"cash":50');
   localStorage.setItem(key + ':crazygames', other);
   localStorage.setItem(key + ':a:saved-at', '9999999');
   const data = { getItem: vi.fn(() => raw), setItem: vi.fn() };
   vi.stubGlobal('CrazyGames', { SDK: { init() {}, environment: 'local', game: {}, data } });
-  const { connectPortal, savePortalCareer } = await import('./portal');
+  const { connectPortal, loadPortalCareer, savePortalCareer } = await import('./portal');
   const portal = await connectPortal();
   expect(data.getItem).toHaveBeenCalledWith(key + ':crazygames');
-  expect(localStorage.getItem(key + ':crazygames')).toBe(raw);
+  expect(loadPortalCareer()).toBe(raw);
+  expect(localStorage.getItem(key + ':crazygames')).toBe(other);
   expect(localStorage.getItem(key + ':crazygames:before-cloud')).toBe(other);
   savePortalCareer(raw);
   expect(data.setItem).toHaveBeenCalledWith(key + ':crazygames', expect.any(String));
-  expect(localStorage.getItem(key + ':crazygames:saved-at')).toBeTruthy();
+  expect(localStorage.getItem(key + ':crazygames:saved-at')).toBeNull();
   portal.dispose();
 });
 

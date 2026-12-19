@@ -1,6 +1,5 @@
 /** Creative flights outside career. See docs/specs/play-modes.md. */
 import { useState } from 'preact/hooks';
-import type { ComponentChildren } from 'preact';
 import { VEHICLES } from '@/config/career';
 import {
   NEAR_ROW_M,
@@ -130,8 +129,7 @@ export function PlayModePanel({
   units,
   actions,
   results,
-  impact,
-}: Props & { actions: UiActions; results: boolean; impact: ComponentChildren }) {
+}: Props & { actions: UiActions; results: boolean }) {
   const [clear, confirm] = useState(false);
   const [building, build] = useState(false);
   const vehicle = view.career.value.vehicle;
@@ -149,7 +147,6 @@ export function PlayModePanel({
         if (results && e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
       }}
     >
-      <div class="garage__stage">{impact}</div>
       <section class="garage__sheet mode-sheet">
         <div class="garage__content">
           <header>

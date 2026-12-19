@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { connectPortal, savePortalCareer } from './portal';
+import { connectPortal, loadPortalCareer, savePortalCareer } from './portal';
 
 const key = 'missile-launcher:career:v1';
 const career = JSON.stringify({ version: 3, vehicle: 1, levels: {}, best: 2, cash: 20 });
@@ -92,18 +92,18 @@ it('restores a valid cloud save and retries an interrupted write', async () => {
   const api = sdk();
   api.data.getItem.mockReturnValue(career);
   const p = await connectPortal();
-  expect(localStorage.getItem(key)).toBe(career);
+  expect(loadPortalCareer()).toBe(career);
+  expect(localStorage.getItem(key)).toBeNull();
   api.data.setItem.mockImplementationOnce(() => {
     throw Error();
   });
   const updated = career.replace('"version":3', '"version":4').replace('"cash":20', '"cash":50');
-  localStorage.setItem(key, updated);
+  expect(() => savePortalCareer(updated)).toThrow();
+  expect(loadPortalCareer()).toBe(career);
   savePortalCareer(updated);
-  p.dispose();
-  const next = await connectPortal();
-  expect(localStorage.getItem(key)).toBe(updated);
+  expect(loadPortalCareer()).toBe(updated);
   expect(api.data.setItem).toHaveBeenCalledTimes(2);
-  next.dispose();
+  p.dispose();
 });
 
 it('restores input on a missing ad callback and ignores stale callbacks', async () => {

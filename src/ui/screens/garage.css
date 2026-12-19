@@ -681,6 +681,7 @@ button.garage__description:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--color-text-muted);
 }
 .garage__offers .ui-btn {
+  width: 100%;
   font-size: 11px;
   letter-spacing: 0;
   padding-inline: 8px;

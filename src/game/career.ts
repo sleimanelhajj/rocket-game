@@ -14,9 +14,10 @@ import {
   type Track,
 } from '@/config/career';
 import { NO_DAMAGE, NO_STRIKES, type TreeStrike, type DamageMap } from '@/sim/world/building-damage';
-import { savePortalCareer } from './portal';
-import { MAP_REVISION, STORAGE_KEY, VERSION, hasProgress, readCampaign, type Backup } from './campaign-save';
+import { loadPortalCareer, savePortalCareer } from './portal';
+import { MAP_REVISION, VERSION, hasProgress, readCampaign, type Backup } from './campaign-save';
 import { TARGETS, targetUnlocked } from '@/config/target-course';
+import { RING_REWARD } from '@/sim/sky-rings';
 
 export type RewardKind = 'distance' | 'upgrade';
 export interface CareerStore {
@@ -27,6 +28,7 @@ export interface CareerStore {
   readonly rewardBonus: ReadonlySignal<number>;
   readonly distanceDelta: ReadonlySignal<number | null>;
   readonly targetBonus: ReadonlySignal<number>;
+  readonly ringBonus: ReadonlySignal<number>;
   readonly damage: ReadonlySignal<DamageMap>;
   readonly treeStrikes: ReadonlySignal<readonly TreeStrike[]>;
   readonly completedIds: ReadonlySignal<readonly number[]>;
@@ -37,6 +39,7 @@ export interface CareerStore {
   undoReset(): boolean;
   begin(): void;
   advance(metres: number): void;
+  collectRing(): void;
   finish(completed?: { targetId?: number; damage?: DamageMap; treeStrikes?: readonly TreeStrike[] }): void;
   buyNuclear(): boolean;
   buyVehicle(): boolean;
@@ -54,6 +57,7 @@ export function createCareerStore(): CareerStore {
   let lastDistance: number | undefined;
   let upgraded = false;
   const targetBonus = signal(0);
+  const ringBonus = signal(0);
   const completedIds = signal<readonly number[]>([]);
   const damage = signal<DamageMap>(NO_DAMAGE);
   const treeStrikes = signal(NO_STRIKES);
@@ -69,7 +73,7 @@ export function createCareerStore(): CareerStore {
   );
   let running = false;
   try {
-    const data = readCampaign(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
+    const data = readCampaign(JSON.parse(loadPortalCareer() ?? 'null'));
     career.value = data.career;
     completedIds.value = data.completedIds;
     damage.value = data.damage;
@@ -94,7 +98,6 @@ export function createCareerStore(): CareerStore {
           : undefined,
       };
       const serialized = JSON.stringify(saveData);
-      localStorage.setItem(STORAGE_KEY, serialized);
       savePortalCareer(serialized);
       persistent.value = true;
     } catch {
@@ -106,6 +109,7 @@ export function createCareerStore(): CareerStore {
     distance.value = 0;
     earned.value = 0;
     targetBonus.value = 0;
+    ringBonus.value = 0;
     distanceDelta.value = null;
     rewardAvailable.value = false;
     rewardBonus.value = 0;
@@ -126,7 +130,7 @@ export function createCareerStore(): CareerStore {
     const previous = distance.peek();
     if (!Number.isSafeInteger(reached) || reached <= previous) return;
     const current = career.peek();
-    const total = payout(reached, current);
+    const total = payout(reached, current) + ringBonus.peek();
     const cash = current.cash + (total - earned.peek());
     if (!Number.isSafeInteger(cash)) return;
     batch(() => {
@@ -135,6 +139,18 @@ export function createCareerStore(): CareerStore {
       if (cash !== current.cash || reached > current.best) {
         career.value = { ...current, cash, best: Math.max(reached, current.best) };
       }
+    });
+  }
+
+  function collectRing() {
+    if (!running) return;
+    const current = career.peek();
+    const cash = current.cash + RING_REWARD;
+    if (!Number.isSafeInteger(cash)) return;
+    batch(() => {
+      ringBonus.value += RING_REWARD;
+      earned.value += RING_REWARD;
+      career.value = { ...current, cash };
     });
   }
 
@@ -209,7 +225,7 @@ export function createCareerStore(): CareerStore {
       if (!advanced) return false;
     }
     // Use the settled amount even when the player bought Income after this flight.
-    const distancePay = earned.peek() - targetBonus.peek();
+    const distancePay = earned.peek() - targetBonus.peek() - ringBonus.peek();
     const amount = kind === 'distance' ? Math.floor(1.5 * distancePay) : kind === 'upgrade' ? distancePay : 0;
     if (
       (amount <= 0 && kind !== 'upgrade') ||
@@ -284,6 +300,7 @@ export function createCareerStore(): CareerStore {
     distanceDelta,
     rewardAvailable,
     targetBonus,
+    ringBonus,
     completedIds,
     damage,
     treeStrikes,
@@ -292,6 +309,7 @@ export function createCareerStore(): CareerStore {
     canUndoReset,
     begin,
     advance,
+    collectRing,
     finish,
     buyNuclear,
     buyVehicle,

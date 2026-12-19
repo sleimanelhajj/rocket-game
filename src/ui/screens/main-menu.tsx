@@ -1,6 +1,7 @@
 /** Main menu. Spec: docs/specs/screens.md §2.5 */
 import { Button, IconPlay, IconSettings, Screen, Stack } from '@/ui/components';
 import type { SettingsView } from '@/ui/app-shell/types';
+import { isPortalBuild } from '@/config/distribution';
 import { SteeringChoice } from './steering-choice';
 import './screens.css';
 
@@ -26,7 +27,13 @@ export function MainMenu({ onSandbox, onSettings, onDistance, firstPlay, setting
           {firstPlay && settings && (
             <SteeringChoice settings={settings.settings.value} onChange={settings.update} />
           )}
-          <Button size="lg" icon={<IconPlay />} onClick={firstPlay ?? onDistance} autoFocus fullWidth>
+          <Button
+            size="lg"
+            icon={<IconPlay />}
+            onClick={firstPlay ?? onDistance}
+            autoFocus={!isPortalBuild()}
+            fullWidth
+          >
             {firstPlay ? 'Play' : 'Distance Run'}
           </Button>
           <Button
