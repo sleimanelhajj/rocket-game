@@ -32,7 +32,7 @@ Award game currency for exploring farther from the starting point. Let players s
    original clears 1–10. Preserve v3 vehicles, balances, other levels and all valid clears.
    Multiply each valid v3 impact level (0–5) by eight exactly once. Apply the same migration to undo records.
    Record optional [building damage](building-damage.md) with each v4 wallet and its undo snapshot.
-   Drone Campaign unlocks with Sandbox after Voss (ID 30). A [private playtest link](campaign-chooser.md) permits only drone access before victory. Keep the optional `desert` profile in the same v4 wallet
+   Sandbox requires Voss (ID 30). [Drone Campaign](campaign-chooser.md) is open on standalone and requires Voss on CrazyGames. Keep the optional `desert` profile in the same v4 wallet
    and reset backup. Reset clears both chapters. Undo restores both across reloads.
 6. On explicit garage or results confirmation, reset vehicle, cash, upgrades, tree strikes, building damage and all completed targets together.
    Keep the best distance and preferences. Clear the last run counters,
@@ -203,7 +203,7 @@ Multi-tab merging. Reject conflicting Full writes and preserve the existing SDK 
 
 ## Changelog
 
-- Support drone-only saves, reset and undo before Voss for authorized standalone playtests.
+- Support drone-only saves, reset and undo before Voss on all standalone builds.
 
 - Replaced the separate demo wallet with a second profile in the shared career store.
 

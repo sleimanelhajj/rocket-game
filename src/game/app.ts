@@ -40,7 +40,6 @@ import { createRunAudio } from './run-audio';
 import { createFortress } from '@/render/environment/fortress';
 import { createFinaleView } from '@/render/environment/finale';
 import { createArcSession } from './arc-session';
-import { dronePreview } from './campaign-access';
 import { createChapterLoader } from './chapter-loader';
 import type { MissileView } from '@/render/missile/missile-view';
 import { createFixedStepLoop } from '@/core';
@@ -113,7 +112,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   DefaultLoadingManager.setURLModifier(assetUrl);
   // --- state stores
-  const previewReady = dronePreview();
   const portalReady = connectPortal();
   const suggested = suggestQualityTier({
     coarsePointer: window.matchMedia('(pointer: coarse)').matches,
@@ -280,7 +278,6 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     presentation,
     portal.rewarded,
     portal.rewardReady,
-    await previewReady,
   );
   const districts = citySites(course);
   const sandbox = createSandboxView(ctx.scene, course);

@@ -1,6 +1,6 @@
 # Tactical Missile Launcher — Documentation (Source of Truth)
 
-> **Distance Run** unlocks **Drone Campaign** and Sandbox after Voss. The original workshop, optional practice, island course,
+> Standalone offers both campaigns immediately. CrazyGames unlocks drones after Voss. Victory unlocks Sandbox everywhere. The original workshop, optional practice, island course,
 > career and replay support five rockets and six drones with Blender exteriors and fictional arcade handling. See the [stage record](stages/stage-01-flight-sandbox.md) and [exterior research](research/campaign-exteriors.md).
 
 [Highland environment, streaming and asset register](highland-environment.md) covers Phase 2 artwork, licenses, build steps and review captures.
@@ -40,7 +40,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Highlands campaign and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
 | [Drone departures, turn response and airstrip](specs/drone-departures.md) | verified locally | 2 | `src/{config/drone-airframes,sim/arc-run,render/environment/drone-runway,game/app}.ts`, `assets-src/blender/build_drone_runway.py` |
 | [Metric chase framing](specs/drone-framing.md) | verified locally | 2 | `src/render/camera/{drone-framing,flight-views}.ts` |
-| [Campaign chooser](specs/campaign-chooser.md) | verified locally | 1–2 | `src/game/{campaign-access,career,campaign-save}.ts`, `src/ui/screens/main-menu.tsx` |
+| [Campaign chooser](specs/campaign-chooser.md) | verified locally | 1–2 | `src/game/{arc-session,career,campaign-save}.ts`, `src/ui/screens/main-menu.tsx` |
 | [Drone Campaign](specs/desert-front.md) | verified locally | 2 | `src/game/{app,chapter-loader,player-input}.ts`, `src/game/drone-range.test.ts` |
 | [Fleet and vehicle prices](specs/drone-catalog.md) | tested | 2 | `src/config/{career,finale,target-course,progression}.ts` |
 | [Campaign switching](specs/drone-session.md) | tested | 2 | `src/game/{arc-session,career,campaign-save}.ts` |

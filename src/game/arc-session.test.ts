@@ -28,9 +28,10 @@ function unlockedSession(course: Parameters<typeof createArcSession>[0] = world)
   return { session, ui };
 }
 
-it('allows preview entry on a fresh profile without granting Sandbox or changing rockets', () => {
+it('opens drones on a fresh standalone visit without granting Sandbox or changing rockets', () => {
   const ui = createUiStateStore();
-  const session = createArcSession(world, ui, undefined, undefined, undefined, undefined, true);
+  const session = createArcSession(world, ui);
+  expect(session.view.droneUnlocked?.value).toBe(true);
   expect(session.enterDrones()).toBe(true);
   expect(session.run.drone).toBe(true);
   expect(session.view.sandboxUnlocked?.value).toBe(false);
@@ -41,12 +42,21 @@ it('allows preview entry on a fresh profile without granting Sandbox or changing
   session.dispose();
 });
 
-it('requires Voss and the menu to enter the second campaign', () => {
+it.each(['basic', 'full'])('requires Voss on the %s portal even with standalone review data', (mode) => {
+  vi.stubEnv('VITE_CRAZYGAMES', mode);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  localStorage.setItem('missile-launcher:drone-preview', '1');
   const ui = createUiStateStore();
   const locked = createArcSession(world, ui);
+  expect(locked.view.droneUnlocked?.value).toBe(false);
   expect(locked.enterDrones()).toBe(false);
   expect(ui.screen.value).toBe('menu');
   locked.dispose();
+});
+
+it('requires the menu to enter the second campaign', () => {
   const { session } = unlockedSession();
   const run = session.run;
   expect(session.enterDrones()).toBe(false);

@@ -39,7 +39,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 3. The game reacts to `runId` changes (start/reset a run) and to `screen` (`flight` = sim running; anything else = sim paused).
 4. **AppShell** renders the HUD whenever screen ∈ {flight, paused} (and settings opened from pause),
    plus the screen overlay for non-flight screens. Distance Run results replace the HUD (§9). It imports theme CSS once.
-5. **MainMenu** shows [numbered campaigns](campaign-chooser.md) from first visit. Play · Rockets starts the film, then Distance Run opens the workshop on returning visits. Drone Campaign shows Defeat Voss until victory or a valid standalone preview. Show progress against the 23 missions. Keep Sandbox and the Chapter 1 victory shortcut tied to a real win. Retain Fly again, Watch replay and MQ-9 release controls.
+5. **MainMenu** shows [numbered campaigns](campaign-chooser.md) from first visit. Play · Rockets starts the film, then Distance Run opens the workshop on returning visits. Drone Campaign is playable immediately on standalone. CrazyGames shows Defeat Voss until victory. Show progress against the 23 missions. Keep Sandbox and the Chapter 1 victory shortcut tied to a real win. Retain Fly again, Watch replay and MQ-9 release controls.
 6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
    Esc / close → resume.
 7. **Garage** shows results after impact, with Retry, Workshop, Main menu and replay when recorded.
@@ -209,7 +209,7 @@ Owner files include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `s
 
 ## Changelog
 
-- Added the two campaign choices before the opening. The standalone preview leaves the rocket film pending.
+- Added the two campaign choices before the opening. Choosing drones first leaves the rocket film pending.
 
 - 2026-12-20 — Added Drone Campaign to the returning menu and real victory result. Opening and practice remain separate.
 
