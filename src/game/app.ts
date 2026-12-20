@@ -40,6 +40,7 @@ import { createRunAudio } from './run-audio';
 import { createFortress } from '@/render/environment/fortress';
 import { createFinaleView } from '@/render/environment/finale';
 import { createArcSession } from './arc-session';
+import { dronePreview } from './campaign-access';
 import { createChapterLoader } from './chapter-loader';
 import type { MissileView } from '@/render/missile/missile-view';
 import { createFixedStepLoop } from '@/core';
@@ -112,6 +113,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   DefaultLoadingManager.setURLModifier(assetUrl);
   // --- state stores
+  const previewReady = dronePreview();
   const portalReady = connectPortal();
   const suggested = suggestQualityTier({
     coarsePointer: window.matchMedia('(pointer: coarse)').matches,
@@ -278,6 +280,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     presentation,
     portal.rewarded,
     portal.rewardReady,
+    await previewReady,
   );
   const districts = citySites(course);
   const sandbox = createSandboxView(ctx.scene, course);
@@ -377,7 +380,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   }>(root, uiLayer);
   const unmountUi = mountAppShell(uiLayer, {
     onDesert() {
-      if (!distance.view.sandboxUnlocked?.peek() || ui.screen.peek() !== 'menu') return;
+      if (!distance.view.droneUnlocked?.peek() || ui.screen.peek() !== 'menu' || watching || tour) return;
       if (chapter.active) {
         distance.enterDrones();
         return;
@@ -426,7 +429,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     actions: {
       ...ui,
       play: () => {
-        if (firstPlay.peek()) void showOpening();
+        if (firstPlay.peek() && ui.screen.peek() === 'menu') void showOpening();
         else ui.play();
       },
     },
@@ -1100,8 +1103,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
 
   await waitForPad(undefined);
   stopGate();
-  uiLayer.hidden = false;
-  uiLayer.inert = watching;
+  uiLayer.hidden = chapter.pending;
+  uiLayer.inert = watching || chapter.pending;
   portal.loadingDone();
   ready.value = true;
   padPrepared();

@@ -55,9 +55,10 @@ export function createArcSession(
   presentation = createFlightPresentation(),
   rewarded?: () => Promise<boolean>,
   rewardReady?: ReadonlySignal<boolean>,
+  dronePreview = false,
 ) {
   const reviewTools = !isPortalBuild();
-  const wallet = createCareerStore();
+  const wallet = createCareerStore(reviewTools && dronePreview);
   const preview = signal<{ track: Track | 'vehicle' | null }>({ track: null });
   let adPending = false;
   const history = createFlightHistory();

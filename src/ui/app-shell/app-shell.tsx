@@ -101,7 +101,7 @@ export function AppShell({
       )}
       {screen === 'menu' && (
         <MainMenu
-          onDesert={career.sandboxUnlocked?.value ? onDesert : undefined}
+          onDesert={career.droneUnlocked?.value ? onDesert : undefined}
           droneCompleted={career.droneCompleted?.value}
           settings={settings}
           firstPlay={firstPlay?.value ? actions.play : undefined}

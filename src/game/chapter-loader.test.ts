@@ -11,8 +11,10 @@ it('cancels a pending entry without leaving input disabled or reviving a stale s
   };
   const loader = createChapterLoader(root, menu);
   const loading = loader.open(() => late.promise);
+  expect(loader.pending).toBe(true);
   expect(menu.inert).toBe(true);
   root.querySelector('button')!.click();
+  expect(loader.pending).toBe(false);
   expect(menu.inert).toBe(false);
   const dispose = vi.fn();
   resolve({ dispose });
@@ -47,6 +49,7 @@ it('reuses the shared UI layer after loading and enters only once', async () => 
   const dispose = vi.fn(),
     enter = vi.fn();
   await loader.open(async () => ({ dispose }), enter);
+  expect(loader.pending).toBe(false);
   expect(enter).toHaveBeenCalledOnce();
   expect(menu.hidden).toBe(false);
   expect(menu.inert).toBe(false);

@@ -168,8 +168,8 @@ it('offers the workshop, locked chapter, locked sandbox and settings from the ma
   const { ui, session, pointerDown } = setup();
   onTestFinished(session.dispose);
   expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-    'Distance Run',
-    'Drone CampaignDefeat Voss',
+    '01Distance Run',
+    '02Drone CampaignDefeat Voss',
     'SandboxWin career to unlock',
     'Settings',
   ]);

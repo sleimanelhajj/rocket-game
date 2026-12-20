@@ -49,6 +49,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     targets: [] as CourseTarget[],
     mode: signal<'sandbox' | null>(null),
     sandboxUnlocked: signal(false),
+    droneUnlocked: signal(false),
     drone: signal(false),
     droneCompleted: signal(0),
     payloadReleased: signal(false),
@@ -140,12 +141,27 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
 }
 
 describe('Distance Run', () => {
+  it('offers both campaigns before the opening, with independent preview and Sandbox gates', () => {
+    const { actions, view, openDesert } = setup('menu', signal(true));
+    const drones = () => button(/Drone Campaign/) as HTMLButtonElement;
+    expect(button(/Play.*Rockets/)).toBeTruthy();
+    expect(drones().disabled).toBe(true);
+    act(() => {
+      view.droneUnlocked.value = true;
+    });
+    fireEvent.click(drones());
+    expect(openDesert).toHaveBeenCalledOnce();
+    expect(actions.play).not.toHaveBeenCalled();
+    expect((button(/Sandbox/) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('keeps Drone Campaign locked until the Voss victory, independently of Sandbox', () => {
     const { view, openDesert } = setup('menu');
     const chapter = () => screen.getByRole('button', { name: /Drone Campaign/ }) as HTMLButtonElement;
     expect(chapter().disabled).toBe(true);
     act(() => {
       view.sandboxUnlocked.value = true;
+      view.droneUnlocked.value = true;
     });
     act(() => {
       view.droneCompleted.value = 7;
@@ -166,7 +182,7 @@ describe('Distance Run', () => {
     expect(settings.update).toHaveBeenCalledWith({ steering: 'wasd' });
     expect(actions.play).not.toHaveBeenCalled();
     expect((button(/Sandbox/) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(button(/^Play$/));
+    fireEvent.click(button(/Play.*Rockets/));
     expect(actions.play).toHaveBeenCalledOnce();
     expect(view.openGarage).not.toHaveBeenCalled();
     act(() => {

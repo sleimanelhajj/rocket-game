@@ -28,6 +28,19 @@ function unlockedSession(course: Parameters<typeof createArcSession>[0] = world)
   return { session, ui };
 }
 
+it('allows preview entry on a fresh profile without granting Sandbox or changing rockets', () => {
+  const ui = createUiStateStore();
+  const session = createArcSession(world, ui, undefined, undefined, undefined, undefined, true);
+  expect(session.enterDrones()).toBe(true);
+  expect(session.run.drone).toBe(true);
+  expect(session.view.sandboxUnlocked?.value).toBe(false);
+  ui.pause();
+  ui.toMenu();
+  expect(session.view.drone?.value).toBe(false);
+  expect(session.enterDrones()).toBe(true);
+  session.dispose();
+});
+
 it('requires Voss and the menu to enter the second campaign', () => {
   const ui = createUiStateStore();
   const locked = createArcSession(world, ui);

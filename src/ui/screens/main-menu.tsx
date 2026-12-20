@@ -1,5 +1,5 @@
 /** Main menu. Spec: docs/specs/screens.md §2.5 */
-import { Button, IconPlay, IconSettings, Screen, Stack } from '@/ui/components';
+import { Button, IconSettings, Screen, Stack } from '@/ui/components';
 import type { SettingsView } from '@/ui/app-shell/types';
 import { isPortalBuild } from '@/config/distribution';
 import { TARGETS } from '@/config/target-course';
@@ -38,37 +38,41 @@ export function MainMenu({
           {firstPlay && settings && (
             <SteeringChoice settings={settings.settings.value} onChange={settings.update} />
           )}
-          <Button
-            size="lg"
-            icon={<IconPlay />}
-            onClick={firstPlay ?? onDistance}
-            autoFocus={!isPortalBuild()}
-            fullWidth
-          >
-            {firstPlay ? 'Play' : 'Distance Run'}
-          </Button>
-          {!firstPlay && (
-            <Button size="lg" variant="secondary" fullWidth disabled={!onDesert} onClick={onDesert}>
-              <svg
-                class="ui-icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path d="M12 2 2 19l10-4 10 4Z M12 7v8" />
-              </svg>
-              Drone Campaign
-              <small class="sandbox-lock">
-                {onDesert
-                  ? droneCompleted
-                    ? droneCompleted + ' / ' + TARGETS.length
-                    : 'Chapter 2'
-                  : 'Defeat Voss'}
-              </small>
+          <div class="campaign-choices" role="group" aria-label="Choose campaign">
+            <Button
+              size="lg"
+              icon={
+                <span class="campaign-number" aria-hidden="true">
+                  01
+                </span>
+              }
+              onClick={firstPlay ?? onDistance}
+              autoFocus={!isPortalBuild()}
+              fullWidth
+            >
+              {firstPlay ? 'Play · Rockets' : 'Distance Run'}
             </Button>
-          )}
+            <Button
+              size="lg"
+              variant="secondary"
+              fullWidth
+              disabled={!onDesert}
+              onClick={onDesert}
+              icon={
+                <span class="campaign-number" aria-hidden="true">
+                  02
+                </span>
+              }
+            >
+              Drone Campaign
+              {!onDesert && <small class="sandbox-lock">Defeat Voss</small>}
+              {onDesert && !!droneCompleted && (
+                <small class="sandbox-lock">
+                  {droneCompleted} / {TARGETS.length}
+                </small>
+              )}
+            </Button>
+          </div>
           <Button
             size="lg"
             variant="secondary"

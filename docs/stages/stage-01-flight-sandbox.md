@@ -2,10 +2,11 @@
 
 Status implemented locally, portal and player trials pending.
 
-Distance Run opens the game. Standalone practice uses reversible settings. Defeating Voss unlocks the Sandbox city editor and Drone Campaign on the same 23-mission island. The file name is historical.
+The [campaign chooser](../specs/campaign-chooser.md) offers rockets and drones from the first menu. Defeat Voss to unlock Drone Campaign and Sandbox on the same 23-mission island. Standalone private testing opens drones independently.
 
 | Area | Current spec | Owner files |
 |---|---|---|
+| Campaign chooser | [Access and progress](../specs/campaign-chooser.md) | src/game/{campaign-access,career,campaign-save}.ts, src/ui/screens/main-menu.tsx |
 | First flight, film and fleet | [Campaign](../specs/campaign-flight.md) | src/game/{app,intro,arc-session}.ts, src/render/missile/fleet.ts, assets-src/blender/build_campaign.py |
 | Desktop steering selection | [Controls](../specs/controls.md), [settings](../specs/settings.md) | src/game/player-input.ts, src/game/settings/, src/ui/screens/ |
 | Arcade steering and camera | [Run](../specs/arc-run.md), [camera](../specs/camera.md) | src/sim/arc-run.ts, src/game/player-input.ts, src/render/camera/ |

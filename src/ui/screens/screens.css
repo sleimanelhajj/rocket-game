@@ -43,6 +43,27 @@
   width: 100%;
   margin-bottom: var(--space-2);
 }
+.campaign-choices {
+  display: grid;
+  width: 100%;
+  gap: var(--space-2);
+}
+.island-menu .campaign-choices .ui-btn {
+  padding-inline: 16px;
+  text-align: left;
+}
+.campaign-number {
+  font: 800 15px var(--font-mono);
+  padding-right: 10px;
+  border-right: 1px solid currentColor;
+}
+.campaign-choices .ui-btn--secondary:enabled .campaign-number {
+  color: var(--color-accent);
+}
+.campaign-choices .sandbox-lock {
+  display: inline-block;
+  white-space: nowrap;
+}
 .island-menu .ui-segmented .ui-label {
   color: var(--color-text);
   font-weight: 700;

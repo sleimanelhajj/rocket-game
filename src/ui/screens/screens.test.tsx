@@ -17,7 +17,7 @@ describe('MainMenu', () => {
     });
     const play = vi.fn();
     render(<MainMenu firstPlay={play} onDistance={vi.fn()} onSettings={vi.fn()} />);
-    const button = screen.getByRole('button', { name: 'Play' });
+    const button = screen.getByRole('button', { name: /Play.*Rockets/ });
     expect(button.hasAttribute('autofocus')).toBe(mode === 'standalone');
     fireEvent.click(button);
     expect(play).toHaveBeenCalledOnce();

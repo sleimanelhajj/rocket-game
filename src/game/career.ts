@@ -18,6 +18,7 @@ import { loadPortalCareer, savePortalCareer } from './portal';
 import {
   MAP_REVISION,
   VERSION,
+  chapterHasProgress,
   hasProgress,
   readCampaign,
   sandboxUnlocked,
@@ -41,6 +42,7 @@ export interface CareerStore {
   readonly treeStrikes: ReadonlySignal<readonly TreeStrike[]>;
   readonly completedIds: ReadonlySignal<readonly number[]>;
   readonly sandboxUnlocked: ReadonlySignal<boolean>;
+  readonly droneUnlocked: ReadonlySignal<boolean>;
   readonly drone: ReadonlySignal<boolean>;
   readonly droneCompleted: ReadonlySignal<number>;
   switchChapter(drone: boolean): boolean;
@@ -59,7 +61,7 @@ export interface CareerStore {
   buy(t: Track): boolean;
 }
 
-export function createCareerStore(): CareerStore {
+export function createCareerStore(dronePreview = false): CareerStore {
   const career = signal<Career>(DEFAULT_CAREER);
   const distance = signal(0);
   const earned = signal(0);
@@ -76,6 +78,7 @@ export function createCareerStore(): CareerStore {
   const unlocked = computed(() =>
     sandboxUnlocked(drone.value ? inactive.value.completedIds : completedIds.value),
   );
+  const droneUnlocked = computed(() => dronePreview || unlocked.value);
   const droneCompleted = computed(
     () => (drone.value ? completedIds.value : inactive.value.completedIds).length,
   );
@@ -88,13 +91,14 @@ export function createCareerStore(): CareerStore {
     () =>
       !canUndoReset.value &&
       (drone.value ||
+        (dronePreview && chapterHasProgress(inactive.value)) ||
         treeStrikes.value.length > 0 ||
         damage.value.size > 0 ||
         hasProgress(career.value, completedIds.value)),
   );
   let running = false;
   try {
-    const data = readCampaign(JSON.parse(loadPortalCareer() ?? 'null'));
+    const data = readCampaign(JSON.parse(loadPortalCareer() ?? 'null'), dronePreview);
     career.value = data.career;
     completedIds.value = data.completedIds;
     inactive.value = data.desert;
@@ -134,7 +138,7 @@ export function createCareerStore(): CareerStore {
   }
 
   function switchChapter(next: boolean) {
-    if (running || (next && !unlocked.peek())) return false;
+    if (running || (next && !droneUnlocked.peek())) return false;
     if (next !== drone.peek()) activate(inactive.peek(), activeChapter());
     return true;
   }
@@ -152,7 +156,9 @@ export function createCareerStore(): CareerStore {
     return {
       ...serializeChapter(island),
       desert:
-        sandboxUnlocked(island.completedIds) || desert.career.best ? serializeChapter(desert) : undefined,
+        dronePreview || sandboxUnlocked(island.completedIds) || desert.career.best
+          ? serializeChapter(desert)
+          : undefined,
     };
   }
 
@@ -366,6 +372,7 @@ export function createCareerStore(): CareerStore {
     ringBonus,
     completedIds,
     sandboxUnlocked: unlocked,
+    droneUnlocked,
     drone,
     droneCompleted,
     switchChapter,

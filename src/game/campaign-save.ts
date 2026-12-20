@@ -57,9 +57,8 @@ function importDemo(data: Record<string, unknown>): Career {
   return { drone: true, vehicle, cash: whole(data.cash), best: 0, levels };
 }
 
-function readDesert(raw: unknown, ids: readonly number[], revision: unknown): Chapter {
+function readDesert(raw: unknown, unlocked: boolean, revision: unknown): Chapter {
   const data = fields(raw);
-  const unlocked = sandboxUnlocked(ids);
   if (!unlocked || data.drone !== true) {
     const best = data.drone === true ? whole(data.best) : 0;
     const career = unlocked ? importDemo(data) : { ...DEFAULT_CAREER, drone: true, best };
@@ -396,12 +395,20 @@ function readScars(data: Record<string, unknown>, revision: unknown) {
   return { damage: moved, treeStrikes: strikes };
 }
 
-export function readCampaign(value: unknown) {
+export function chapterHasProgress(chapter: Chapter) {
+  return (
+    chapter.damage.size > 0 ||
+    chapter.treeStrikes.length > 0 ||
+    hasProgress(chapter.career, chapter.completedIds)
+  );
+}
+
+export function readCampaign(value: unknown, dronePreview = false) {
   const data = fields(value);
   const career = readCareer(data, data.version);
   const { damage, treeStrikes } = readScars(data, data.mapRevision);
   const completedIds = readCompleted(data.completedIds, data.version, data.mapRevision);
-  const desert = readDesert(data.desert, completedIds, data.mapRevision);
+  const desert = readDesert(data.desert, dronePreview || sandboxUnlocked(completedIds), data.mapRevision);
   let backup: Backup | undefined;
   if (data.beforeReset) {
     const raw = fields(data.beforeReset);
@@ -410,13 +417,15 @@ export function readCampaign(value: unknown) {
     const saved = readCareer(raw, data.version);
     const ids = readCompleted(raw.completedIds, data.version, data.mapRevision);
     const { damage: savedDamage, treeStrikes: savedTrees } = readScars(raw, data.mapRevision);
+    const savedIds = oldFormat ? completedIds : ids;
+    const savedDesert = readDesert(raw.desert, dronePreview || sandboxUnlocked(savedIds), data.mapRevision);
     if (
       !treeStrikes.length &&
       !damage.size &&
+      !chapterHasProgress(desert) &&
       !hasProgress(career, oldFormat ? [] : completedIds) &&
-      (savedTrees.length || savedDamage.size || hasProgress(saved, ids))
+      (savedTrees.length || savedDamage.size || hasProgress(saved, ids) || chapterHasProgress(savedDesert))
     ) {
-      const savedIds = oldFormat ? completedIds : ids;
       backup = {
         island: {
           career: { ...saved, best: career.best },
@@ -424,7 +433,7 @@ export function readCampaign(value: unknown) {
           treeStrikes: savedTrees,
           completedIds: savedIds,
         },
-        desert: readDesert(raw.desert, savedIds, data.mapRevision),
+        desert: savedDesert,
       };
     }
   }

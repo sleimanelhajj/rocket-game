@@ -42,6 +42,7 @@ export interface CareerView extends Pick<PresentationView, 'replayAvailable' | '
   readonly protecting?: ReadonlySignal<boolean>;
   readonly mode?: ReadonlySignal<PlayMode>;
   readonly sandboxUnlocked?: ReadonlySignal<boolean>;
+  readonly droneUnlocked?: ReadonlySignal<boolean>;
   readonly drone?: ReadonlySignal<boolean>;
   readonly droneCompleted?: ReadonlySignal<number>;
   readonly payloadReleased?: ReadonlySignal<boolean>;

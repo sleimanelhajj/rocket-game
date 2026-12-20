@@ -11,6 +11,9 @@ export function createChapterLoader<T extends { dispose(): void }>(root: HTMLEle
     menu.hidden = false;
   }
   return {
+    get pending() {
+      return !!panel;
+    },
     get active() {
       return active;
     },

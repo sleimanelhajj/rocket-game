@@ -11,6 +11,28 @@ const next = (ids: readonly number[]) => TARGETS.find((t) => !ids.includes(t.id)
 
 afterEach(() => localStorage.clear());
 
+it('retains preview-only progress and undo without awarding a rocket win', () => {
+  let store = createCareerStore(true);
+  expect(store.switchChapter(true)).toBe(true);
+  store.begin();
+  store.finish({ targetId: 41 });
+  const balance = store.career.value.cash;
+  expect(balance).toBeGreaterThan(0);
+  expect(createCareerStore().switchChapter(true)).toBe(false);
+  store = createCareerStore(true);
+  expect(store.sandboxUnlocked.value).toBe(false);
+  expect(store.completedIds.value).toEqual([]);
+  expect(store.career.value.cash).toBe(0);
+  expect(store.droneCompleted.value).toBe(1);
+  expect(store.resetProgress()).toBe(true);
+  store = createCareerStore(true);
+  expect(store.droneCompleted.value).toBe(0);
+  expect(store.undoReset()).toBe(true);
+  expect(store.switchChapter(true)).toBe(true);
+  expect(store.career.value.cash).toBe(balance);
+  expect(store.completedIds.value).toEqual([41]);
+});
+
 it('keeps each chapter’s wallet, clears and damage through switches, reload and undo', () => {
   expect(createCareerStore().switchChapter(true)).toBe(false);
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...old, completedIds: oldCourse }));

@@ -39,7 +39,7 @@ show “All targets cleared” when empty and keep the last hit in the flight su
 3. The game reacts to `runId` changes (start/reset a run) and to `screen` (`flight` = sim running; anything else = sim paused).
 4. **AppShell** renders the HUD whenever screen ∈ {flight, paused} (and settings opened from pause),
    plus the screen overlay for non-flight screens. Distance Run results replace the HUD (§9). It imports theme CSS once.
-5. **MainMenu** displays Tactical Missile Launcher as the heading, `DISTANCE RUN` (primary, lg, autofocus) and `SETTINGS` (secondary). Show Sandbox from the first menu and unlock the builder on career victory. After the opening show [Drone Campaign](desert-front.md) and its lock. Only a saved win over Voss opens it from the menu or Chapter 1 victory shortcut. Show Chapter 2 progress against the same 23 missions. Open the shared launch pad and use the same workshop for both fleets. Retain Fly again and Watch replay. During MQ-9 flight show “Left click to release” on desktop or a Release button on touch until the payload drops.
+5. **MainMenu** shows [numbered campaigns](campaign-chooser.md) from first visit. Play · Rockets starts the film, then Distance Run opens the workshop on returning visits. Drone Campaign shows Defeat Voss until victory or a valid standalone preview. Show progress against the 23 missions. Keep Sandbox and the Chapter 1 victory shortcut tied to a real win. Retain Fly again, Watch replay and MQ-9 release controls.
 6. **PauseMenu**: a `Modal` titled `PAUSED` — `RESUME` (primary, autofocus), `RESTART`, `SETTINGS`, `MAIN MENU` (ghost).
    Esc / close → resume.
 7. **Garage** shows results after impact, with Retry, Workshop, Main menu and replay when recorded.
@@ -208,6 +208,8 @@ Fit the longest rocket name on one line at 568 × 320. When the vehicle card alr
 Owner files include `src/ui/screens/garage.tsx`, `src/ui/screens/garage.css`, `src/ui/screens/payload.tsx`, `src/ui/screens/garage-purchases.test.tsx` and `src/ui/screens/flight-guidance{,.test}.ts`.
 
 ## Changelog
+
+- Added the two campaign choices before the opening. The standalone preview leaves the rocket film pending.
 
 - 2026-12-20 — Added Drone Campaign to the returning menu and real victory result. Opening and practice remain separate.
 
