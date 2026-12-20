@@ -1,11 +1,13 @@
 /** Cached source routing and performance controls. Spec: docs/specs/run-audio.md */
 import type { Camera } from 'three';
+import { droneAirframe } from '@/config/drone-airframes';
 import { createApproachSound } from './approach-sound';
 import { renderSounds, ROLL, type Samples } from './run-audio-buffers';
 import { mixBus, outdoorMix, stage, type Point } from './run-audio-stage';
 const ENGINE = { rumbleHz: 110, bass: 1.35, hiss: 0.35, lowHz: 350, highHz: 1850, smoothS: 0.04 };
 
 const AIR = { lowHz: 480, highHz: 2260, gain: 0.26, fullMps: 340, smoothS: 0.08 };
+const MOTOR_PITCH = [1.08, 1.16, 0.83, 1.04, 0.94, 0.86];
 /** Split one loop into a low rumble and brighter air noise, with one shared power envelope. */
 function engineVoice(ctx: AudioContext, source: AudioBufferSourceNode, output: AudioNode) {
   const power = ctx.createGain();
@@ -48,6 +50,11 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
   let victoryBoom: AudioBufferSourceNode | undefined;
   const playing = new Set<AudioBufferSourceNode>();
   let voice: ReturnType<typeof engineVoice> | undefined;
+  let motor: AudioBufferSourceNode | undefined;
+  const motorGain = ctx.createGain();
+  motorGain.gain.value = 0;
+  motorGain.connect(scene.flight.input);
+  let lastPower = 0;
   const rollGain = ctx.createGain();
   rollGain.connect(scene.flight.input);
   let roll: AudioBufferSourceNode | undefined;
@@ -69,7 +76,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     if (echo) source.loopStart = 2.35;
-    source.loop = echo || buffer === sounds.noise || buffer === sounds.roll;
+    source.loop = echo || buffer === sounds.noise || buffer === sounds.roll || destination === motorGain;
     source.playbackRate.value = rate;
     if (destination) source.connect(destination);
     else voice = engineVoice(ctx, source, scene.flight.input);
@@ -83,7 +90,21 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     return source;
   }
 
-  function engine(throttle: number) {
+  function engine(throttle: number, drone?: number, ageS = 0) {
+    if (drone !== undefined || motor) {
+      const index = drone ?? 0;
+      const { rollSeconds, rotationSeconds } = droneAirframe(index);
+      const spool = Math.min(1, ageS / Math.max(0.4, rollSeconds + rotationSeconds));
+      const power = throttle * (0.14 + 0.86 * spool);
+      if (power === lastPower) return;
+      lastPower = power;
+      const pitch = (MOTOR_PITCH[index] ?? 1) * (0.46 + 0.54 * power);
+      const family = index === 0 ? 0 : index <= 2 ? 1 : 2;
+      motor ??= start(sounds.motors[family]!, motorGain, pitch);
+      motor.playbackRate.setTargetAtTime(pitch, ctx.currentTime, 0.075);
+      motorGain.gain.setTargetAtTime(power, ctx.currentTime, 0.04);
+      return;
+    }
     if (!voice && throttle > 0) start(sounds.noise);
     voice?.(throttle);
     const level = Math.max(0, 2 * throttle - 1) ** 2;
@@ -117,10 +138,11 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
       node.disconnect();
     }
     if (!keepVictory) victoryBoom = undefined;
-    voice = roll = undefined;
+    voice = roll = motor = undefined;
+    lastPower = 0;
     moving = false;
     pace = rollLevel = 0;
-    for (const param of [rush.gain, rollGain.gain]) {
+    for (const param of [rush.gain, rollGain.gain, motorGain.gain]) {
       param.cancelScheduledValues?.(ctx.currentTime);
       param.value = 0;
     }
@@ -168,6 +190,7 @@ export function createMixer(ctx: AudioContext, samples?: Samples) {
     },
     propBurst: (masonry: boolean) => start(sounds.debris, scene.contact.input, masonry ? 0.79 : 1),
     crossing: () => start(sounds.crossing, scene.flight.input),
+    defence: (phase: 'scan' | 'evaded') => start(sounds[phase], effects),
     collapse: (rate: number) => start(sounds.collapse, scene.contact.input, rate),
     replayWater: (rate: number) => start(sounds.water, effects, rate),
     endFilm() {

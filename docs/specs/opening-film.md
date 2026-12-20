@@ -12,7 +12,7 @@ Show Play and a Mouse or WASD selection on desktop when the film is due. The ope
 
 ## Story and art
 
-A 14-second widescreen dispatch at 24 fps. Open with the Voss portrait, then cut directly to the threat to the launch site. Omit the island ownership line and its caption. Show fictional Marshal Voss on a broadcast screen in his occupied capital. Have Voss address the pilot directly, daring them to destroy his radar, buildings and command centers before declaring “You won’t stop me!” Play the in-game impact sound on the first flash at frame 132. Establish that the last launch site is threatened, show the installed radar and ground targets and the player's rocket, then reveal the distant fortified base. Use Blender-authored scenery, original artwork, moving three-dimensional cameras, animated lights and atmospheric effects. Burn in legible captions aligned to [the narration](broadcast-audio.md) for muted playback. Make the film available separately in MP4. Kokoro is used offline. Short [objective films](ground-campaign.md) share this player.
+A 14-second widescreen dispatch at 24 fps. Open with the Voss portrait, then cut directly to the threat to the launch site. Omit the island ownership line and its caption. Show fictional Marshal Voss on a broadcast screen in his occupied capital. After the radar explodes, have Voss tell the pilot “Destroy my buildings, I don’t care!” Then have him declare “You won’t stop me!” Play the in-game impact sound on the first flash at frame 132. Establish that the last launch site is threatened, show the installed radar and ground targets and the player's rocket, then reveal the distant fortified base. Use Blender-authored scenery, original artwork, moving three-dimensional cameras, animated lights and atmospheric effects. Burn in legible captions aligned to [the narration](broadcast-audio.md) for muted playback. Make the film available separately in MP4. Kokoro is used offline. Short [objective films](ground-campaign.md) share this player.
 
 ## Render and playback
 
@@ -21,6 +21,8 @@ Use the local [audio workflow](broadcast-audio.md) to prepare the score. Build `
 The 30-second watchdog restarts on playback progress. End and explicit skip set the v6 marker for this release. A new commit gets a fresh opening followed by the [return to the pad](opening-route.md). Codec or connection errors allow another attempt. When speech playback is blocked, retry muted with captions. The workshop and menu stay inert during playback.
 
 ## Changelog
+
+- 2026-12-20 — Replaced the two middle captions and Voss’s spoken taunt. Rendered the WebM and MP4, decoded all 336 WebM frames and checked all four captions and the flash at frame 132.
 
 - 2026-12-19 — Made Play available during renderer warmup. The flyover waits for both the film and the ready pad. Checked a full opening and an immediate skip in Chrome.
 

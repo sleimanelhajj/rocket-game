@@ -15,7 +15,15 @@ import {
 } from '@/config/career';
 import { NO_DAMAGE, NO_STRIKES, type TreeStrike, type DamageMap } from '@/sim/world/building-damage';
 import { loadPortalCareer, savePortalCareer } from './portal';
-import { MAP_REVISION, VERSION, hasProgress, readCampaign, type Backup } from './campaign-save';
+import {
+  MAP_REVISION,
+  VERSION,
+  hasProgress,
+  readCampaign,
+  sandboxUnlocked,
+  type Backup,
+  type Chapter,
+} from './campaign-save';
 import { TARGETS, targetUnlocked } from '@/config/target-course';
 import { RING_REWARD } from '@/sim/sky-rings';
 
@@ -32,6 +40,10 @@ export interface CareerStore {
   readonly damage: ReadonlySignal<DamageMap>;
   readonly treeStrikes: ReadonlySignal<readonly TreeStrike[]>;
   readonly completedIds: ReadonlySignal<readonly number[]>;
+  readonly sandboxUnlocked: ReadonlySignal<boolean>;
+  readonly drone: ReadonlySignal<boolean>;
+  readonly droneCompleted: ReadonlySignal<number>;
+  switchChapter(drone: boolean): boolean;
   readonly persistent: ReadonlySignal<boolean>;
   readonly canReset: ReadonlySignal<boolean>;
   readonly canUndoReset: ReadonlySignal<boolean>;
@@ -59,6 +71,14 @@ export function createCareerStore(): CareerStore {
   const targetBonus = signal(0);
   const ringBonus = signal(0);
   const completedIds = signal<readonly number[]>([]);
+  const drone = computed(() => !!career.value.drone);
+  const inactive = signal<Chapter>(freshChapter(true));
+  const unlocked = computed(() =>
+    sandboxUnlocked(drone.value ? inactive.value.completedIds : completedIds.value),
+  );
+  const droneCompleted = computed(
+    () => (drone.value ? completedIds.value : inactive.value.completedIds).length,
+  );
   const damage = signal<DamageMap>(NO_DAMAGE);
   const treeStrikes = signal(NO_STRIKES);
   const persistent = signal(true);
@@ -67,7 +87,8 @@ export function createCareerStore(): CareerStore {
   const canReset = computed(
     () =>
       !canUndoReset.value &&
-      (treeStrikes.value.length > 0 ||
+      (drone.value ||
+        treeStrikes.value.length > 0 ||
         damage.value.size > 0 ||
         hasProgress(career.value, completedIds.value)),
   );
@@ -76,11 +97,63 @@ export function createCareerStore(): CareerStore {
     const data = readCampaign(JSON.parse(loadPortalCareer() ?? 'null'));
     career.value = data.career;
     completedIds.value = data.completedIds;
+    inactive.value = data.desert;
     damage.value = data.damage;
     treeStrikes.value = data.treeStrikes;
     backup.value = data.backup;
   } catch (error) {
     if (!(error instanceof SyntaxError)) persistent.value = false;
+  }
+
+  function activeChapter(): Chapter {
+    return {
+      career: career.peek(),
+      completedIds: completedIds.peek(),
+      damage: damage.peek(),
+      treeStrikes: treeStrikes.peek(),
+    };
+  }
+
+  function chapters(): Backup {
+    return drone.peek()
+      ? { island: inactive.peek(), desert: activeChapter() }
+      : { island: activeChapter(), desert: inactive.peek() };
+  }
+
+  function activate(active: Chapter, other: Chapter) {
+    batch(() => {
+      inactive.value = other;
+      career.value = active.career;
+      completedIds.value = active.completedIds;
+      damage.value = active.damage;
+      treeStrikes.value = active.treeStrikes;
+      lastDistance = undefined;
+      upgraded = false;
+      clearResult();
+    });
+  }
+
+  function switchChapter(next: boolean) {
+    if (running || (next && !unlocked.peek())) return false;
+    if (next !== drone.peek()) activate(inactive.peek(), activeChapter());
+    return true;
+  }
+
+  function serializeChapter(chapter: Chapter) {
+    return {
+      ...chapter.career,
+      completedIds: chapter.completedIds.length ? chapter.completedIds : undefined,
+      damage: chapter.damage.size ? [...chapter.damage] : undefined,
+      treeStrikes: chapter.treeStrikes.length ? chapter.treeStrikes : undefined,
+    };
+  }
+
+  function serialize({ island, desert }: Backup) {
+    return {
+      ...serializeChapter(island),
+      desert:
+        sandboxUnlocked(island.completedIds) || desert.career.best ? serializeChapter(desert) : undefined,
+    };
   }
 
   function save() {
@@ -89,13 +162,8 @@ export function createCareerStore(): CareerStore {
       const saveData = {
         version: VERSION,
         mapRevision: MAP_REVISION,
-        ...career.peek(),
-        completedIds: completedIds.peek().length ? completedIds.peek() : undefined,
-        damage: damage.peek().size ? [...damage.peek()] : undefined,
-        treeStrikes: treeStrikes.peek().length ? treeStrikes.peek() : undefined,
-        beforeReset: before
-          ? { ...before, damage: before.damage?.size ? [...before.damage] : undefined }
-          : undefined,
+        ...serialize(chapters()),
+        beforeReset: before ? serialize(before) : undefined,
       };
       const serialized = JSON.stringify(saveData);
       savePortalCareer(serialized);
@@ -255,23 +323,22 @@ export function createCareerStore(): CareerStore {
     save();
     return true;
   }
+
+  function freshChapter(isDrone: boolean, best = 0): Chapter {
+    return {
+      career: { ...DEFAULT_CAREER, best, ...(isDrone ? { drone: true } : {}) },
+      completedIds: [],
+      damage: NO_DAMAGE,
+      treeStrikes: NO_STRIKES,
+    };
+  }
+
   function resetProgress(): boolean {
-    const current = career.peek();
     if (running || !canReset.peek()) return false;
+    const saved = chapters();
     batch(() => {
-      lastDistance = undefined;
-      upgraded = false;
-      backup.value = {
-        ...current,
-        completedIds: completedIds.peek(),
-        damage: damage.peek(),
-        treeStrikes: treeStrikes.peek(),
-      };
-      treeStrikes.value = NO_STRIKES;
-      damage.value = NO_DAMAGE;
-      completedIds.value = [];
-      career.value = { ...DEFAULT_CAREER, best: current.best };
-      clearResult();
+      backup.value = saved;
+      activate(freshChapter(false, saved.island.career.best), freshChapter(true, saved.desert.career.best));
     });
     save();
     return true;
@@ -281,11 +348,7 @@ export function createCareerStore(): CareerStore {
     const saved = backup.peek();
     if (running || !saved) return false;
     batch(() => {
-      const { completedIds: ids, damage: before, treeStrikes: trees, ...profile } = saved;
-      treeStrikes.value = trees ?? NO_STRIKES;
-      damage.value = before ?? NO_DAMAGE;
-      career.value = profile;
-      completedIds.value = ids;
+      activate(saved.island, saved.desert);
       backup.value = undefined;
     });
     save();
@@ -302,6 +365,10 @@ export function createCareerStore(): CareerStore {
     targetBonus,
     ringBonus,
     completedIds,
+    sandboxUnlocked: unlocked,
+    drone,
+    droneCompleted,
+    switchChapter,
     damage,
     treeStrikes,
     persistent,

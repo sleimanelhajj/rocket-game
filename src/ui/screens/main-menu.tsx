@@ -2,10 +2,13 @@
 import { Button, IconPlay, IconSettings, Screen, Stack } from '@/ui/components';
 import type { SettingsView } from '@/ui/app-shell/types';
 import { isPortalBuild } from '@/config/distribution';
+import { TARGETS } from '@/config/target-course';
 import { SteeringChoice } from './steering-choice';
 import './screens.css';
 
 export interface MainMenuProps {
+  readonly onDesert?: () => void;
+  readonly droneCompleted?: number;
   readonly settings?: SettingsView;
   readonly firstPlay?: () => void;
   readonly onSandbox?: () => void;
@@ -13,7 +16,15 @@ export interface MainMenuProps {
   readonly onSettings: () => void;
 }
 
-export function MainMenu({ onSandbox, onSettings, onDistance, firstPlay, settings }: MainMenuProps) {
+export function MainMenu({
+  onDesert,
+  droneCompleted,
+  onSandbox,
+  onSettings,
+  onDistance,
+  firstPlay,
+  settings,
+}: MainMenuProps) {
   return (
     <Screen title="Main menu" backdrop="none" class="island-menu">
       <Stack gap="xl" align="center">
@@ -36,6 +47,28 @@ export function MainMenu({ onSandbox, onSettings, onDistance, firstPlay, setting
           >
             {firstPlay ? 'Play' : 'Distance Run'}
           </Button>
+          {!firstPlay && (
+            <Button size="lg" variant="secondary" fullWidth disabled={!onDesert} onClick={onDesert}>
+              <svg
+                class="ui-icon"
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M12 2 2 19l10-4 10 4Z M12 7v8" />
+              </svg>
+              Drone Campaign
+              <small class="sandbox-lock">
+                {onDesert
+                  ? droneCompleted
+                    ? droneCompleted + ' / ' + TARGETS.length
+                    : 'Chapter 2'
+                  : 'Defeat Voss'}
+              </small>
+            </Button>
+          )}
           <Button
             size="lg"
             variant="secondary"

@@ -26,6 +26,36 @@ it('keeps good preferences, discards invalid ones and works with storage disable
   vi.restoreAllMocks();
 });
 
+it('replays the MQ-9 release between pose samples and clears it for the next flight', () => {
+  const v = createFlightPresentation();
+  const released = {
+    approach: 0,
+    defence: 'idle' as const,
+    progress: 0,
+    evadedProgress: 0,
+    payloadReleased: true,
+  };
+  v.record(frame(0), 0, false);
+  v.record(frame(1), 0.01, false, false, 0, undefined, undefined, 0, released);
+  v.record(frame(5), 0.04, true, false, 0, undefined, undefined, 3, released);
+  expect(v.count).toBe(2);
+  v.startReplay();
+  v.seek(0.01);
+  expect(v.advance(0)?.payloadReleased).toBe(true);
+  v.seek(0.035);
+  expect(v.advance(0)?.payloadAgeS).toBeCloseTo(0.025);
+  v.seek(0.009);
+  expect(v.advance(0)?.payloadReleased).toBe(false);
+  v.seek(1);
+  expect(v.advance(0)?.payloadReleased).toBe(true);
+  v.reset();
+  v.record(frame(0), 0, false);
+  v.record(frame(5), 0.05, true);
+  v.startReplay();
+  v.seek(0.05);
+  expect(v.advance(0)?.payloadReleased).toBe(false);
+});
+
 it('chooses a steady replay when the in-game motion preference is enabled', () => {
   const view = createFlightPresentation(() => true);
   view.record(frame(0), 0, false);

@@ -20,6 +20,7 @@ it('previews even after completion, toggles off and restores the view on exit', 
   const view = {
     selected: signal(0),
     targets: [],
+    career: signal({ vehicle: 0 }),
     cityNames: CIVIC_CENTRES.map((c) => c.name),
     previewCity,
   } as unknown as CareerView;

@@ -14,6 +14,7 @@ export class MouseSource implements InputSource {
   private aim = { x: 0, y: 0 };
   private stick = { x: 0, y: 0 };
   private rollSeconds = 0;
+  private padRelease?: { x: number; y: number };
   get steering() {
     return Math.max(Math.abs(this.stick.x), Math.abs(this.stick.y)) >= 0.0001;
   }
@@ -25,7 +26,13 @@ export class MouseSource implements InputSource {
     canvas.addEventListener('contextmenu', this.blockMenu);
     if (options.wheelRoll) canvas.addEventListener('wheel', this.wheel, { passive: false });
     window.addEventListener('blur', this.reset);
+    window.addEventListener('pointerup', this.rememberRelease, true);
   }
+  // Launch is a HUD click. Its release happens outside the canvas, before the launch tick.
+  private readonly rememberRelease = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button === 0 && this.options.onPad())
+      this.padRelease = { x: e.clientX, y: e.clientY };
+  };
   private readonly blockMenu = (event: Event) => event.preventDefault();
   private readonly wheel = (event: WheelEvent) => {
     if (this.options.onPad() || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -50,6 +57,10 @@ export class MouseSource implements InputSource {
       return;
     }
     if (this.options.steer === false || this.options.onPad()) return;
+    if (this.padRelease) {
+      if (Math.hypot(e.clientX - this.padRelease.x, e.clientY - this.padRelease.y) <= 4) return;
+      this.padRelease = undefined;
+    }
     this.aim = mouseAim(e.clientX, e.clientY, this.canvas.getBoundingClientRect(), this.options.sensitivity);
   };
   read(dt: number): DeviceFrame {
@@ -73,5 +84,6 @@ export class MouseSource implements InputSource {
     this.canvas.removeEventListener('contextmenu', this.blockMenu);
     this.canvas.removeEventListener('wheel', this.wheel);
     window.removeEventListener('blur', this.reset);
+    window.removeEventListener('pointerup', this.rememberRelease, true);
   }
 }

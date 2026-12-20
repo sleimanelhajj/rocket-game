@@ -5,6 +5,8 @@ import {
   PRICES,
   TRACKS,
   VEHICLES,
+  vehiclesFor,
+  trackCap,
   type Career,
   type Track,
 } from '@/config/career';
@@ -23,10 +25,52 @@ import { COURSE_PAD_Z, TARGETS } from '@/config/target-course';
 import { HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 
 import { releaseKey } from './release-key';
-
 export const STORAGE_KEY = releaseKey('missile-launcher:career:v1');
 export const VERSION = 4;
 export const MAP_REVISION = 6;
+
+export function sandboxUnlocked(ids: readonly number[]) {
+  return ids.includes(30);
+}
+
+// The demo used three missions per drone and parked the newest upgrades
+// while an older drone was selected. Its map IDs have no island equivalents.
+function importDemo(data: Record<string, unknown>): Career {
+  const fleet = vehiclesFor({ drone: true });
+  const requested = whole(data.owned, fleet.length - 1);
+  const ids = data.completedIds;
+  let clears = 0;
+  if (Array.isArray(ids)) {
+    while (clears < requested * 3 && ids[clears] === clears) clears++;
+  }
+  const vehicle = Math.floor(clears / 3);
+  const saved = fields(whole(data.vehicle, vehicle) === vehicle ? data.levels : data.parked);
+  const levels = { ...DEFAULT_CAREER.levels };
+  const previous = { ...DEFAULT_CAREER, drone: true, vehicle: vehicle - 1 };
+  if (vehicle > 0) {
+    for (const track of TRACKS) levels[track] = trackCap(previous, track);
+  }
+  levels.propulsion += whole(saved.speed, 3);
+  levels.controls += whole(saved.control, 3);
+  levels.warhead += whole(saved.warhead, 3);
+  levels.income += whole(saved.income, 3);
+  return { drone: true, vehicle, cash: whole(data.cash), best: 0, levels };
+}
+
+function readDesert(raw: unknown, ids: readonly number[], revision: unknown): Chapter {
+  const data = fields(raw);
+  const unlocked = sandboxUnlocked(ids);
+  if (!unlocked || data.drone !== true) {
+    const best = data.drone === true ? whole(data.best) : 0;
+    const career = unlocked ? importDemo(data) : { ...DEFAULT_CAREER, drone: true, best };
+    return { career, completedIds: [], ...readScars({}, revision) };
+  }
+  return {
+    career: readCareer(data, VERSION, true),
+    completedIds: readCompleted(data.completedIds, VERSION, revision),
+    ...readScars(data, revision),
+  };
+}
 
 export function supportsVehicles(version: unknown) {
   return version === 3 || version === VERSION;
@@ -51,9 +95,10 @@ export function whole(value: unknown, limit = Number.MAX_SAFE_INTEGER): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= limit ? value : 0;
 }
 
-function readCareer(data: Record<string, unknown>, version: unknown): Career {
+function readCareer(data: Record<string, unknown>, version: unknown, drone = false): Career {
+  const fleet = vehiclesFor({ drone });
   const legacy = version === undefined || version === 1;
-  const vehicle = supportsVehicles(version) ? whole(data.vehicle, VEHICLES.length - 1) : 0;
+  const vehicle = supportsVehicles(version) ? whole(data.vehicle, fleet.length - 1) : 0;
   const saved = fields(data.levels);
   const levels = { ...DEFAULT_CAREER.levels };
   for (const t of TRACKS) {
@@ -66,9 +111,10 @@ function readCareer(data: Record<string, unknown>, version: unknown): Career {
   const owned =
     version === VERSION &&
     data.nuclearOwned === true &&
-    vehicle === VEHICLES.length - 1 &&
-    levels.warhead === VEHICLES[vehicle]!.cap;
+    vehicle === fleet.length - 1 &&
+    levels.warhead === fleet[vehicle]!.cap;
   return {
+    ...(drone ? { drone } : {}),
     vehicle,
     cash: whole(data.cash),
     best: whole(data.best),
@@ -101,11 +147,13 @@ export function hasProgress(profile: Career, ids: readonly number[]): boolean {
   );
 }
 
-export type Backup = Career & {
+export type Chapter = {
+  career: Career;
   completedIds: readonly number[];
-  damage?: DamageMap;
-  treeStrikes?: readonly TreeStrike[];
+  damage: DamageMap;
+  treeStrikes: readonly TreeStrike[];
 };
+export type Backup = { island: Chapter; desert: Chapter };
 
 // Original 200 km island. Campaign districts are keyed by permanent course ID.
 const cityOrigins = new Map([
@@ -353,6 +401,7 @@ export function readCampaign(value: unknown) {
   const career = readCareer(data, data.version);
   const { damage, treeStrikes } = readScars(data, data.mapRevision);
   const completedIds = readCompleted(data.completedIds, data.version, data.mapRevision);
+  const desert = readDesert(data.desert, completedIds, data.mapRevision);
   let backup: Backup | undefined;
   if (data.beforeReset) {
     const raw = fields(data.beforeReset);
@@ -367,14 +416,17 @@ export function readCampaign(value: unknown) {
       !hasProgress(career, oldFormat ? [] : completedIds) &&
       (savedTrees.length || savedDamage.size || hasProgress(saved, ids))
     ) {
+      const savedIds = oldFormat ? completedIds : ids;
       backup = {
-        ...saved,
-        damage: savedDamage,
-        treeStrikes: savedTrees,
-        best: career.best,
-        completedIds: oldFormat ? completedIds : ids,
+        island: {
+          career: { ...saved, best: career.best },
+          damage: savedDamage,
+          treeStrikes: savedTrees,
+          completedIds: savedIds,
+        },
+        desert: readDesert(raw.desert, savedIds, data.mapRevision),
       };
     }
   }
-  return { career, completedIds, damage, treeStrikes, backup };
+  return { career, completedIds, desert, damage, treeStrikes, backup };
 }

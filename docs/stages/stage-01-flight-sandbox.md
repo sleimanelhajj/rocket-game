@@ -2,7 +2,7 @@
 
 Status implemented locally, portal and player trials pending.
 
-Distance Run is the playable campaign. Standalone practice uses reversible settings. Winning unlocks the Sandbox city editor on the home screen. The file name is historical.
+Distance Run opens the game. Standalone practice uses reversible settings. Defeating Voss unlocks the Sandbox city editor and Drone Campaign on the same 23-mission island. The file name is historical.
 
 | Area | Current spec | Owner files |
 |---|---|---|
@@ -13,6 +13,7 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 | Eleven cities along the 12 km course | [Layout](../specs/city-sites.md), [view](../specs/city-view.md), [Blender art](../specs/city-art.md), [parks](../specs/city-gardens.md) | src/config/city-sites.ts, src/render/environment/city-*.ts |
 | Terrain refresh and shader warmup | [Frame stalls](../specs/loading-stalls.md) | src/render/environment/terrain-surface.ts, src/render/effects/warm-scene.ts |
 | 23 objectives, workshop, migration and rewards | [Career](../specs/career.md), [course](../specs/target-course.md), [screens](../specs/screens.md) | src/config/{career,target-course}.ts, src/game/{career,campaign-save}.ts, src/ui/screens/garage.tsx |
+| Drone Campaign | [Chapter](../specs/desert-front.md), [fleet](../specs/drone-catalog.md), [camera](../specs/desert-chase.md), [workshop](../specs/drone-workshop.md), [session](../specs/drone-session.md), [replay](../specs/drone-replay.md), [sound](../specs/drone-sound.md), [save](../specs/drone-portal.md) | src/game/{app,arc-session,career,player-input}.ts, src/sim/arc-run.ts, src/render/missile/drone-fleet.ts, src/ui/screens/garage.tsx, assets-src/blender/build_desert_*.py |
 | Runway, two hangars and three aircraft | [Maintenance](../specs/maintenance-bay.md), [films](../specs/airfield-films.md) | assets-src/blender/course_maintenance.py, assets-src/broadcast/airfield.js, src/config/{airfield,mission-media}.ts, src/render/environment/airfield-view.ts |
 | Landmark destruction and camera | [Sequences](../specs/signature-collapse.md), [damage](../specs/building-damage.md) | src/render/environment/{signature-collapse,headquarters-lights}.ts, src/render/camera/signature-impact.ts |
 | Regions and flight guidance | [Campaign playability](../specs/campaign-playability.md) | src/config/campaign-regions.ts, src/game/{arc-session,player-input}.ts, src/ui/screens/flight-guidance.ts |
@@ -36,6 +37,16 @@ Distance Run is the playable campaign. Standalone practice uses reversible setti
 Run Vitest, tsc --noEmit, ESLint and vite build. Serve the production output via vite preview. In a fresh browser, press Play, skip or complete the briefing, fly, buy Fuel, retry and inspect the wave. Check return play with a saved career. For the optional portal, use Basic before approval and test Full in the platform preview after approval. See [asset register](../../assets/CREDITS.md).
 
 ## Changelog
+
+### 2026-12-20 · Aircraft departures
+
+The [FPV, rail and runway starts](../specs/drone-departures.md) share the campaign island. The quad rises vertically, the delta uses a short boost and the remaining aircraft roll and retract their wheels. Each banks and sheds speed on turns. The [camera](../specs/drone-framing.md) fits the models at metric scale. Verified all starts in Chrome, including a touch-emulated Reaper release. Verified gear, bank, campaign switching and the original rocket start.
+
+### 2026-12-20 · Campaign polish and Drone Campaign
+
+The launch camera now centers the side offset over 0.65 s. A small mouse guard prevents accidental post-click steering. Seven island missions use earlier warnings, a timed evasion cue and damage-aware input. See [pacing](../specs/campaign-pacing.md) for the observed retry clusters. Voss has a [new opening line](../specs/broadcast-audio.md) with the same ending. Portal builds start with an [uncrewed truck](../specs/scout.md).
+
+Defeating Voss unlocks [Drone Campaign](../specs/desert-front.md). Chapter 2 uses the same island, missions, camera, controls, workshop, destruction and replay as Distance Run. Six metric Blender aircraft have individual speed, turn and endurance settings. The Reaper can release its payload once by click or tap. Verified launch, purchases, replay, chapter switching and six capped range checks. [Basic archive](../specs/release-review.md) verification is local. Submission remains on hold pending permissions.
 
 ### 2026-12-19 · Release performance and media
 

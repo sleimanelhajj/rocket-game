@@ -75,6 +75,7 @@ export interface IslandEnvironment {
   update(focus: FocusPoint, camera?: PerspectiveCamera): void;
   /** Switch between native island grids while reusing the scene and assets. */
   setWorld(world: IslandWorld): void;
+  setRunway(active: boolean): void;
   setCraters(strikes: readonly TreeStrike[]): void;
   setQuality(graphics: GraphicsQualitySettings): void;
   dispose(): void;
@@ -303,6 +304,10 @@ export function createIslandEnvironment(
   return {
     root,
     sun: lighting.sun,
+    setRunway(active) {
+      pad.visible = !active;
+      groundCover.setRunway(active);
+    },
     updateSky(time, skyWeather, deltaSeconds) {
       const state = weather.advance(time, skyWeather, deltaSeconds, current);
       probe.update(state);
@@ -358,7 +363,7 @@ export function createIslandEnvironment(
       // VegetationView has refreshed the camera matrices, even with planting off.
       range.visible = !!sky && (!camera || rangeInView(camera));
       pebbles.update(focus, current, vegModels);
-      verge.update(activeWorld, focus, current.vegetation !== 'off', camera);
+      verge.update(activeWorld, focus, current.vegetation !== 'off', camera, !pad.visible);
     },
     setCraters(strikes) {
       if (history === strikes) return;

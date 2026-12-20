@@ -173,8 +173,8 @@ export function inspectVehicle(
   seconds: number,
   reduced: boolean,
   portrait: boolean,
+  L = lengthOf(vehicle),
 ) {
-  const L = lengthOf(vehicle);
   const t = reduced ? 0 : Math.min(seconds, 1.3);
   const pulse = Math.sin((Math.PI * t) / 1.3);
   const near =

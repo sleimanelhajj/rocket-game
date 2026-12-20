@@ -1,5 +1,6 @@
 /** Spec: hud.md §8. Isolate per-frame updates from the garage and flight readouts. */
 import { angleHint, safeBands } from '@/ui/screens/flight-guidance';
+import { droneAirframe } from '@/config/drone-airframes';
 import { isDefended } from '@/sim/base-defence';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { HudView } from './types';
@@ -44,8 +45,37 @@ export function RunReadout({ view, units }: { view: CareerView; units: UnitSyste
 function touchScreen() {
   return window.matchMedia?.('(pointer: coarse)').matches;
 }
-export function FlightHint({ hud, view, settings }: { hud: HudView; view: CareerView; settings: Settings }) {
-  if (hud.phase.value === 'crashed') return null;
+interface FlightHintProps {
+  hud: HudView;
+  view: CareerView;
+  settings: Settings;
+}
+
+export function FlightHint({ hud, view, settings }: FlightHintProps) {
+  if (hud.phase.value === 'crashed' || hud.phase.value === 'prelaunch') return null;
+  const career = view.career.value;
+  const ready =
+    career.drone && career.vehicle === 2 && view.canReleasePayload?.value && !view.payloadReleased?.value;
+  return (
+    <>
+      {ready &&
+        (touchScreen() ? (
+          <Button
+            class="hud__interactive"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => view.releasePayload?.()}
+          >
+            Release
+          </Button>
+        ) : (
+          <small class="hud__coach">Left click to release</small>
+        ))}
+      <SteeringHint hud={hud} view={view} settings={settings} />
+    </>
+  );
+}
+
+function SteeringHint({ hud, view, settings }: FlightHintProps) {
   const phase = view.defence?.value;
   if (phase === 'scan' || phase === 'incoming' || phase === 'hit') return null;
   if (view.interception?.value)
@@ -54,10 +84,11 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
         Interceptor inbound!
       </small>
     );
-  if (phase === 'clear' || phase === 'evaded')
+  if (phase === 'evaded') return null;
+  if (phase === 'clear')
     return (
       <small role="status" class="hud__coach">
-        {phase === 'clear' ? 'Scan clear' : 'Defence evaded'}
+        Scan clear
       </small>
     );
   if (hud.phase.value === 'damaged' || hud.fuelFraction.value <= 0) return null;
@@ -83,21 +114,38 @@ export function FlightHint({ hud, view, settings }: { hud: HudView; view: Career
 }
 export function DefenceAlert({ view, units }: { view: CareerView; units: UnitSystem }) {
   const phase = view.defence?.value;
+  if (phase === 'evaded' && !view.interception?.value)
+    return (
+      <div class="hud__defence hud__defence--evaded" role="status">
+        <strong>
+          <b aria-hidden="true">✓ </b>Missile evaded
+        </strong>
+      </div>
+    );
   if (phase !== 'scan' && phase !== 'incoming') return null;
   return (
     <div class={`hud__defence hud__defence--${phase}`} role="alert">
-      <strong>{phase === 'incoming' ? 'Incoming!' : 'Scanning'}</strong>
+      <strong>{phase === 'incoming' ? 'Incoming!' : 'Missile scan'}</strong>
       <span>{phase === 'incoming' ? 'Steer hard · Hold one direction' : safeBands(units)}</span>
     </div>
   );
 }
+const departureHints = {
+  pad: 'Lift off vertically, then tip forward',
+  rail: 'Set the rail angle, then launch',
+  runway: 'Take off from the runway, then climb',
+};
+
 export function LaunchPanel({ view, units }: { view: CareerView; units: UnitSystem }) {
   const defended = isDefended(view.targets[view.selected.value]?.id);
+  const career = view.career.value;
+  const departure = career.drone ? droneAirframe(career.vehicle).departure : undefined;
+  const hint = departure ? departureHints[departure] : angleHint(view);
   return (
     <section class="hud__launch" aria-label="Launch controls" onPointerDown={(e) => e.stopPropagation()}>
-      <small class="hud__coach">{defended ? 'Defence · ' + safeBands(units) : angleHint(view)}</small>
+      <small class="hud__coach">{defended ? 'Defence · ' + safeBands(units) : hint}</small>
       <Slider
-        label="Launch angle"
+        label={departure === 'pad' || departure === 'runway' ? 'Climb angle' : 'Launch angle'}
         min={0}
         max={85}
         step={1}

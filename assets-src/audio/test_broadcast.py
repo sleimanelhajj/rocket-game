@@ -33,7 +33,7 @@ class Soundtrack(unittest.TestCase):
         voice = audio.dialogue([(16000,sample)]*5)
         self.assertEqual(len(voice),864000)
         end = 0
-        for start,stop in [(0.4,4.36),(4.8,8.58),(9,11.4),(11.4,14.8),(15,17.61)]:
+        for start,stop in [(0.4,4.36),(4.8,8.58),(9.95,12.15),(12.25,14.8),(15,17.61)]:
             a,b = int(start*48000),int(stop*48000)
             if a>end: self.assertLess(np.max(np.abs(voice[end:a])),1e-6)
             self.assertGreater(np.std(voice[a:b]),.06)

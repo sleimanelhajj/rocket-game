@@ -8,17 +8,17 @@
 
 ## Delivery
 
-Deliver a 14-second edit from the original 18-second soundtrack for the island opening. Retain the final four lines at their original pitch and pace. For the source master, render five English lines as a mature male Marshal Voss using local Kokoro. Give bm_george a lower register with audible, uneven tremor in pitch and intensity. Let the threat build on sustained words, especially in the final line. Keep the consonants clear and the voice centred over an original stereo score. Lower the instrumental bed during speech. Keep the harmony unresolved. Use low pulses, bowed harmonics, percussion and transitions to mark the cuts. Avoid external samples, network requests and recorded performances.
+Deliver a 14-second edit from the original 18-second soundtrack for the island opening. Leave space for the radar blast before Voss taunts the pilot in two beats. Keep the launch site warning and final threat at their original pitch and pace. For the source master, render five English lines as a mature male Marshal Voss using local Kokoro. Give bm_george a lower register with audible, uneven tremor in pitch and intensity. Let the threat build on sustained words, especially in the final line. Keep the consonants clear and the voice centred over an original stereo score. Lower the instrumental bed during speech. Keep the harmony unresolved. Use low pulses, bowed harmonics, percussion and transitions to mark the cuts. Avoid external samples, network requests and recorded performances.
 
 | Source seconds | Line |
 |---|---|
 | 0.4–4.36 | This island belongs to me. |
 | 4.8–8.58 | My guns are trained on your last launch site. |
-| 9.0–11.4 | Go on, destroy my radar, |
-| 11.4–14.8 | my buildings, my command centers! |
+| 9.95–12.15 | Destroy my buildings, |
+| 12.25–14.8 | I don’t care! |
 | 15.0–17.61 | You won’t stop me! |
 
-The game edit drops the first 192,000 stereo frames, fades in for 0.35 seconds and retains the four remaining lines at 0.8, 5.0, 7.4 and 11 seconds. The radar blast lands at 5.5 seconds. The output contains 672,000 stereo frames.
+The game edit drops the first 192,000 stereo frames, fades in for 0.35 seconds and retains the four remaining lines at 0.8, 5.95, 8.25 and 11 seconds. The radar blast lands at 5.5 seconds. The output contains 672,000 stereo frames.
 
 For the source master, mix the stereo gameplay blast at 9.5 seconds under the dialogue. Deliver `broadcast-score.wav` outside the repository as stereo 48 kHz 16-bit PCM, exactly 864,000 frames. Video assembly belongs to the intro renderer.
 
@@ -37,6 +37,8 @@ python scripts/intro.py $work
 ```
 
 ## Changelog
+
+- 2026-12-20 — Recorded the buildings taunt with bm_george. The two phrases run from 5.95 to 8.01 and 8.25 to 10.04 seconds in the game. Listened to the decoded WebM and verified 672,000 stereo frames. All five audio tests passed.
 
 - 2026-12-19 — Shared the verified voice renderer, speech treatment and stereo room mix with [Voss’s calls](boss-radio.md). Five audio tests passed. The game still ships the same opening edit.
 

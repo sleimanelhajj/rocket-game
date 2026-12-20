@@ -80,6 +80,55 @@ it('enables mouse steering on clean install', async () =>
 it('contains an original cinematic broadcast', () =>
   expect(readFileSync('public/assets/intro.webm').readUInt32BE(0)).toBe(0x1a45dfa3));
 
+it('keeps neutral launches level across the fins as the pad camera moves behind', async () => {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { PerspectiveCamera } = await import('three');
+  const { createFleet, names } = await import('@/render/missile/fleet');
+  const { DistanceCamera } = await import('@/render/camera/distance-camera');
+  const { LAUNCHER_CONFIG } = await import('@/config/launcher');
+  const { computeLauncherPose } = await import('./session/launcher-pose');
+  const bytes = readFileSync('public/assets/models/campaign-fleet.glb');
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  const view = createFleet(scene);
+  const start = computeLauncherPose(pad, LAUNCHER_CONFIG);
+  for (const [vehicle, name] of names.entries()) {
+    const camera = new PerspectiveCamera(50, 16 / 9);
+    const rig = new DistanceCamera(camera, world.groundHeightAt);
+    const run = new ArcRun(world, pad, levels, 27, start, false, vehicle);
+    run.step({ ...neutral, launch: true }, 1 / 60);
+    for (let tick = 0; tick <= 90; tick++) {
+      if (tick) run.step(neutral, 1 / 60);
+      const snapshot = run.snapshot(1);
+      rig.update(start, snapshot, run.ageS, 1 / 60);
+      if (tick % 30) continue;
+      view.update({
+        vehicle,
+        snapshot,
+        steering: run.steering,
+        throttle: 1,
+        engineOn: true,
+        visible: true,
+        timeS: run.ageS,
+      });
+      expect(run.steering).toEqual({ pitch: 0, yaw: 0, roll: 0 });
+      const lateral = new Vector3(1, 0, 0).applyQuaternion(view.object.quaternion);
+      expect(lateral.y).toBeCloseTo(0, 10);
+      for (let i = 0; i < 4; i++) {
+        const fin = view.object.getObjectByName(name + 'Fin' + i);
+        if (fin) expect(fin.quaternion.angleTo(new Quaternion())).toBe(0);
+      }
+      camera.updateMatrixWorld();
+      const pivot = view.object.getObjectByName(name + 'Fin0') ?? view.object.getObjectByName(name)!;
+      const centre = pivot.getWorldPosition(new Vector3());
+      const screen = lateral.add(centre).project(camera).sub(centre.project(camera));
+      const apparentTilt = Math.atan2(Math.abs(screen.y), Math.abs(screen.x) * camera.aspect);
+      if (tick === 0) expect(apparentTilt).toBeGreaterThan(0);
+      if (tick === 90) expect(apparentTilt).toBeCloseTo(0, 8);
+    }
+  }
+  view.dispose();
+});
+
 it('plays the actual Blender export at metric scale and rewinds each stage', async () => {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { Box3 } = await import('three/webgpu');

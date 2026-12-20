@@ -1,6 +1,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { NEUTRAL_CONTROLS as quiet, RAD2DEG, type ControlState } from '@/core';
 import { DEFAULT_CAREER } from '@/config/career';
+import { droneAirframe } from '@/config/drone-airframes';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { ArcRun } from './arc-run';
 
 const world = { groundHeightAt: () => 0, seaLevel: -1, halfExtent: 100000 };
@@ -793,4 +795,149 @@ it('runs out before the course edge even when switching from boost to hold', () 
     expect(run.distance).toBe(12000);
     expect(run.fuelFraction).toBe(unlimited ? 1 : 0);
   }
+});
+
+describe('second campaign flight', () => {
+  function flight(vehicle: number, drone = true, level = 16, unlimited = false) {
+    const levels = {
+      ...DEFAULT_CAREER.levels,
+      propulsion: level,
+      fuel: level,
+      controls: level,
+      structure: 2,
+    };
+    return new ArcRun({ ...world, rangeLimit: 12000 }, pad, levels, 27, pose, unlimited, vehicle, drone);
+  }
+
+  function fly(run: ArcRun, ticks = 6000) {
+    for (let i = 0; i < ticks && run.phase !== 'crashed'; i++) run.step(start, dt);
+    return run;
+  }
+
+  it.each([0, 1, 2, 3, 4, 5])('slows travel and reports actual speed for aircraft %i', (index) => {
+    const level = Math.min(40, (index + 1) * 8);
+    const original = fly(flight(Math.min(index, 4), false, level), 181);
+    const aircraft = fly(flight(index, true, level), 181);
+    expect(aircraft.ageS).toBeCloseTo(original.ageS);
+    expect(aircraft.distance).toBeLessThan(original.distance * 0.71);
+    expect(aircraft.hud().speedMps).toBeLessThan(original.hud().speedMps * 0.71);
+    const prior = aircraft.position.clone();
+    fly(aircraft, 1);
+    expect(aircraft.position.distanceTo(prior)).toBeCloseTo(aircraft.hud().speedMps * dt);
+    expect(aircraft.snapshot(1).velocity.length()).toBeCloseTo(aircraft.hud().speedMps);
+  });
+
+  it.each([0, 1, 2, 3, 4, 5])('banks into turns with a reversible speed penalty on drone %i', (index) => {
+    const make = () => fly(flight(index, true, 16, true), 360);
+    const left = make(),
+      right = make(),
+      straight = make();
+    const bank = (r: ArcRun) => new Vector3(1, 0, 0).applyQuaternion(r.snapshot(1).orientation).y;
+    for (let i = 0; i < 39; i++) {
+      left.step({ ...start, yaw: -1 }, dt);
+      right.step({ ...start, yaw: 1 }, dt);
+      straight.step(start, dt);
+    }
+    expect(bank(right)).toBeGreaterThan(0.13);
+    expect(bank(left)).toBeCloseTo(-bank(right), 5);
+    expect(right.velocity.length()).toBeLessThan(straight.velocity.length() * 0.99);
+    const slowed = right.velocity.length();
+    fly(right, 130);
+    expect(Math.abs(right.snapshot(1).orientation.dot(right.orientation))).toBeCloseTo(1, 4);
+    expect(right.velocity.length()).toBeGreaterThan(slowed);
+  });
+
+  it('holds wings level during the ground roll even with a steering input', () => {
+    const run = flight(3);
+    for (let i = 0; i < 74; i++) run.step({ ...start, yaw: 1 }, dt);
+    expect(run.snapshot(1).orientation.angleTo(run.orientation)).toBeCloseTo(0);
+    expect(run.position.x).toBe(0);
+  });
+
+  it('gives each aircraft a different yaw response and releases the stick in real time', () => {
+    const rates = new Set<number>();
+    for (let i = 0; i < 6; i++) {
+      const run = fly(flight(i, true, 8, true), 480);
+      for (let t = 0; t < 20; t++) run.step({ ...start, yaw: 1 }, dt);
+      const rate = run.yawRate;
+      expect(rate).toBeGreaterThan(0);
+      rates.add(Math.round(rate * 100));
+      fly(run, 6);
+      expect(run.yawRate / rate).toBeCloseTo(Math.exp(-2.4), 5);
+    }
+    expect(rates.size).toBe(6);
+  });
+
+  it('rises vertically from the FPV pad and departs straight along the Shahed rail', () => {
+    const quad = flight(0);
+    const initial = quad.position.y;
+    expect(initial).toBeLessThan(1);
+    fly(quad, 22);
+    expect(quad.position.y).toBeGreaterThan(initial + 1);
+    expect(quad.distance).toBe(0);
+    expect(fly(quad, 45).velocity.z).toBeLessThan(0);
+    const rail = flight(1);
+    expect(rail.position.y).toBe(pose.position.y);
+    expect(fly(rail, 10).distance).toBeGreaterThan(0);
+    expect(rail.velocity.y).toBeGreaterThan(0);
+  });
+
+  it.each([2, 3, 4, 5])('rolls level then climbs from the runway for aircraft %i', (index) => {
+    const run = flight(index, true, 40);
+    const initial = run.position.y;
+    const parked = run.orientation.clone();
+    run.aim(45);
+    expect(run.orientation.angleTo(parked)).toBeCloseTo(0);
+    fly(run, 61);
+    expect(run.position.z).toBeLessThan(0);
+    expect(run.position.y).toBe(initial);
+    expect(run.velocity.y).toBe(0);
+    expect(run.releasePayload()).toBe(false);
+    for (let i = 0; i < 120 && run.velocity.y === 0; i++) run.step(start, dt);
+    expect(run.distance).toBeLessThan(55);
+    expect(run.position.y).toBeGreaterThan(initial);
+    expect(run.canReleasePayload).toBe(index === 2);
+    fly(run, 60);
+    expect(run.velocity.y / run.velocity.length()).toBeCloseTo(Math.SQRT1_2, 1);
+  });
+
+  it.each([2, 3, 4, 5])('keeps the tail of aircraft %i above the runway during steep rotation', (index) => {
+    const run = flight(index);
+    const frame = droneAirframe(index);
+    const surface = pad.heightM + ENVIRONMENT_CONFIG.launchPad.markerLiftM;
+    expect(run.position.y - frame.groundHeight).toBeCloseTo(surface);
+    run.aim(85);
+    for (let i = 0; i < 180; i++) {
+      const prior = run.position.clone();
+      run.step(start, dt);
+      expect(run.position.distanceTo(prior)).toBeCloseTo(run.velocity.length() * dt, 8);
+      const tail = new Vector3(0, -frame.groundHeight, -frame.length / 2).applyQuaternion(run.orientation);
+      expect(run.position.y + tail.y).toBeGreaterThanOrEqual(surface - 1e-8);
+    }
+  });
+
+  it('allows a single airborne release only for the MQ-9 and eases back to ordinary speed', () => {
+    const aircraft = flight(2, true, 16, true);
+    expect(aircraft.releasePayload()).toBe(false);
+    for (const other of [flight(2, false), flight(1), flight(5)]) {
+      expect(fly(other, 30).releasePayload()).toBe(false);
+    }
+    expect(fly(flight(2)).releasePayload()).toBe(false);
+    const before = fly(aircraft, 601).velocity.length();
+    expect(aircraft.releasePayload()).toBe(true);
+    expect(aircraft.payloadReleased).toBe(true);
+    expect(aircraft.payloadAgeS).toBe(0);
+    expect(aircraft.releasePayload()).toBe(false);
+    expect(fly(aircraft, 1).velocity.length()).toBeLessThan(before * 1.05);
+    expect(fly(aircraft, 120).velocity.length()).toBeGreaterThan(before * 1.35);
+    expect(aircraft.payloadAgeS).toBeGreaterThan(0.5);
+    expect(aircraft.fuelFraction).toBe(1);
+  });
+
+  it('allows release on coast without replenishing fuel', () => {
+    const aircraft = fly(flight(2), 800);
+    expect(aircraft.phase).toBe('coast');
+    expect(aircraft.releasePayload()).toBe(true);
+    expect(fly(aircraft, 60).fuelFraction).toBe(0);
+  });
 });

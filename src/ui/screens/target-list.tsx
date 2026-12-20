@@ -1,5 +1,6 @@
+import { vehiclesFor } from '@/config/career';
 import { useState, useLayoutEffect } from 'preact/hooks';
-import { TARGETS, targetUnlocked } from '@/config/target-course';
+import { SCOUT_ID, TARGETS, targetUnlocked } from '@/config/target-course';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { cash, formatDistance } from '@/ui/hud/format';
@@ -34,6 +35,7 @@ export function TargetList({
   units: UnitSystem;
   onPreview?: () => void;
 }) {
+  const required = vehiclesFor(view.career.value).at(-1)!.name;
   const current = view.selected.value;
   const [district, setDistrict] = useState<number | null>(null);
   useLayoutEffect(() => () => view.previewCity?.(null), [view]);
@@ -46,7 +48,7 @@ export function TargetList({
         </p>
       ) : (
         <p role="status">
-          {view.waitingForSarmat?.value ? 'Unlock Sarmat to continue' : 'All targets cleared'}
+          {view.waitingForSarmat?.value ? `Unlock ${required} to continue` : 'All targets cleared'}
         </p>
       )}
       {view.skipTo && (
@@ -78,7 +80,7 @@ export function TargetList({
           >
             Jump to finale
           </button>
-          <small>Try any mission with a loaner Sarmat. Your career stays unchanged.</small>
+          <small>Try any mission with a loaner {required}. Your career stays unchanged.</small>
         </div>
       )}
       {view.reviewTools !== false && !!view.cityNames?.length && (
@@ -112,8 +114,8 @@ export function TargetList({
             </strong>
             {t.plot && <small>{t.plot}</small>}
             <small>
-              {!view.practice.value && !targetUnlocked(view.career.value, t) && 'Requires Sarmat · '}
-              {t.id === 42 || t.model === 'Truck' || t.model === 'Scout' ? 'Moving · ' : ''}
+              {!view.practice.value && !targetUnlocked(view.career.value, t) && `Requires ${required} · `}
+              {t.id === 42 || t.model === 'Truck' || t.id === SCOUT_ID ? 'Moving · ' : ''}
               {formatDistance(Math.round(t.range), units)} ·{' '}
               {t.east === 0 ? 'North' : t.east < 0 ? 'West' : 'East'}
             </small>

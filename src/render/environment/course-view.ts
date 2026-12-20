@@ -12,7 +12,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadScout } from './scout';
 import { loadModel } from './packed-model';
-import { TARGETS, SCOUT_RUN, type CourseTarget } from '@/config/target-course';
+import { TARGETS, SCOUT_ID, SCOUT_RUN, type CourseTarget } from '@/config/target-course';
 import { AIRFIELD_FOOTPRINT, HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 import type { DamageMap } from '@/sim/world/building-damage';
 import { nearRoad } from '@/sim/world/course-roads';
@@ -170,14 +170,16 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
     library = models;
     for (const site of sites) {
       const { target, prop } = site;
-      const model = models.getObjectByName(target.id === MAINTENANCE_ID ? 'Maintenance' : target.model);
+      const key = target.id === MAINTENANCE_ID ? 'Maintenance' : target.model;
+      const model = models.getObjectByName(key === 'Recon' ? 'Truck' : key);
       if (!(model instanceof Mesh)) continue;
       site.ready = true;
       if (target.model === 'Tank') tankTemplate = model;
       site.building = model.geometry;
       prop.geometry = model.geometry;
       prop.material = model.material;
-      prop.scale.setScalar(1);
+      // Fit the shared truck to the opening six-metre contact box.
+      prop.scale.setScalar(key === 'Recon' ? 0.55 : 1);
       prop.castShadow = true;
       prop.position.y += (target.model.startsWith('Jet') ? 0.1 : 0) - SIGN_LIFT;
       if (target.model === 'Hangar') site.bay = createBay(root, models, target.id, prop, target.y);
@@ -271,7 +273,7 @@ export function createCourseView(scene: Scene, targets: readonly CourseTarget[])
         const moving =
           t.id === 42
             ? targetPose(t, seconds)
-            : t.model === 'Truck' || t.model === 'Scout'
+            : t.model === 'Truck' || t.id === SCOUT_ID
               ? targetPose(hit?.id === t.id ? hit : t, seconds)
               : undefined;
         const pose = moving ?? t;

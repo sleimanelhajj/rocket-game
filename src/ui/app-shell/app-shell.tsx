@@ -9,6 +9,7 @@ import { PlayModePanel } from '@/ui/screens/play-modes';
 import { ReplayBar } from '@/ui/hud/flight-options';
 
 export interface AppShellProps {
+  readonly onDesert?: () => void;
   readonly firstPlay?: ReadonlySignal<boolean>;
   readonly presentation?: PresentationView;
   readonly ui: UiStateView;
@@ -23,6 +24,7 @@ export interface AppShellProps {
 const HUD_SCREENS: ReadonlySet<ScreenId> = new Set(['flight', 'paused']);
 
 export function AppShell({
+  onDesert,
   firstPlay,
   ui,
   actions,
@@ -59,6 +61,14 @@ export function AppShell({
             />
           ) : (
             <Garage
+              onDesert={
+                career.sandboxUnlocked?.value && !career.drone?.value && !career.runPractice.value && onDesert
+                  ? () => {
+                      actions.toMenu();
+                      onDesert();
+                    }
+                  : undefined
+              }
               view={career}
               units={units.value}
               actions={actions}
@@ -91,6 +101,8 @@ export function AppShell({
       )}
       {screen === 'menu' && (
         <MainMenu
+          onDesert={career.sandboxUnlocked?.value ? onDesert : undefined}
+          droneCompleted={career.droneCompleted?.value}
           settings={settings}
           firstPlay={firstPlay?.value ? actions.play : undefined}
           onDistance={career.openGarage}

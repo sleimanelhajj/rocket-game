@@ -49,6 +49,11 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     targets: [] as CourseTarget[],
     mode: signal<'sandbox' | null>(null),
     sandboxUnlocked: signal(false),
+    drone: signal(false),
+    droneCompleted: signal(0),
+    payloadReleased: signal(false),
+    canReleasePayload: signal(false),
+    releasePayload: vi.fn(() => true),
     startSandbox: vi.fn(() => true),
     exitMode: vi.fn(() => true),
     outcome: signal<string | null>(null),
@@ -91,6 +96,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
     canUndoReset: signal(false),
   };
   const rootPress = vi.fn();
+  const openDesert = vi.fn();
   const replaying = signal(false);
   const presentation = {
     replaying,
@@ -118,6 +124,7 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
   render(
     <div onPointerDown={rootPress}>
       <AppShell
+        onDesert={openDesert}
         firstPlay={firstPlay}
         presentation={presentation}
         ui={ui}
@@ -129,10 +136,25 @@ function setup(start: ScreenId, firstPlay = signal(false)) {
       />
     </div>,
   );
-  return { ui, actions, settings, hud, view, rootPress, replaying };
+  return { ui, actions, settings, hud, view, rootPress, replaying, openDesert };
 }
 
 describe('Distance Run', () => {
+  it('keeps Drone Campaign locked until the Voss victory, independently of Sandbox', () => {
+    const { view, openDesert } = setup('menu');
+    const chapter = () => screen.getByRole('button', { name: /Drone Campaign/ }) as HTMLButtonElement;
+    expect(chapter().disabled).toBe(true);
+    act(() => {
+      view.sandboxUnlocked.value = true;
+    });
+    act(() => {
+      view.droneCompleted.value = 7;
+    });
+    expect(chapter().textContent).toContain('7 / 23');
+    fireEvent.click(chapter());
+    expect(openDesert).toHaveBeenCalledOnce();
+    expect(view.startSandbox).not.toHaveBeenCalled();
+  });
   const button = (name: RegExp) => screen.getByRole('button', { name });
   const toggle = (name: string) => screen.getByRole('switch', { name });
   const workshop = () => fireEvent.click(button(/^Workshop$/));
@@ -272,11 +294,22 @@ describe('Distance Run', () => {
     expect(view.previewUpgrade).toHaveBeenCalledWith('vehicle');
   });
   it('offers another flight after defeating the final boss', () => {
-    const { view, actions } = setup('crashed');
+    const { view, actions, openDesert } = setup('crashed');
     act(() => {
       view.hit.value = { ...TARGETS.at(-1)!, x: 0, y: 0, z: 0, range: 60000 };
     });
     expect(screen.getByRole('heading', { name: /Victory/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Drone Campaign/ })).toBeNull();
+    act(() => {
+      view.sandboxUnlocked.value = true;
+    });
+    fireEvent.click(button(/Drone Campaign/));
+    expect(actions.toMenu).toHaveBeenCalledBefore(openDesert);
+    act(() => {
+      view.drone.value = true;
+      view.career.value = { ...DEFAULT_CAREER, drone: true };
+    });
+    expect(screen.queryByRole('button', { name: /Drone Campaign/ })).toBeNull();
     fireEvent.click(button(/fly again/i));
     expect(actions.restart).toHaveBeenCalledOnce();
   });
@@ -396,7 +429,7 @@ describe('Distance Run', () => {
     });
     expect(screen.getByRole('alert').textContent).toContain('Interceptor inbound!');
   });
-  it.each([7, 44, 43])(
+  it.each([5, 20, 7, 44, 39, 28, 43])(
     'shows defence cues only for selected mission %i and distinguishes shield loss',
     (id) => {
       const { hud, settings, ui, view } = setup('flight');
@@ -417,7 +450,7 @@ describe('Distance Run', () => {
         settings.settings.value = { ...DEFAULT_SETTINGS, units: 'imperial' };
         view.defence.value = 'scan';
       });
-      expect(screen.getByRole('alert').textContent).toMatch(/below 820 ft or above 5,906 ft/i);
+      expect(screen.getByRole('alert').textContent).toMatch(/missile.*below 820 ft or above 5,906 ft/i);
       act(() => {
         view.defence.value = 'incoming';
         hud.fuelFraction.value = 0;
@@ -431,7 +464,7 @@ describe('Distance Run', () => {
         ui.screen.value = 'flight';
         view.defence.value = 'evaded';
       });
-      expect(screen.getByText(/evaded/i)).toBeTruthy();
+      expect(screen.getByText(/missile evaded/i).closest('[role=status]')).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
       act(() => {
         view.defence.value = 'clear';
@@ -832,9 +865,85 @@ describe('Distance Run', () => {
     expect(screen.queryByText('Thrust reduced')).toBeNull();
   });
 
+  it.each([
+    [0, 'Climb angle', 'Lift off vertically, then tip forward'],
+    [1, 'Launch angle', 'Set the rail angle, then launch'],
+    [2, 'Climb angle', 'Take off from the runway, then climb'],
+    [5, 'Climb angle', 'Take off from the runway, then climb'],
+  ] as const)('describes takeoff for drone %i on the shared pad', (vehicle, name, hint) => {
+    const { view } = setup('flight');
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, drone: true, vehicle };
+    });
+    expect(screen.getByText(hint)).toBeTruthy();
+    fireEvent.input(screen.getByRole('slider', { name }), { target: { value: '35' } });
+    expect(view.setAngle).toHaveBeenCalledWith(35);
+    view.targets.push(
+      ...[30, 5].map((id) => ({ ...TARGETS.find((t) => t.id === id)!, x: 0, y: 0, z: 0, range: 8000 })),
+    );
+    act(() => {
+      view.selected.value = 1;
+    });
+    expect(screen.getByText(/Defence · Below/)).toBeTruthy();
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+  it('limits the release hint to the airborne MQ-9 with a payload', () => {
+    const { hud, view } = setup('flight');
+    const hint = () => screen.queryByText('Left click to release');
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, drone: true, vehicle: 2 };
+    });
+    expect(hint()).toBeNull();
+    act(() => {
+      hud.phase.value = 'cruise';
+    });
+    expect(hint()).toBeNull();
+    act(() => {
+      view.canReleasePayload.value = true;
+    });
+    expect(hint()).toBeTruthy();
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, vehicle: 2 };
+    });
+    expect(hint()).toBeNull();
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, drone: true, vehicle: 1 };
+    });
+    expect(hint()).toBeNull();
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, drone: true, vehicle: 2 };
+      view.payloadReleased.value = true;
+    });
+    expect(hint()).toBeNull();
+  });
+  it('keeps touch release separate from steering even during defence', ({ onTestFinished }) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const { hud, view, rootPress } = setup('flight');
+    act(() => {
+      view.career.value = { ...DEFAULT_CAREER, drone: true, vehicle: 2 };
+      hud.phase.value = 'cruise';
+      view.defence.value = 'scan';
+    });
+    expect(screen.queryByRole('button', { name: 'Release' })).toBeNull();
+    act(() => {
+      view.canReleasePayload.value = true;
+    });
+    const release = button(/^Release$/);
+    fireEvent.pointerDown(release);
+    fireEvent.click(release);
+    expect(rootPress).not.toHaveBeenCalled();
+    expect(view.releasePayload).toHaveBeenCalledOnce();
+    act(() => {
+      view.payloadReleased.value = true;
+    });
+    expect(screen.queryByRole('button', { name: 'Release' })).toBeNull();
+  });
   it('shows live pad and flight values and keeps the launch panel separate from touch zones', () => {
     const { view, hud, ui, rootPress } = setup('flight');
-    const angle = screen.getByRole('slider', { name: /angle/i }) as HTMLInputElement;
+    const angle = screen.getByRole('slider', { name: 'Launch angle' }) as HTMLInputElement;
     expect([angle.min, angle.max, angle.step, angle.value]).toEqual(['0', '85', '1', '20']);
     expect(screen.getByText('Touch steering')).toBeTruthy();
     fireEvent.pointerDown(button(/pause/i));

@@ -214,8 +214,8 @@ const shots = [
 const lines = [
   [0.4, 4.36, 'This island belongs to me.'],
   [4.8, 8.58, 'My guns are trained on your last launch site.'],
-  [9, 11.4, 'Go on, destroy my radar,'],
-  [11.4, 14.8, 'my buildings, my command centers!'],
+  [9.95, 12.15, 'Destroy my buildings,'],
+  [12.25, 14.8, 'I don’t care!'],
   [15, 17.61, 'You won’t stop me!'],
 ];
 const fog = new T.FogExp2(0xc7947a, 0.006);

@@ -164,11 +164,12 @@ it('keeps a held S from ending Controls 1 in midair or retrying after impact pla
   expect(session.run.phase).toBe('prelaunch');
 });
 
-it('offers the workshop, locked sandbox and settings from the main menu', ({ onTestFinished }) => {
+it('offers the workshop, locked chapter, locked sandbox and settings from the main menu', ({ onTestFinished }) => {
   const { ui, session, pointerDown } = setup();
   onTestFinished(session.dispose);
   expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
     'Distance Run',
+    'Drone CampaignDefeat Voss',
     'SandboxWin career to unlock',
     'Settings',
   ]);

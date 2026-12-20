@@ -260,9 +260,16 @@ export function createVerge(root: Group, radius: number) {
   let shore: ReturnType<typeof bed> | undefined;
   let pad: ReturnType<typeof bed> | undefined;
   return {
-    update(world: IslandWorld, focus: FocusPoint, enabled: boolean, camera?: PerspectiveCamera) {
+    update(
+      world: IslandWorld,
+      focus: FocusPoint,
+      enabled: boolean,
+      camera?: PerspectiveCamera,
+      runway = false,
+    ) {
       const p = world.launchPad;
-      const nearby = enabled && Math.hypot(focus.x - p.x, focus.z - p.z, focus.y - p.heightM) < 270;
+      const nearby =
+        enabled && !runway && Math.hypot(focus.x - p.x, focus.z - p.z, focus.y - p.heightM) < 270;
       if (pad) pad.group.visible = nearby;
       if (current !== world) {
         current = world;

@@ -2,7 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | implemented, vehicle routing and replay impact layers verified in audio graph tests |
+| Status | implemented, live defence cues, vehicle routing and replay impact layers verified in audio graph tests |
+| Defence cue owners | `src/game/{run-audio,run-audio-mixer,run-audio-buffers,run-audio.test}.ts` |
 | Stage | 1 |
 | Depends on | [Arcade run](arc-run.md), [Settings](settings.md), [Game composition](game-composition.md), [Approach whistle](approach-sound.md) |
 | Approach and replay routing owners | `src/game/{app,run-audio,run-audio-mixer,run-audio.test,replay-impact,replay-impact.test}.ts` |
@@ -41,6 +42,13 @@ sounds so Distance Run stays playable offline without a sound pack.
    prop flashes. Advance with the same presentation clock through slow frames.
    Never replay a missed cue after hiding the tab, muting or retrying. Ordinary
    ground impacts use the current vehicle's base cue at entry.
+
+### Base defence
+
+During live flight play a quiet double pulse when scanning starts and a short falling
+air rush on successful evasion. Neither repeats while the phase holds. No success
+melody, extra hit sound, replay cue or delayed cue after unmuting. Cache both with
+the effects bank and route through the effects and master controls.
 
 ### Impact progression
 
@@ -157,6 +165,9 @@ ceiling while keeping the engine, master fader and one-shot buffers independent.
 Music and recorded assets.
 
 ## 7. Acceptance criteria
+
+- Verify distinct scan and evasion buffers once per encounter, silence on clear,
+  no queued effects across mute, and fresh cues after restart.
 - [x] Confirm the same gain and filter targets at 30% and 50%, gradual entry above 50%,
       silence on return to half, and one cached roll across repeated throttle changes.
 - [x] At 44.1, 48 and 96 kHz check the roll's energy, low-frequency weight, movement,
@@ -226,6 +237,10 @@ The scripted explosion and collapse sequence remained under the master ceiling.
 The full mix peaked at 0.752 and teardown produced silence.
 
 ## Changelog
+
+- 2026-12-20 — Added a cached scan pulse and falling air rush for evasion.
+  Verified phase gating, restart, mute and effects controls in the 46 passing flight and approach audio tests.
+- 2026-12-20 — Specified live scan and evasion feedback for [base defence](base-defence.md).
 
 - Matched replay debris to the secondary flash and routed debris and collapse through the spatial contact path. Verified camera movement, cached voices, one collapse per hit and cancellation on mute or seek.
 

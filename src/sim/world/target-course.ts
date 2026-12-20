@@ -3,7 +3,7 @@ import { civilianPlots } from '@/config/civilian-sites';
 import { AIRCRAFT_SIZE, AIRFIELD_FOOTPRINT, HANGAR_ID, MAINTENANCE_ID, parkedJets } from '@/config/airfield';
 import { impactPower, impactRadius, type Career } from '@/config/career';
 import { CIVIC_CENTRES, CITY_FOOTPRINT, CITY_PLAZA, withinDistrict, hasCity } from '@/config/city-sites';
-import { SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
+import { SCOUT_ID, SCOUT_RUN, TARGETS, type CourseTarget } from '@/config/target-course';
 import type { IslandWorld } from './island-world';
 import { lerp } from '@/core/math';
 import { RUBBLE_HEIGHT } from './building-damage';
@@ -17,7 +17,7 @@ interface Point {
 }
 
 type Pose = Point & { yaw: number; pitch: number };
-const moving = (t: CourseTarget) => t.id === 42 || t.model === 'Truck' || t.model === 'Scout';
+const moving = (t: CourseTarget) => t.id === 42 || t.model === 'Truck' || t.id === SCOUT_ID;
 
 /** The HUD tracks the lead tank. Rendering and collisions share the same offsets. */
 export function coursePieces(sites: readonly CourseTarget[]): CourseTarget[] {
@@ -34,7 +34,7 @@ export function targetPose(t: CourseTarget & Partial<Pose>, seconds: number): Po
   const time = Math.max(0, seconds);
   if (t.model === 'Truck') return truckPose(t, time);
   if (t.id === 42) return { x, y, z: z + Math.min(590, time * 11), yaw: 0, pitch: 0 };
-  const advance = t.model === 'Scout' ? Math.min(SCOUT_RUN.distance, SCOUT_RUN.speed * time) : 0;
+  const advance = t.id === SCOUT_ID ? Math.min(SCOUT_RUN.distance, SCOUT_RUN.speed * time) : 0;
   return { x, y, z: z + advance, yaw: 0, pitch: 0 };
 }
 
@@ -109,7 +109,7 @@ export function prepareTargets(world: IslandWorld): readonly CourseTarget[] {
       ...spec,
       city: world.source === 'authored' && hasCity(spec.id),
       x,
-      y: spec.id === 1 || spec.model === 'Scout' ? world.launchPad.heightM : y,
+      y: spec.id === 1 || spec.id === SCOUT_ID ? world.launchPad.heightM : y,
       z,
       range: Math.hypot(spec.east, spec.north),
     };
@@ -198,7 +198,7 @@ export function courseSplash(
     const pose = targetPose(site, seconds);
     const centreY = pose.y + (site.model === 'Safehouse' || site.model === 'Command' ? site.size[1] / 2 : 0);
     const distance = Math.hypot(point.x - pose.x, point.y - centreY, point.z - pose.z);
-    const limit = nuclear ? reach * 3 : site.model === 'Scout' ? reach : radius;
+    const limit = nuclear ? reach * 3 : site.id === SCOUT_ID ? reach : radius;
     if (limit > 0 && distance <= limit && distance < closest) {
       closest = distance;
       result = atPose(site, pose);

@@ -8,6 +8,10 @@ import { DefaultLoadingManager, Vector3 } from 'three/webgpu';
 import { starterSurface } from './starter-surface';
 import { warmPad } from '@/render/effects/warm-scene';
 import { eventMotion } from '@/render/camera/event-motion';
+import { droneAirframe } from '@/config/drone-airframes';
+import { frameDrone } from '@/render/camera/drone-framing';
+import { launchSurface, createDroneRunway, rocketPlume } from '@/render/environment/drone-runway';
+import { loadModel } from '@/render/environment/packed-model';
 import { apron } from '@/render/missile/apron';
 import { flightView } from '@/render/camera/flight-views';
 import { frameReplayImpact } from '@/render/camera/replay-impact';
@@ -36,6 +40,8 @@ import { createRunAudio } from './run-audio';
 import { createFortress } from '@/render/environment/fortress';
 import { createFinaleView } from '@/render/environment/finale';
 import { createArcSession } from './arc-session';
+import { createChapterLoader } from './chapter-loader';
+import type { MissileView } from '@/render/missile/missile-view';
 import { createFixedStepLoop } from '@/core';
 import { LAUNCHER_CONFIG } from '@/config/launcher';
 import { getGraphicsSettings, sameGraphics, suggestQualityTier } from '@/config/graphics';
@@ -146,7 +152,10 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     portalReady,
   ])
     .catch((error: unknown) => {
-      void portalReady.then((connection) => connection.dispose(), () => undefined);
+      void portalReady.then(
+        (connection) => connection.dispose(),
+        () => undefined,
+      );
       throw error;
     })
     .finally(downloads.finish);
@@ -179,11 +188,13 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   const pad = site.launchPad;
   const launcherPose = computeLauncherPose(pad, LAUNCHER_CONFIG);
   const menuPose = { ...launcherPose, velocity: new Vector3(), ageS: 0 };
-  const { missile: missileView, launcher: launcherView } = createVehicleViews(
+  const { missile: rockets, launcher: launcherView } = createVehicleViews(
     vehicleModels,
     launcherPose,
     pad.heightM,
   );
+  let missileView = rockets;
+  let vehicleLength = lengthOf as (index: number, portraitAspect?: number) => number;
   ctx.scene.add(missileView.object, missileView.debris, launcherView.object);
   const dressing = apron(ctx.scene);
   dressing.place(pad);
@@ -227,7 +238,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     waves.dispose();
     fx.dispose();
 
-    missileView.dispose();
+    rockets.dispose();
     launcherView.dispose();
     env.dispose();
     rig.dispose();
@@ -305,6 +316,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     () => distance.run.phase === 'prelaunch',
     ready,
     (controls) => distance.run.horizonControls(controls),
+    () => distance.view.releasePayload?.(),
   );
 
   // --- UI
@@ -357,7 +369,57 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       move: routeCamera(new Vector3(base.x, base.y, base.z), distance.start.position, groundForCamera),
     };
   }
+  const chapter = createChapterLoader<{
+    view: MissileView;
+    runway: ReturnType<typeof createDroneRunway>;
+    length: typeof vehicleLength;
+    dispose(): void;
+  }>(root, uiLayer);
   const unmountUi = mountAppShell(uiLayer, {
+    onDesert() {
+      if (!distance.view.sandboxUnlocked?.peek() || ui.screen.peek() !== 'menu') return;
+      if (chapter.active) {
+        distance.enterDrones();
+        return;
+      }
+      void chapter.open(
+        async (cancelled) => {
+          await padReady;
+          if (cancelled()) throw Error('Chapter closed');
+          releaseAssetDetails();
+          const { createDroneFleet, droneLength } = await import('@/render/missile/drone-fleet');
+          if (cancelled()) throw Error('Chapter closed');
+          const [models, strip] = await Promise.allSettled([
+            createDroneFleet(),
+            loadModel(import.meta.env.BASE_URL + 'assets/models/drone-runway.glb'),
+          ]);
+          const runway = strip.status === 'fulfilled' ? createDroneRunway(strip.value.scene, pad) : null;
+          if (models.status === 'rejected') {
+            runway?.dispose();
+            throw models.reason;
+          }
+          const view = models.value;
+          if (!runway) {
+            view.dispose();
+            throw Error('Airstrip unavailable');
+          }
+          return {
+            view,
+            runway,
+            length: droneLength,
+            dispose() {
+              view.dispose();
+              runway.dispose();
+            },
+          };
+        },
+        ({ view, runway }) => {
+          view.object.visible = false;
+          ctx.scene.add(view.object, view.debris, runway.object);
+          distance.enterDrones();
+        },
+      );
+    },
     firstPlay,
     presentation,
     ui,
@@ -455,6 +517,16 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   }
   // --- reactions
   const disposers = [
+    effect(() => {
+      const selected = distance.view.drone?.value ? chapter.active : undefined;
+      missileView.object.visible = false;
+      missileView.debris.visible = false;
+      missileView = selected?.view ?? rockets;
+      vehicleLength = selected?.length ?? lengthOf;
+      missileView.debris.visible = true;
+      missileView.setEffectsTier(effectsTier);
+      missileView.reset();
+    }),
     effect(() => {
       showTerrain(distance.treeStrikes.value);
     }),
@@ -554,17 +626,30 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   let recordedSeed = 0;
   let blastAge = 0;
   let framingSize = 0;
+  function showDeparture(drone: boolean, vehicle: number, workshop = false) {
+    const surface = launchSurface(drone, vehicle);
+    chapter.active?.runway.show(surface === 'runway', env);
+    const apronVisible = dressing.update(rig.camera, graphics.tier, surface !== 'runway');
+    launcherView.object.visible = apronVisible && surface === 'rail' && !workshop;
+  }
   function drawReplay(sample: NonNullable<ReturnType<typeof presentation.advance>>) {
     const run = recordedRun;
     const prefs = presentation.options.peek();
     const age = sample.impactAgeS;
     const history = age === null ? treesAtLaunch : treesAfter;
     if (history !== lastTerrain) showTerrain(history);
-    const position = age === null ? padArt.update(sample.position, run.angle, sample.t) : run.position;
+    const position =
+      age !== null
+        ? run.position
+        : launchSurface(run.drone, run.vehicle) === 'rail'
+          ? padArt.update(sample.position, run.angle, sample.t)
+          : sample.position;
     const snapshot = { ...sample, position, ageS: sample.t };
     missileView.update({
       snapshot,
       replay: true,
+      payloadReleased: sample.payloadReleased,
+      payloadAgeS: sample.payloadAgeS,
       vehicle: run.vehicle,
       steering: sample.steering,
       damaged: sample.damageAgeS !== undefined,
@@ -577,7 +662,15 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     });
     const angle = presentation.replayCamera.peek();
     if (age === null) {
-      flightView(rig.camera, snapshot, angle, sample.t, groundForCamera, lengthOf(run.vehicle));
+      flightView(
+        rig.camera,
+        snapshot,
+        angle,
+        sample.t,
+        groundForCamera,
+        run.drone ? droneAirframe(run.vehicle) : vehicleLength(run.vehicle),
+        sample.payloadReleased,
+      );
       setTreeClearance(rig.camera, position);
     } else {
       const intercepted = run.cause === 'shield' || run.cause === 'defence';
@@ -596,7 +689,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
     }
     setTreeStrikes(ctx.scene, treesAtLaunch);
     fx.setWeather(env.updateSky(prefs.time, prefs.weather, 0));
-    launcherView.object.visible = dressing.update(rig.camera, graphics.tier);
+    showDeparture(run.drone, run.vehicle);
     env.update(position, rig.camera);
     ringView.update(age === null ? distance.replayRings : undefined, position);
     defenceView.update(
@@ -666,29 +759,34 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const approach = approachCue(run, site.seaLevel);
       if (event === 'launched') {
         flightTime = 0;
-        audio.launch(run.position);
-        cue.start('launch', run.position);
+        audio.launch(run.position, run);
+        if (launchSurface(run.drone, run.vehicle) === 'rail') cue.start('launch', run.position);
         clearedAtLaunch = distance.completedIds.peek();
         damageAtLaunch = distance.damage.peek();
         treesAtLaunch = distance.treeStrikes.peek();
         layoutAtLaunch = distance.layout.peek();
         customSite = sandboxActive();
         deployed = columnDeployed(clearedAtLaunch);
-        presentation.record(run.snapshot(0), 0, false, true);
+        presentation.record(run.snapshot(0), 0, false, launchSurface(run.drone, run.vehicle) === 'rail');
       }
-      if (run.phase !== 'prelaunch' && (run.phase !== 'crashed' || event === 'finished')) {
+      if (
+        !(run.drone && event === 'launched') &&
+        run.phase !== 'prelaunch' &&
+        (run.phase !== 'crashed' || event === 'finished')
+      ) {
         flightTime += dt;
         presentation.record(
           run.snapshot(1),
           dt,
           event === 'finished',
-          run.ageS < departureS,
+          run.drone ? run.vehicle === 1 && run.ageS < 0.35 : run.ageS < departureS,
           run.engineOn ? run.throttle : 0,
           run.damageAgeS,
           run.steering,
           event === 'finished' ? aftermathDuration(run.cause) : 0,
           {
             approach,
+            payloadReleased: run.payloadReleased,
             defence: run.defence.phase,
             progress: run.defence.progress,
             evadedProgress: run.defence.evadedProgress,
@@ -699,7 +797,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       if (event === 'launched') {
         rig.setMode('chase');
         hud.publish(run.hud());
-        fx.launched({ x: site.launchPad.x, y: site.launchPad.heightM, z: site.launchPad.z });
+        if (launchSurface(run.drone, run.vehicle) === 'rail')
+          fx.launched({ x: site.launchPad.x, y: site.launchPad.heightM, z: site.launchPad.z });
       } else if (event === 'finished') {
         if (distance.showEnding) wash = victoryWash(root, reduce.matches);
         hud.publish(run.hud());
@@ -764,7 +863,11 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       const playingRun = active && !offset ? run : undefined;
       const frame = playingRun?.snapshot(fxDt === 0 ? undefined : alpha);
       const pose = frame ?? garagePose;
-      const position = padArt.update(pose.position, playingRun?.angle, frame?.ageS ?? 0);
+      const drone = !!distance.view.drone?.peek();
+      const position =
+        launchSurface(drone, run.vehicle) === 'rail'
+          ? padArt.update(pose.position, playingRun?.angle, frame?.ageS ?? 0)
+          : pose.position;
       const snap = position === pose.position ? pose : { ...pose, position };
       const vehicle = playingRun ? run.vehicle : distance.view.career.peek().vehicle;
       const preview = distance.preview.peek();
@@ -787,6 +890,8 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         snapshot: snap,
         vehicle,
         steering: playingRun?.steering,
+        payloadReleased: playingRun?.payloadReleased,
+        payloadAgeS: playingRun?.payloadAgeS,
         damaged: playingRun?.damaged,
         preview: previewState,
         throttle,
@@ -804,10 +909,28 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
         } else camera.update(distance.start, snap, frame.ageS, fxDt);
       } else rig.updateLaunch(distance.start, frameS);
       if (!onPad && !crashed && prefs.camera !== 'chase') {
-        flightView(rig.camera, snap, prefs.camera, flightTime, groundForCamera, lengthOf(vehicle));
+        flightView(
+          rig.camera,
+          snap,
+          prefs.camera,
+          flightTime,
+          groundForCamera,
+          drone ? droneAirframe(vehicle) : vehicleLength(vehicle),
+          playingRun?.payloadReleased,
+        );
       }
       if (playingRun && !crashed && (onPad || prefs.camera === 'chase')) {
-        const extra = Math.max(0, lengthOf(vehicle) - 5.6);
+        if (drone)
+          frameDrone(
+            rig.camera,
+            snap.position,
+            vehicle,
+            run.payloadReleased,
+            groundForCamera,
+            run.payloadAgeS,
+            snap.orientation,
+          );
+        const extra = drone ? 0 : Math.max(0, vehicleLength(vehicle) - 5.6);
         if (extra) rig.camera.translateZ(extra * (1.15 + Math.max(0, 1 / rig.camera.aspect - 1)));
       }
       if (menu) {
@@ -838,12 +961,13 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
             previewTime,
             reduce.matches,
             portrait.matches,
+            vehicleLength(vehicle, portrait.matches ? rig.camera.aspect : 0),
           );
         const w = rig.camera.aspect;
         rig.camera.setViewOffset(w, 1, w * offset[0], shiftY, w, 1);
       } else if (rig.camera.view?.enabled) rig.camera.clearViewOffset();
       const route = opening?.move(rig.camera, rig.camera, opening.reduced ? 0 : opening.clock);
-      launcherView.object.visible = dressing.update(rig.camera, graphics.tier) && !offset;
+      showDeparture(drone, vehicle, !!offset);
       if (ui.screen.peek() === 'flight') audio.scene(rig.camera, snap.position, snap.velocity.length());
       const screen = ui.screen.peek();
       const moving = screen === 'flight' || screen === 'garage' || screen === 'menu';
@@ -851,7 +975,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
       fx.setWeather(sky);
       const propBurst = fx.update(
         {
-          engineOn,
+          engineOn: engineOn && rocketPlume(drone, vehicle, run.ageS, run.payloadReleased),
           propulsion,
           throttle,
           nozzle,
@@ -984,6 +1108,7 @@ export async function startGame(root: HTMLElement, benchmark?: Benchmark): Promi
   return {
     dispose() {
       stopDriver();
+      chapter.close();
       tour?.view.dispose();
       wash?.remove();
       setStreamingFlight(false);

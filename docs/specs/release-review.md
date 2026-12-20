@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Basic candidate built locally. Live QA and rights confirmation pending. |
-| Stage | Basic Launch, 23-mission campaign |
+| Status | Drone Campaign archive verified locally. Submission on hold at owner request while commercial permissions remain uncertain. |
+| Stage | Local Basic preparation, 23 island missions shared across both campaigns |
 | Owner files | `docs/specs/release-review.md`, `assets/CREDITS.md`, `index.html`, `src/game/loading.jpg`, `src/game/mission-media.test.ts` |
 | Depends on | [Portal integration](portal.md), [controls](controls.md), [asset register](../../assets/CREDITS.md) |
 
@@ -11,9 +11,9 @@
 
 **Tactical Missile Launcher** · English · Single player · 3D arcade action · Suggested tags include flight, upgrades and physics.
 
-Choose a launch angle and steer through mountain valleys. Earn $10 for each gold ring, dodge interceptors and reach the marked objective. When the fuel runs out, glide the rest of the way. Upgrade your missile in the workshop and take on 23 missions against the fictional Marshal Voss. Fly the Sarmat for the final three missions, then build your own targets in Sandbox.
+Choose a launch angle and steer through mountain valleys. Earn $10 for each gold ring, dodge interceptors and reach the marked objective. When the fuel runs out, glide the rest of the way. Upgrade your missile in the workshop and take on 23 missions against the fictional Marshal Voss. Fly the Sarmat for the last three island missions. Defeat Voss to unlock Sandbox and Drone Campaign. Start with an FPV quad and replay the same island with slower aircraft. Earn credits for distance, rings and first clears, upgrade each aircraft and unlock a fleet of six drones.
 
-**Controls** — Set the angle with the slider and select Launch. Power is automatic. Move the mouse away from the center to steer, or select WASD in Controls. W and S pitch up and down. A and D turn left and right. On touchscreens, drag to steer and release to center. Use Pause to resume, restart or open settings.
+**Controls** — Set the angle with the slider and select Launch. Power is automatic. Move the mouse away from the center to steer, or select WASD in Controls. W and S pitch up and down. A and D turn left and right. On touchscreens, drag to steer and release to center. Use Pause to resume, restart or open settings. In Drone Campaign, the FPV lifts vertically, the Shahed uses the rail and the other four aircraft start on a runway. After liftoff, click the flight view or use Release to launch the Reaper’s projectile, then steer it toward the objective.
 
 Offer desktop landscape. Enable mobile and individual orientations only after device checks. Basic progress is local. Omit cloud saves, daily challenges and raids from the listing.
 
@@ -37,17 +37,23 @@ Both silent 30 fps previews open with six frames of the matching cover. Normal-s
 
 ## Rights and suitability
 
-The [endgame](endgame.md) includes a nuclear upgrade bought with game currency. Disclose this to QA alongside the fictional conflict, armed scout, commander objectives, air defences and destructible city scenery. Both portal builds omit city pedestrians. See [content review](content-review.md) for the sampled films and editorial risks. Check [asset provenance](asset-review.md) before making commercial declarations.
+The [endgame](endgame.md) includes a nuclear upgrade bought with game currency. Disclose this to QA alongside the fictional conflict, uncrewed first vehicle, commander objectives, air defences and destructible city scenery. Both portal builds omit city pedestrians. See [content review](content-review.md) for the sampled films and editorial risks. Check [asset provenance](asset-review.md) before making commercial declarations.
 
-- [x] Update the [asset register](../../assets/CREDITS.md) for eight packed models, 17 mission films including the ending, 14-second intro, two Voss calls, loading art and runtime notices.
+- [x] Update the [asset register](../../assets/CREDITS.md) for ten packed models, 17 mission films including the ending, 14-second intro, two Voss calls, loading art and runtime notices.
 - [ ] Retain authorship and commercial distribution records for Blender models, generated portraits, cover captures, video edits, music, embedded fonts and [synthetic voice](broadcast-audio.md). Verify the applicable tool and voice terms and any branding permissions. The [Poly Haven license](https://polyhaven.com/license) covers its CC0 scans. The project ledger alone cannot establish clearance for every asset.
-- [x] Reviewed the portal pedestrian exclusion, scout reaction, city and commander targets, dialogue, Sandbox, end film and preview frames against the [gameplay rules](https://docs.crazygames.com/requirements/gameplay/) and [PEGI descriptors](https://pegi.info/what-do-the-labels-mean). The first rewarded human hit warrants particular attention. The internal review confers no rating. The scout and its reward are unchanged.
+- [x] Reviewed the portal pedestrian exclusion, uncrewed first mission, city and commander targets, dialogue, Sandbox, end film and preview frames against the [gameplay rules](https://docs.crazygames.com/requirements/gameplay/) and [PEGI descriptors](https://pegi.info/what-do-the-labels-mean). Commander objectives and the nuclear ending remain sensitive. This internal review confers no rating.
 
 ## Local checks
 
-The local 23-mission `Tactical-Missile-Launcher-Basic-Release.zip` contains 76 files, 44,147,139 bytes unpacked and 41,664,753 bytes compressed. SHA-256 `d4eff120257dacc2ca42bf2ff4784d53e7b687999f998b5026e3866fd747b4de`. Checked CRCs, the root HTML, notices and 63 runtime assets against the previous Airfield package. The branch is based on `54eb09b`. The ZIP is local only.
+The [Drone Campaign](desert-front.md) source review covers three new Blender exports. The [asset register](../../assets/CREDITS.md) records the source hashes. Local `Tactical-Missile-Launcher-Basic-Drone-Departures.zip` contains 79 files, 45,310,546 bytes unpacked and 42,676,357 bytes compressed. SHA-256 `d7dce12b5d1cd3e0d835c9ffe5d6e199e7cf7c77fe0fcf9f97d6d4e00b4ace0a`. Verified CRC, root index, earlier notice text and all 65 runtime hash directories. Compared the four changed runtime payloads to local originals and confirmed scout exclusion. No upload, agreement or submission.
 
-All 1,415 tests in 190 files passed along with TypeScript, ESLint and standalone, Basic and Full Vite builds. The large-chunk warning remains. Local Chrome confirmed a fresh first flight, upgrade, next pad and reload with the purchase intact in standalone and Basic. Both portal builds display BGM-109. Standalone keeps Tomahawk. [Performance samples](performance.md#desktop-release-measurements) cover the full and skipped opening and two later strike sites.
+The [wallet tests](../../src/game/campaign-save.test.ts) cover both saved profiles. Reset, undo and [simulated portal storage](drone-portal.md) passed. The [range checks](../../src/game/drone-range.test.ts) compare six drone flights to their rocket equivalents. A full manual drone campaign is still outstanding.
+
+### Earlier island checks
+
+Local Chrome confirmed the initial Basic truck clear, purchase, next pad and reload with the purchase intact. The isolated Basic preview ran without an external SDK connection. Both portal builds display BGM-109. Standalone keeps Tomahawk. [Performance samples](performance.md#desktop-release-measurements) cover the full and skipped opening and two later strike sites.
+
+The [pacing review](campaign-pacing.md#voss-campaign-steering-review) completed 23 island missions with three simulated pilots. The seven defended sites yielded 30.27–30.53 modeled minutes without rewards and 27.77–29.60 with eight videos. Expect variation from human steering and workshop time. Basic has no ads. No physical device or hosted run was attempted.
 
 A scripted career using exact mission coordinates at 12 Hz, finite fuel and earned upgrades completed all 23 objectives in 39 launches, reached the ending and unlocked Sandbox. This verifies progression only. Test retention and difficulty with human players separately. Chrome runs with prepared checkpoints verified live and replay strikes at Bracken HQ and the maintenance hangar, including delayed debris sound.
 
@@ -74,7 +80,7 @@ The updated workshop was checked in Chrome at 1216 × 684, 1077 × 606, 907 × 5
 
 ## Basic submission checklist
 
-- [ ] Select the fresh 23-mission Basic ZIP with root `index.html`, relative bundled paths and required notices. Ignore historical ZIPs in the visualization folder. Record the final revision, file count, unpacked bytes and first-play transfer separately.
+- [ ] After owner clearance, select the verified Drone Campaign Basic ZIP with root `index.html`, relative bundled paths and required notices. Ignore historical ZIPs in the visualization folder. Record the final revision, file count, unpacked bytes and first-play transfer separately.
 - [ ] Check [technical limits](https://docs.crazygames.com/requirements/technical/) of 1,500 files and 250 MB total. In [Developer Portal Preview](https://developer.crazygames.com/), measure a cold load through the first playable pad. The initial limit is 50 MB, or 20 MB for mobile homepage eligibility. ZIP size alone cannot establish either result.
 - [ ] The [Basic rules](https://docs.crazygames.com/requirements/intro/) allow an optional SDK. This build uses it, so check gameplayStart at actual control availability after the film, pause and resume events, platform mute, background recovery and local save persistence. Confirm zero ads, purchases or external promotions. Check any additional personal data collection for applicable notice and consent obligations.
 - [ ] Test English readability at DPR 1 in 821 × 462, 907 × 510, 1077 × 606 and 1216 × 684 frames and portal fullscreen. Check stable physics at 60 and 144 Hz, keyboard and mouse focus, audio recovery, replay, upgrades and a returning save. Check 4 GB Chromebook performance. For mobile, include 800 × 450, 1080 × 607, safe areas, gestures and interruption recovery on iOS and Android.
@@ -82,11 +88,13 @@ The updated workshop was checked in Chrome at 1216 × 684, 1077 × 606, 907 × 5
 
 ## Workshop and fleet candidate
 
-**Status** Packaged and verified locally, hosted Preview pending · Owner files `docs/specs/{release-review,asset-review,content-review}.md`, `assets/CREDITS.md`.
+**Status** Drone Campaign source review complete, package verified locally, hosted Preview on hold · Owner files `docs/specs/{release-review,asset-review,content-review}.md`, `assets/CREDITS.md`.
 
 Review the Basic package against its media and licensing record. Capture both preview orientations from current campaign gameplay with a matching cover first. Report device and hosted Preview checks separately from simulated tests. Keep review submission and publication on hold.
 
 ## Changelog
+
+- 2026-12-20 — Updated the two-campaign listing and checked Drone Campaign source assets and wallet progression. Commercial permissions, hosted testing and submission remain on hold.
 
 - 2026-12-19 — Replaced the local promo set and loading art, verified the Basic archive and recorded 23-mission visual, sound, timing and progression checks.
 

@@ -8,6 +8,7 @@ export type Track = (typeof TRACKS)[number];
 export const NUCLEAR_PRICE = 5000;
 
 export interface Career {
+  readonly drone?: boolean;
   readonly nuclearOwned?: boolean;
   readonly vehicle: number;
   readonly cash: number;
@@ -37,6 +38,22 @@ export const VEHICLES = [
   { name: 'Sejjil', price: 3000, cap: 32, structure: 1 },
   { name: 'Sarmat', price: 6500, cap: 40, structure: 2 },
 ] as const;
+
+/** Chapter 2 shares the original economy. See docs/specs/drone-catalog.md. */
+const halfPrice = VEHICLES[4].price / 2;
+export const DRONES = [
+  { ...VEHICLES[0], name: 'FPV quad' },
+  { ...VEHICLES[1], name: 'Shahed-136' },
+  { ...VEHICLES[2], name: 'MQ-9 Reaper' },
+  { ...VEHICLES[3], name: 'Kızılelma' },
+  { ...VEHICLES[4], name: 'X-47B', price: halfPrice, cap: 36 },
+  { ...VEHICLES[4], name: 'S-70 Okhotnik', price: halfPrice },
+] as const;
+
+export function vehiclesFor(profile: Pick<Career, 'drone'>) {
+  return profile.drone ? DRONES : VEHICLES;
+}
+
 export const IMPACT_STEPS = 8;
 const IMPACT_PRICES = [120, 360, 800, 6400, 8000].flatMap((budget) => {
   const base = Math.floor(budget / IMPACT_STEPS);
@@ -60,12 +77,13 @@ export function impactRadius(level: number) {
   return start + ((end - start) * (level % IMPACT_STEPS)) / IMPACT_STEPS;
 }
 export function trackCap(profile: Career, track: Track) {
-  const vehicle = VEHICLES[profile.vehicle] ?? VEHICLES[0];
+  const fleet = vehiclesFor(profile);
+  const vehicle = fleet[profile.vehicle] ?? fleet[0];
   if (track === 'structure') return vehicle.structure;
   return vehicle.cap;
 }
 export function nextVehicle(profile: Career) {
-  return VEHICLES[profile.vehicle + 1] ?? null;
+  return vehiclesFor(profile)[profile.vehicle + 1] ?? null;
 }
 export function canBuyVehicle(profile: Career) {
   const next = nextVehicle(profile);

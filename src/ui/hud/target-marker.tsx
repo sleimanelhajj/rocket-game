@@ -1,5 +1,6 @@
+import { vehiclesFor } from '@/config/career';
 import { missionInstruction } from '@/config/campaign-regions';
-import { TARGETS } from '@/config/target-course';
+import { SCOUT_ID, TARGETS } from '@/config/target-course';
 import type { CareerView } from '@/ui/app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
 import { cash, formatDistance } from './format';
@@ -22,7 +23,8 @@ type MarkerView = Pick<
 >;
 function finaleHint(view: MarkerView) {
   const { vehicle, levels, nuclearOwned } = view.career.value;
-  if (vehicle !== 4) return 'Sarmat required';
+  const fleet = vehiclesFor(view.career.value);
+  if (vehicle !== fleet.length - 1) return `${fleet.at(-1)!.name} required`;
   if (levels.warhead < 40) return 'Warhead 40';
   if (!nuclearOwned && !view.runPractice.value && view.previewMission?.value == null) return 'Buy Nuclear';
   if (!view.nuclear?.value) return 'Equip Nuclear';
@@ -35,7 +37,7 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
     return view.waitingForSarmat?.value ? (
       <div class="course-picker" role="status">
         <span>
-          <strong>Unlock Sarmat</strong>
+          <strong>Unlock {vehiclesFor(view.career.value).at(-1)!.name}</strong>
         </span>
       </div>
     ) : null;
@@ -45,7 +47,7 @@ export function TargetMarker({ view, units }: { view: MarkerView; units: UnitSys
   const arrow = marker?.direction;
   const instruction = missionInstruction(t.id, view.protecting?.value);
   const landmark = view.landmarkMarker?.value;
-  const scout = t.model === 'Scout';
+  const scout = t.id === SCOUT_ID;
   return (
     <>
       <div

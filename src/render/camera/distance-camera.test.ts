@@ -166,6 +166,8 @@ describe('DistanceCamera', () => {
       view.update(pad, snapshot(p), t, 1 / 60);
       const offset = eye.copy(camera.position).sub(p);
       expect(offset.dot(side)).toBeLessThanOrEqual(lateral + 1e-8);
+      if (frame === 30) expect(offset.dot(side)).toBeLessThan(0.5);
+      if (frame >= 39) expect(offset.dot(side)).toBeCloseTo(0, 8);
       expect(offset.dot(forward)).toBeLessThan(-13);
       expect(camera.position.distanceTo(previous)).toBeLessThan(0.3);
       expect(camera.quaternion.angleTo(rotation)).toBeLessThan(0.04);

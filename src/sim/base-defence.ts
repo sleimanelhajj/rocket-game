@@ -5,11 +5,12 @@ import { HANGAR_ID, MAINTENANCE_ID } from '@/config/airfield';
 
 export type DefencePhase = 'idle' | 'scan' | 'clear' | 'incoming' | 'evaded' | 'hit';
 export const DEFENCE_BAND = { low: 250, high: 1800 } as const;
-export const isDefended = (id: number | undefined) => id === HANGAR_ID || id === MAINTENANCE_ID || id === 43;
+const defended = new Set([5, 20, HANGAR_ID, MAINTENANCE_ID, 39, 28, 43]);
+export const isDefended = (id: number | undefined) => id !== undefined && defended.has(id);
 
 // Snap the last tick to one when summing fractional seconds at 60 Hz.
 const fraction = (elapsed: number, duration: number) => (elapsed >= duration - 1e-9 ? 1 : elapsed / duration);
-const incomingSeconds = 1.8;
+const incomingSeconds = 2.4;
 
 // Signed time keeps reversals from carrying over a previous hold.
 function hold(previous: number, value: number, dt: number) {
@@ -30,6 +31,9 @@ export function createBaseDefence(objective: CourseTarget | undefined) {
     get phase(): DefencePhase {
       return phase;
     },
+    get hudPhase(): DefencePhase {
+      return phase === 'evaded' && fraction(escapeTime, 1.5) === 1 ? 'idle' : phase;
+    },
     get progress() {
       return phase === 'incoming' || phase === 'evaded' || phase === 'hit'
         ? fraction(elapsed, incomingSeconds)
@@ -44,10 +48,10 @@ export function createBaseDefence(objective: CourseTarget | undefined) {
     step(p: Vector3, height: number, steering: { pitch: number; yaw: number }, dt: number): boolean {
       if (!target || dt <= 0) return false;
       if (phase === 'idle') {
-        if (Math.hypot(p.x - target.x, p.z - target.z) <= 6100) phase = 'scan';
+        if (Math.hypot(p.x - target.x, p.z - target.z) <= Math.min(7200, target.range * 0.85)) phase = 'scan';
       } else if (phase === 'scan') {
         elapsed += dt;
-        if (fraction(elapsed, 1.1) === 1) {
+        if (fraction(elapsed, 1.8) === 1) {
           phase = height < DEFENCE_BAND.low || height > DEFENCE_BAND.high ? 'clear' : 'incoming';
           elapsed = 0;
         }

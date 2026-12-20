@@ -1,6 +1,6 @@
 /** Creative flights outside career. See docs/specs/play-modes.md. */
 import { useState } from 'preact/hooks';
-import { VEHICLES } from '@/config/career';
+import { vehiclesFor } from '@/config/career';
 import {
   NEAR_ROW_M,
   FAR_ROW_M,
@@ -132,7 +132,9 @@ export function PlayModePanel({
 }: Props & { actions: UiActions; results: boolean }) {
   const [clear, confirm] = useState(false);
   const [building, build] = useState(false);
-  const vehicle = view.career.value.vehicle;
+  const profile = view.career.value;
+  const fleet = vehiclesFor(profile);
+  const vehicle = profile.vehicle;
   if (building)
     return (
       <main class="garage play-mode city-overlay">
@@ -166,14 +168,14 @@ export function PlayModePanel({
           </header>
           <div class="mode-tools">
             <select
-              aria-label="Sandbox rocket"
+              aria-label={profile.drone ? 'Sandbox drone' : 'Sandbox rocket'}
               value={vehicle}
               onChange={(e) => {
                 view.setPracticeVehicle(Number(e.currentTarget.value));
                 view.previewUpgrade?.('vehicle');
               }}
             >
-              {VEHICLES.map((v, i) => (
+              {fleet.map((v, i) => (
                 <option key={i} value={i}>
                   {v.name}
                 </option>
@@ -184,7 +186,7 @@ export function PlayModePanel({
               checked={view.unlimitedFuel.value}
               onChange={(v) => view.setUnlimitedFuel(v)}
             />
-            {vehicle === 4 && (
+            {vehicle === fleet.length - 1 && (
               <Toggle
                 label="Nuclear"
                 checked={!!view.nuclear?.value}

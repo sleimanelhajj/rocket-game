@@ -27,6 +27,10 @@ export interface MissileVisualState {
   readonly boosterAttached?: boolean;
   /** Seeking a presentation must not advance the live debris clock. */
   readonly replay?: boolean;
+  /** MQ-9 release follows the same snapshot in live play and replay. */
+  readonly payloadReleased?: boolean;
+  /** Seconds since release on the active presentation timeline. */
+  readonly payloadAgeS?: number;
   vehicle?: number;
   preview?: { track: Track | 'vehicle' | null; time: number };
   steering?: { pitch: number; yaw: number; roll: number };

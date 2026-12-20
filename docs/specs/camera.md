@@ -49,7 +49,9 @@ the launcher's `+Z` and `side` its `+X`, both rotated by orientation and flatten
 2. Scale those offsets by `max(1, 0.68 / aspect)` for narrow phones. Use a 50° vertical field of view and
    centre the subject horizontally, 36% down the screen, leaving the lower part clear for the launch controls.
 3. From departure, blend directly from the rear view to the original base chase rig (§2.1–2.3). Use
-   one quintic smoothstep over 1.35 seconds for position, field of view, look-ahead and vertical framing.
+   a quintic smoothstep over 1.35 seconds for position, field of view, look-ahead and vertical framing.
+   Ease the pad's side offset to zero over the first 0.65 seconds with a separate quintic smoothstep.
+   This keeps the angled standby composition and reduces apparent bank across the fins during departure.
    For straight travel the lateral offset must decrease monotonically. Preserve terrain clearance throughout.
 4. Update the original chase rig from the first moving frame. Its smoothing state is local to Distance Run.
    At 1.35 seconds the rig supplies the complete chase view. Pause freezes motion and retry restores the rear view.
@@ -199,6 +201,8 @@ Use the configured view distance times `GAME_CONFIG.cameraFarMultiplier` and ref
 projection matrix. The terrain renderer reads the same camera. Preserve the current framing.
 
 ## Changelog
+
+- 2026-12-20 — Implemented earlier centring in `src/render/camera/distance-camera.ts`. Verified the angled standby view, lateral movement, frame continuity and handoff to chase in `distance-camera.test.ts`.
 - 2026-12-19 — Implemented the 0.75 s hold and gentle pullback through 2.9 s. Checked
   all seven sites in portrait and landscape, both authored CityHQ street sight lines,
   oversized radar blasts, reduced motion, replay parity and manual replay views.

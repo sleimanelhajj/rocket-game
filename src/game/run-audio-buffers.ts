@@ -2,6 +2,28 @@
 import { BLASTS, type Cue } from './run-audio-blasts';
 export const ROLL = { seconds: 5.3, seamS: 0.09, attackS: 0.035, releaseS: 0.012 };
 
+function renderScan(rate: number) {
+  const pulse = new Float32Array(Math.round(rate * 0.24));
+  for (let i = 0; i < pulse.length; i++) {
+    const t = (i / rate) % 0.12;
+    const envelope = Math.sin(Math.PI * Math.min(1, t / 0.08)) ** 2;
+    pulse[i] = 0.11 * envelope * Math.sin(2 * Math.PI * (920 * t + 1350 * t * t));
+  }
+  return [pulse];
+}
+
+// A close pass loses its bright edge first, leaving a softer low wash.
+const EVADED: Cue = {
+  durationS: 0.48,
+  delaysMs: [32, 51],
+  layers: [
+    [0, 5300, 46, 0.21, 38],
+    [22, 1900, 85, 0.16, 50],
+    [56, 430, 115, 0.13, 70],
+  ],
+  flecks: 0,
+};
+
 const CROSSING: Cue = {
   durationS: 1.15,
   delaysMs: [57, 73],
@@ -245,12 +267,49 @@ function renderBlast(rate: number, cue: Cue, rank: number) {
   return channels;
 }
 
+/** Integer cycles per second keep blade harmonics continuous around the loop. */
+function renderMotors(rate: number) {
+  const quad = new Float32Array(rate);
+  const prop = new Float32Array(rate);
+  const jet = new Float32Array(rate);
+  const random = noiseSequence(0x516d);
+  const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate);
+  const low = pole(180);
+  const high = pole(3200);
+  let body = 0,
+    air = 0;
+  const sin = Math.sin;
+  for (let i = 0; i < rate; i++) {
+    const t = (2 * Math.PI * i) / rate;
+    const noise = 2 * random() - 1;
+    body += low * (noise - body);
+    air += high * (noise - air);
+    const seam = Math.min(1, i / (0.008 * rate), (rate - i) / (0.008 * rate));
+    const blades = 440 * t + 0.5 * sin(7 * t);
+    quad[i] =
+      0.045 * (sin(blades) + sin(447 * t) + sin(871 * t) + sin(884 * t)) +
+      0.12 * air * seam * (1 + 0.5 * sin(blades));
+    const rotor = 53 * t + 0.18 * sin(4 * t);
+    prop[i] =
+      0.12 * sin(rotor) +
+      0.09 * sin(2 * rotor) +
+      0.05 * sin(4 * rotor) +
+      0.18 * air * seam * (1 + 0.8 * sin(2 * rotor));
+    jet[i] =
+      (0.95 * body + 0.24 * air) * seam + 0.035 * sin(1140 * t + 0.4 * sin(5 * t)) + 0.016 * sin(2282 * t);
+  }
+  return [[quad], [prop], [jet]];
+}
+
 export function synthesize(rate: number) {
   return {
+    motors: renderMotors(rate),
     noise: makeNoise(rate, 1),
     weather: makeNoise(rate, 2),
     roll: renderRoll(rate),
     crossing: renderCue(rate, CROSSING),
+    scan: renderScan(rate),
+    evaded: renderCue(rate, EVADED),
     blasts: BLASTS.map(
       ([base, mid, full], i) =>
         [
@@ -275,10 +334,13 @@ export function renderSounds(ctx: AudioContext, samples = synthesize(ctx.sampleR
     return buffer;
   }
   return {
+    motors: samples.motors.map(load),
     noise: load(samples.noise),
     weather: load(samples.weather),
     roll: load(samples.roll),
     crossing: load(samples.crossing),
+    scan: load(samples.scan),
+    evaded: load(samples.evaded),
     blasts: samples.blasts.map(([base, mid, full]) => [load(base), load(mid), load(full)] as const),
     debris: load(samples.debris),
     ignition: load(samples.ignition),

@@ -52,12 +52,19 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
   const cursor = signal(0);
   const duration = signal(0);
   const frames: Sample[] = [];
-  const result: Sample & { impactAgeS: number | null; continuous: boolean } = {
+  const result: Sample & {
+    impactAgeS: number | null;
+    continuous: boolean;
+    payloadReleased: boolean;
+    payloadAgeS?: number;
+  } = {
     ...pose(),
     impactAgeS: null,
     continuous: false,
+    payloadReleased: false,
   };
   let interval = SAMPLE_INTERVAL;
+  let releaseTime = Infinity;
   let elapsed = 0;
   let index = 0;
   let discontinuity = true;
@@ -111,10 +118,12 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
       damageAgeS?: number,
       steering?: Sample['steering'],
       aftermathS = 0,
-      cues?: ReplayCues,
+      cues?: ReplayCues & { payloadReleased?: boolean },
     ) {
       if (replayAvailable.peek()) return;
       if (frames.length) elapsed += dt;
+      // One release per flight, even between poses or after thinning a long replay.
+      if (cues?.payloadReleased && releaseTime === Infinity) releaseTime = elapsed;
       if (frames.length && !finished && elapsed - frames[frames.length - 1]!.t < interval - 1e-8) return;
       // Retain the first frame, halve sample density and leave space for the final frame.
       if (frames.length >= MAX_FRAMES) {
@@ -170,6 +179,8 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
         b = frames[index + 1]!;
       const f = (t - a.t) / (b.t - a.t);
       result.t = t;
+      result.payloadReleased = t >= releaseTime;
+      result.payloadAgeS = result.payloadReleased ? t - releaseTime : undefined;
       result.position.lerpVectors(a.position, b.position, f);
       result.orientation.slerpQuaternions(a.orientation, b.orientation, f);
       result.velocity.lerpVectors(a.velocity, b.velocity, f);
@@ -191,6 +202,7 @@ export function createFlightPresentation(reduceMotion: () => boolean = () => fal
       stopReplay();
       frames.length = 0;
       elapsed = index = 0;
+      releaseTime = Infinity;
       interval = SAMPLE_INTERVAL;
       cursor.value = duration.value = 0;
       replayAvailable.value = false;

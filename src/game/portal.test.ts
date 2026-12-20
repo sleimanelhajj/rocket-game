@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { connectPortal, loadPortalCareer, savePortalCareer } from './portal';
+import { createCareerStore } from './career';
 
 const key = 'missile-launcher:career:v1';
 const career = JSON.stringify({ version: 3, vehicle: 1, levels: {}, best: 2, cash: 20 });
@@ -88,6 +89,48 @@ it('throttles between runs and prevents requests during gameplay', async () => {
   p.dispose();
   await ad;
 });
+it('keeps both campaigns in one Full save through reset, reconnect and undo', async () => {
+  const api = sdk();
+  const strike = { x: 12, y: 2, z: 13, radius: 20, power: 1 };
+  const desert = {
+    drone: true,
+    vehicle: 5,
+    levels: { fuel: 35, propulsion: 34, controls: 33, structure: 2, income: 37, warhead: 40, radius: 38 },
+    cash: 213,
+    best: 650,
+    completedIds: [4],
+    damage: [['target:4', { ...strike, full: true }]],
+    treeStrikes: [strike],
+    nuclearOwned: true,
+  };
+  const root = { version: 4, vehicle: 1, cash: 20, best: 500, completedIds: [30] };
+  let raw = JSON.stringify({ ...root, mapRevision: 6, levels: {}, desert });
+  api.data.getItem.mockImplementation(() => raw);
+  api.data.setItem.mockImplementation((_key, value) => {
+    raw = value;
+  });
+  const portal = await connectPortal();
+  expect(createCareerStore().resetProgress()).toBe(true);
+  expect(api.data.setItem).toHaveBeenCalledExactlyOnceWith(key, expect.any(String));
+  const envelope = JSON.parse(raw);
+  expect(envelope).toEqual({ career: expect.any(String), time: Date.now() });
+  expect(JSON.parse(envelope.career).beforeReset.desert).toEqual(desert);
+  portal.dispose();
+
+  const reset = await connectPortal();
+  expect(createCareerStore().undoReset()).toBe(true);
+  expect(api.data.setItem).toHaveBeenCalledTimes(2);
+  expect(api.data.setItem).toHaveBeenLastCalledWith(key, raw);
+  reset.dispose();
+
+  const restored = await connectPortal();
+  const saved = JSON.parse(loadPortalCareer()!);
+  expect(saved).toMatchObject({ ...root, desert });
+  expect(saved.beforeReset).toBeUndefined();
+  expect(localStorage.length).toBe(0);
+  restored.dispose();
+});
+
 it('restores a valid cloud save and retries an interrupted write', async () => {
   const api = sdk();
   api.data.getItem.mockReturnValue(career);

@@ -33,6 +33,43 @@ const mesh = (scene: Object3D, name: string) => scene.getObjectByName(name) as M
 
 afterEach(() => vi.restoreAllMocks());
 
+it.each(['basic', 'full'])('uses an uncrewed truck throughout the %s opener', async (mode) => {
+  vi.stubEnv('VITE_CRAZYGAMES', mode);
+  vi.resetModules();
+  try {
+    const { TARGETS: portal } = await import('@/config/target-course');
+    expect(portal.map((t) => t.id)).toEqual(TARGETS.map((t) => t.id));
+    expect(portal[0]).toEqual({ ...TARGETS[0], name: 'Uncrewed truck', model: 'Recon' });
+    const truck = { ...scout, ...portal[0]! };
+    const shared = await asset();
+    const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(shared);
+    const scene = new Scene();
+    const view = createCourseView(scene, [truck]);
+    view.update(true, truck, 4, null);
+    const prop = mesh(scene, 'course-prop-41');
+    await vi.waitFor(() => expect(prop.castShadow).toBe(true));
+    expect(load.mock.calls.map(([url]) => url)).toEqual(['/assets/models/course-01.glb']);
+    expect(prop.scale.x).toBe(0.55);
+    expect(prop.geometry).toBe(mesh(shared.scene, 'Truck').geometry);
+    expect(prop.position.z).toBe(truck.z + 14);
+    const point = { ...truck, x: truck.x + 9, z: truck.z + 65 };
+    const hit = courseSplash([truck], point, 31, DEFAULT_CAREER.levels)!;
+    expect(hit?.id).toBe(41);
+    view.update(true, point, 31, hit, [41], 0.4, 10);
+    expect(prop.geometry).not.toBe(mesh(shared.scene, 'Truck').geometry);
+    expect(prop.position.z).toBe(point.z);
+    expect(prop.rotation.x).toBe(0);
+    expect(scene.getObjectByName('advance-scout')).toBeUndefined();
+    view.update(true, truck, 0, null);
+    expect(prop.position.z).toBe(truck.z);
+    expect(prop.geometry).toBe(mesh(shared.scene, 'Truck').geometry);
+    view.dispose();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 it('replaces the scout marker, advances the runner, tumbles on contact and restarts on retry', async () => {
   const [shared, runner] = await Promise.all([asset(), asset('scout')]);
   const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async (url) => {

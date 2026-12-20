@@ -1,8 +1,9 @@
 /** Arcade objectives on the Distance Run island. See target-course.md. */
+import { isPortalBuild } from './distribution';
 import { civilianPlots, plotBuildings, STRUCTURE_BOXES } from './civilian-sites';
 import { CIVIC_CENTRES, CITY_BOXES } from './city-sites';
 import { COURSE_RANGE } from './finale';
-import { VEHICLES, type Career } from './career';
+import { vehiclesFor, type Career } from './career';
 import { HANGAR_ID, MAINTENANCE_ID, type ParkedJet } from './airfield';
 
 export interface RoadRow {
@@ -49,8 +50,10 @@ export interface CourseTarget extends TargetSpec {
   readonly range: number;
 }
 
+const scoutSize = [5, 3, 6] as const;
 const SIZES = {
-  Scout: [5, 3, 6],
+  Scout: scoutSize,
+  Recon: scoutSize,
   Command: CITY_BOXES.Offices!,
   Safehouse: CITY_BOXES.Apartments!,
   Tank: [6.5, 3.8, 14],
@@ -125,7 +128,9 @@ export function clearedCourseIds(ids: readonly number[]) {
 
 // Course order is independent of the permanent save IDs.
 export const TARGETS: readonly TargetSpec[] = [
-  site(SCOUT_ID, 'Advance scout', 'Scout', 0, 120, 20),
+  isPortalBuild()
+    ? site(SCOUT_ID, 'Uncrewed truck', 'Recon', 0, 120, 20)
+    : site(SCOUT_ID, 'Advance scout', 'Scout', 0, 120, 20),
   site(1, 'Tank', 'Tank', -2, 250, 15),
   site(2, 'Radar', 'Radar', 80, 570, 20),
   site(3, 'Valley army truck', 'Truck', -280, 1030, 25, 'valley'),
@@ -171,7 +176,7 @@ export const TARGETS: readonly TargetSpec[] = [
 ];
 
 export function targetUnlocked(profile: Career, target: Pick<TargetSpec, 'id'>) {
-  return ![42, 43, 30].includes(target.id) || profile.vehicle === VEHICLES.length - 1;
+  return ![42, 43, 30].includes(target.id) || profile.vehicle === vehiclesFor(profile).length - 1;
 }
 
 export interface TargetMarker {

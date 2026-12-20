@@ -32,6 +32,8 @@ Award game currency for exploring farther from the starting point. Let players s
    original clears 1–10. Preserve v3 vehicles, balances, other levels and all valid clears.
    Multiply each valid v3 impact level (0–5) by eight exactly once. Apply the same migration to undo records.
    Record optional [building damage](building-damage.md) with each v4 wallet and its undo snapshot.
+   Drone Campaign unlocks with Sandbox after Voss (ID 30). Keep its optional `desert` profile in the same v4 wallet
+   and reset backup. Reset clears both chapters. Undo restores both across reloads.
 6. On explicit garage or results confirmation, reset vehicle, cash, upgrades, tree strikes, building damage and all completed targets together.
    Keep the best distance and preferences. Clear the last run counters,
    reopen the course at the scout and refresh the preview. Treat saved target clears alone as
@@ -185,7 +187,23 @@ Multi-tab merging. Reject conflicting Full writes and preserve the existing SDK 
 - [x] Verify both Structure prices, limits, purchase guards, persistence, four-track
       compatibility and conversion of prior purchases in both the active profile and undo.
 
+## Drone Campaign economy
+
+- Chapter 2 uses the same store, seven tracks, prices, run rewards, mission order and damage rules as Chapter 1.
+  Start on the FPV quad, then offer Shahed-136, MQ-9 Reaper, Kızılelma, X-47B and S-70 Okhotnik.
+  Split the final upgrade band across the last two aircraft. Only the S-70 can equip Nuclear.
+- Expose the active fleet through `drone` and Chapter 2's clear count through `droneCompleted`.
+  Reject `switchChapter(true)` until Chapter 1 clears Voss. Reject switches during a paid run.
+  Switching clears results, reward eligibility and previous-flight comparisons. Reload opens Chapter 1.
+- Store a second full career with `drone: true` under `desert` in the same v4 save. Preserve independent best distances,
+  balances, levels, tree strikes, damage and clears. Reset both together and return to Chapter 1.
+  Keep both best distances. Undo restores both profiles, including after reload.
+- Import demo cash, the highest drone justified by consecutive demo wins and corresponding paid upgrades.
+  Demo mission and prop IDs do not identify island targets or buildings. Start the shared course at the scout.
+
 ## Changelog
+
+- Replaced the separate demo wallet with a second profile in the shared career store.
 
 - 2026-12-19 — Added revision 6 hangar credit to existing careers and reset backups.
   Verified the mission boundary, first-clear pay, completed careers, unchanged map damage and reload.

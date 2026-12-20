@@ -1,4 +1,4 @@
-import { NUCLEAR_PRICE } from '@/config/career';
+import { NUCLEAR_PRICE, vehiclesFor } from '@/config/career';
 import { canEquip } from '@/config/finale';
 import type { CareerView } from '@/ui/app-shell/types';
 import { Button, Toggle } from '@/ui/components';
@@ -6,8 +6,10 @@ import { cash } from '@/ui/hud/format';
 
 export function Payload({ view }: { view: CareerView }) {
   const profile = view.career.value;
+  const fleet = vehiclesFor(profile);
+  const required = fleet.at(-1)!.name;
   const final = view.targets[view.selected.value]?.id === 30;
-  if (!view.setNuclear || (profile.vehicle !== 4 && !final)) return null;
+  if (!view.setNuclear || (profile.vehicle !== fleet.length - 1 && !final)) return null;
   const unlocked = canEquip(profile);
   const purchase = !view.practice.value && !profile.nuclearOwned;
   const state = !unlocked
@@ -37,8 +39,8 @@ export function Payload({ view }: { view: CareerView }) {
           <div>
             <strong>Nuclear warhead</strong>
             <small>
-              {profile.vehicle !== 4
-                ? 'Unlock Sarmat first'
+              {profile.vehicle !== fleet.length - 1
+                ? `Unlock ${required} first`
                 : !unlocked
                   ? 'Warhead ' + profile.levels.warhead + '/40'
                   : profile.cash < NUCLEAR_PRICE
@@ -65,7 +67,7 @@ export function Payload({ view }: { view: CareerView }) {
           disabled={!unlocked}
           description={
             !unlocked
-              ? 'Requires Sarmat · Warhead 40'
+              ? `Requires ${required} · Warhead 40`
               : view.nuclear?.value
                 ? 'Equipped · 3× blast radius'
                 : final

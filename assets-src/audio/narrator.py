@@ -12,8 +12,8 @@ from broadcast import dialogue, master, write
 LINES = [
     ("ðɪs ˈIlənd, bɪlˈɒŋz tə mˈi.", .74),
     ("mI ɡˈʌnz ə tɹˈAnd ɒn jɔː lˈɑːst lˈɔːnʧ sˈIt.", .92),
-    ("ɡO ˈɒn, dɪstɹˈY mI ɹˈAdɑː,", 1.05),
-    ("mI bˈɪldɪŋz, mI kəmˈɑːnd sˈɛntəz!", .91),
+    ("dɪstɹˈY mI bˈɪldɪŋz,", .94),
+    ("I dˈOnt kˈɛə!", .74),
     ("ju wˈOnt stˈɒp mˈi!", .83),
 ]
 

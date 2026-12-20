@@ -1,5 +1,5 @@
 /** Scripted last mission. See docs/specs/last-stand.md. */
-import { VEHICLES, type Career } from './career';
+import { vehiclesFor, type Career } from './career';
 import type { CourseTarget } from './target-course';
 
 export const COURSE_RANGE = 12_000;
@@ -21,7 +21,8 @@ export function inZone(zone: Point, p: Point) {
   return (zone.x - p.x) ** 2 + (zone.z - p.z) ** 2 <= ZONE_RADIUS ** 2;
 }
 export function canEquip(profile: Career) {
-  return profile.vehicle === VEHICLES.length - 1 && profile.levels.warhead === VEHICLES[profile.vehicle]!.cap;
+  const fleet = vehiclesFor(profile);
+  return profile.vehicle === fleet.length - 1 && profile.levels.warhead === fleet[profile.vehicle]!.cap;
 }
 export const INTERCEPT_SECONDS = 0.72;
 export function finaleReady(profile: Career) {

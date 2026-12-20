@@ -12,6 +12,7 @@ import {
   type BufferGeometry,
   type PerspectiveCamera,
 } from 'three/webgpu';
+import { onStrip } from './drone-runway';
 import { VegetationView, uploadVegetation } from './vegetation-view';
 import {
   VEGETATION_CONFIG,
@@ -40,6 +41,7 @@ export interface GroundCoverLayer {
   setQuality(g: GraphicsQualitySettings): void;
   replaceModels(models: VegetationModels): void;
   setWorld(world: IslandWorld): void;
+  setRunway(active: boolean): void;
   update(focus: FocusPoint, camera?: PerspectiveCamera): void;
   instanceCount(): number;
   dispose(): void;
@@ -134,6 +136,7 @@ export function createGroundCoverLayer(
   let filledAt: FocusPoint | null = null;
   let coveredAt: FocusPoint | null = null;
   let drawn = 0;
+  let runway = false;
   const cells = new Map<string, PlantCell>();
   let denseGrid = false;
   const meshes = new Map<string, InstancedMesh[][]>();
@@ -327,6 +330,7 @@ export function createGroundCoverLayer(
         for (const p of plants) {
           if (n >= gc.maxInstances) break;
           if (p.kind !== k.kind) continue;
+          if (runway && onStrip(p.x - world.launchPad.x, p.z - world.launchPad.z)) continue;
           const dx = p.x - f.x;
           const dz = p.z - f.z;
           const dSq = dx * dx + dz * dz;
@@ -405,6 +409,12 @@ export function createGroundCoverLayer(
       models = next;
       build();
       refresh();
+    },
+    setRunway(active) {
+      if (runway === active) return;
+      runway = active;
+      filledAt = null;
+      coveredAt = null;
     },
     setWorld(next) {
       world = next;

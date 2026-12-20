@@ -1,7 +1,7 @@
 # Tactical Missile Launcher — Documentation (Source of Truth)
 
-> **Distance Run** is the sole playable mode. The workshop, optional practice, island course,
-> career and replay share five Blender exteriors and fictional arcade handling. See the [stage record](stages/stage-01-flight-sandbox.md) and [exterior research](research/campaign-exteriors.md).
+> **Distance Run** unlocks **Drone Campaign** and Sandbox after Voss. The original workshop, optional practice, island course,
+> career and replay support five rockets and six drones with Blender exteriors and fictional arcade handling. See the [stage record](stages/stage-01-flight-sandbox.md) and [exterior research](research/campaign-exteriors.md).
 
 [Highland environment, streaming and asset register](highland-environment.md) covers Phase 2 artwork, licenses, build steps and review captures.
 
@@ -38,10 +38,22 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 |---|---|---|---|
 | [Game overview and title](specs/game-overview.md) | title implemented, roadmap draft | 0 | `index.html`, `src/ui/screens/main-menu.tsx` |
 | [Highlands campaign and fleet](specs/campaign-flight.md) | implemented | 1 | `src/game/{app,intro}.ts`, `src/render/missile/fleet.ts`, `assets-src/blender/build_campaign.py` |
+| [Drone departures, turn response and airstrip](specs/drone-departures.md) | verified locally | 2 | `src/{config/drone-airframes,sim/arc-run,render/environment/drone-runway,game/app}.ts`, `assets-src/blender/build_drone_runway.py` |
+| [Metric chase framing](specs/drone-framing.md) | verified locally | 2 | `src/render/camera/{drone-framing,flight-views}.ts` |
+| [Drone Campaign](specs/desert-front.md) | verified locally | 2 | `src/game/{app,chapter-loader,player-input}.ts`, `src/game/drone-range.test.ts` |
+| [Fleet and vehicle prices](specs/drone-catalog.md) | tested | 2 | `src/config/{career,finale,target-course,progression}.ts` |
+| [Campaign switching](specs/drone-session.md) | tested | 2 | `src/game/{arc-session,career,campaign-save}.ts` |
+| [Shared workshop](specs/drone-workshop.md) | verified locally | 2 | `src/ui/screens/{garage,payload,play-modes}.tsx` |
+| [FPV, Shahed and Reaper](specs/desert-fleet.md) | verified locally | 2 | `assets-src/blender/build_desert_fleet.py`, `public/assets/models/desert-fleet.glb` |
+| [Final three aircraft](specs/desert-stealth.md) | verified locally | 2 | `assets-src/blender/build_desert_stealth.py`, `public/assets/models/desert-stealth.glb` |
+| [Camera and release](specs/desert-chase.md) | verified locally | 2 | `src/render/missile/{drone-fleet,missile-view,fleet}.ts` |
+| [Drone replay](specs/drone-replay.md) | tested | 2 | `src/game/flight-presentation.ts` |
+| [Drone audio](specs/drone-sound.md) | tested | 2 | `src/game/run-audio.ts` |
+| [Combined save](specs/drone-portal.md) | simulated | 2 | `src/game/{campaign-save,portal.test}.ts` |
 | [Campaign playability](specs/campaign-playability.md) | implemented | 1 | `src/config/campaign-regions.ts`, `src/game/{arc-session,player-input}.ts`, `src/ui/screens/flight-guidance.ts` |
 | [Optional $10 route rings](specs/sky-rings.md) | verified locally | 1 | `src/sim/sky-rings.ts`, `src/game/{arc-session,career}.ts`, `src/ui/hud/career-hud.tsx`, `src/ui/screens/garage.tsx` |
 | [Gold hoop rendering](specs/ring-view.md) | verified locally | 1 | `src/render/environment/sky-rings.ts` |
-| [Airfield and Iron Gate encounters](specs/base-defence.md) | verified locally | 1 | `src/sim/{base-defence,arc-run}.ts`, `src/game/arc-session.ts`, `src/ui/hud/career-hud.tsx` |
+| [Seven defended missions and early warning](specs/base-defence.md) | verified locally | 1 | `src/sim/{base-defence,arc-run}.ts`, `src/game/arc-session.ts`, `src/ui/hud/career-hud.tsx` |
 | [Interceptor flyby](specs/base-defence-view.md) | verified locally | 1 | `src/render/environment/base-defence-view.ts`, `src/game/app.ts` |
 | [Five escalating approach whistles for live flight and replay](specs/approach-sound.md) | verified locally | 1 | `src/game/{approach-cue,approach-sound,run-audio,run-audio-mixer}.ts` |
 | [Impact craters](specs/impact-craters.md) | implemented | 1 | `src/sim/world/craters.ts`, `src/render/environment/{crater-geometry,terrain-lod-mesh}.ts`, `src/game/arc-session.ts` |
@@ -59,7 +71,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Renderer (adaptive drawing buffer)](specs/renderer.md) | implemented | 1 | `src/render/core` |
 | [Control upgrades, independent fin animation and part loss](specs/career-cosmetics.md) | archived | 1 | `src/render/missile/career-cosmetics.ts` |
 | [Distance Run (high-speed mouse and WASD steering, coasting, descent animation, course contacts and altitude)](specs/arc-run.md) | implemented | 1 | `src/sim/arc-run.ts`, `src/config/arc-run.ts`, `src/config/progression.ts`, `src/game/arc-session.ts` |
-| [Running scout](specs/scout.md) | implemented | 1 | `assets-src/blender/build_scout.py`, `src/render/environment/scout.ts` |
+| [Standalone scout and CrazyGames recon vehicle](specs/scout.md) | implemented | 1 | `assets-src/blender/build_scout.py`, `src/render/environment/scout.ts` |
 | [Moving scout and valley truck](specs/truck-motion.md) | implemented | 1 | `src/sim/world/{course-roads,target-course}.ts` |
 | [Command room briefing](specs/command-film.md) | implemented | 1 | `assets-src/blender/build_command.py`, `scripts/command.py` |
 | [Scout briefing](specs/scout-film.md) | implemented | 1 | `assets-src/broadcast/scout.mjs`, `scripts/command.py` |
@@ -86,7 +98,7 @@ Every spec in `specs/` uses [`specs/_TEMPLATE.md`](specs/_TEMPLATE.md):
 | [Final three missions](specs/endgame.md) | implemented | 1 | `src/game/{arc-session,app,endgame-session.test}.ts`, `src/sim/world/building-damage.ts` |
 | [Voss radio calls](specs/boss-radio.md) | implemented | 1 | `assets-src/audio/{boss_radio,broadcast,narrator}.py`, `src/game/intro.ts` |
 | [Sandbox terrain and rendering](specs/sandbox-site.md) | implemented | 1 | `src/sim/world/sandbox-site.ts`, `src/render/environment/sandbox-view.ts` |
-| [CrazyGames Basic package and local submission media](specs/release-review.md) | media and build reviewed locally, hosted review pending | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts`, `assets/CREDITS.md`, `src/game/loading.jpg` |
+| [CrazyGames Basic package and local submission media](specs/release-review.md) | media and build reviewed locally, submission on hold | 1 | `scripts/runtime-delivery.ts`, `src/game/portal.ts`, `assets/CREDITS.md`, `src/game/loading.jpg` |
 | [Basic package asset and voice provenance](specs/asset-review.md) | audited, publisher confirmation pending | 1 | `assets/CREDITS.md`, `docs/specs/asset-review.md` |
 | [Content and PEGI review](specs/content-review.md) | reviewed locally, portal review pending | 1 | `docs/specs/content-review.md`, `src/config/career.ts`, `src/ui/screens/vehicle-label.test.tsx` |
 | [WX-17 Blender artwork](specs/distance-hero.md) | archived | 1 | `assets-src/distance-hero.blend`, `assets-src/blender/build_distance_hero.py` |

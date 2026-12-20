@@ -1,5 +1,5 @@
 import { regionFor, missionInstruction } from '@/config/campaign-regions';
-import { nextCost, nextVehicle, upgradeProgress } from '@/config/career';
+import { nextCost, nextVehicle, upgradeProgress, vehiclesFor } from '@/config/career';
 import { canEquip } from '@/config/finale';
 import type { CareerView } from '../app-shell/types';
 import type { UnitSystem } from '@/config/settings-defaults';
@@ -14,6 +14,8 @@ export function angleHint(view: CareerView) {
   const angle = view.angle.value;
   const goal = view.targets[view.selected.value];
   if (!goal || view.practice.value) return 'Set your angle, then launch';
+  if (goal.model === 'Recon')
+    return angle < 20 || angle > 35 ? 'Try 27° for the truck' : 'Set your angle, then launch';
   if (goal.model === 'Scout')
     return angle < 20 || angle > 35 ? 'Try 27° for the scout' : 'Set your angle, then launch';
   if (view.career.value.vehicle === 0 && view.career.value.best < goal.range) {
@@ -27,9 +29,11 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
   const outcome = view.outcome?.value;
   const won = (view.hit.value?.id ?? 0) > 0 && outcome !== 'protect' && outcome !== 'direct';
   const profile = view.career.value;
+  const fleet = vehiclesFor(profile);
+  const required = fleet.at(-1)!.name;
   const region = target ? regionFor(target.id) : 'Region 5 / 5 · Fortress coast';
   const objective =
-    target?.name ?? (view.waitingForSarmat?.value ? 'Unlock Sarmat' : 'Island campaign complete');
+    target?.name ?? (view.waitingForSarmat?.value ? `Unlock ${required}` : 'Island campaign complete');
   const rule = target ? missionInstruction(target.id, view.protecting?.value ?? true) : '';
   const result = (message: string) => ({
     region,
@@ -42,7 +46,7 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
   if (!target)
     return result(
       view.waitingForSarmat?.value
-        ? 'Max every track and buy Sarmat to continue'
+        ? `Max every track and buy ${required} to continue`
         : 'All sites cleared · Fly again with your fleet',
     );
   if (target.id === 43)
@@ -75,7 +79,7 @@ export function workshopGuidance(view: CareerView, units: UnitSystem) {
       profile.cash >= next.price ? '' : 'Earn $' + (next.price - profile.cash) + ' for ' + next.name,
     );
   if (target.id === 30) {
-    if (profile.vehicle < 4) return result('Complete every track to unlock Sarmat');
+    if (profile.vehicle < fleet.length - 1) return result(`Complete every track to unlock ${required}`);
     if (!canEquip(profile)) return result('Reach Warhead 40');
     if (!profile.nuclearOwned) return result('');
     return result(view.nuclear?.value ? 'Aim for the amber zone' : 'Equip Nuclear');

@@ -2,9 +2,11 @@
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Camera } from 'three';
 import { courseBurstFor } from '@/config/effects';
-import { VEHICLES } from '@/config/career';
+import { VEHICLES, vehiclesFor } from '@/config/career';
+import { droneAirframe } from '@/config/drone-airframes';
 import type { Settings } from '@/config/settings-defaults';
 import type { ArcRun } from '@/sim/arc-run';
+import type { DefencePhase } from '@/sim/base-defence';
 import type { UiStore } from './stores';
 import type { Point } from './run-audio-stage';
 import { createMixer } from './run-audio-mixer';
@@ -48,8 +50,13 @@ function warmup(enabled: boolean) {
 
 const GESTURES = ['pointerdown', 'pointerup', 'keydown'] as const;
 type SoundFrame = Pick<ArcRun, 'engineOn' | 'throttle' | 'phase' | 'cause' | 'crossedMach'> &
-  Partial<Pick<ArcRun, 'position' | 'hit' | 'levels' | 'vehicle' | 'wonFinale'>>;
+  Partial<Pick<ArcRun, 'position' | 'hit' | 'levels' | 'vehicle' | 'drone' | 'ageS' | 'wonFinale'>> & {
+    defence?: { phase: DefencePhase };
+  };
 const ORIGIN = { x: 0, y: 0, z: 0 };
+
+// The final two drones share the fifth rocket's sounds. See docs/specs/drone-sound.md.
+const soundIndex = (vehicle = 0) => Math.min(vehicle, VEHICLES.length - 1);
 
 export function createRunAudio(
   ui: UiStore,
@@ -62,6 +69,7 @@ export function createRunAudio(
   const prepared = warmup(settings.peek().masterVolume > 0);
   let runId = ui.runId.peek();
   let crossed = false;
+  let defence: DefencePhase = 'idle';
   let crashed = false;
   let launched = false;
   let burst = false;
@@ -91,6 +99,7 @@ export function createRunAudio(
       mixer?.silence(enabled && screen === 'crashed' && !wasReplay && !replayAudible && next === runId);
     if (next !== runId) {
       runId = next;
+      defence = 'idle';
       crossed = crashed = launched = burst = masonry = collapsed = false;
     }
     mixer?.levels(blocked ? 0 : masterVolume, effectsVolume, weather);
@@ -132,19 +141,17 @@ export function createRunAudio(
     if (mixer.ctx.state !== 'running') void mixer.ctx.resume().catch(() => undefined);
   }
 
-  function impact(
-    fx: ReturnType<typeof createMixer>,
-    { position, cause, levels, vehicle = 0, wonFinale }: SoundFrame,
-    practice: boolean,
-  ) {
-    const floor = VEHICLES[vehicle - 1]?.cap ?? 0;
-    const cap = VEHICLES[vehicle]?.cap ?? VEHICLES[0].cap;
+  function impact(fx: ReturnType<typeof createMixer>, frame: SoundFrame, practice: boolean) {
+    const { position, cause, levels, vehicle = 0, wonFinale } = frame;
+    const fleet = vehiclesFor(frame);
+    const floor = fleet[vehicle - 1]?.cap ?? 0;
+    const cap = fleet[vehicle]?.cap ?? fleet[0].cap;
     const progress = (level: number) => Math.min(1, Math.max(0, (level - floor) / (cap - floor)));
     const size = levels ? 0.6 * progress(levels.warhead) + 0.4 * progress(levels.radius) : 0;
     if (wonFinale && !practice) {
       fx.impact(position ?? ORIGIN, false, variation(), 1, VEHICLES.length - 1, true);
     } else if (cause !== 'outOfBounds')
-      fx.impact(position ?? ORIGIN, cause === 'water', variation(), size, vehicle);
+      fx.impact(position ?? ORIGIN, cause === 'water', variation(), size, soundIndex(vehicle));
     else fx.engine(0);
   }
 
@@ -169,9 +176,10 @@ export function createRunAudio(
     scene(camera: Camera, p: Point, speedMps: number) {
       effects()?.scene(camera, p, crashed ? 0 : speedMps);
     },
-    launch(p: Point) {
+    launch(p: Point, run?: Pick<SoundFrame, 'drone' | 'vehicle'>) {
       if (launched || crashed) return;
       launched = true;
+      if (run?.drone && droneAirframe(run.vehicle ?? 0).departure !== 'rail') return;
       effects()?.launch(p, variation());
     },
     collapse,
@@ -182,13 +190,13 @@ export function createRunAudio(
       if (masonry) collapse();
     },
     replayApproach(approach: number, vehicle = 0) {
-      replayEffects()?.approach.update(approach, vehicle);
+      replayEffects()?.approach.update(approach, soundIndex(vehicle));
     },
     replayContact(contact: SoundFrame, buildingCollapse = false) {
       replayBurst = undefined;
       const fx = replayEffects();
       if (!fx) return;
-      fx.approach.update(0, contact.vehicle ?? 0);
+      fx.approach.update(0, soundIndex(contact.vehicle));
       if (contact.cause === 'outOfBounds') return;
       if (contact.cause === 'water') {
         fx.replayWater(variation());
@@ -216,8 +224,13 @@ export function createRunAudio(
     },
     update(run: SoundFrame, practice = false, approach = 0) {
       const fx = effects();
-      fx?.approach.update(run.phase === 'crashed' ? 0 : approach, run.vehicle ?? 0);
-      fx?.engine(run.engineOn ? run.throttle : 0);
+      const phase = run.defence?.phase;
+      if (phase && phase !== defence) {
+        defence = phase;
+        if (run.phase !== 'crashed' && (phase === 'scan' || phase === 'evaded')) fx?.defence(phase);
+      }
+      fx?.approach.update(run.phase === 'crashed' ? 0 : approach, soundIndex(run.vehicle));
+      fx?.engine(run.engineOn ? run.throttle : 0, run.drone ? (run.vehicle ?? 0) : undefined, run.ageS);
       if (run.crossedMach && !crossed) {
         crossed = true;
         if (run.cause !== 'shockwave') fx?.crossing();

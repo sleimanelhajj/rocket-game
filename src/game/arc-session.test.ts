@@ -2,6 +2,10 @@
 import { createArcSession } from './arc-session';
 import { createUiStateStore } from './stores';
 import { NEUTRAL_CONTROLS } from '@/core';
+import { ARC } from '@/config/arc-run';
+import { droneAirframe } from '@/config/drone-airframes';
+import { TARGETS } from '@/config/target-course';
+import { createSkyRoute } from '@/sim/sky-rings';
 import { DEFAULT_CAREER, PRICES, TRACKS, type Track } from '@/config/career';
 const world = {
   groundHeightAt: () => 0,
@@ -10,6 +14,134 @@ const world = {
   launchPad: { x: 0, z: 0, heightM: 0 },
 };
 beforeEach(() => localStorage.clear());
+function unlockedSession(course: Parameters<typeof createArcSession>[0] = world) {
+  const ui = createUiStateStore();
+  localStorage.setItem('missile-launcher:career:v1', JSON.stringify({ version: 4, completedIds: [30] }));
+  const session = createArcSession(course, ui);
+  expect(session.enterDrones()).toBe(true);
+  expect(ui.screen.value).toBe('flight');
+  expect(ui.runId.value).toBe(1);
+  expect(session.run.phase).toBe('prelaunch');
+  expect(session.run.angle).toBe(ARC.startAngle);
+  expect(session.run.drone).toBe(true);
+  expect(session.view.career.value.drone).toBe(true);
+  return { session, ui };
+}
+
+it('requires Voss and the menu to enter the second campaign', () => {
+  const ui = createUiStateStore();
+  const locked = createArcSession(world, ui);
+  expect(locked.enterDrones()).toBe(false);
+  expect(ui.screen.value).toBe('menu');
+  locked.dispose();
+  const { session } = unlockedSession();
+  const run = session.run;
+  expect(session.enterDrones()).toBe(false);
+  expect(session.run).toBe(run);
+  session.dispose();
+});
+
+it('keeps the selected climb angle and upgrades while isolating drone earnings through reset and undo', () => {
+  const { session, ui } = unlockedSession();
+  session.view.setAngle(45);
+  session.view.launch();
+  for (let i = 0; i < 3600 && session.run.phase !== 'crashed'; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+  expect(session.run.phase).toBe('crashed');
+  ui.crash('terrain');
+  expect(session.view.buy('fuel')).toBe(true);
+  const chapter = session.view.career.value;
+  ui.restart();
+  expect(session.run.levels.fuel).toBe(1);
+  expect(session.run.angle).toBe(45);
+  ui.pause();
+  ui.openSettings();
+  expect(session.view.career.value).toEqual(chapter);
+  ui.toMenu();
+  expect(session.view.career.value).toEqual(DEFAULT_CAREER);
+  expect(session.run.drone).toBe(false);
+  expect(session.run.angle).toBe(ARC.startAngle);
+  expect(session.enterDrones()).toBe(true);
+  expect(session.run.angle).toBe(45);
+  expect(session.view.career.value).toEqual(chapter);
+  ui.pause();
+  ui.restart();
+  session.view.launch();
+  for (let i = 0; i < 3600 && session.run.phase !== 'crashed'; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+  ui.crash('terrain');
+  const beforeReset = session.view.career.value;
+  expect(session.view.resetProgress()).toBe(true);
+  expect(ui.screen.value).toBe('garage');
+  expect(session.view.career.value.drone).toBeFalsy();
+  session.dispose();
+  const loaded = createArcSession(world, ui);
+  expect(loaded.view.undoReset()).toBe(true);
+  expect(loaded.view.sandboxUnlocked!.value).toBe(true);
+  expect(loaded.view.career.value).toEqual(DEFAULT_CAREER);
+  ui.toMenu();
+  expect(loaded.enterDrones()).toBe(true);
+  expect(loaded.view.career.value).toEqual(beforeReset);
+  loaded.dispose();
+});
+
+it('starts drone ring routes at the actual aircraft position on the pad and runway', () => {
+  const first = TARGETS[0]!;
+  const target = {
+    ...first,
+    x: first.east,
+    y: 0,
+    z: -first.north,
+    range: Math.hypot(first.east, first.north),
+  };
+  const { session, ui } = unlockedSession({ ...world, targets: [target] });
+  expect(session.rings).toEqual(createSkyRoute(session.run.position, target, world));
+  ui.crash('terrain');
+  ui.openGarage();
+  expect(session.view.setTestUpgrades(true)).toBe(true);
+  expect(session.view.setPracticeVehicle(2)).toBe(true);
+  ui.play();
+  expect(session.rings).toEqual(createSkyRoute(session.run.position, target, world, 2));
+  session.dispose();
+});
+
+it('loans all six drones and allows one MQ-9 release after liftoff', () => {
+  const { session, ui } = unlockedSession();
+  const { view } = session;
+  ui.crash('terrain');
+  ui.openGarage();
+  expect(view.startSandbox!()).toBe(true);
+  expect(view.career.value.vehicle).toBe(5);
+  expect(view.setPracticeVehicle(6)).toBe(false);
+  expect(view.setPracticeVehicle(2)).toBe(true);
+  expect(view.setPracticeVehicle(5)).toBe(true);
+  expect(view.setPracticeVehicle(2)).toBe(true);
+  ui.play();
+  expect(view.canReleasePayload!.value).toBe(false);
+  expect(view.releasePayload!()).toBe(false);
+  const runwayY = session.run.position.y;
+  view.launch();
+  const taxiFrames = Math.floor(droneAirframe(2).rollSeconds * 60) - 1;
+  for (let i = 0; i < taxiFrames; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+  expect(session.run.position.y).toBeCloseTo(runwayY);
+  expect(view.canReleasePayload!.value).toBe(false);
+  expect(view.releasePayload!()).toBe(false);
+  for (let i = 0; i < 240 && !session.run.canReleasePayload; i++) session.step(NEUTRAL_CONTROLS, 1 / 60);
+  expect(session.run.position.y).toBeGreaterThan(runwayY);
+  expect(view.canReleasePayload!.value).toBe(true);
+  ui.pause();
+  expect(view.canReleasePayload!.value).toBe(false);
+  expect(view.releasePayload!()).toBe(false);
+  ui.resume();
+  expect(view.canReleasePayload!.value).toBe(true);
+  expect(view.releasePayload!()).toBe(true);
+  expect(view.canReleasePayload!.value).toBe(false);
+  expect(view.payloadReleased!.value).toBe(true);
+  expect(view.releasePayload!()).toBe(false);
+  ui.pause();
+  ui.restart();
+  expect(view.canReleasePayload!.value).toBe(false);
+  expect(view.payloadReleased!.value).toBe(false);
+  session.dispose();
+});
 it('resets only this garage wallet, restores it across reload and ends undo on Play', () => {
   const ui = createUiStateStore();
   const saved = {

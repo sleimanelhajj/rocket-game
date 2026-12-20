@@ -6,7 +6,7 @@ import type { UnitSystem } from '@/config/settings-defaults';
 import {
   nextCost,
   trackCap,
-  VEHICLES,
+  vehiclesFor,
   nextVehicle,
   canBuyVehicle,
   impactPower,
@@ -24,14 +24,15 @@ import {
   MACH_ONE,
   MAX_LEVEL,
   controlStage,
-  fuelSeconds,
+  fuelCapacity,
+  travelScaleFor,
   speedLimit,
 } from '@/config/progression';
 import { Button, cx, IconBack, IconButton, IconPlay, IconRestart, Toggle } from '@/ui/components';
 import type { CareerView, UiActions } from '@/ui/app-shell/types';
 import { cash, formatDistance, formatSpeed, lossLabel } from '@/ui/hud/format';
 import { Payload } from './payload';
-import { COURSE_RANGE } from '@/config/finale';
+import { canEquip, COURSE_RANGE } from '@/config/finale';
 import { MissionBrief, TargetList } from './target-list';
 import { workshopGuidance } from './flight-guidance';
 import './garage.css';
@@ -83,6 +84,7 @@ function rateLabel(c: Career) {
 
 function benefit(c: Career, track: Track, complete: boolean) {
   const level = c.levels[track];
+  const scale = travelScaleFor(c.drone, c.vehicle);
   function change(format: (step: number) => string, unit: string) {
     const current = format(level);
     return complete ? current + unit : `${current} → ${format(level + 1)}${unit}`;
@@ -93,16 +95,19 @@ function benefit(c: Career, track: Track, complete: boolean) {
     case 'radius':
       return change((step) => String(impactRadius(step)), ' m blast');
     case 'fuel':
-      return change((step) => String(Number(fuelSeconds(step).toFixed(1))), ' s');
+      return change(
+        (step) => String(Number((fuelCapacity(step, c.vehicle, c.drone) / scale).toFixed(1))),
+        ' s',
+      );
     case 'propulsion':
-      return change((step) => String(Math.round(speedLimit(step))), ' m/s');
+      return change((step) => String(Math.round(speedLimit(step) * scale)), ' m/s');
     case 'income':
       return change((income) => rateLabel({ ...c, levels: { ...c.levels, income } }), '/m');
     case 'controls':
       return controlsBenefit(level, complete);
     case 'structure':
       if (level === 0) {
-        const nextSpeed = speedLimit(Math.min(MAX_LEVEL, c.levels.propulsion + 1));
+        const nextSpeed = speedLimit(Math.min(MAX_LEVEL, c.levels.propulsion + 1)) * scale;
         return nextSpeed >= MACH_ONE ? (
           <span class="garage__warning">Mach 1 shield required</span>
         ) : (
@@ -216,11 +221,7 @@ function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
   const editing = view.testUpgrades.value && !view.previewMission?.value;
-  const boosted =
-    track === 'radius' &&
-    view.nuclear?.value &&
-    profile.vehicle === 4 &&
-    profile.levels.warhead === MAX_LEVEL;
+  const boosted = track === 'radius' && view.nuclear?.value && canEquip(profile);
   const level = profile.levels[track];
   const cost = nextCost(profile, track);
   const name = TRACK_NAMES[track];
@@ -249,7 +250,7 @@ function Upgrade({ track, view, buy, expanded, preview }: UpgradeProps) {
             ? impactStyle(profile.levels, true).reach + ' m blast · 3×'
             : !cap
               ? 'Available on ' +
-                VEHICLES.find((_, vehicle) => trackCap({ ...profile, vehicle }, track) > 0)?.name
+                vehiclesFor(profile).find((_, vehicle) => trackCap({ ...profile, vehicle }, track) > 0)?.name
               : practice
                 ? installedBenefit(profile, track, view.unlimitedFuel.value, editing)
                 : benefit(profile, track, cost === null)}
@@ -357,7 +358,7 @@ function UpgradeList({ view, buy, offer }: Pick<UpgradeProps, 'view' | 'buy'> & 
   return (
     <>
       {offer && <RewardOffers view={view} selected={selected} />}
-      {(view.practice.value || view.career.value.vehicle !== 4) && <Payload view={view} />}
+      {(view.practice.value || nextVehicle(view.career.value)) && <Payload view={view} />}
       {CATEGORIES.map(({ name, tracks }) => (
         <ul key={name} class="garage__shop" id={'category-' + name} aria-label={name} tabIndex={-1}>
           {tracks.map((track) => (
@@ -381,6 +382,7 @@ function UpgradeList({ view, buy, offer }: Pick<UpgradeProps, 'view' | 'buy'> & 
 }
 
 interface GarageProps {
+  onDesert?: () => void;
   view: CareerView;
   units: UnitSystem;
   actions: UiActions;
@@ -544,7 +546,7 @@ function PracticeOptions({ view }: { view: CareerView }) {
         <span id="practice-note">Cash and best stay unchanged</span>
       </div>
       <Toggle
-        label="Test upgrades & rockets"
+        label={view.career.value.drone ? 'Test upgrades & drones' : 'Test upgrades & rockets'}
         checked={view.testUpgrades.value}
         onChange={view.setTestUpgrades}
       />
@@ -578,7 +580,7 @@ function UpgradeGoal({ view, results }: Pick<GarageProps, 'view' | 'results'>) {
   );
 }
 
-function ConfirmReset({ close, reset }: { close(): void; reset(): void }) {
+function ConfirmReset({ starter, close, reset }: { starter: string; close(): void; reset(): void }) {
   const cancel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => cancel.current?.querySelector('button')?.focus(), []);
   return (
@@ -593,8 +595,9 @@ function ConfirmReset({ close, reset }: { close(): void; reset(): void }) {
       <div class="garage__content">
         <h2 id="reset-title">Reset cash, upgrades and targets?</h2>
         <p>
-          Start again with the 122mm rocket against the advance scout. All buildings and trees will be
-          restored. You’ll keep your best distance and settings. You can undo this until your next career run.
+          Start again with the {starter} against the {TARGETS[0]!.name.toLowerCase()}. All buildings and trees
+          will be restored. You’ll keep your best distance and settings. You can undo this until your next
+          career run.
         </p>
       </div>
       <div class="garage__actions" ref={cancel}>
@@ -636,14 +639,16 @@ function RocketProgress({ profile, name }: { profile: Career; name: string }) {
   );
 }
 
-export function Garage({ view, actions, units, results, overloaded, shockwave }: GarageProps) {
+export function Garage({ view, actions, units, results, overloaded, shockwave, onDesert }: GarageProps) {
   const profile = view.career.value;
   const practice = view.practice.value;
   const guidance = workshopGuidance(view, units);
   const [notice, setNotice] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [page, setPage] = useState('Garage');
-  const vehicle = VEHICLES[profile.vehicle] ?? VEHICLES[0];
+  const fleet = vehiclesFor(profile);
+  const vehicle = fleet[profile.vehicle] ?? fleet[0];
+  const showDesert = !profile.drone && victory(view) && onDesert;
   const next = nextVehicle(profile);
   const available = TRACKS.filter((t) => trackCap(profile, t) > 0);
   const full = available.filter((t) => profile.levels[t] >= trackCap(profile, t)).length;
@@ -651,7 +656,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
   const maxed = full + '/' + available.length + ' tracks maxed';
   const fleetReady = !!next && !practice && full === available.length;
   const affordable = canBuyVehicle(profile);
-  const payload = !practice && profile.vehicle === 4 && !!view.setNuclear;
+  const payload = !practice && !next && !!view.setNuclear;
   const canReset = view.canReset.value;
   const canUndo = view.canUndoReset.value;
   const buy = (track: Track) => {
@@ -721,13 +726,13 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
               >
                 <div class={!practice && next ? 'ui-visually-hidden' : undefined}>
                   <small class="ui-visually-hidden">
-                    {!practice && next ? maxed : 'Vehicle ' + (profile.vehicle + 1) + ' / ' + VEHICLES.length}
+                    {!practice && next ? maxed : 'Vehicle ' + (profile.vehicle + 1) + ' / ' + fleet.length}
                   </small>
                   <strong>{vehicle.name}</strong>
                 </div>
                 {view.testUpgrades.value && !view.previewMission?.value && (
                   <label class="garage__test-rocket">
-                    Practice rocket
+                    Practice {profile.drone ? 'drone' : 'rocket'}
                     <select
                       value={view.career.value.vehicle}
                       onChange={(event) => {
@@ -735,7 +740,7 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
                           view.previewUpgrade?.('vehicle');
                       }}
                     >
-                      {VEHICLES.map(({ name }, index) => (
+                      {fleet.map(({ name }, index) => (
                         <option key={name} value={index}>
                           {name}
                         </option>
@@ -757,7 +762,9 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
                       <small>
                         {fleetReady
                           ? profile.cash >= next.price
-                            ? 'Buy next rocket'
+                            ? profile.drone
+                              ? 'Buy next drone'
+                              : 'Buy next rocket'
                             : cash(next.price - profile.cash) + ' to go'
                           : vehicle.name + ' →'}
                       </small>
@@ -788,12 +795,17 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
           </section>
         )}
       </div>
-      <section class="garage__sheet" aria-label={results ? 'Flight report' : 'Rocket garage'}>
+      <section
+        class="garage__sheet"
+        aria-label={results ? 'Flight report' : profile.drone ? 'Drone garage' : 'Rocket garage'}
+      >
         {confirm ? (
           <ConfirmReset
+            starter={profile.drone ? fleet[0].name : fleet[0].name + ' rocket'}
             close={() => setConfirm(false)}
             reset={() => {
-              if (view.resetProgress()) setNotice('122mm ready. Advance scout selected.');
+              if (view.resetProgress())
+                setNotice(fleet[0].name + ' ready. ' + TARGETS[0]!.name + ' selected.');
               setConfirm(false);
             }}
           />
@@ -912,9 +924,11 @@ export function Garage({ view, actions, units, results, overloaded, shockwave }:
                     Watch replay
                   </Button>
                 )}
+                {showDesert && <Button onClick={onDesert}>Drone Campaign</Button>}
                 <Button
                   size="lg"
-                  icon={guidance.won ? <IconPlay /> : <IconRestart />}
+                  variant={showDesert ? 'secondary' : 'primary'}
+                  icon={showDesert ? undefined : guidance.won ? <IconPlay /> : <IconRestart />}
                   onClick={actions.restart}
                 >
                   {victory(view) ? 'Fly again' : guidance.won ? 'Next launch' : 'Retry'}

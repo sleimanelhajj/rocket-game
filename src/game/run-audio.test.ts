@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { TARGETS } from '@/config/target-course';
 import { DEFAULT_SETTINGS } from '@/config/settings-defaults';
-import { DEFAULT_CAREER, VEHICLES } from '@/config/career';
+import { DEFAULT_CAREER, DRONES, VEHICLES } from '@/config/career';
 import { createUiStateStore } from './stores';
 import { createRunAudio } from './run-audio';
 import * as approachSound from './approach-sound';
@@ -72,6 +72,12 @@ const crash = { ...flight, engineOn: false, phase: 'crashed' } as const;
 
 it.each([44100, 48000, 96000])('builds a progressively stronger body and distant roll at %i Hz', (rate) => {
   const bank = synthesize(rate);
+  for (const [motor] of bank.motors) {
+    expect(motor).toHaveLength(rate);
+    expect(motor!.every((sample) => Math.abs(sample) <= 1)).toBe(true);
+    expect(motor!.some((sample) => Math.abs(sample) > 0.12)).toBe(true);
+    expect(Math.abs(motor![0]! - motor!.at(-1)!)).toBeLessThan(0.04);
+  }
   const stops = bank.blasts.flat();
   expect(stops).toHaveLength(15);
   stops.forEach((stop, index) => {
@@ -228,6 +234,47 @@ it('waits for a gesture, respects mute and leaves the pad silent', () => {
   expect(ctx.createBufferSource).not.toHaveBeenCalled();
 });
 
+it('spools up one cached motor per drone and keeps ignition only on the rail', () => {
+  const { audio, ctx, ui, play, settings } = setup();
+  play();
+  const motors: AudioBuffer[] = [];
+  const pitches = new Set<number>();
+  for (const vehicle of DRONES.keys()) {
+    ui.pause();
+    ui.restart();
+    const frame = { ...flight, drone: true, vehicle, throttle: 1, ageS: 0 };
+    const before = ctx.createBufferSource.mock.calls.length;
+    audio.launch(new Vector3(), frame);
+    expect(bursts(ctx)).toHaveLength(vehicle === 0 ? 0 : 1);
+    audio.update(frame);
+    const motor = ctx.createBufferSource.mock.results.at(-1)!.value;
+    expect(motor.loop).toBe(true);
+    motors.push(motor.buffer);
+    const gain = motor.connect.mock.calls[0][0].gain;
+    const idle = gain.value;
+    const pitch = motor.playbackRate.value;
+    expect(idle).toBeGreaterThan(0);
+    audio.update({ ...frame, ageS: 10 });
+    expect(gain.value).toBeGreaterThan(idle * 3);
+    expect(motor.playbackRate.value).toBeGreaterThan(pitch);
+    pitches.add(motor.playbackRate.value);
+    const full = gain.value;
+    audio.update({ ...frame, ageS: 11, throttle: 0.4 });
+    expect(gain.value).toBeLessThan(full);
+    audio.update({ ...frame, phase: 'coast', engineOn: false });
+    expect(gain.value).toBe(0);
+    expect(ctx.createBufferSource.mock.calls.length - before).toBe(vehicle === 1 ? 2 : 1);
+    settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0 };
+    expect(motor.stop).toHaveBeenCalledOnce();
+    settings.value = DEFAULT_SETTINGS;
+  }
+  expect(new Set(motors).size).toBe(3);
+  expect(motors[1]).toBe(motors[2]);
+  expect(motors[3]).toBe(motors[4]);
+  expect(motors[4]).toBe(motors[5]);
+  expect(pitches.size).toBe(6);
+});
+
 it('adjusts the original engine with throttle, fades to zero on coast and reuses the buffer', () => {
   const { audio, ctx, play, settings } = setup();
   play();
@@ -305,6 +352,46 @@ function bursts(ctx: Context) {
     .map((s) => s.value.buffer as AudioBuffer);
 }
 
+it('plays scan and evasion once in live flight and consumes muted transitions', () => {
+  const muted = signal(false);
+  const { audio, ctx, ui, play, settings } = setup(undefined, muted);
+  play();
+  function phase(phase: 'scan' | 'clear' | 'incoming' | 'evaded') {
+    const frame = { ...flight, engineOn: false, defence: { phase } };
+    audio.update(frame);
+    audio.update(frame);
+  }
+  phase('scan');
+  phase('incoming');
+  expect(bursts(ctx)).toHaveLength(1);
+  phase('evaded');
+  const [scan, evaded] = bursts(ctx);
+  expect(bursts(ctx)).toHaveLength(2);
+  expect(scan).not.toBe(evaded);
+  for (const cue of [scan!, evaded!]) {
+    expect(cue.duration).toBeLessThan(0.6);
+    const peak = cue.getChannelData(0).reduce((p, x) => Math.max(p, Math.abs(x)), 0);
+    expect(peak).toBeGreaterThan(0.05);
+    expect(peak).toBeLessThan(0.4);
+  }
+  ui.pause();
+  ui.restart();
+  phase('scan');
+  phase('clear');
+  expect(bursts(ctx)).toEqual([scan, evaded, scan]);
+  ui.pause();
+  ui.restart();
+  muted.value = true;
+  phase('scan');
+  muted.value = false;
+  phase('scan');
+  settings.value = { ...DEFAULT_SETTINGS, effectsVolume: 0 };
+  phase('evaded');
+  settings.value = DEFAULT_SETTINGS;
+  phase('evaded');
+  expect(bursts(ctx)).toHaveLength(3);
+});
+
 it('uses the flying and recorded vehicles for the whistle and the contact vehicle for the blast', () => {
   const create = vi.spyOn(approachSound, 'createApproachSound');
   const replay = signal(false);
@@ -341,6 +428,45 @@ it('uses the flying and recorded vehicles for the whistle and the contact vehicl
   expect(live?.duration).toBe(4.35);
   expect(recorded).toBe(live);
   expect(override).toBe(live);
+});
+
+it('shares rocket whistles and blasts across six drones using each aircraft’s own upgrade range', () => {
+  const create = vi.spyOn(approachSound, 'createApproachSound');
+  const replay = signal(false);
+  const { audio, ui, ctx, play } = setup(undefined, undefined, replay);
+  play();
+  const update = vi.spyOn(create.mock.results[0]!.value, 'update');
+  const contact = (vehicle: number, level: number, drone: boolean) => ({
+    ...crash,
+    vehicle,
+    drone,
+    levels: { ...DEFAULT_CAREER.levels, warhead: level, radius: level },
+  });
+  for (const vehicle of DRONES.keys()) {
+    audio.update({ ...flight, vehicle, drone: true }, false, 0.6);
+    expect(update).toHaveBeenLastCalledWith(0.6, Math.min(vehicle, 4));
+  }
+  audio.update(contact(4, 40, false));
+  const full = bursts(ctx).at(-1);
+  ui.pause();
+  ui.restart();
+  audio.update(contact(4, 36, true));
+  expect(bursts(ctx).at(-1)).toBe(full);
+  ui.pause();
+  ui.restart();
+  audio.update(contact(5, 40, true));
+  expect(bursts(ctx).at(-1)).toBe(full);
+  ui.crash('terrain');
+  replay.value = true;
+  audio.replayApproach(0.7, 5);
+  expect(update).toHaveBeenLastCalledWith(0.7, 4);
+  audio.replayContact(contact(4, 32, false));
+  const base = bursts(ctx).at(-1);
+  expect(base).not.toBe(full);
+  audio.replayContact(contact(5, 36, true));
+  expect(update).toHaveBeenLastCalledWith(0, 4);
+  expect(bursts(ctx).at(-1)).toBe(base);
+  expect(bursts(ctx)).toHaveLength(5);
 });
 
 it('routes the approach through live and replay effects with the same mute and stop controls', () => {

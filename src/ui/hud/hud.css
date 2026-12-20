@@ -260,9 +260,17 @@
   box-shadow: 0 0 5px #ffd25788;
 }
 @keyframes ring-gain {
-  15% { transform: translateX(-50%) scale(1.12); }
-  35%, 75% { transform: translateX(-50%); opacity: 1; }
-  100% { opacity: 0; }
+  15% {
+    transform: translateX(-50%) scale(1.12);
+  }
+  35%,
+  75% {
+    transform: translateX(-50%);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hud__ring {
@@ -270,7 +278,9 @@
   }
 }
 @keyframes ring-static {
-  to { opacity: 0; }
+  to {
+    opacity: 0;
+  }
 }
 
 .hud__run .hud__practice {
@@ -440,7 +450,9 @@
   pointer-events: none;
 }
 @media (pointer: coarse) {
-  .hud__centre { display: none; }
+  .hud__centre {
+    display: none;
+  }
 }
 .hud__coach {
   display: block;
@@ -500,6 +512,10 @@
 }
 .hud__defence span {
   color: white;
+}
+.hud__defence--evaded {
+  background: #073b30f7;
+  color: #96ffcc;
 }
 .hud__defence--incoming {
   background: #730e1bf7;

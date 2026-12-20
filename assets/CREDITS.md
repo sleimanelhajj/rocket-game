@@ -4,7 +4,7 @@
 
 The [Basic audit](../docs/specs/asset-review.md) records archive checks, voice provenance, the [publisher confirmations](../docs/specs/asset-review.md#publisher-confirmation) and [brand review](../docs/specs/asset-review.md#names-and-branding). Owner files are `assets/CREDITS.md` and `docs/specs/asset-review.md`.
 
-The Vite production inventory includes eight packed GLBs. Project-authored scenery uses scanned materials from [Poly Haven under CC0 1.0](https://polyhaven.com/license). The linked ledgers identify artists and source pages. The earlier inventory below includes retired assets retained locally.
+The [production manifest](../scripts/runtime-delivery.ts) selects nine packed GLBs in Basic and Full and ten in standalone. Project-authored scenery uses scanned materials from [Poly Haven under CC0 1.0](https://polyhaven.com/license). The linked ledgers identify artists and source pages. The earlier inventory below includes retired assets retained locally.
 
 | Delivered media | Provenance and modifications | Source record |
 |---|---|---|
@@ -18,16 +18,20 @@ The Vite production inventory includes eight packed GLBs. Project-authored scene
 | Three apron maps | Project weathering and markings, Dirty Concrete by Rob Tuytel, Poly Haven CC0 | [Source](https://polyhaven.com/a/dirty_concrete), [builder](../scripts/build-apron.mjs) |
 | plumes.webp, particle effects and procedural materials | Original baked impact frames and shaders | [Baker](../assets-src/textures/impact/bake.mjs), [effects](../src/render/effects) |
 | Flight and weather cues | Original synthesized Web Audio | [Sound synthesis](../src/game/run-audio-buffers.ts) |
-| scout.glb.pack | Project Blender character and animation | [Scout builder](../assets-src/blender/build_scout.py) |
+| scout.glb.pack | Standalone only. Project Blender character and animation | [Scout builder](../assets-src/blender/build_scout.py) |
+| desert-fleet.glb.pack | Project Blender exteriors for the FPV quad, Shahed-136 and MQ-9 Reaper. Uncompressed SHA-256 `5c11c0ec8b57bf57f1275013f124d2c2fe2f9a29efb13ab1d1158e161a2e7876`. | [Builder](../assets-src/blender/build_desert_fleet.py), [fleet](../docs/specs/desert-fleet.md) |
+| desert-stealth.glb.pack | Project Blender exteriors for Kızılelma, X-47B and S-70 Okhotnik. Uncompressed SHA-256 `60dbb36fc42e42b9e0c0098922cde5b1728950d41e30902c67046a5226aa074d`. | [Builder](../assets-src/blender/build_desert_stealth.py), [aircraft artwork](../docs/specs/desert-stealth.md) |
+| drone-runway.glb.pack | Original Blender runway and markings, shared apron textures. Uncompressed SHA-256 `ea809c801f6ca0cde9e1e2f5d46090c4435a46dbe2212226179ae91be5b2e0e8`. | [Builder](../assets-src/blender/build_drone_runway.py), [departures](../docs/specs/drone-departures.md) |
+| Drone Campaign | Uses the island chapter’s existing terrain, buildings and synthesized audio. | [Chapter](../docs/specs/desert-front.md), [audio](../docs/specs/drone-sound.md) |
 | audio/column-order.mp3 and audio/base-fallen.mp3 | Original fictional Voss speech rendered with the existing Kokoro bm_george voice and score | [Generator](../assets-src/audio/boss_radio.py), [radio calls](../docs/specs/boss-radio.md) |
 | intel/end.webm | Project fortress, Voss gallery and scored finale | [Scene](../assets-src/broadcast/finale.js), [encoder](../scripts/finale.py) |
 | intel/*.webm | Original fictional characters shown as generated surveillance stills on a 3D screen and original game models. | [Film source](../assets-src/broadcast/intel.js), [airfield](../assets-src/broadcast/airfield.js), [scores](../scripts/mission-sound.py) |
-| intro.webm | Original generated portrait of fictional Marshal Voss on a Blender display, campaign models, original music and Kokoro bm_george synthetic speech. Arial and Segoe UI rendered into frames. See [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). No voice model is distributed. | [Scene](../assets-src/broadcast/sequence.js), [audio](../docs/specs/broadcast-audio.md), [encoder](../scripts/intro.py), [Microsoft font FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) |
+| intro.webm | Original generated portrait of fictional Marshal Voss on a Blender display, campaign models, original music and Kokoro bm_george synthetic speech. Arial and Segoe UI rendered into frames. See [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). No voice model is distributed. Revised dialogue export SHA-256 `5e1b09c0d4bae9bf9948d5da9939d43447a331212a69b8a317ab39bde414c37e`. | [Scene](../assets-src/broadcast/sequence.js), [audio](../docs/specs/broadcast-audio.md), [encoder](../scripts/intro.py), [Microsoft font FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) |
 | loading.jpg and highland-horizon.jpg | Two distinct project stills from the new Sejjil scene and an earlier gameplay preview | [Loading still](../src/game/loading.jpg), [horizon](../src/game/highland-horizon.jpg) |
 
 ### Commercial distribution review
 
-**Source and license review complete for the Basic Release ZIP. Publisher confirmation pending.** This inventory covers the 23-mission Basic build and its [submission media](../docs/specs/release-review.md). [CrazyGames asks for original names, assets and content](https://docs.crazygames.com/requirements/gameplay/) and [rights to the promotional visuals](https://docs.crazygames.com/requirements/game-covers/).
+**Drone Campaign package verified locally, publisher confirmation pending.** The [listing media](../docs/specs/release-review.md) shows the island chapter. The new drone roles are fictional. Review rights to the aircraft names, depictions and promotional uses separately. [CrazyGames asks for original names, assets and content](https://docs.crazygames.com/requirements/gameplay/) and [rights to the promotional visuals](https://docs.crazygames.com/requirements/game-covers/).
 
 | Material | Evidence and remaining action |
 |---|---|
@@ -64,12 +68,14 @@ Both silent AVC previews open with six frames of their respective cover. The edi
 
 ### Distribution checks
 
-- The inspected 23-mission Basic build contains 76 files including the 14-second opening, 17 mission videos, both Voss calls, two JPEGs and NOTICE.txt. No standalone font files or voice models appear in that inventory.
+- The earlier island-only Basic build contained 76 files including the 14-second opening, 17 mission videos, both Voss calls, two JPEGs and NOTICE.txt. No standalone font files or voice models appear in that inventory.
 - NOTICE.txt includes software notices for Three.js, meshoptimizer, Rapier, fflate, Preact, Signals, Signals Core and idb-keyval. The optional [CrazyGames SDK](../docs/specs/portal.md) loads remotely only for opted-in builds.
 - Production excludes Blender sources, uncompressed model copies, WX-17 upgrades, art-direction boards and external reference material.
 - This register documents reviewed sources. Trademark clearance and authoring environment terms remain outside the inventory. The [FFmpeg mirror](https://github.com/FFmpeg/FFmpeg) was checked for tool provenance. [Cinetic](https://github.com/Leonxlnx/cinetic) was reviewed as a reference only. No Cinetic code or recordings were imported. An older local FFmpeg executable resides under an ANSYS Student installation. See the encoder records above. No ANSYS software ships in the build.
 
 ### Review history
+
+- 2026-12-20 — Verified all three Drone Campaign Blender export hashes against the local production input paths.
 
 - 2026-12-19 — Verified the Basic Release archive, standalone loading render, three cover exports and two silent previews. Recorded new hashes and the separate earlier horizon source.
 

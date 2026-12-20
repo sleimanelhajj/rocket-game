@@ -44,6 +44,25 @@ it('ignores keyboard, gamepad, desktop tilt and legacy mouse disable preferences
   point('pointermove', 700, 100);
   expect(tick()?.yaw).toBeGreaterThan(0);
 });
+it('ignores launch click jitter until deliberate movement, then allows the same coordinates', () => {
+  const { ui, point, tick, onPad } = fixture();
+  ui.openGarage();
+  ui.play();
+  onPad(true);
+  const launch = document.body.appendChild(document.createElement('button'));
+  launch.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', clientX: 780, clientY: 520 }));
+  launch.remove();
+  tick();
+  onPad(false);
+  point('pointermove', 780, 520);
+  point('pointermove', 782, 519);
+  expect(tick()).toMatchObject({ pitch: 0, yaw: 0, roll: 0 });
+  point('pointermove', 500, 100);
+  expect(tick()?.pitch).toBeGreaterThan(0);
+  point('pointermove', 780, 520);
+  expect(tick()?.yaw).toBeGreaterThan(0);
+});
+
 it('isolates WASD from mouse aim and preserves thrust and roll', () => {
   const { ui, settings, point, canvas, tick, onPad } = fixture();
   settings.value = { ...settings.value, steering: 'wasd', mouseWheelRoll: true };
@@ -201,4 +220,35 @@ it('gets useful steering from short moves and stops commanding immediately at ce
   expect(tick(0.1)?.yaw).toBeGreaterThan(0.35);
   point('pointermove');
   expect(tick()?.yaw).toBe(0);
+});
+it('accepts primary release only while flying over the game canvas and drops it on pause', () => {
+  const ui = createUiStateStore(),
+    canvas = document.createElement('canvas');
+  const release = vi.fn();
+  let pad = true;
+  const input = createPlayerInput(
+    canvas,
+    canvas,
+    ui,
+    signal(DEFAULT_SETTINGS),
+    () => pad,
+    undefined,
+    undefined,
+    release,
+  );
+  cleanups.push(input.dispose);
+  const press = (button = 0, pointerType = 'mouse') =>
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { button, pointerType }));
+  ui.openGarage();
+  ui.play();
+  press();
+  pad = false;
+  press(2);
+  press(0, 'touch');
+  expect(release).not.toHaveBeenCalled();
+  press();
+  expect(release).toHaveBeenCalledOnce();
+  ui.pause();
+  press();
+  expect(release).toHaveBeenCalledOnce();
 });

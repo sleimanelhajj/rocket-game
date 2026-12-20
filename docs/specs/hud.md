@@ -6,7 +6,7 @@
 
 > **Campaign HUD** · The [current campaign](campaign-flight.md) shows the active objective, overload effects and [defence cues](base-defence.md) on defended missions. The HUD has no incoming raids or launcher health.
 >
-> Owner files include `src/ui/hud/{target-marker,career-hud}.tsx` and `src/ui/hud/format.ts`.
+> Owner files include `src/ui/hud/{target-marker,career-hud}.tsx`, `src/ui/hud/format.ts`, `src/ui/hud/hud.css` and `src/ui/app-shell/app-shell.test.tsx`.
 
 | Field | Value |
 |---|---|
@@ -25,7 +25,7 @@ over the 3D view, cheaply and readably on phones. Built only from ui-kit compone
 The optional `CareerView.ringBonus` signal is the cumulative ring cash included in Earned. Show a compact gold hoop and the gain (+$10 per pickup) for 0.9 seconds at the earnings readout on increases only. Keep the cue outside the live total, beside it in landscape and below it on phones. Restart the cue on another pickup. Preserve the existing layout, inputs and hints. With reduced motion keep a static cue for the same duration. No cue on mount, reset, practice, sandbox or missing data.
 ### Arcade defence encounters
 
-Only the selected Airfield hangar (7), Maintenance hangar (44) and Iron Gate army base (43) show the arcade defence hint above Launch. Use the simulation's safe bands below 250 m or above 1,800 m above ground, converted to the active units. Endpoints are inside the scan band. During the scan, repeat both bands. During incoming, replace them with an urgent instruction to steer hard and hold one direction. Keep the cue above the bottom readouts, clear of the steering centre, with no pointer capture or flashing. Give clear and evaded feedback without a persistent urgent alert. Hide the warning when paused or crashed.
+Only the objectives listed in [base defence](base-defence.md) show the arcade defence hint above Launch. Use the simulation's safe bands below 250 m or above 1,800 m above ground, converted to the active units. Endpoints are inside the scan band. During the scan, warn that a missile is scanning and repeat both bands. During incoming, replace them with an urgent instruction to steer hard and hold one direction. Keep the cue above the bottom readouts, clear of the steering centre, with no pointer capture or flashing. Keep scan clearance in the coach. Replace the incoming alert with a green check and “Missile evaded” status at the same position for 1.5 seconds of flight time on a successful dodge. Pause freezes the timer. The recorded evasion remains final. Hide the warning when paused or crashed.
 
 On a defence loss show a compact retry hint explaining the hard turn and safe bands, including at Iron Gate where base integrity normally takes priority. Keep final shield and amber zone messaging separate. The final shield alert takes priority over passive clearance or evasion feedback.
 
@@ -149,6 +149,10 @@ gauge and readout positions on phones. Returning to a paid run restores the regu
 Both modes expose [flight options](flight-presentation.md) beside Pause. Optional speed and altitude dials use existing units and keep the alerts. Touch shows the drag reminder. Keep the canvas clear for steering.
 
 ## Changelog
+
+- Verified that the evasion banner clears after 1.5 seconds of flight time, excluding pause.
+
+- Implemented and tested the missile scan warning and green evasion status across all seven defended objectives.
 
 - 2026-12-19 — Documented current defence cues and Sandbox labels. Removed obsolete raid and daily indicators from the active contract.
 

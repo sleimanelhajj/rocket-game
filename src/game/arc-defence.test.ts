@@ -14,7 +14,7 @@ function setup(ids: number[], completedIds: number[] = []) {
       groundHeightAt: () => 0,
       seaLevel: -1,
       halfExtent: 100000,
-      launchPad: { x: 0, z: 0, heightM: 700 },
+      launchPad: { x: 0, z: 1000, heightM: 700 },
       targets: ids.map((id) => ({ ...TARGETS.find((t) => t.id === id)!, x: 0, y: 0, z: 5000, range: 5000 })),
     },
     ui,
@@ -36,11 +36,19 @@ it('lets starter controls evade with a sustained full stick input', () => {
   const { ui, session, view, ticks, launch } = setup([7]);
   ui.play();
   launch();
-  ticks(70);
+  ticks(110);
   expect(view.defence?.value).toBe('incoming');
   for (let i = 0; i < 40; i++) session.step({ ...NEUTRAL_CONTROLS, yaw: 1 }, 1 / 60);
   expect(view.defence?.value).toBe('evaded');
   expect(session.run.phase).not.toBe('crashed');
+  ui.pause();
+  ticks(100);
+  ui.resume();
+  ticks(50);
+  expect(view.defence?.value).toBe('evaded');
+  ticks(40);
+  expect(view.defence?.value).toBe('idle');
+  expect(session.run.defence.phase).toBe('evaded');
   session.dispose();
 });
 
@@ -53,9 +61,9 @@ it('settles a defence catch above ground, pays only distance and resets the chal
   ticks(190);
   expect(view.defence?.value).toBe('scan');
   ui.resume();
-  ticks(70);
+  ticks(110);
   expect(view.defence?.value).toBe('incoming');
-  ticks(120);
+  ticks(150);
   expect(view.defence?.value).toBe('hit');
   expect(session.run.cause).toBe('defence');
   expect(session.run.altitudeM).toBeGreaterThan(0);

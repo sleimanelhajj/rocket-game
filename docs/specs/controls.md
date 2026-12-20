@@ -13,6 +13,8 @@
 
 ## Campaign controls
 
+During the transition from Launch to flight, ignore mouse movement within four CSS pixels of the pad button release. Once the pointer leaves that area, apply normal canvas steering immediately. There is no timed lockout.
+
 Select Mouse (default) or WASD on desktop before first Play or in Controls. In WASD mode ignore cursor movement, use W/S to pitch up/down and A/D to turn left/right relative to the horizon. Opposite keys cancel. Accept fresh presses only after launch. Clear held keys on blur, pause, retry and mode changes. Both modes retain optional wheel roll. Keep the cursor free. The visible angle slider and Launch button own launch. The Pause button opens Resume, Restart, Settings and Main menu. Keep native focus and dialog controls accessible. Leave other keys alone and never poll a gamepad. Ignore legacy mouse-disable preferences. Limit optional gyro to coarse-pointer mobile screens.
 
 After launch move the pointer relative to the canvas centre. At default sensitivity 0.004 use 21% of the shorter side for full deflection and a radial neutral zone of 8% of that radius. Apply 12% cubic response and exponential smoothing at 32/s. Snap to neutral in the centre ring. Map cursor steering to the horizon even when banked. Clear input on exit, pause, blur, cancellation or retry. Touch and pen drag from anywhere on the open canvas after launch. Capture the first pointer only. Use full deflection at one eighth of the short side, clamped to 36–60 CSS px. Release, cancellation and lost capture zero the command. Ignore UI touches.
@@ -22,6 +24,8 @@ Offer Mouse wheel roll in desktop Controls, disabled by default. Scroll up to ro
 Campaign and practice use automatic full power. Ignore mouse buttons and legacy throttle modes. Block context menus on the canvas.
 
 ### Changelog
+
+- 2026-12-20 — Implemented and tested the launch click movement threshold in `src/input/devices/mouse-source.ts` and `src/game/player-input.test.ts`.
 
 - 2026-12-19 — Automatic power and canvas drag replace manual thrust. Owners include `src/ui/screens/{binding-table,controls-settings,controls-settings.test}.tsx`.
 
@@ -192,3 +196,7 @@ Touch keeps distinct simultaneous drag and throttle pointers. Use one eighth of 
   DOM adapters are tested against a plain Node `EventTarget` (no jsdom needed). `ControlState` shape unchanged.
 
 - 2026-12-18 — Implemented desktop steering selection. Verified WASD steering, opposed inputs, pad gating, blur, pause, thrust and roll in player-input.test.ts. Owners include src/input/devices/{keyboard,mouse}-source.ts and src/config/controls.ts.
+
+## Chapter 2
+
+The [Drone Campaign](desert-front.md) uses the same device selection, sensitivities, steering, roll, launch, pause and view controls. With the MQ-9 airborne, a primary mouse click on the playfield or a tap on Release detaches the payload once. HUD actions and touch steering must never trigger release. Implemented in `src/game/player-input.ts` and `src/ui/hud/career-hud.tsx`. Verified both input paths locally.

@@ -58,8 +58,25 @@ it('delivers the campaign fleet and optional introduction without obsolete upgra
   const assets = JSON.parse(config?.define?.__RUNTIME_ASSETS__) as AssetManifest;
   expect(assets['models/campaign-fleet.glb']).toBeDefined();
   expect(assets['models/launcher-01.glb']).toBeDefined();
+  expect(assets['textures/terrain/sand.webp']).toBeUndefined();
+  for (const path of ['models/desert-fleet.glb', 'models/desert-stealth.glb', 'models/drone-runway.glb'])
+    expect(assets[path]).toBeDefined();
   expect(Object.keys(assets).some((path) => path.includes('wx17'))).toBe(false);
   expect(Boolean(assets['intro.webm'])).toBe(existsSync('public/assets/intro.webm'));
+});
+it.each(['basic', 'full'])('omits the animated scout from %s distribution', async (mode) => {
+  const configure = runtimeDelivery(mode).config;
+  if (typeof configure !== 'function') throw Error('Missing plugin');
+  const config = await configure.call(
+    {} as ThisParameterType<typeof configure>,
+    {},
+    { command: 'serve', mode: 'development' },
+  );
+  const assets = JSON.parse(config?.define?.__RUNTIME_ASSETS__) as AssetManifest;
+  expect(assets['models/scout.glb']).toBeUndefined();
+  expect(assets['textures/terrain/sand.webp']).toBeUndefined();
+  for (const path of ['models/desert-fleet.glb', 'models/desert-stealth.glb', 'models/drone-runway.glb'])
+    expect(assets[path]).toBeDefined();
 });
 it('includes license notices for the runtime and its bundled codecs in the release', () => {
   const notes = runtimeNotices();

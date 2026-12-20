@@ -1,8 +1,8 @@
 # Island campaign timing
 
-Status — implemented · Stage 1
+Status — verified by simulation · Stage 1 · Human playtest pending
 
-Owner files — `src/config/{career,progression,progression.test}.ts`, `src/game/{campaign-pacing.test,campaign.test,career.test}.ts` and `src/ui/app-shell/app-shell.test.tsx`.
+Owner files — `src/config/{career,progression,progression.test,campaign-regions}.ts`, `src/game/{campaign-pacing.test,campaign.test,career,career.test,arc-session}.ts`, `src/sim/{arc-run,base-defence}.ts` and `src/ui/app-shell/app-shell.test.tsx`.
 
 ## Contract
 
@@ -50,7 +50,74 @@ At five-degree launch intervals the five capped vehicles reached 1,060, 2,673,
 was 11,141 m. Separate fixed-step tests fly the first three sites and confirm
 a finite-fuel win on the real course from the default pad.
 
-## Reproduction
+## Voss campaign steering review
+
+Three simulated pilots completed all 23 missions in each scenario. These
+are scripted flights with modeled shopping and viewing time. The small
+sample measures sensitivity to steering choices. It cannot estimate
+human completion rates. The timing limits above apply to the range test.
+
+| Defence layout | Videos | Launches by seed | Standard minutes by seed | Sarmat purchase after launch | Evaded / intercepted across runs |
+|---|---:|---|---|---|---|
+| Original three sites | 0 | 71, 86, 82 | 30.78, 35.14, 33.34 | 48, 48, 48 | 10 / 14 |
+| Seven sites before damage fix | 0 | 82, 87, 88 | 34.17, 35.61, 34.95 | 48, 48, 48 | 28 / 24 |
+| Final seven sites | 0 | 68, 69, 71 | 30.27, 30.53, 30.30 | 48, 48, 48 | 32 / 0 |
+| Final seven sites | 8 | 59, 59, 56 | 29.60, 29.03, 27.77 | 30, 31, 33 | 27 / 0 |
+| Final, omit dodge every third launch | 0 | 68, 69, 71 | 30.20, 30.48, 30.30 | 48, 48, 48 | 28 / 4 |
+
+The [defence revision](base-defence.md) added encounters on missions
+11, 13, 18 and 20 and changed scan and warning times. Counts omit flights
+that cleared the altitude check or ended before the encounter resolved.
+All 24 unaided interceptions in the intermediate build occurred with
+structural damage. The final build scores the hold against available
+steering travel. An ordinary aiming correction may itself satisfy the
+hold. Omitting deliberate dodges every third launch cost four flights
+across the three seeds but left total attempts unchanged.
+
+### Where time went
+
+- **Opening and vehicles.** Radar cleared by launch 10 in every run.
+  Unaided pilots needed 15–16 launches between Sejjil and Sarmat, above
+  the range model's 11. Short flights cut income. Ring earnings were only
+  $880–910 of $127,126–134,860 in final unaided runs with deliberate dodges.
+- **Mission 11.** Following the marker from launch at 27° stalled three
+  pilots for 12 attempts each on both layouts. Of those 36 flights, 30
+  original and 33 revised ended on the ground at 4.6–5.35 km, near the
+  ridge. A 65° launch with aiming delayed to 38% of target range cleared
+  the site first try in every completed run. Test a steep approach hint
+  after repeat terrain impacts.
+- **Late precision.** On the final route Alderwick took 12, 12 and 6
+  attempts without videos and 19, 12 and 6 with videos. One unaided pilot
+  also needed 18 attempts at Lochside. Check direct-hit feedback at
+  Alderwick and approach visibility at Lochside. Each of the last three
+  missions took at most two attempts. Keep prices stable until human
+  tests separate shopping delays from aiming difficulty. Video rewards
+  saved only 0.67–2.53 minutes in these paired runs.
+
+### Simulation method
+
+An ad hoc in-memory script used the test island, career store and spending
+policy above, finite fuel, 60 Hz ArcRun collisions, active objective pieces,
+mission rules, ring crossings, persistent damage and craters. Equip nuclear
+for the outer zone. Use the opening test's centered 90° virtual camera and
+update steering every eight frames. Divide marker error in percentage points
+by six and clamp each axis to ±1. Add independent per-axis aim bias up to
+1.8 points per flight and jitter up to one point per correction. Draw signed
+uniform errors from the 32-bit recurrence `x = 1664525x + 1013904223`,
+starting at 10,000 times seed (1–3) plus launch number. Hold full positive
+yaw after 0.4 seconds of incoming warning until resolved.
+
+Start at 27° and aim immediately for the first two missions. Through mission
+10 add upward bias of marker distance in metres divided by 180, capped
+at 22 points. Start aiming on missions 3–10 at 60%, 75%, 85% or 95% of
+range on successive attempts, repeating and aiming immediately every third
+try. From mission 11 remove upward bias. Use the steep approach above for
+11. From 12 cycle through launch angle and steering start pairs on retries
+at each site — 38°/25%, 50°/15%, 27°/33%, 27°/40%, 27°/25%, 15°/33%,
+38°/40%. Changing retry counts shifts later random draws, so differences
+between runs include subsequent steering errors.
+
+## Reproduction of the range model
 
 In PowerShell run the following from the repository root.
 
@@ -60,6 +127,8 @@ npm test -- src/game/campaign-pacing.test.ts --reporter=verbose
 ```
 
 ## Changelog
+
+- 2026-12-20 — Rechecked range timing and compared scripted Voss flights before and after the defence revision. Added terrain, precision and economy findings. No balance changes in this review.
 
 - 2026-12-19 — Verified the 23-objective campaign across five regions. Existing prices and rewards remain unchanged. The new hangar adds $112.
 

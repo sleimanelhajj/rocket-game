@@ -14,6 +14,7 @@ export function createPlayerInput(
   onPad: () => boolean = () => false,
   ready?: ReadonlySignal<boolean>,
   horizonControls?: (controls: ControlState) => ControlState,
+  releasePayload?: () => void,
 ) {
   let keyboard: KeyboardSource | undefined;
   let mouse: MouseSource | undefined;
@@ -21,6 +22,10 @@ export function createPlayerInput(
   const stop = effect(() => {
     if (ready?.value === false || ui.screen.value !== 'flight') return;
     const s = settings.value;
+    const release = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button === 0 && !onPad()) releasePayload?.();
+    };
+    if (releasePayload) canvas.addEventListener('pointerdown', release);
     const touch = new TouchSource(canvas, { onPad });
     mouse = new MouseSource(canvas, {
       onPad,
@@ -42,6 +47,7 @@ export function createPlayerInput(
     if (s.gyroEnabled && window.matchMedia?.('(pointer: coarse)').matches)
       manager.add(new GyroSource(window, { ...CONTROLS_CONFIG.gyro, enabled: true }));
     return () => {
+      canvas.removeEventListener('pointerdown', release);
       manager?.dispose();
       manager = undefined;
       mouse = undefined;

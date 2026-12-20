@@ -16,9 +16,9 @@ Use game motion in fictional units. No real vehicle parameters.
 
 Campaign runs collect [optional route rings](sky-rings.md) independently of distance. Interceptions keep earned ring cash and distance. The session retains the route separately from the next vehicle preview.
 
-Read the [defence](base-defence.md) dodge as a share of the current control upgrade's full stick travel. Starter controls can dodge without changing their turn speed.
+Read the [defence](base-defence.md) dodge as a share of the current control upgrade's full stick travel after applying any damage limit. A hard hold must remain possible with damaged controls, without restoring turn speed. Starter controls can dodge without changing their turn speed.
 
-Bind the arcade defence challenge to the objective selected at launch. Only the airfield (7) and Iron Gate (43) qualify in campaign, preview or practice. Sandbox and other objectives never trigger it. Keep the chosen site for the flight even if the player changes markers. Advance the challenge on airborne simulation ticks, publish its phase to the HUD, freeze on pause and start idle on each retry. A defence catch ends the flight in the air with cause `defence`. Pay normal career distance earnings, with no ground damage, target credit or finale shield result.
+Bind the arcade defence challenge to the objective selected at launch. Only the [listed defended objectives](base-defence.md) qualify in campaign, preview or practice. Sandbox and other objectives never trigger it. Keep the chosen site for the flight even if the player changes markers. Advance the challenge on airborne simulation ticks, publish its phase to the HUD, freeze on pause and start idle on each retry. A defence catch ends the flight in the air with cause `defence`. Pay normal career distance earnings, with no ground damage, target credit or finale shield result.
 
 Play or retry prepares the current hull. Campaign and practice supply full power automatically on launch and every flight tick. Ignore saved manual throttle settings. The angle persists between runs in
 this session (0–85° relative to the horizon, whole degrees, default 27). Angle editing is locked after
@@ -143,6 +143,27 @@ plus one Fuel purchase. Neutral full-power flights should gain whole metres at
 matched launch angles with clear terrain and room below the 12 km limit.
 Preserve distinct steering, staged boosts and the maximum build's reach.
 
+### 3.5 Chapter 2 flight
+
+The optional eighth constructor argument `drone` selects the [second fleet](desert-front.md).
+Use [individual departures](drone-departures.md) and the six fictional handling, speed
+and endurance values in `src/config/drone-airframes.ts`. Scale fuel use and natural drift
+with travel speed while steering, run age, damage, defence and replay use real seconds.
+Display actual world velocity. Use longer endurance in place of staged boosts.
+
+Start the FPV level on the pad and rise vertically before accelerating forward.
+Keep the Shahed on the shared rail. Start wheeled aircraft level on the runway facing
+negative Z with the wheels resting on the surface. Roll less than 55 m, then ease
+into the selected climb angle before handing over to normal steering. The slider
+changes the intended climb without rotating a parked aircraft. Record the actual
+departure pose for interpolation and replay. Check starter progression, capped range
+at 27° for each aircraft and the full 12 km course on Island 01.
+
+Only the MQ-9 (index 2) accepts `releasePayload()` after liftoff, once per run.
+Expose readiness as `canReleasePayload`.
+Return true on success and expose `payloadReleased` for display. Ease travel back to
+normal speed after release, continuing the same run with its remaining fuel.
+
 ## 4. Acceptance
 - [x] Check all four vehicle handoffs at each whole degree from 0 through 85.
       Allow ties at 0 through 4 where both vehicles can hit the same nearby rise.
@@ -265,6 +286,10 @@ for 71 whole metres and paid $71. On the wing test profile, the HUD showed 237 m
 and the result showed 435 m and $870. The impact remained visible for about 2.5 seconds.
 
 ## Changelog
+
+- Verified that a damaged flight can still dodge at full input while surface steering stays capped at 20%.
+
+- Verified the longer scan and dodge in the session tests, including pause and retry.
 
 - 2026-12-19 — Verified optional [ring](sky-rings.md) pay through mission clear, miss and replay.
 

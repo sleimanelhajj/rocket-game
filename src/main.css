@@ -12,3 +12,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; oversc
     #405763 url('./game/highland-horizon.jpg') center / cover;
 }
 .game-root__canvas.preparing canvas { opacity: 0; }
+.chapter-load {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 24px;
+  color: white;
+  background: #051625dc;
+  font: 700 18px var(--font-ui, system-ui);
+}
+.chapter-load button {
+  color: #082133;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 6px;
+  background: #ffbf45;
+  font: inherit;
+  cursor: pointer;
+}

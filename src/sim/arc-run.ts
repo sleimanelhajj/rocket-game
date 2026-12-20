@@ -1,9 +1,18 @@
 /** Fixed-step arcade movement, independent of the sandbox and presentation. Spec: arc-run.md. */
 import { Euler, Quaternion, Vector3 } from 'three';
 import { clamp, DEG2RAD, lerp, type ControlState, type Pose } from '@/core';
-import { controlStage, fuelSeconds, MACH_ONE, MAX_LEVEL, speedLimit } from '@/config/progression';
+import {
+  controlStage,
+  fuelCapacity,
+  MACH_ONE,
+  MAX_LEVEL,
+  speedLimit,
+  travelScaleFor,
+} from '@/config/progression';
 import { hasMachShield, MAX_GAME_LOAD, structureLimit, type Career } from '@/config/career';
 import { ARC, boostFactor, holdsSpeed } from '@/config/arc-run';
+import { droneAirframe, type DroneAirframe } from '@/config/drone-airframes';
+import { ENVIRONMENT_CONFIG } from '@/config/environment';
 import { TOMAHAWK as sandbox } from '@/config/missiles';
 import { turnRateCapRadPerS, rollRateCapRadPerS, massKg, smoothstep } from './flight';
 import { INTERCEPT_SECONDS, insideShield, inZone, type Finale } from '@/config/finale';
@@ -37,6 +46,8 @@ export class ArcRun {
   private readonly rollShare: number;
   private meter = 1;
   private intactTurnRate = 0;
+  private lean = 0;
+  private priorLean = 0;
   private pitchCommand = 0;
   private yawCommand = 0;
   private rollCommand = 0;
@@ -47,6 +58,18 @@ export class ArcRun {
   private readonly prior = new Vector3();
   private readonly priorRotation = new Quaternion();
   private readonly priorVelocity = new Vector3();
+  private readonly priorWorldVelocity = new Vector3();
+  private readonly profile: number;
+  private readonly airframe?: DroneAirframe;
+  private travelScale: number;
+  private travelAge = 0;
+  private releasedAt = Infinity;
+  private get released() {
+    return this.releasedAt !== Infinity;
+  }
+  get payloadAgeS() {
+    return this.released ? this.elapsed - this.releasedAt : undefined;
+  }
   private priorAge = 0;
   private readonly frame = {
     position: new Vector3(),
@@ -108,19 +131,27 @@ export class ArcRun {
     start: Pose,
     readonly unlimitedFuel = false,
     readonly vehicle = 0,
+    readonly drone = false,
   ) {
+    this.profile = drone ? Math.min(vehicle, 4) : vehicle;
+    this.airframe = drone ? droneAirframe(vehicle) : undefined;
+    this.travelScale = travelScaleFor(drone, vehicle);
     this.ground = pad.heightM;
     this.defence = createBaseDefence(world.defendedSite);
     this.structure = createStructureContact(world);
     this.position.copy(start.position);
+    if (this.airframe && this.airframe.departure !== 'rail') {
+      this.position.y = pad.heightM + ENVIRONMENT_CONFIG.launchPad.markerLiftM + this.airframe.groundHeight;
+    }
     this.prior.copy(this.position);
-    this.heading = this.rotation.setFromQuaternion(start.orientation).y;
+    this.heading = drone ? Math.PI : this.rotation.setFromQuaternion(start.orientation).y;
     this.pace = speedLimit(levels.propulsion);
-    this.response = lerp(0.85, 0.22, levels.propulsion / MAX_LEVEL) * (ARC.responseByVehicle[vehicle] ?? 1);
+    this.response =
+      lerp(0.85, 0.22, levels.propulsion / MAX_LEVEL) * (ARC.responseByVehicle[this.profile] ?? 1);
     // Grow drag with earned speed. Staged hulls retain two extra levels of carry.
     const dragStart = vehicle === 2 ? 16 : 18;
     this.coastDrag = vehicle < 2 ? 0 : ARC.coastDragPerLevel * Math.max(0, levels.propulsion - dragStart);
-    this.capacity = fuelSeconds(levels.fuel);
+    this.capacity = fuelCapacity(levels.fuel, vehicle, drone);
     const stage = controlStage(levels.controls);
     this.wing = vehicle >= 1 || stage === 3;
     this.glideSeconds = ARC.slowFallSeconds - (stage === 3 ? 0 : 1);
@@ -135,12 +166,29 @@ export class ArcRun {
   aim(angle: number) {
     if (this.phase !== 'prelaunch' || !Number.isFinite(angle)) return;
     this.angle = clamp(Math.round(angle), 0, ARC.maxAngle);
-    const tilt = this.angle * DEG2RAD;
+    const tilt = this.airframe && this.airframe.departure !== 'rail' ? 0 : this.angle * DEG2RAD;
     this.orientation.setFromEuler(this.rotation.set(-tilt, this.heading, 0));
     this.priorRotation.copy(this.orientation);
   }
   get ageS() {
     return this.elapsed;
+  }
+  get payloadReleased() {
+    return this.released;
+  }
+  get canReleasePayload() {
+    return (
+      !!this.airframe &&
+      this.vehicle === 2 &&
+      !this.released &&
+      this.elapsed > this.airframe.rollSeconds + 1e-9 &&
+      (this.phase === 'cruise' || this.phase === 'coast')
+    );
+  }
+  releasePayload(): boolean {
+    if (!this.canReleasePayload) return false;
+    this.releasedAt = this.elapsed;
+    return true;
   }
   /** Read-only replay source without mutating the interpolated frame. */
   get visualOrientation() {
@@ -199,7 +247,13 @@ export class ArcRun {
     const t = alpha ?? 1;
     this.frame.position.lerpVectors(this.prior, this.position, t);
     this.frame.orientation.slerpQuaternions(this.priorRotation, this.orientation, t);
-    this.frame.velocity.lerpVectors(this.priorVelocity, this.velocity, t);
+    if (this.airframe && (this.lean || this.priorLean)) {
+      this.axis.set(0, 0, 1);
+      this.frame.orientation.multiply(
+        this.delta.setFromAxisAngle(this.axis, lerp(this.priorLean, this.lean, t)),
+      );
+    }
+    this.frame.velocity.lerpVectors(this.priorWorldVelocity, this.velocity, t);
     this.frame.ageS = lerp(this.priorAge, this.elapsed, t);
     return this.frame;
   }
@@ -234,8 +288,8 @@ export class ArcRun {
         ? ARC.damage.surfaceSteering
         : ARC.damage.tipSteering;
     // A virtual stick has more travel once the vehicle is moving. Release is quicker than a reversal.
-    const speed = this.velocity.length();
-    const handling = [1, 1.14, 0.91, 0.97, 0.86][this.vehicle] ?? 1;
+    const speed = this.priorVelocity.length();
+    const handling = this.airframe?.handling ?? [1, 1.14, 0.91, 0.97, 0.86][this.profile] ?? 1;
     const authority = smoothstep(0, 22, speed);
     const base = turnRateCapRadPerS(sandbox, speed, massKg(sandbox, sandbox.fuelMaxKg));
     const slowCap = Math.max(base, authority * (0.94 - 0.51 * smoothstep(50, 840, speed)));
@@ -267,6 +321,11 @@ export class ArcRun {
     );
     this.steering.pitch = cap > 0 ? this.pitchCommand / cap : 0;
     this.steering.yaw = cap > 0 ? this.yawCommand / cap : 0;
+    // Score the hold against available travel, even when damage limits the actual turn.
+    if (this.defence.target) {
+      this.defenceStick.pitch = this.steering.pitch / (this.pitchShare * retained);
+      this.defenceStick.yaw = this.steering.yaw / (this.yawShare * retained);
+    }
     this.steering.roll = rollCap > 0 ? this.rollCommand / rollCap : 0;
   }
 
@@ -295,7 +354,7 @@ export class ArcRun {
   private nextSpeed(dt: number, power: number, ignition: number) {
     const previous = this.priorVelocity.length();
     const tipLost = this.damaged && !this.levels.controls;
-    const boost = boostFactor(this.vehicle, this.elapsed);
+    const boost = this.drone ? 1 : boostFactor(this.vehicle, this.elapsed);
     const overspeed = boost === 1 ? 1 : boost === 2 ? 1.65 : 1.8;
     const ceiling = this.pace * (tipLost ? ARC.damage.tipPace : overspeed);
     const drive = (power - ARC.hold) / (1 - ARC.hold);
@@ -383,10 +442,38 @@ export class ArcRun {
     }
   }
 
-  private advance(dt: number, power: number) {
-    this.elapsed += dt;
+  /** Follow the launch surface until rotation. Position, HUD and replay share one velocity. */
+  private depart(frame: DroneAirframe, dt: number) {
+    const { rollSeconds, rotationSeconds, departure, length } = frame;
+    const rotation = smoothstep(rollSeconds, rollSeconds + rotationSeconds, this.elapsed);
+    const tilt = this.angle * DEG2RAD * rotation;
+    this.orientation.setFromEuler(this.rotation.set(-tilt, this.heading, 0));
+    const roll = smoothstep(0, rollSeconds, this.elapsed);
+    const cruise = this.pace * this.travelScale;
+    const v = this.velocity;
+    if (departure === 'pad') {
+      const forward = rotation * cruise * 0.06;
+      v.set(0, 9 * roll * (1 - rotation) + forward * Math.sin(tilt), -forward * Math.cos(tilt));
+    } else {
+      const speed = roll * Math.min(41, cruise * 0.3) + rotation * cruise * 0.25;
+      // Raise the tail clear of the runway as the body pivots, even on a steep departure.
+      const prior = smoothstep(rollSeconds, rollSeconds + rotationSeconds, this.priorAge);
+      const priorTilt = this.angle * DEG2RAD * prior;
+      const lift = rotation - prior + length * 0.5 * (Math.sin(tilt) - Math.sin(priorTilt));
+      v.set(0, speed * Math.sin(tilt) + lift / dt, -speed * Math.cos(tilt));
+    }
+    this.position.addScaledVector(v, dt);
+    return v.length();
+  }
+
+  private advance(dt: number, power: number, realDt: number) {
+    this.elapsed += realDt;
+    this.travelAge += dt;
+    if (this.airframe && this.priorAge + 1e-9 < this.airframe.rollSeconds + this.airframe.rotationSeconds) {
+      return this.depart(this.airframe, realDt);
+    }
     this.glideAge = power > 0 ? 0 : this.glideAge + dt;
-    const ignition = Math.min(1, this.elapsed / ARC.ignitionSeconds);
+    const ignition = Math.min(1, this.travelAge / ARC.ignitionSeconds);
     const speed = this.nextSpeed(dt, power, ignition);
     const angle = this.coastAngle(dt, power, speed, ignition);
     const dx = Math.sin(this.heading),
@@ -402,7 +489,7 @@ export class ArcRun {
     this.withoutSteering.copy(v);
     const pace = v.length();
     if (pace > 0) this.alignForward(v.divideScalar(pace));
-    this.rotateInput(dt);
+    this.rotateInput(realDt);
     v.set(0, 0, 1).applyQuaternion(this.orientation);
 
     // At vertical, keep the previous heading and clip only the component crossing the pole.
@@ -446,8 +533,16 @@ export class ArcRun {
         }
       }
     }
-    this.meter = this.engineOn ? this.turnScore(dt) : 1;
-    this.position.addScaledVector(v, dt);
+    if (this.airframe) {
+      // A turn costs speed. Lean is a visible response, independent of manual roll.
+      const turn = this.released ? 0 : clamp(this.steering.yaw / this.yawShare, -1, 1);
+      const bank = turn * this.airframe.bank;
+      this.lean = lerp(this.lean, bank, ease(5 * this.airframe.handling ** 2, realDt));
+      v.multiplyScalar(Math.exp(-this.airframe.turnDrag * turn * turn * realDt));
+    }
+    v.multiplyScalar(this.travelScale);
+    this.meter = this.engineOn ? this.turnScore(realDt) : 1;
+    this.position.addScaledVector(v, realDt);
     return v.length();
   }
 
@@ -488,8 +583,11 @@ export class ArcRun {
   private rememberPose() {
     this.prior.copy(this.position);
     this.priorRotation.copy(this.orientation);
-    this.priorVelocity.copy(this.velocity);
+    this.priorWorldVelocity.copy(this.velocity);
+    // All movement rules and steering use the speed before travel scaling.
+    this.priorVelocity.copy(this.velocity).divideScalar(this.travelScale);
     this.priorAge = this.elapsed;
+    this.priorLean = this.lean;
   }
 
   step(c: ControlState, dt: number): 'launched' | 'finished' | undefined {
@@ -502,8 +600,10 @@ export class ArcRun {
     }
     this.rememberPose();
     this.steer(c, dt);
-    const power = this.useCharge(dt);
-    const speed = this.advance(dt, holdsSpeed(power) ? ARC.hold : power);
+    if (this.released) this.travelScale = lerp(this.travelScale, 1, ease(3, dt));
+    const travelDt = dt * this.travelScale;
+    const power = this.useCharge(travelDt);
+    const speed = this.advance(travelDt, holdsSpeed(power) ? ARC.hold : power, dt);
     if (this.finale && (this.interceptProgress > 0 || insideShield(this.finale.base, this.position))) {
       this.interceptProgress = Math.min(1, this.interceptProgress + dt / INTERCEPT_SECONDS);
       // The scripted catch plays out even if the player touches the ground inside the dome.
@@ -537,9 +637,6 @@ export class ArcRun {
     if (y <= this.ground) return this.contact();
     if (Math.max(Math.abs(x), Math.abs(z)) >= this.world.halfExtent) return this.finish('outOfBounds');
     if (this.defence.target) {
-      // A full stick counts even when starter upgrades limit the turn rate.
-      this.defenceStick.pitch = this.steering.pitch / this.pitchShare;
-      this.defenceStick.yaw = this.steering.yaw / this.yawShare;
       if (this.defence.step(this.position, this.altitudeM, this.defenceStick, dt))
         return this.finish('defence');
     }

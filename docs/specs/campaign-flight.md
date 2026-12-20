@@ -12,6 +12,7 @@ Owner files include src/game/{arc-session,app,player-input}.ts, src/sim/arc-run.
 
 
 ## Integration checks
+- Check all five vehicles for level lateral axes, zero commanded roll and centred fins during a neutral launch. Preserve gravitational sag and the [camera](camera.md) transition from an offset pad view to centred chase.
 - Keep the career best and explicit replay. Use only the active vehicle during play.
 - Test compound damage, single payout and next-sortie recovery. Inspect the exported geometry and stage visibility at playback and rewind. Keep the menu inert behind the intro.
 
@@ -23,6 +24,8 @@ Owner files include src/game/{arc-session,app,player-input}.ts, src/sim/arc-run.
 - Early tests cover exported scale, stage rewind, paid and practice paths, input, vehicle handoffs, progress after reload and peak statistics in src/game/{campaign-flight,flight-history,player-input}.test.ts and the camera unit tests. Other owner files include src/render/environment/course-view.ts, src/render/camera/{distance-camera,flight-views}.ts and src/config/settings-defaults.ts.
 
 ## Changelog
+
+- 2026-12-20 — Implemented a neutral launch check in `src/game/campaign-flight.test.ts`. All five hulls remain level laterally as the viewing angle changes. The exported fin pivots return to level on screen in centred chase.
 
 - Renumbered the final three Sarmat missions for the second airfield objective.
 

@@ -11,6 +11,7 @@ import { frameSignatureImpact } from './signature-impact';
 const UP = new Vector3(0, 1, 0);
 const PAD_BACK_M = 19;
 const PAD_SIDE_M = 5;
+const PAD_CENTER_S = 0.65;
 const PAD_HEIGHT_M = 3.5;
 const CHASE_START_S = 1.35;
 const PAD_CENTER_Y = 0.28; // Normalized device coordinates, positive toward the top.
@@ -85,10 +86,12 @@ export class DistanceCamera {
     side.crossVectors(UP, forward);
 
     const scale = Math.max(1, MIN_FRAMING_ASPECT / camera.aspect);
+    // Lose the oblique view of the fins before the chase rig finishes settling.
+    const padSide = PAD_SIDE_M * (1 - MathUtils.smootherstep(ageS, 0, PAD_CENTER_S));
     eye
       .copy(position)
       .addScaledVector(forward, -PAD_BACK_M * scale)
-      .addScaledVector(side, PAD_SIDE_M * scale)
+      .addScaledVector(side, padSide * scale)
       .addScaledVector(UP, PAD_HEIGHT_M * scale);
 
     // Blend look-ahead relative to the subject so steep starts stay in frame.

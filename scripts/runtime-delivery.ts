@@ -75,7 +75,7 @@ export function criticalPreloads(html: string, { bundle, chunk }: IndexHtmlTrans
 }
 
 // A file's digest precedes its directory so existing capture tools can identify streamed layers by name.
-export function runtimeDelivery(): Plugin {
+export function runtimeDelivery(distribution = process.env.VITE_CRAZYGAMES): Plugin {
   const manifest: AssetManifest = {};
   const files = new Map<string, Buffer>();
   let base = '/';
@@ -114,7 +114,10 @@ export function runtimeDelivery(): Plugin {
         }
       }
       for (const name of [
-        ...models,
+        ...models.filter((name) => name !== 'scout' || (distribution !== 'basic' && distribution !== 'full')),
+        'desert-fleet',
+        'desert-stealth',
+        'drone-runway',
         ...(production ? ['vegetation-01'] : ['vegetation-preview', 'vegetation-02']),
       ])
         add('models/' + name + '.glb');
